@@ -891,6 +891,13 @@ pub fn resolve_generative_morphology(input: &str) -> Option<(String, Vec<String>
 
     if !is_whole_dict_word {
         let resolve_stem = |stem: &str| -> Option<String> {
+            if stem.len() >= 3 {
+                if let Some((bn_loan, _)) =
+                    lekhani_core::phonetic::PhoneticDatabase::get_bilingual_loanword(stem)
+                {
+                    return Some(bn_loan.to_string());
+                }
+            }
             let (stem_bn, _) = transliterate_avro(stem);
             let effective = if !stem_bn.is_empty() && stem_bn != stem {
                 stem_bn

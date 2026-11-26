@@ -1008,6 +1008,13 @@ fn test_sristikari_and_dialect_resolution() {
     for (input, expected) in [
         ("sristikari", "সৃষ্টিকারী"),
         ("srishtikari", "সৃষ্টিকারী"),
+        ("shomoybihin", "সময়বিহীন"),
+        ("niyomonujayi", "নিয়মানুযায়ী"),
+        ("kothata", "কথাটা"),
+        ("boigular", "বইগুলার"),
+        ("phoneta", "ফোনটা"),
+        ("punorgothon", "পুনর্গঠন"),
+        ("beaini", "বেআইনি"),
     ] {
         let (preedit, cands) = resolve_avro_candidates(input, &[], None);
         assert_eq!(
