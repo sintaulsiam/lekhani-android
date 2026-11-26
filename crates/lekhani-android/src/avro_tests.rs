@@ -1002,3 +1002,18 @@ fn test_contextual_acronym_vc_and_vcr() {
         atmer_cands
     );
 }
+
+#[test]
+fn test_sristikari_and_dialect_resolution() {
+    for (input, expected) in [
+        ("sristikari", "সৃষ্টিকারী"),
+        ("srishtikari", "সৃষ্টিকারী"),
+    ] {
+        let (preedit, cands) = resolve_avro_candidates(input, &[], None);
+        assert_eq!(
+            cands.first().map(String::as_str),
+            Some(expected),
+            "{input} should resolve to {expected} (preedit={preedit}, cands={cands:?})"
+        );
+    }
+}

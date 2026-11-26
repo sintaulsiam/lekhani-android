@@ -451,7 +451,6 @@ dependencies = [
 [[package]]
 name = "lekhani-ai"
 version = "1.2.3"
-source = "git+https://github.com/sintaulsiam/lekhani-engine?tag=v1.2.31#4b9ada33735fa4e5585382c67e054ba629e16855"
 dependencies = [
  "anyhow",
  "hashbrown",
@@ -483,7 +482,6 @@ dependencies = [
 [[package]]
 name = "lekhani-core"
 version = "1.2.3"
-source = "git+https://github.com/sintaulsiam/lekhani-engine?tag=v1.2.31#4b9ada33735fa4e5585382c67e054ba629e16855"
 dependencies = [
  "bincode",
  "chrono",
@@ -503,7 +501,6 @@ dependencies = [
 [[package]]
 name = "lekhani-neural"
 version = "1.2.3"
-source = "git+https://github.com/sintaulsiam/lekhani-engine?tag=v1.2.31#4b9ada33735fa4e5585382c67e054ba629e16855"
 dependencies = [
  "bincode",
  "hashbrown",
@@ -515,7 +512,6 @@ dependencies = [
 [[package]]
 name = "lekhani-parser"
 version = "1.2.3"
-source = "git+https://github.com/sintaulsiam/lekhani-engine?tag=v1.2.31#4b9ada33735fa4e5585382c67e054ba629e16855"
 dependencies = [
  "serde",
  "serde_json",
