@@ -1320,32 +1320,17 @@ fn stage_phonetic_engine(ctx: &AvroRequestContext<'_>) -> (String, Vec<String>) 
             lekhani_core::phonetic::PhoneticDatabase::get_bilingual_loanword(ctx.lower).is_some();
         let top_is_valid =
             top_is_in_dict || top_is_override || top_is_contextual || is_bilingual_loanword;
-        let top_len = raw_candidates
-            .first()
-            .map(|w| w.chars().count())
-            .unwrap_or(0);
-        let def_len = def_norm.chars().count();
         let def_in_dict =
             db.is_exact_dictionary_word(&def_norm) || db.trie.contains_exact(&def_norm);
-        let top_dropped_trailing_kar = raw_candidates.first().is_some_and(|top| {
-            !def_in_dict
-                && def_len <= top_len + 2
-                && (def_norm.starts_with(top.as_str())
-                    || (def_norm
-                        .chars()
-                        .last()
-                        .is_some_and(|c| matches!(c, '\u{09BE}'..='\u{09CC}'))
-                        && !top
-                            .chars()
-                            .last()
-                            .is_some_and(|tc| matches!(tc, '\u{09BE}'..='\u{09CC}'))))
-        });
         let is_top_distant = !top_is_valid
-            || (top_dropped_trailing_kar && !top_is_contextual && !is_bilingual_loanword)
-            || (!is_bilingual_loanword
-                && def_len >= 4
-                && top_len + 1 < def_len
-                && !(top_is_in_dict && !def_in_dict && top_len >= 4 && def_len <= top_len + 3));
+            || (!top_is_contextual
+                && !is_bilingual_loanword
+                && is_top_truncated_or_distant(
+                    raw_candidates.first(),
+                    &def_norm,
+                    def_in_dict,
+                    top_is_in_dict,
+                ));
 
         if let Some(pos) = raw_candidates.iter().position(|c| c == &def_norm) {
             if is_top_distant
@@ -1619,6 +1604,37 @@ fn get_frequency_completions(prefix: &str, limit: usize) -> Vec<String> {
 /// 1. Bidirectional context scoring, candidate memory, inflected overrides, and geminate rules execute identically.
 /// 2. `preedit` is 100% mathematically synchronized with `candidates[0]`.
 /// 3. Normalization is single-pass NFC without duplicate allocations.
+#[inline]
+fn is_top_truncated_or_distant(
+    top: Option<&String>,
+    literal: &str,
+    literal_in_dict: bool,
+    top_in_dict: bool,
+) -> bool {
+    let Some(top_str) = top else {
+        return true;
+    };
+    let top_len = top_str.chars().count();
+    let lit_len = literal.chars().count();
+    let dropped_trailing_kar = !literal_in_dict
+        && lit_len <= top_len + 2
+        && (literal.starts_with(top_str.as_str())
+            || (literal
+                .chars()
+                .last()
+                .is_some_and(|c| matches!(c, '\u{09BE}'..='\u{09CC}'))
+                && !top_str
+                    .chars()
+                    .last()
+                    .is_some_and(|tc| matches!(tc, '\u{09BE}'..='\u{09CC}'))));
+    if dropped_trailing_kar {
+        return true;
+    }
+    lit_len >= 4
+        && top_len + 1 < lit_len
+        && !(top_in_dict && !literal_in_dict && top_len >= 4 && lit_len <= top_len + 3)
+}
+
 fn is_contextual_homophone_winner(raw: &str, context: &[&str], top: Option<&String>) -> bool {
     let Some(top_word) = top else {
         return false;
@@ -1672,23 +1688,13 @@ pub(crate) fn resolve_avro_candidates(
             .unwrap_or(false);
         let preedit_is_in_dict =
             db.is_exact_dictionary_word(&preedit) || db.trie.contains_exact(&preedit);
-        let top_len = candidates.first().map(|w| w.chars().count()).unwrap_or(0);
-        let preedit_len = preedit.chars().count();
-        let top_is_prefix_truncation = candidates.first().is_some_and(|top| {
-            preedit_len > top_len
-                && (preedit.starts_with(top.as_str())
-                    || (preedit
-                        .chars()
-                        .last()
-                        .is_some_and(|c| matches!(c, '\u{09BE}'..='\u{09CC}'))
-                        && !top
-                            .chars()
-                            .last()
-                            .is_some_and(|tc| matches!(tc, '\u{09BE}'..='\u{09CC}'))))
-        });
         let is_top_distant = !top_is_in_dict
-            || top_is_prefix_truncation
-            || (preedit_len >= 5 && top_len + 3 < preedit_len);
+            || is_top_truncated_or_distant(
+                candidates.first(),
+                &preedit,
+                preedit_is_in_dict,
+                top_is_in_dict,
+            );
         let is_oov_gibberish = !preedit_is_in_dict && !top_is_in_dict && !has_override_word(raw);
 
         let is_contextual_rule_winner =
