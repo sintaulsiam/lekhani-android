@@ -901,8 +901,7 @@ pub fn resolve_generative_morphology(input: &str) -> Option<(String, Vec<String>
                 && (db.is_exact_dictionary_word(&effective)
                     || db.trie.contains_exact(&effective)
                     || db.lookup_override(stem).is_some()
-                    || db.get_frequency(&effective) > 0
-                    || effective.chars().count() >= 3)
+                    || db.get_frequency(&effective) > 0)
             {
                 Some(effective)
             } else {
