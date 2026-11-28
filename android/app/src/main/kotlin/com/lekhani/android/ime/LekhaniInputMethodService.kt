@@ -2962,10 +2962,13 @@ class LekhaniInputMethodService : InputMethodService() {
         val preeditBeforeSpace = preeditShadow
         rawInputBuffer.clear()
 
-        val isPhoneticOrEnglish = session.getLayout() == LekhaniLayoutType.AVRO ||
-            session.getLayout() == LekhaniLayoutType.ENGLISH
+        val currentLayout = session.getLayout()
+        val isPhoneticOrEnglish = currentLayout == LekhaniLayoutType.AVRO ||
+            currentLayout == LekhaniLayoutType.ENGLISH
         val isHardwareKeyboard = resources.configuration.keyboard == android.content.res.Configuration.KEYBOARD_QWERTY
-        val autoCommitAllowed = keyboardPrefs.spacebarAutocompleteEnabled && !isHardwareKeyboard
+        val autoCommitAllowed = keyboardPrefs.spacebarAutocompleteEnabled &&
+            !isHardwareKeyboard &&
+            (currentLayout != LekhaniLayoutType.ENGLISH || keyboardPrefs.isAutocorrectActive(LekhaniLayoutType.ENGLISH))
         val chosenForSpace = if (autoCommitAllowed && activePrimary != null && !activePrimary.startsWith("=") && isPhoneticOrEnglish) {
             activePrimary
         } else {

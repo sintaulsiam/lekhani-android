@@ -685,22 +685,11 @@ impl AndroidLekhaniSession {
                     match state.layout {
                         LekhaniLayoutType::English => {
                             let alt_cands = crate::english::get_english_candidates(&alt_buf, 3);
-                            let exact_match = crate::english::get_english_trie()
-                                .and_then(|t| t.get_exact(&alt_buf.to_lowercase()))
-                                .map(|(_, f)| f)
-                                .unwrap_or(0);
-                            if !current_is_valid && exact_match > 0 {
-                                let score = neighbor.log_prob + (exact_match as f32).ln_1p();
-                                if best_slot0.as_ref().is_none_or(|b| score > b.2) {
-                                    best_slot0 = Some((alt_buf, alt_cands, score));
-                                }
-                            } else {
-                                for cand in alt_cands {
-                                    if !result.candidates.contains(&cand)
-                                        && result.candidates.len() < 7
-                                    {
-                                        result.candidates.push(cand);
-                                    }
+                            for cand in alt_cands {
+                                if !result.candidates.contains(&cand)
+                                    && result.candidates.len() < 7
+                                {
+                                    result.candidates.push(cand);
                                 }
                             }
                         }
@@ -744,24 +733,12 @@ impl AndroidLekhaniSession {
                         | LekhaniLayoutType::National
                         | LekhaniLayoutType::Gboard => {
                             let prefix_matches = db.trie.find_prefix_entries(&alt_buf, 3);
-                            if !current_is_valid && db.trie.contains_exact(&alt_buf) {
-                                let freq = db.trie.get_frequency(&alt_buf);
-                                let score = neighbor.log_prob + (freq as f32).ln_1p();
-                                let cands: Vec<String> = prefix_matches
-                                    .into_iter()
-                                    .map(|(w, _)| w.to_string())
-                                    .collect();
-                                if best_slot0.as_ref().is_none_or(|b| score > b.2) {
-                                    best_slot0 = Some((alt_buf, cands, score));
-                                }
-                            } else {
-                                for (word, _) in prefix_matches {
-                                    let w = word.to_string();
-                                    if !result.candidates.contains(&w)
-                                        && result.candidates.len() < 7
-                                    {
-                                        result.candidates.push(w);
-                                    }
+                            for (word, _) in prefix_matches {
+                                let w = word.to_string();
+                                if !result.candidates.contains(&w)
+                                    && result.candidates.len() < 7
+                                {
+                                    result.candidates.push(w);
                                 }
                             }
                         }

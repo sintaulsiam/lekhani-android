@@ -556,15 +556,23 @@ fn get_english_candidates_with_trie_and_context(
         if (!is_exact_in_trie || results.len() <= 2) && lower_buffer.len() >= 3 {
             let corrections =
                 generate_qwerty_corrections_with_context(&lower_buffer, trie, context_words);
-            // If raw buffer is OOV and we have no contraction match, promote top correction to Slot 0
-            if !is_exact_in_trie && contraction_match.is_none() {
+            // Promote top correction to Slot 0 only when the input is >= 4 lowercase letters,
+            // OOV, has no contraction match, and the correction is a high-frequency core word.
+            if !is_exact_in_trie
+                && contraction_match.is_none()
+                && lower_buffer.len() >= 4
+                && lower_buffer.chars().all(|c| c.is_ascii_lowercase())
+            {
                 if let Some(top_corr) = corrections.first() {
-                    let formatted_top = match_casing(buffer, top_corr);
-                    if !results
-                        .iter()
-                        .any(|r| r.eq_ignore_ascii_case(&formatted_top))
-                    {
-                        results.insert(0, formatted_top);
+                    let top_freq = trie.get_exact(top_corr).map(|(_, f)| f).unwrap_or(0);
+                    if top_freq >= 5000 {
+                        let formatted_top = match_casing(buffer, top_corr);
+                        if !results
+                            .iter()
+                            .any(|r| r.eq_ignore_ascii_case(&formatted_top))
+                        {
+                            results.insert(0, formatted_top);
+                        }
                     }
                 }
             }
@@ -1051,6 +1059,10 @@ mod tests {
         let cands = get_english_candidates_with_trie("hellp", Some(&trie), 5);
         assert_eq!(cands[0], "hello"); // auto-corrected to Slot 0!
         assert_eq!(cands[1], "hellp"); // verbatim retained as fallback
+
+        // Short 3-letter OOV tokens/slang must stay verbatim at Slot 0
+        let short_cands = get_english_candidates_with_trie("thf", Some(&trie), 5);
+        assert_eq!(short_cands[0], "thf");
     }
 
     #[test]
