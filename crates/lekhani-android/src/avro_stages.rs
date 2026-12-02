@@ -449,16 +449,23 @@ pub fn resolve_generative_morphology(input: &str) -> Option<(String, Vec<String>
 
     // ── 0. Morphological Compound Lattice (Soft-Hyphen & Unhyphenated Morpheme Snapping) ──
     let def_conv = get_avro_parser().convert(input);
-    let (no_morph_primary, _) = if !def_conv.is_empty() && db.is_exact_dictionary_word(&def_conv) {
-        (def_conv.clone(), Vec::new())
-    } else {
-        transliterate_avro_no_morphology(input)
-    };
+    let (no_morph_primary, no_morph_cands) =
+        if !def_conv.is_empty() && db.is_exact_dictionary_word(&def_conv) {
+            (def_conv.clone(), Vec::new())
+        } else {
+            transliterate_avro_no_morphology(input)
+        };
     let is_whole_dict_word = (!def_conv.is_empty() && db.is_exact_dictionary_word(&def_conv))
         || (!no_morph_primary.is_empty()
             && no_morph_primary != input
             && (db.is_exact_dictionary_word(&no_morph_primary)
-                || db.trie.contains_exact(&no_morph_primary)));
+                || db.trie.contains_exact(&no_morph_primary)))
+        || no_morph_cands.iter().any(|c| {
+            !c.is_empty()
+                && c != input
+                && !c.ends_with("টা")
+                && (db.is_exact_dictionary_word(c) || db.trie.contains_exact(c))
+        });
 
     if !is_whole_dict_word {
         let resolve_stem = |stem: &str| -> Option<String> {
