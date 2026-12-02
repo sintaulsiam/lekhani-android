@@ -281,8 +281,7 @@ class LekhaniInputMethodService : InputMethodService() {
             onKeyFeedback = { keyboardView?.let { feedbackManager.onKeyFeedback(it) } },
             cancelCanvasSwipeDelete = { keyboardView?.cancelSwipeDelete() },
             onWordDeletedWithUndo = { undo ->
-                activeUndoInfo = undo
-                scheduleUndoExpiry()
+                undoController.setUndo(undo)
                 _candidateState.value = CandidateStripState.Undo(undo)
                 candidateStripComposeView?.visibility = View.VISIBLE
             },
@@ -311,8 +310,21 @@ class LekhaniInputMethodService : InputMethodService() {
     private var activeInspectedWord: InspectedWord?
         get() = avroInspectionCoordinator.activeInspectedWord
         set(value) { avroInspectionCoordinator.setInspectedWord(value) }
-    private var activeUndoInfo: UndoInfo? = null
-    private var undoDismissJob: kotlinx.coroutines.Job? = null
+    private val undoController: UndoController by lazy {
+        UndoController(
+            scope = serviceScope,
+            icDispatcher = icDispatcher,
+            session = session,
+            candidateState = _candidateState,
+            onRollbackBuffers = {
+                preeditShadow = ""
+                composingCursorTrusted = false
+                rawInputBuffer.clear()
+            },
+            onRefreshContext = { refreshSurroundingContext() },
+            tag = TAG,
+        )
+    }
     private var refreshContextJob: kotlinx.coroutines.Job? = null
     private var avroStripJob: kotlinx.coroutines.Job? = null
     private var lastSpaceTapTime: Long = 0L
@@ -2755,7 +2767,7 @@ class LekhaniInputMethodService : InputMethodService() {
         // 0. Frictionless Backspace Undo:
         // If Spacebar just performed an auto-substitution or word transformation,
         // tapping Backspace within 2.5 seconds reverts the commit and restores the raw input / pre-edit!
-        val activeUndo = activeUndoInfo
+        val activeUndo = undoController.activeUndoInfo
         if (activeUndo != null && !session.isComposing()) {
             val textBefore = try { icDispatcher.getTextBeforeCursor(activeUndo.committedText.length + 2, 0)?.toString() } catch (_: Exception) { null }
             if (textBefore != null && textBefore.endsWith(activeUndo.committedText)) {
@@ -3048,7 +3060,11 @@ class LekhaniInputMethodService : InputMethodService() {
                 UndoInfo(originalText = candidateOriginal, committedText = text)
             } else null
 
-            activeUndoInfo = undo
+            if (undo != null) {
+                undoController.setUndo(undo)
+            } else {
+                undoController.clear()
+            }
 
             val currentBefore = try { ic.getTextBeforeCursor(CONTEXT_CHAR_LIMIT, 0)?.toString() } catch (_: Exception) { null } ?: ""
             lastPredictedContext = currentBefore.trimEnd()
@@ -3415,43 +3431,11 @@ class LekhaniInputMethodService : InputMethodService() {
     private fun persistUserLearnedInternal(file: File) =
         assetPersistenceCoordinator.persistUserLearnedInternal(file)
 
-    private fun clearUndo() {
-        undoDismissJob?.cancel()
-        undoDismissJob = null
-        activeUndoInfo = null
-        val cur = _candidateState.value
-        if (cur is CandidateStripState.Undo) {
-            _candidateState.value = CandidateStripState.Empty
-        } else if (cur is CandidateStripState.Candidates && cur.undoInfo != null) {
-            _candidateState.value = CandidateStripState.Candidates(cur.items, undoInfo = null)
-        }
-    }
+    private fun clearUndo() = undoController.clear()
 
-    private fun scheduleUndoExpiry() {
-        undoDismissJob?.cancel()
-        undoDismissJob = serviceScope.launch {
-            kotlinx.coroutines.delay(3500)
-            withContext(Dispatchers.Main) {
-                clearUndo()
-            }
-        }
-    }
+    private fun scheduleUndoExpiry() = undoController.scheduleExpiry()
 
-    fun onUndoCommit(undoInfo: UndoInfo) {
-        icDispatcher.withBatchEdit { ic ->
-            ic.deleteSurroundingText(undoInfo.committedText.length, 0)
-            ic.commitText(undoInfo.originalText, 1)
-            preeditShadow = ""
-            rawInputBuffer.clear()
-        } ?: return
-        try {
-            session.penalizeCommit(undoInfo.committedText.trim())
-        } catch (e: Exception) {
-            Log.w(TAG, "penalizeCommit error: $e")
-        }
-        clearUndo()
-        refreshSurroundingContext()
-    }
+    fun onUndoCommit(undoInfo: UndoInfo) = undoController.onUndoCommit(undoInfo)
 
     /**
      * Publishes candidate list to the Compose candidate strip.
@@ -3461,8 +3445,7 @@ class LekhaniInputMethodService : InputMethodService() {
     private fun publishCandidates(raw: List<String>, undo: UndoInfo? = null) {
         if (currentMode == InputViewMode.EMOJI_SEARCH || isCurrentFieldPrivate) return
         if (undo != null) {
-            activeUndoInfo = undo
-            scheduleUndoExpiry()
+            undoController.setUndo(undo)
         }
         val isEngLayout = session.getLayout() == LekhaniLayoutType.ENGLISH
         if (isEngLayout && !keyboardPrefs.englishPredictiveSuggestions) {
