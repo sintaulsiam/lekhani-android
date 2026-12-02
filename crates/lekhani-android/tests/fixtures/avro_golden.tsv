@@ -270,3 +270,8 @@ chh_sweep	korchho	করছো
 chh_sweep	jacchhi	যাচ্ছি
 chh_sweep	chhoto	ছোট
 chh_sweep	chhara	ছাড়া
+# 9. Contextual & -ita suffix gate
+ita_sweep	odurobortita	অদূরবর্তিতা
+ita_sweep	onubortita	অনুবর্তিতা
+verb_2p	koro	করো|কর
+verb_3p	koren	করেন

@@ -19,23 +19,28 @@ pub fn prioritize_common_or_override_candidate_with_context(
         return;
     }
     // If candidates already has a concordant verb ranked by Anvaya, preserve it at position 0
+    // (unless it introduced a continuous tense 'ছ' that the user did not type).
     if let Some(first_cand) = candidates.first() {
         let first_nfc = crate::probaho::nfc_normalize(first_cand);
         let lower = input.to_lowercase();
-        let is_concordant = [
-            lekhani_ai::HonorificRegister::FormalHonorific,
-            lekhani_ai::HonorificRegister::Intimate,
-            lekhani_ai::HonorificRegister::Familiar,
-        ]
-        .iter()
-        .any(|&r| {
-            lekhani_ai::AnvayaAgreementEngine::synthesize_concordant_verb(input, r)
-                .or_else(|| {
-                    lekhani_ai::AnvayaAgreementEngine::synthesize_concordant_verb(&lower, r)
-                })
-                .map(|v| crate::probaho::nfc_normalize(v) == first_nfc)
-                .unwrap_or(false)
-        });
+        let introduced_untyped_continuous =
+            (first_nfc.ends_with("রছো") || first_nfc.ends_with("রছেন"))
+                && !lower.contains("ch");
+        let is_concordant = !introduced_untyped_continuous
+            && [
+                lekhani_ai::HonorificRegister::FormalHonorific,
+                lekhani_ai::HonorificRegister::Intimate,
+                lekhani_ai::HonorificRegister::Familiar,
+            ]
+            .iter()
+            .any(|&r| {
+                lekhani_ai::AnvayaAgreementEngine::synthesize_concordant_verb(input, r)
+                    .or_else(|| {
+                        lekhani_ai::AnvayaAgreementEngine::synthesize_concordant_verb(&lower, r)
+                    })
+                    .map(|v| crate::probaho::nfc_normalize(v) == first_nfc)
+                    .unwrap_or(false)
+            });
         if is_concordant {
             return;
         }

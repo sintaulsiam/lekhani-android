@@ -1564,3 +1564,51 @@ fn test_avro_golden_corpus_gate() {
         failures.join("\n")
     );
 }
+
+#[test]
+#[serial]
+fn test_avro_contextual_sentence_gate() {
+    let session = AndroidLekhaniSession::new();
+    session.set_layout(LekhaniLayoutType::Avro);
+
+    let ctx_cases: &[(&str, &str, &[&str])] = &[
+        ("আমি", "korbo", &["করব"]),
+        ("আমি", "jabo", &["যাব"]),
+        ("আমি", "bolbo", &["বলব"]),
+        ("তুমি", "koro", &["করো", "কর"]),
+        ("তুমি", "bolo", &["বলো"]),
+        ("তুমি", "paro", &["পারো"]),
+        ("তুমি", "jano", &["জানো"]),
+        ("তুমি", "asho", &["আসো"]),
+        ("সে", "kore", &["করে"]),
+        ("সে", "bole", &["বলে"]),
+        ("সে", "pare", &["পারে"]),
+        ("আপনি", "koren", &["করেন"]),
+        ("আপনি", "bolen", &["বলেন"]),
+        ("আপনি", "paren", &["পারেন"]),
+        ("তুই", "korish", &["করিস"]),
+        ("তুই", "jash", &["যাস"]),
+        ("বই", "pori", &["পড়ি"]),
+        ("কিছুই", "korini", &["করিনি"]),
+    ];
+
+    for &(ctx, input, accepted) in ctx_cases {
+        session.reset();
+        session.set_context(ctx.to_string());
+        let mut last = None;
+        for ch in input.chars() {
+            last = Some(session.process_key(ch.to_string()).unwrap());
+        }
+        let res = last.unwrap();
+        let top = res.candidates.first().map(String::as_str).unwrap_or("");
+        assert!(
+            accepted.contains(&top),
+            "[{} + {}] expected {:?}, got '{}' (all: {:?})",
+            ctx,
+            input,
+            accepted,
+            top,
+            &res.candidates[..res.candidates.len().min(4)]
+        );
+    }
+}
