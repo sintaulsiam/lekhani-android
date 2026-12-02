@@ -862,7 +862,16 @@ impl crate::layout::LayoutStrategy for ProbhatStrategy {
             did_geminate_or_revert = true;
             state.last_consonant_tap = None;
         } else {
-            state.composing_buffer.push_str(key);
+            let last_is_consonant = last_ch
+                .or_else(|| state.surrounding_context.chars().last())
+                .is_some_and(|c| is_bengali_consonant_or_modifier(c) && c != '্');
+            if state.smart_initial_kar_enabled {
+                let demoted =
+                    demote_vowel_to_kar_if_preceded_by_consonant(key, last_is_consonant);
+                state.composing_buffer.push_str(&demoted);
+            } else {
+                state.composing_buffer.push_str(key);
+            }
         }
 
         if !did_geminate_or_revert {
