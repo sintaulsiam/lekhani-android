@@ -838,6 +838,8 @@ pub(crate) fn resolve_avro_candidates(
             && !has_explicit_avro_intent(raw)
             && !has_override_word(raw)
             && !has_override_word(&lower)
+            && db.lookup_override_inflected(raw).is_none()
+            && db.lookup_override_inflected(&lower).is_none()
             && !def_raw_in_dict
             && (!top_is_in_dict || candidates.first().is_some_and(|t| t != &def_nfc_raw))
             && lekhani_core::phonetic::PhoneticDatabase::get_bilingual_loanword(&lower).is_none()
