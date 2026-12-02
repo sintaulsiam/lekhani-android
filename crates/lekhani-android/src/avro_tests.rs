@@ -921,8 +921,9 @@ fn test_universal_morpheme_snapping_and_soft_hyphen_compounding() {
 
     let (res_univ_hyphen, _) = transliterate_avro("bishwobiddaloy-gulote");
     assert_eq!(
-        res_univ_hyphen, "বিশ্ববিদ্যালয়গুলোতে",
-        "bishwobiddaloy-gulote must compound to 'বিশ্ববিদ্যালয়গুলোতে'"
+        res_univ_hyphen,
+        crate::probaho::nfc_normalize("বিশ্ববিদ্যালয়গুলোতে"),
+        "bishwobiddaloy-gulote must compound to NFC 'বিশ্ববিদ্যালয়গুলোতে'"
     );
 
     // 2. Continuous unhyphenated compound snapping for complex long words

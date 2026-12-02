@@ -292,6 +292,9 @@ class LekhaniInputMethodService : InputMethodService() {
     private var lastPredictedContext: String = ""
     private var lastCommitWithTrailingSpaceTime: Long = 0L
     private var lastCommittedWordTime: Long = 0L
+    private val verbParadigmCache = object : LinkedHashMap<String, Boolean>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Boolean>?): Boolean = size > 256
+    }
 
     /**
      * Set to `true` immediately after a word is committed (space, candidate tap, backspace-undo).
@@ -3460,18 +3463,26 @@ class LekhaniInputMethodService : InputMethodService() {
             avroStripOrder = keyboardPrefs.avroStripOrder,
             isBlacklisted = { blacklist.isBlacklisted(it) },
             verbParadigmChecker = { word ->
-                try {
-                    session.getVerbHonorificParadigm(word).size > 1
-                } catch (_: Exception) {
-                    false
+                verbParadigmCache[word] ?: run {
+                    val hasParadigm = try {
+                        session.getVerbHonorificParadigm(word).size > 1
+                    } catch (_: Exception) {
+                        false
+                    }
+                    verbParadigmCache[word] = hasParadigm
+                    hasParadigm
                 }
             },
             lpsChips = lpsChips,
             topicAnnotator = { candidates ->
-                try {
-                    session.annotateCandidateTopics(candidates)
-                } catch (_: Exception) {
+                if (cachedSurroundingContext.isBlank()) {
                     emptyList()
+                } else {
+                    try {
+                        session.annotateCandidateTopics(candidates)
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
                 }
             },
         )

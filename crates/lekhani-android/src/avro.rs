@@ -898,7 +898,7 @@ pub fn resolve_generative_morphology(input: &str) -> Option<(String, Vec<String>
                     return Some(bn_loan.to_string());
                 }
             }
-            let (stem_bn, _) = transliterate_avro(stem);
+            let (stem_bn, _) = transliterate_avro_no_morphology(stem);
             let effective = if !stem_bn.is_empty() && stem_bn != stem {
                 stem_bn
             } else {
@@ -959,7 +959,7 @@ pub fn resolve_generative_morphology(input: &str) -> Option<(String, Vec<String>
 
     // ── 2. Colloquial & Regional Dialect Verb Morphology ─────────────────────
     let resolve_stem = |stem: &str| -> Option<String> {
-        let (stem_bn, _) = transliterate_avro(stem);
+        let (stem_bn, _) = transliterate_avro_no_morphology(stem);
         if !stem_bn.is_empty() && stem_bn != stem {
             Some(stem_bn)
         } else {
@@ -1408,6 +1408,18 @@ fn stage_phonetic_engine(ctx: &AvroRequestContext<'_>) -> (String, Vec<String>) 
 ///
 /// Returns (primary_transliteration, list_of_candidates).
 pub fn transliterate_avro_with_context(input: &str, context: &[&str]) -> (String, Vec<String>) {
+    transliterate_avro_with_context_inner(input, context, true)
+}
+
+fn transliterate_avro_no_morphology(input: &str) -> (String, Vec<String>) {
+    transliterate_avro_with_context_inner(input, &[], false)
+}
+
+fn transliterate_avro_with_context_inner(
+    input: &str,
+    context: &[&str],
+    allow_morphology: bool,
+) -> (String, Vec<String>) {
     if input.is_empty() {
         return (String::new(), Vec::new());
     }
@@ -1451,8 +1463,10 @@ pub fn transliterate_avro_with_context(input: &str, context: &[&str]) -> (String
     }
 
     // Stage 6: Generative morphology & dialectal verb conjugations
-    if let Some(res) = stage_generative_morphology(input) {
-        return res;
+    if allow_morphology {
+        if let Some(res) = stage_generative_morphology(input) {
+            return res;
+        }
     }
 
     let parser = get_avro_parser();

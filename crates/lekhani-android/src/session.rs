@@ -651,13 +651,19 @@ impl AndroidLekhaniSession {
                 _ => db.trie.contains_exact(&result.preedit),
             };
 
-            // Evaluate spatial neighbor swaps at each tap position (starting from most recent)
+            // Evaluate spatial neighbor swaps at each tap position (starting from most recent),
+            // skipped when the current word is already valid and capped at 2 Avro evaluations
+            // per keystroke to stay well under the < 3 ms touch-to-screen latency budget.
             let mut best_slot0: Option<(String, Vec<String>, f32)> = None;
             let tap_count = state.pending_touch_samples.len();
             let raw_chars: Vec<char> = raw_buf.chars().collect();
+            let mut avro_evals: usize = 0;
 
-            if tap_count == raw_chars.len() {
+            if tap_count == raw_chars.len() && !current_is_valid {
                 for pos in (0..tap_count).rev() {
+                    if state.layout == LekhaniLayoutType::Avro && avro_evals >= 2 {
+                        break;
+                    }
                     let (ref tap_key, tx, ty) = state.pending_touch_samples[pos];
                     let spatial_candidates = state.spatial_model.rank_keys_at(tx, ty, 2);
                     if spatial_candidates.len() < 2 {
@@ -694,6 +700,7 @@ impl AndroidLekhaniSession {
                             }
                         }
                         LekhaniLayoutType::Avro => {
+                            avro_evals += 1;
                             let (alt_preedit, alt_cands) =
                                 crate::avro::transliterate_avro(&alt_buf);
                             let alt_top = alt_cands.first().cloned().unwrap_or(alt_preedit);
