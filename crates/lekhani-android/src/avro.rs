@@ -790,8 +790,29 @@ pub(crate) fn resolve_avro_candidates(
         let is_oov_gibberish =
             !preedit_is_in_dict && !top_is_in_dict && !has_override_word(raw) && !has_override_inflected;
 
-        let is_contextual_rule_winner =
-            is_contextual_homophone_winner(raw, context_words, candidates.first());
+        let mut ctx_probe = Vec::with_capacity(1);
+        lekhani_core::phonetic::contextual_rules::apply_contextual_homophone_rules(
+            raw,
+            context_words,
+            "",
+            "",
+            false,
+            has_explicit_avro_intent(raw),
+            &mut ctx_probe,
+        );
+        let is_contextual_rule_winner = if let Some(ctx_winner) = ctx_probe.first() {
+            if let Some(pos) = candidates.iter().position(|c| c == ctx_winner) {
+                if pos != 0 {
+                    let cand = candidates.remove(pos);
+                    candidates.insert(0, cand);
+                }
+            } else {
+                candidates.insert(0, ctx_winner.clone());
+            }
+            true
+        } else {
+            false
+        };
 
         if !is_contextual_rule_winner
             && (has_explicit_avro_intent(raw)
@@ -823,7 +844,7 @@ pub(crate) fn resolve_avro_candidates(
                     }
                 }
             };
-        } else {
+        } else if !is_contextual_rule_winner {
             prioritize_common_or_override_candidate_with_context(
                 raw,
                 &mut candidates,

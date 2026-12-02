@@ -273,5 +273,10 @@ chh_sweep	chhara	ছাড়া
 # 9. Contextual & -ita suffix gate
 ita_sweep	odurobortita	অদূরবর্তিতা
 ita_sweep	onubortita	অনুবর্তিতা
+ota_sweep	ochirota	অচিরতা
+ota_sweep	odhirota	অধীরতা
+ota_sweep	onomoniyota	অনমনীয়তা
+ota_sweep	onipunota	অনিপুণতা
+ota_sweep	onupojuktota	অনুপযুক্ততা
 verb_2p	koro	করো|কর
 verb_3p	koren	করেন
