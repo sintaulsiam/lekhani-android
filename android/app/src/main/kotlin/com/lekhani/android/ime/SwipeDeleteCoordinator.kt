@@ -1,0 +1,189 @@
+package com.lekhani.android.ime
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.view.inputmethod.ExtractedTextRequest
+import android.view.inputmethod.InputConnection
+import com.lekhani.android.data.settings.KeyboardPreferences
+import com.lekhani.android.ui.candidate.CandidateStripState
+import com.lekhani.android.ui.candidate.DeleteGranularity
+import com.lekhani.android.ui.candidate.UndoInfo
+
+/**
+ * Coordinates swipe-backspace word deletion preview, in-app selection highlighting,
+ * copy/cut actions, and undo state emission without cluttering [LekhaniInputMethodService].
+ */
+internal class SwipeDeleteCoordinator(
+    private val context: Context,
+    private val keyboardPrefs: KeyboardPreferences,
+    private val getPreeditShadow: () -> String,
+    private val clearPreeditAndResetSession: () -> Unit,
+    private val getCurrentSelEnd: () -> Int,
+    private val publishPreviewState: (CandidateStripState) -> Unit,
+    private val restoreStateAfterCancel: () -> Unit,
+    private val onKeyFeedback: () -> Unit,
+    private val cancelCanvasSwipeDelete: () -> Unit,
+    private val onWordDeletedWithUndo: (UndoInfo) -> Unit,
+    private val onCommitCleanup: () -> Unit,
+) {
+    var isActive: Boolean = false
+        private set
+    private var anchorCursor: Int = -1
+    private var previewText: String = ""
+    @Volatile
+    private var snapshotText: String = ""
+
+    fun reset() {
+        isActive = false
+        anchorCursor = -1
+        previewText = ""
+        snapshotText = ""
+    }
+
+    private fun restoreAnchorAndReset(ic: InputConnection?) {
+        if (anchorCursor >= 0 && keyboardPrefs.swipeDeleteHighlightInApp) {
+            ic?.setSelection(anchorCursor, anchorCursor)
+        }
+        reset()
+    }
+
+    fun handlePreview(ic: InputConnection?, wordCount: Int) {
+        if (wordCount <= 0) {
+            if (isActive) {
+                restoreAnchorAndReset(ic)
+            }
+            restoreStateAfterCancel()
+            return
+        }
+
+        if (!isActive) {
+            isActive = true
+            val selEnd = getCurrentSelEnd()
+            anchorCursor = if (selEnd >= 0) {
+                selEnd
+            } else {
+                try {
+                    val extracted = ic?.getExtractedText(ExtractedTextRequest(), 0)
+                    if (extracted != null && extracted.selectionEnd >= 0) extracted.selectionEnd else -1
+                } catch (_: Exception) {
+                    -1
+                }
+            }
+            snapshotText = try {
+                ic?.getTextBeforeCursor(1024, 0)?.toString() ?: ""
+            } catch (_: Exception) {
+                ""
+            }
+            if (snapshotText.isEmpty() && getPreeditShadow().isEmpty()) {
+                reset()
+                cancelCanvasSwipeDelete()
+                restoreStateAfterCancel()
+                return
+            }
+        }
+
+        val computed = computePreviewText(wordCount)
+        if (computed.isEmpty()) {
+            restoreAnchorAndReset(ic)
+            cancelCanvasSwipeDelete()
+            restoreStateAfterCancel()
+            return
+        }
+
+        previewText = computed
+
+        if (keyboardPrefs.swipeDeleteHighlightInApp && anchorCursor >= 0) {
+            val selStart = maxOf(0, anchorCursor - computed.length)
+            ic?.setSelection(selStart, anchorCursor)
+        }
+
+        publishPreviewState(
+            CandidateStripState.SwipeDeletePreview(
+                previewText = computed,
+                wordCount = wordCount,
+                granularity = DeleteGranularity.WORD,
+                onCopy = {
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText("Lekhani", computed))
+                    onKeyFeedback()
+                    restoreAnchorAndReset(ic)
+                    cancelCanvasSwipeDelete()
+                    restoreStateAfterCancel()
+                },
+                onCut = {
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText("Lekhani", computed))
+                    onKeyFeedback()
+                    cancelCanvasSwipeDelete()
+                    commitDelete(ic, wordCount)
+                }
+            )
+        )
+    }
+
+    fun computePreviewText(wordCount: Int): String {
+        if (wordCount <= 0) return ""
+        var remainingWords = wordCount
+        val buffer = StringBuilder()
+        val shadow = getPreeditShadow()
+        if (shadow.isNotEmpty()) {
+            buffer.append(shadow)
+            remainingWords--
+        }
+        if (remainingWords > 0 && snapshotText.isNotEmpty()) {
+            var charsToDelete = 0
+            var wordsFound = 0
+            var inWord = false
+            for (i in snapshotText.length - 1 downTo 0) {
+                val ch = snapshotText[i]
+                if (!ch.isWhitespace()) {
+                    inWord = true
+                } else if (inWord) {
+                    wordsFound++
+                    inWord = false
+                    if (wordsFound >= remainingWords) break
+                }
+                charsToDelete++
+            }
+            if (charsToDelete > 0) {
+                val committed = snapshotText.takeLast(charsToDelete)
+                if (buffer.isNotEmpty()) {
+                    buffer.insert(0, committed)
+                } else {
+                    buffer.append(committed)
+                }
+            }
+        }
+        return buffer.toString()
+    }
+
+    fun commitDelete(ic: InputConnection?, wordCount: Int) {
+        if (wordCount <= 0 || ic == null) return
+
+        val previewToDelete = previewText.ifEmpty { computePreviewText(wordCount) }
+        val wasHighlightingInApp =
+            isActive && keyboardPrefs.swipeDeleteHighlightInApp && anchorCursor >= 0
+        reset()
+
+        if (previewToDelete.isEmpty()) return
+
+        ic.beginBatchEdit()
+        try {
+            if (getPreeditShadow().isNotEmpty()) {
+                clearPreeditAndResetSession()
+                ic.setComposingText("", 0)
+            }
+            if (wasHighlightingInApp) {
+                ic.commitText("", 0)
+            } else {
+                ic.deleteSurroundingText(previewToDelete.length, 0)
+            }
+        } finally {
+            ic.endBatchEdit()
+        }
+
+        onWordDeletedWithUndo(UndoInfo(originalText = previewToDelete, committedText = ""))
+        onCommitCleanup()
+    }
+}

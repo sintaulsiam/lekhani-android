@@ -258,10 +258,37 @@ class LekhaniInputMethodService : InputMethodService() {
     private var currentSelStart: Int = -1
     private var currentSelEnd: Int = -1
     private var editorSelectionAnchor: Int = -1
-    private var isSwipeDeleteActive: Boolean = false
-    private var swipeDeleteAnchorCursor: Int = -1
-    private var activeSwipeDeletePreviewText: String = ""
-    @Volatile private var activeSwipeSnapshotText: String = ""
+    private val swipeDeleteCoordinator: SwipeDeleteCoordinator by lazy {
+        SwipeDeleteCoordinator(
+            context = this,
+            keyboardPrefs = keyboardPrefs,
+            getPreeditShadow = { preeditShadow },
+            clearPreeditAndResetSession = {
+                session.reset()
+                preeditShadow = ""
+                composingCursorTrusted = false
+                clearCandidates()
+            },
+            getCurrentSelEnd = { currentSelEnd },
+            publishPreviewState = { state ->
+                _candidateState.value = state
+                candidateStripComposeView?.visibility = View.VISIBLE
+            },
+            restoreStateAfterCancel = {
+                restoreStateAfterSwipeDeleteCancel()
+                updateCandidatesVisibility()
+            },
+            onKeyFeedback = { keyboardView?.let { feedbackManager.onKeyFeedback(it) } },
+            cancelCanvasSwipeDelete = { keyboardView?.cancelSwipeDelete() },
+            onWordDeletedWithUndo = { undo ->
+                activeUndoInfo = undo
+                scheduleUndoExpiry()
+                _candidateState.value = CandidateStripState.Undo(undo)
+                candidateStripComposeView?.visibility = View.VISIBLE
+            },
+            onCommitCleanup = { refreshSurroundingContext() },
+        )
+    }
 
     // Raw keystroke buffer and undo action state
     private val rawInputBuffer = StringBuilder()
@@ -518,10 +545,7 @@ class LekhaniInputMethodService : InputMethodService() {
         preeditShadow = ""
         contextBeforeComposing = ""
         cachedSurroundingContext = ""
-        activeSwipeSnapshotText = ""
-        isSwipeDeleteActive = false
-        swipeDeleteAnchorCursor = -1
-        activeSwipeDeletePreviewText = ""
+        swipeDeleteCoordinator.reset()
         editorSelectionAnchor = -1
         suppressNextWordAfterCommit = false
         setInputViewMode(InputViewMode.KEYBOARD)
@@ -544,10 +568,7 @@ class LekhaniInputMethodService : InputMethodService() {
         preeditShadow = ""
         contextBeforeComposing = ""
         cachedSurroundingContext = ""
-        activeSwipeSnapshotText = ""
-        isSwipeDeleteActive = false
-        swipeDeleteAnchorCursor = -1
-        activeSwipeDeletePreviewText = ""
+        swipeDeleteCoordinator.reset()
         previousLayoutBeforeNumeric = null
         previousLayoutBeforePassword = null
         avroHistory.clear()
@@ -1966,11 +1987,8 @@ class LekhaniInputMethodService : InputMethodService() {
             setInputViewMode(InputViewMode.KEYBOARD)
         }
         keyboardView?.cancelSwipeDelete()
-        if (isSwipeDeleteActive) {
-            isSwipeDeleteActive = false
-            swipeDeleteAnchorCursor = -1
-            activeSwipeDeletePreviewText = ""
-            activeSwipeSnapshotText = ""
+        if (swipeDeleteCoordinator.isActive) {
+            swipeDeleteCoordinator.reset()
         }
         if (_candidateState.value is CandidateStripState.SwipeDeletePreview ||
             _candidateState.value is CandidateStripState.Selection) {
@@ -3635,107 +3653,7 @@ class LekhaniInputMethodService : InputMethodService() {
     }
 
     private fun handleSwipeDeletePreview(wordCount: Int) {
-        val ic = currentInputConnection
-        if (wordCount <= 0) {
-            if (isSwipeDeleteActive) {
-                if (swipeDeleteAnchorCursor >= 0 && keyboardPrefs.swipeDeleteHighlightInApp) {
-                    ic?.setSelection(swipeDeleteAnchorCursor, swipeDeleteAnchorCursor)
-                }
-                isSwipeDeleteActive = false
-                swipeDeleteAnchorCursor = -1
-                activeSwipeDeletePreviewText = ""
-                activeSwipeSnapshotText = ""
-            }
-            restoreStateAfterSwipeDeleteCancel()
-            updateCandidatesVisibility()
-            return
-        }
-
-        if (!isSwipeDeleteActive) {
-            isSwipeDeleteActive = true
-            swipeDeleteAnchorCursor = if (currentSelEnd >= 0) {
-                currentSelEnd
-            } else {
-                try {
-                    val extracted = ic?.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
-                    if (extracted != null && extracted.selectionEnd >= 0) {
-                        extracted.selectionEnd
-                    } else {
-                        -1
-                    }
-                } catch (_: Exception) {
-                    -1
-                }
-            }
-            // Capture fresh snapshot directly from InputConnection at the very start of the gesture
-            activeSwipeSnapshotText = try {
-                ic?.getTextBeforeCursor(1024, 0)?.toString() ?: ""
-            } catch (_: Exception) {
-                ""
-            }
-            if (activeSwipeSnapshotText.isEmpty() && preeditShadow.isEmpty()) {
-                isSwipeDeleteActive = false
-                swipeDeleteAnchorCursor = -1
-                activeSwipeDeletePreviewText = ""
-                activeSwipeSnapshotText = ""
-                keyboardView?.cancelSwipeDelete()
-                restoreStateAfterSwipeDeleteCancel()
-                updateCandidatesVisibility()
-                return
-            }
-        }
-
-        val previewText = computeSwipeDeletePreviewText(wordCount)
-        if (previewText.isEmpty()) {
-            if (swipeDeleteAnchorCursor >= 0 && keyboardPrefs.swipeDeleteHighlightInApp) {
-                ic?.setSelection(swipeDeleteAnchorCursor, swipeDeleteAnchorCursor)
-            }
-            isSwipeDeleteActive = false
-            swipeDeleteAnchorCursor = -1
-            activeSwipeDeletePreviewText = ""
-            activeSwipeSnapshotText = ""
-            keyboardView?.cancelSwipeDelete()
-            restoreStateAfterSwipeDeleteCancel()
-            updateCandidatesVisibility()
-            return
-        }
-
-        activeSwipeDeletePreviewText = previewText
-
-        // Highlight real text in target application
-        if (keyboardPrefs.swipeDeleteHighlightInApp && swipeDeleteAnchorCursor >= 0) {
-            val selStart = maxOf(0, swipeDeleteAnchorCursor - previewText.length)
-            ic?.setSelection(selStart, swipeDeleteAnchorCursor)
-        }
-
-        _candidateState.value = CandidateStripState.SwipeDeletePreview(
-            previewText = previewText,
-            wordCount = wordCount,
-            granularity = DeleteGranularity.WORD,
-            onCopy = {
-                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-                cm?.setPrimaryClip(android.content.ClipData.newPlainText("Lekhani", previewText))
-                keyboardView?.let { feedbackManager.onKeyFeedback(it) }
-                if (swipeDeleteAnchorCursor >= 0 && keyboardPrefs.swipeDeleteHighlightInApp) {
-                    ic?.setSelection(swipeDeleteAnchorCursor, swipeDeleteAnchorCursor)
-                }
-                isSwipeDeleteActive = false
-                swipeDeleteAnchorCursor = -1
-                activeSwipeDeletePreviewText = ""
-                activeSwipeSnapshotText = ""
-                keyboardView?.cancelSwipeDelete()
-                restoreStateAfterSwipeDeleteCancel()
-                updateCandidatesVisibility()
-            },
-            onCut = {
-                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-                cm?.setPrimaryClip(android.content.ClipData.newPlainText("Lekhani", previewText))
-                keyboardView?.let { feedbackManager.onKeyFeedback(it) }
-                keyboardView?.cancelSwipeDelete()
-                handleSwipeDelete(wordCount)
-            }
-        )
-        candidateStripComposeView?.visibility = View.VISIBLE
+        swipeDeleteCoordinator.handlePreview(currentInputConnection, wordCount)
     }
 
     private fun restoreStateAfterSwipeDeleteCancel() {
@@ -3748,91 +3666,8 @@ class LekhaniInputMethodService : InputMethodService() {
         }
     }
 
-    private fun computeSwipeDeletePreviewText(wordCount: Int): String {
-        if (wordCount <= 0) return ""
-        var remainingWords = wordCount
-        val buffer = StringBuilder()
-        if (preeditShadow.isNotEmpty()) {
-            buffer.append(preeditShadow)
-            remainingWords--
-        }
-        if (remainingWords > 0) {
-            val before = activeSwipeSnapshotText
-            if (before.isNotEmpty()) {
-                var charsToDelete = 0
-                var wordsFound = 0
-                var inWord = false
-                for (i in before.length - 1 downTo 0) {
-                    val ch = before[i]
-                    if (!ch.isWhitespace()) {
-                        inWord = true
-                    } else if (inWord) {
-                        wordsFound++
-                        inWord = false
-                        if (wordsFound >= remainingWords) break
-                    }
-                    charsToDelete++
-                }
-                if (charsToDelete > 0) {
-                    val committed = before.takeLast(charsToDelete)
-                    if (buffer.isNotEmpty()) {
-                        buffer.insert(0, committed)
-                    } else {
-                        buffer.append(committed)
-                    }
-                }
-            }
-        }
-        return buffer.toString()
-    }
-
     private fun handleSwipeDelete(wordCount: Int) {
-        if (wordCount <= 0) return
-        val ic = currentInputConnection ?: return
-
-        val previewToDelete = activeSwipeDeletePreviewText.ifEmpty {
-            computeSwipeDeletePreviewText(wordCount)
-        }
-        activeSwipeDeletePreviewText = ""
-        activeSwipeSnapshotText = ""
-
-        val anchorCursor = swipeDeleteAnchorCursor
-        val wasHighlightingInApp = isSwipeDeleteActive && keyboardPrefs.swipeDeleteHighlightInApp && anchorCursor >= 0
-        isSwipeDeleteActive = false
-        swipeDeleteAnchorCursor = -1
-
-        if (previewToDelete.isEmpty()) {
-            return
-        }
-
-        ic.beginBatchEdit()
-        try {
-            // 1. If currently composing Bengali in session, discard composition first
-            if (preeditShadow.isNotEmpty()) {
-                session.reset()
-                preeditShadow = ""
-                ic.setComposingText("", 0)
-                clearCandidates()
-            }
-
-            // 2. If text was highlighted in app, commit empty string directly to delete selection cleanly
-            if (wasHighlightingInApp) {
-                ic.commitText("", 0)
-            } else {
-                ic.deleteSurroundingText(previewToDelete.length, 0)
-            }
-        } finally {
-            ic.endBatchEdit()
-        }
-
-        // 3. Create and publish Undo state
-        val undo = UndoInfo(originalText = previewToDelete, committedText = "")
-        activeUndoInfo = undo
-        scheduleUndoExpiry()
-        _candidateState.value = CandidateStripState.Undo(undo)
-        candidateStripComposeView?.visibility = View.VISIBLE
-
-        refreshSurroundingContext()
+        swipeDeleteCoordinator.commitDelete(currentInputConnection, wordCount)
     }
 
     fun setFormFactor(newForm: KeyboardPreferences.FormFactor) {
