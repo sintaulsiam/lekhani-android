@@ -33,7 +33,6 @@ pub use crate::avro_helpers::{
     prioritize_common_or_override_candidate, prioritize_common_or_override_candidate_with_context,
 };
 
-
 pub use lekhani_core::bilingual::{
     ascii_digits_to_bengali, bengali_digits_to_ascii, is_common_tech_acronym,
     resolve_digit_unit_candidates, COMMON_TECH_ACRONYMS,
@@ -725,7 +724,11 @@ fn is_top_truncated_or_distant(
         && !(top_in_dict && !literal_in_dict && top_len >= 4 && lit_len <= top_len + 3)
 }
 
-pub(crate) fn is_contextual_homophone_winner(raw: &str, context: &[&str], top: Option<&String>) -> bool {
+pub(crate) fn is_contextual_homophone_winner(
+    raw: &str,
+    context: &[&str],
+    top: Option<&String>,
+) -> bool {
     let Some(top_word) = top else {
         return false;
     };
@@ -787,8 +790,10 @@ pub(crate) fn resolve_avro_candidates(
             );
         let has_override_inflected = db.lookup_override_inflected(raw).is_some()
             || db.lookup_override_inflected(&raw.to_lowercase()).is_some();
-        let is_oov_gibberish =
-            !preedit_is_in_dict && !top_is_in_dict && !has_override_word(raw) && !has_override_inflected;
+        let is_oov_gibberish = !preedit_is_in_dict
+            && !top_is_in_dict
+            && !has_override_word(raw)
+            && !has_override_inflected;
 
         let mut ctx_probe = Vec::with_capacity(1);
         lekhani_core::phonetic::contextual_rules::apply_contextual_homophone_rules(

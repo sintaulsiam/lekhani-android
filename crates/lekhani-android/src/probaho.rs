@@ -797,13 +797,14 @@ impl crate::layout::LayoutStrategy for ProbhatStrategy {
 
         let chars: Vec<char> = state.composing_buffer.chars().collect();
         let last_ch = chars.last().copied();
-        let is_rapid_consonant_double_tap = if let Some((prev_ch, prev_time)) = state.last_consonant_tap {
-            key.chars().count() == 1
-                && key_first_char == Some(prev_ch)
-                && now.duration_since(prev_time).as_millis() <= 450
-        } else {
-            false
-        };
+        let is_rapid_consonant_double_tap =
+            if let Some((prev_ch, prev_time)) = state.last_consonant_tap {
+                key.chars().count() == 1
+                    && key_first_char == Some(prev_ch)
+                    && now.duration_since(prev_time).as_millis() <= 450
+            } else {
+                false
+            };
 
         let mut did_geminate_or_revert = false;
 
@@ -866,8 +867,7 @@ impl crate::layout::LayoutStrategy for ProbhatStrategy {
                 .or_else(|| state.surrounding_context.chars().last())
                 .is_some_and(|c| is_bengali_consonant_or_modifier(c) && c != '্');
             if state.smart_initial_kar_enabled {
-                let demoted =
-                    demote_vowel_to_kar_if_preceded_by_consonant(key, last_is_consonant);
+                let demoted = demote_vowel_to_kar_if_preceded_by_consonant(key, last_is_consonant);
                 state.composing_buffer.push_str(&demoted);
             } else {
                 state.composing_buffer.push_str(key);

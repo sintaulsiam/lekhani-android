@@ -1,8 +1,8 @@
-pub use crate::loaders::*;
-pub use crate::session_types::*;
 use crate::error::LekhaniError;
 use crate::layout::LekhaniLayoutType;
+pub use crate::loaders::*;
 use crate::probaho::nfc_normalize;
+pub use crate::session_types::*;
 use lekhani_core::phonetic::PhoneticDatabase;
 use std::sync::Mutex;
 use unicode_segmentation::UnicodeSegmentation;
@@ -807,7 +807,8 @@ impl AndroidLekhaniSession {
             };
             let words = &words_buf[..count];
             let right_word = right.split_whitespace().next();
-            let (preedit, candidates) = crate::avro::resolve_avro_candidates(&buf, words, right_word);
+            let (preedit, candidates) =
+                crate::avro::resolve_avro_candidates(&buf, words, right_word);
             let len = preedit.graphemes(true).count() as u32;
             return Ok(TypingResult {
                 preedit,

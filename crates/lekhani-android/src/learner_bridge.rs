@@ -140,10 +140,7 @@ pub(crate) fn clear_learned_history() -> Result<bool, LekhaniError> {
     Ok(true)
 }
 
-pub(crate) fn add_autocorrect_rule(
-    trigger: &str,
-    replacement: &str,
-) -> Result<bool, LekhaniError> {
+pub(crate) fn add_autocorrect_rule(trigger: &str, replacement: &str) -> Result<bool, LekhaniError> {
     let clean_trig = trigger.trim();
     let clean_repl = replacement.trim();
     if clean_trig.is_empty() || clean_repl.is_empty() {

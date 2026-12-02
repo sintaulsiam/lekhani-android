@@ -1,6 +1,6 @@
 use crate::avro::{
-    get_avro_parser, has_explicit_avro_intent, is_bilingual_clitic_enabled,
-    is_common_tech_acronym, is_contextual_homophone_winner,
+    get_avro_parser, has_explicit_avro_intent, is_bilingual_clitic_enabled, is_common_tech_acronym,
+    is_contextual_homophone_winner,
 };
 use crate::avro_stages::{resolve_bilingual_hyphen_clitic, resolve_unhyphenated_bilingual_clitic};
 
@@ -24,8 +24,7 @@ pub fn prioritize_common_or_override_candidate_with_context(
         let first_nfc = crate::probaho::nfc_normalize(first_cand);
         let lower = input.to_lowercase();
         let introduced_untyped_continuous =
-            (first_nfc.ends_with("রছো") || first_nfc.ends_with("রছেন"))
-                && !lower.contains("ch");
+            (first_nfc.ends_with("রছো") || first_nfc.ends_with("রছেন")) && !lower.contains("ch");
         let is_concordant = !introduced_untyped_continuous
             && [
                 lekhani_ai::HonorificRegister::FormalHonorific,
@@ -248,7 +247,8 @@ pub fn prioritize_common_or_override_candidate_with_context(
         let should_promote_to_slot0 = inserted_idx == 0
             && (is_geminate_input
                 || (!top_is_geminate_conjunct
-                    && ((!top_is_valid && (eq_freq >= 50 || db.is_exact_dictionary_word(&eq_word)))
+                    && ((!top_is_valid
+                        && (eq_freq >= 50 || db.is_exact_dictionary_word(&eq_word)))
                         || (eq_freq >= 500 && eq_freq >= top_freq.saturating_mul(10)))));
 
         let target_idx = if should_promote_to_slot0 {
