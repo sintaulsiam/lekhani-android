@@ -108,7 +108,7 @@ impl SessionState {
     }
 }
 
-fn is_honorific_shift_internal(typed: &str, candidate: &str) -> bool {
+pub(crate) fn is_honorific_shift_internal(typed: &str, candidate: &str) -> bool {
     if lekhani_ai::AnvayaAgreementEngine::is_honorific_shift(typed, candidate) {
         return true;
     }
@@ -1096,50 +1096,19 @@ impl AndroidLekhaniSession {
 
     /// Get all user-learned and custom words.
     pub fn get_user_words(&self) -> Result<Vec<String>, LekhaniError> {
-        let db = get_core_database();
-        let learner = db
-            .learner
-            .read()
-            .map_err(|e| LekhaniError::SessionError(e.to_string()))?;
-        Ok(learner.get_user_words())
+        crate::learner_bridge::get_user_words()
     }
 
     /// Checks whether `candidate` represents an honorific register shift relative to `typed`.
     #[uniffi::method]
     pub fn is_honorific_shift(&self, typed: String, candidate: String) -> bool {
-        is_honorific_shift_internal(&typed, &candidate)
+        crate::context_nlp::is_honorific_shift(&typed, &candidate)
     }
 
     /// Returns the honorific verb paradigm (Formal, Familiar, Intimate) if `verb` is a recognized inflected verb.
     #[uniffi::method]
     pub fn get_verb_honorific_paradigm(&self, verb: String) -> Vec<String> {
-        let clean = crate::probaho::nfc_normalize(verb.trim());
-        let mut results = Vec::new();
-        if let Some(formal) = lekhani_ai::AnvayaAgreementEngine::synthesize_concordant_verb(
-            &clean,
-            lekhani_ai::HonorificRegister::FormalHonorific,
-        ) {
-            results.push(formal.to_string());
-        }
-        if let Some(familiar) = lekhani_ai::AnvayaAgreementEngine::synthesize_concordant_verb(
-            &clean,
-            lekhani_ai::HonorificRegister::Familiar,
-        ) {
-            let s = familiar.to_string();
-            if !results.contains(&s) {
-                results.push(s);
-            }
-        }
-        if let Some(intimate) = lekhani_ai::AnvayaAgreementEngine::synthesize_concordant_verb(
-            &clean,
-            lekhani_ai::HonorificRegister::Intimate,
-        ) {
-            let s = intimate.to_string();
-            if !results.contains(&s) {
-                results.push(s);
-            }
-        }
-        results
+        crate::context_nlp::get_verb_honorific_paradigm(&verb)
     }
 
     /// Disambiguates between two competing phonetic homophones based on surrounding conversational topic.
@@ -1150,29 +1119,8 @@ impl AndroidLekhaniSession {
         cand_a: String,
         cand_b: String,
     ) -> Option<TopicDisambiguationResult> {
-        let state = self.state.lock().ok()?;
-        let tokens: Vec<&str> = if state.surrounding_context.is_empty() {
-            Vec::new()
-        } else {
-            state.surrounding_context.split_whitespace().collect()
-        };
-        if tokens.is_empty() {
-            return None;
-        }
-
-        let scorer = get_context_scorer();
-        let (winner, delta, domain_hint) =
-            scorer.disambiguate_homophone_with_domain_by_topic(&tokens, &cand_a, &cand_b)?;
-
-        let winner_str = winner.to_string();
-        let domain_hint_str = domain_hint.map(|s| s.to_string());
-        let runner_up = if winner_str == cand_a { cand_b } else { cand_a };
-        Some(TopicDisambiguationResult {
-            winner: winner_str,
-            runner_up,
-            confidence: delta,
-            domain_hint: domain_hint_str,
-        })
+        let ctx = self.state.lock().ok()?.surrounding_context.clone();
+        crate::context_nlp::disambiguate_homophone(&ctx, cand_a, cand_b)
     }
 
     /// Evaluates the candidate list against the active semantic topic vector.
@@ -1182,197 +1130,66 @@ impl AndroidLekhaniSession {
         &self,
         candidates: Vec<String>,
     ) -> Vec<CandidateTopicAnnotation> {
-        if candidates.is_empty() {
-            return Vec::new();
-        }
-
-        let state = match self.state.lock() {
-            Ok(s) => s,
+        let ctx = match self.state.lock() {
+            Ok(s) => s.surrounding_context.clone(),
             Err(_) => return Vec::new(),
         };
-
-        let scorer = get_context_scorer();
-        let tokens: Vec<&str> = if state.surrounding_context.is_empty() {
-            Vec::new()
-        } else {
-            state.surrounding_context.split_whitespace().collect()
-        };
-
-        let topic_vec = if !tokens.is_empty() {
-            Some(scorer.compute_topic_vector(&tokens))
-        } else {
-            None
-        };
-
-        candidates
-            .into_iter()
-            .map(|cand| {
-                let info = lekhani_ai::lookup_homophone_info(&cand);
-                let (homophone_partner, domain_hint) = match info {
-                    Some((partner, hint)) => (Some(partner.to_string()), Some(hint.to_string())),
-                    None => (None, None),
-                };
-
-                let is_topic_winner = if let (Some(ref topic), Some(ref partner)) =
-                    (&topic_vec, &homophone_partner)
-                {
-                    topic
-                        .disambiguate(&cand, partner, scorer.embeddings())
-                        .map(|(winner, _)| winner == cand)
-                        .unwrap_or(false)
-                } else {
-                    false
-                };
-
-                CandidateTopicAnnotation {
-                    candidate: cand,
-                    homophone_partner,
-                    domain_hint,
-                    is_topic_winner,
-                }
-            })
-            .collect()
+        crate::context_nlp::annotate_candidate_topics(&ctx, candidates)
     }
 
     /// Add a custom word to the user dictionary with high initial priority.
     pub fn add_user_word(&self, word: String) -> Result<bool, LekhaniError> {
-        let clean = word.trim();
-        if clean.chars().count() < 2 {
-            return Ok(false);
-        }
-        let db = get_core_database();
-        let mut learner = db
-            .learner
-            .write()
-            .map_err(|e| LekhaniError::SessionError(e.to_string()))?;
-        learner.add_user_word(clean);
-        Ok(true)
+        crate::learner_bridge::add_user_word(&word)
     }
 
     /// Delete a word from the user dictionary and memory.
     pub fn delete_user_word(&self, word: String) -> Result<bool, LekhaniError> {
-        let clean = word.trim();
-        let db = get_core_database();
-        let mut learner = db
-            .learner
-            .write()
-            .map_err(|e| LekhaniError::SessionError(e.to_string()))?;
-        Ok(learner.delete_user_word(clean))
+        crate::learner_bridge::delete_user_word(&word)
     }
 
     /// Export the personal learned dictionary and bigram associations to JSON.
     pub fn export_dictionary_json(&self) -> Result<String, LekhaniError> {
-        let db = get_core_database();
-        let learner = db
-            .learner
-            .read()
-            .map_err(|e| LekhaniError::SessionError(e.to_string()))?;
-        learner
-            .to_json()
-            .map_err(|e| LekhaniError::SessionError(e.to_string()))
+        crate::learner_bridge::export_dictionary_json()
     }
 
     /// Import learned dictionary from JSON.
     pub fn import_dictionary_json(&self, json_content: String) -> Result<u32, LekhaniError> {
-        let db = get_core_database();
-        let other = lekhani_core::phonetic::AutonomousLearner::from_json(&json_content)
-            .map_err(|e| LekhaniError::SessionError(format!("Invalid dictionary JSON: {}", e)))?;
-        let count = other.learned_words.len() as u32;
-        let mut learner = db
-            .learner
-            .write()
-            .map_err(|e| LekhaniError::SessionError(e.to_string()))?;
-        learner.merge(&other);
-        Ok(count)
+        crate::learner_bridge::import_dictionary_json(&json_content)
     }
 
     /// Import a list of raw words (from Ridmik Keyboard backup, Avro .txt, or word list).
     pub fn import_raw_words(&self, words: Vec<String>) -> Result<u32, LekhaniError> {
-        let db = get_core_database();
-        let mut learner = db
-            .learner
-            .write()
-            .map_err(|e| LekhaniError::SessionError(e.to_string()))?;
-        Ok(learner.import_word_list(&words))
+        crate::learner_bridge::import_raw_words(&words)
     }
 
     /// Clear all user-learned vocabulary and associations.
     pub fn clear_user_dictionary(&self) -> Result<bool, LekhaniError> {
-        let db = get_core_database();
-        let mut learner = db
-            .learner
-            .write()
-            .map_err(|e| LekhaniError::SessionError(e.to_string()))?;
-        learner.clear_user_data();
-        Ok(true)
+        crate::learner_bridge::clear_user_dictionary()
     }
 
     /// Persist user-learned vocabulary, candidate memory, and bigrams to disk.
     pub fn save_user_learned(&self, path: String) -> Result<bool, LekhaniError> {
-        let db = get_core_database();
-        db.save_user_learned(path)
-            .map(|_| true)
-            .map_err(|e| LekhaniError::SessionError(e.to_string()))
+        crate::learner_bridge::save_user_learned(&path)
     }
 
     /// Load user-learned vocabulary, candidate memory, and bigrams from disk.
     pub fn load_user_learned(&self, path: String) -> Result<bool, LekhaniError> {
-        let path_ref = std::path::Path::new(&path);
-        if !path_ref.exists() {
-            return Ok(false);
-        }
-        let db = get_core_database();
-        if let Ok(mut learner) = db.learner.write() {
-            *learner = lekhani_core::phonetic::AutonomousLearner::load_from_path(path_ref);
-            let warm_candidates = [
-                std::path::Path::new(
-                    "/data/data/com.lekhani.android/files/dictionaries/rank_weights_v2.json",
-                ),
-                std::path::Path::new(
-                    "/data/data/com.lekhani.android.debug/files/dictionaries/rank_weights_v2.json",
-                ),
-                std::path::Path::new(
-                    "/data/user/0/com.lekhani.android/files/dictionaries/rank_weights_v2.json",
-                ),
-                std::path::Path::new("./data/dictionaries/rank_weights_v2.json"),
-                std::path::Path::new("../data/dictionaries/rank_weights_v2.json"),
-                std::path::Path::new("../../data/dictionaries/rank_weights_v2.json"),
-            ];
-            for p in warm_candidates {
-                if p.exists() {
-                    learner.load_pretrained_rank_weights(p);
-                    break;
-                }
-            }
-        }
-        Ok(true)
+        crate::learner_bridge::load_user_learned(&path)
     }
 
     /// Check if the user learner has unsaved modifications.
     pub fn is_user_learned_dirty(&self) -> bool {
-        let db = get_core_database();
-        db.learner.read().map(|l| l.dirty).unwrap_or(false)
+        crate::learner_bridge::is_user_learned_dirty()
     }
 
     /// Retrieve the count of auto-learned words from typing stream.
     pub fn get_learned_words_count(&self) -> Result<u32, LekhaniError> {
-        let db = get_core_database();
-        let learner = db
-            .learner
-            .read()
-            .map_err(|e| LekhaniError::SessionError(e.to_string()))?;
-        Ok(learner.get_learned_words_count() as u32)
+        crate::learner_bridge::get_learned_words_count()
     }
 
     /// Clear background auto-learned words while preserving explicit user custom words.
     pub fn clear_learned_history(&self) -> Result<bool, LekhaniError> {
-        let db = get_core_database();
-        let mut learner = db
-            .learner
-            .write()
-            .map_err(|e| LekhaniError::SessionError(e.to_string()))?;
-        learner.clear_learned_history();
-        Ok(true)
+        crate::learner_bridge::clear_learned_history()
     }
 
     /// Add a custom user autocorrect / shortcut rule.
@@ -1381,56 +1198,34 @@ impl AndroidLekhaniSession {
         trigger: String,
         replacement: String,
     ) -> Result<bool, LekhaniError> {
-        let clean_trig = trigger.trim();
-        let clean_repl = replacement.trim();
-        if clean_trig.is_empty() || clean_repl.is_empty() {
-            return Ok(false);
-        }
-        let db = get_core_database();
-        db.insert_user_autocorrect(clean_trig.to_string(), clean_repl.to_string());
-        Ok(true)
+        crate::learner_bridge::add_autocorrect_rule(&trigger, &replacement)
     }
 
     /// Delete a custom user autocorrect rule.
     pub fn delete_autocorrect_rule(&self, trigger: String) -> Result<bool, LekhaniError> {
-        let clean_trig = trigger.trim();
-        let db = get_core_database();
-        Ok(db.remove_user_autocorrect(clean_trig).is_some())
+        crate::learner_bridge::delete_autocorrect_rule(&trigger)
     }
 
     /// Clear all custom user autocorrect rules.
     pub fn clear_autocorrect_rules(&self) -> Result<bool, LekhaniError> {
-        let db = get_core_database();
-        db.clear_user_autocorrect();
-        Ok(true)
+        crate::learner_bridge::clear_autocorrect_rules()
     }
 
     /// Retrieve all custom user autocorrect rules as a key-value map.
     pub fn get_autocorrect_rules(
         &self,
     ) -> Result<std::collections::HashMap<String, String>, LekhaniError> {
-        let db = get_core_database();
-        let map = db.get_user_autocorrect_map();
-        Ok(map.into_iter().collect())
+        crate::learner_bridge::get_autocorrect_rules()
     }
 
     /// Save custom user autocorrect rules to JSON file.
     pub fn save_user_autocorrect(&self, path: String) -> Result<bool, LekhaniError> {
-        let db = get_core_database();
-        db.save_user_autocorrect(path)
-            .map(|_| true)
-            .map_err(|e| LekhaniError::SessionError(e.to_string()))
+        crate::learner_bridge::save_user_autocorrect(&path)
     }
 
     /// Load custom user autocorrect rules from JSON file.
     pub fn load_user_autocorrect(&self, path: String) -> Result<bool, LekhaniError> {
-        let path_ref = std::path::Path::new(&path);
-        if !path_ref.exists() {
-            return Ok(false);
-        }
-        let db = get_core_database();
-        db.load_user_autocorrect(path_ref);
-        Ok(true)
+        crate::learner_bridge::load_user_autocorrect(&path)
     }
 
     // ── Backspace ────────────────────────────────────────────────────────────
