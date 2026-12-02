@@ -1,5 +1,6 @@
 pub mod audio;
 pub mod avro;
+pub mod avro_helpers;
 pub mod avro_stages;
 pub mod context_nlp;
 pub mod english;
