@@ -292,6 +292,7 @@ class LekhaniInputMethodService : InputMethodService() {
     private var lastPredictedContext: String = ""
     private var lastCommitWithTrailingSpaceTime: Long = 0L
     private var lastCommittedWordTime: Long = 0L
+    private var composingCursorTrusted: Boolean = false
     private val verbParadigmCache = object : LinkedHashMap<String, Boolean>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Boolean>?): Boolean = size > 256
     }
@@ -645,8 +646,12 @@ class LekhaniInputMethodService : InputMethodService() {
             // In web views or apps that report candidatesStart = -1, allow natural forward cursor progression;
             // only treat as tap-away if the cursor jumped backwards or far beyond the preedit length.
             val cursorMovedWithoutSpan = !hasComposingSpan && (newSelStart < oldSelStart || newSelStart > oldSelStart + preeditShadow.length + 1)
+            if (!hasComposingSpan) {
+                composingCursorTrusted = false
+            }
 
             if (cursorOutsideSpan || cursorMovedInsideSpan || hasSelectionRange || cursorMovedWithoutSpan) {
+                composingCursorTrusted = false
                 // User manually tapped away from the composing region or highlighted text.
                 // Finalize active composing text so it stays in place as committed text.
                 currentInputConnection?.finishComposingText()
@@ -2388,6 +2393,7 @@ class LekhaniInputMethodService : InputMethodService() {
      */
     private fun ensureCursorInComposingRegion(ic: InputConnection) {
         if (!session.isComposing() && preeditShadow.isEmpty()) return
+        if (composingCursorTrusted) return
 
         val textBefore = try {
             ic.getTextBeforeCursor(preeditShadow.length + 32, 0)?.toString()
@@ -4436,9 +4442,11 @@ class LekhaniInputMethodService : InputMethodService() {
                     ic.commitText("", 1)
                     preeditShadow = ""
                 }
+                composingCursorTrusted = false
             } else {
                 ic.setComposingText(preedit, 1)
                 preeditShadow = preedit
+                composingCursorTrusted = true
             }
         } finally {
             ic.endBatchEdit()

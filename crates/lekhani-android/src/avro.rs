@@ -1524,6 +1524,24 @@ pub fn transliterate_avro(input: &str) -> (String, Vec<String>) {
     transliterate_avro_with_context(input, &[])
 }
 
+fn get_sorted_autocorrect_index(
+    db: &lekhani_core::phonetic::PhoneticDatabase,
+) -> &'static [(String, String)] {
+    static SORTED_AUTOCORRECT: std::sync::OnceLock<Vec<(String, String)>> =
+        std::sync::OnceLock::new();
+    SORTED_AUTOCORRECT
+        .get_or_init(|| {
+            let mut entries: Vec<(String, String)> = db
+                .autocorrect
+                .iter()
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect();
+            entries.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+            entries
+        })
+        .as_slice()
+}
+
 fn append_prefix_matches(input: &str, primary: &str, candidates: &mut Vec<String>) {
     if primary.chars().count() < 2 {
         return;
@@ -1580,11 +1598,13 @@ fn append_prefix_matches(input: &str, primary: &str, candidates: &mut Vec<String
     // 3. Autocorrect prefix lookahead for long compound words (>= 4 Latin characters)
     let lower = input.to_lowercase();
     if lower.len() >= 4 {
-        for (k, v) in db.autocorrect.iter() {
-            if candidates.len() >= 8 {
+        let sorted = get_sorted_autocorrect_index(&db);
+        let start = sorted.partition_point(|(k, _)| k.as_str() < lower.as_str());
+        for (k, v) in &sorted[start..] {
+            if !k.starts_with(&lower) || candidates.len() >= 8 {
                 break;
             }
-            if k.starts_with(&lower) && !candidates.contains(v) {
+            if !candidates.contains(v) {
                 candidates.push(v.clone());
             }
         }
