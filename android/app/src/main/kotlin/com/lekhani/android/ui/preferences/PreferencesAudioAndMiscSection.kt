@@ -1,0 +1,616 @@
+package com.lekhani.android.ui.preferences
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.BrightnessAuto
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Gesture
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.PictureInPictureAlt
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.SettingsBackupRestore
+import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.Swipe
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.VerticalSplit
+import androidx.compose.material.icons.filled.Vibration
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.lekhani.android.data.dictionary.LekhaniDictionaryManager
+import com.lekhani.android.data.settings.KeyboardPreferences
+import com.lekhani.android.ui.components.SettingsActionRow
+import com.lekhani.android.ui.components.SettingsSectionCard
+import com.lekhani.android.ui.components.SettingsSwitchRow
+import kotlin.math.roundToInt
+import com.lekhani.android.feedback.LekhaniFeedbackManager
+
+
+@Composable
+internal fun PreferencesAudioAndMiscSection(
+    prefs: KeyboardPreferences,
+    dictManager: LekhaniDictionaryManager,
+    feedbackManager: LekhaniFeedbackManager,
+    isEnglish: Boolean,
+    showSound: Boolean,
+    showFormFactor: Boolean,
+    showTools: Boolean,
+    showDictionaryQuickCard: Boolean,
+    showPrivacy: Boolean,
+    onOpenToolbarCustomizer: () -> Unit,
+    onOpenDictionaryManager: () -> Unit,
+    onOpenAbout: () -> Unit,
+    onOpenBackupRestore: (() -> Unit)?,
+    onOpenClipboard: (() -> Unit)?,
+) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    var formFactor by remember { mutableStateOf(prefs.formFactor) }
+    var clipboardRetention by remember { mutableIntStateOf(prefs.clipboardRetentionMinutes) }
+    var hapticEnabled by remember { mutableStateOf(prefs.hapticEnabled) }
+    var hapticDuration by remember { mutableFloatStateOf(prefs.hapticDurationMs.toFloat()) }
+    var soundEnabled by remember { mutableStateOf(prefs.soundEnabled) }
+    var soundVolume by remember { mutableFloatStateOf(prefs.soundVolume) }
+    var activeSoundPack by remember { mutableStateOf(prefs.soundPack) }
+    var testHapticCounter by remember { mutableIntStateOf(0) }
+    val userWordsCount = dictManager.getUserWords().size
+    val autocorrectCount = dictManager.getAutocorrectRules().size
+    val powerManager = remember { context.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager }
+    val isIgnoringBattery by remember {
+        mutableStateOf(
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                powerManager?.isIgnoringBatteryOptimizations(context.packageName) ?: true
+            } else {
+                true
+            }
+        )
+    }
+
+        // ── 4. Sound & Haptics Card ─────────────────────────────────────────
+        if (showSound) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                )
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Vibration,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = if (isEnglish) "Sound & Haptics" else "সাউন্ড ও কম্পন",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+                    // Vibration Toggle
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                text = if (isEnglish) "Vibration" else "ভাইব্রেশন",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                            )
+                            Text(
+                                text = if (isEnglish) "Vibrate on key press" else "কী চাপলে ভাইব্রেশন হবে",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = hapticEnabled,
+                            onCheckedChange = {
+                                hapticEnabled = it
+                                prefs.hapticEnabled = it
+                            }
+                        )
+                    }
+
+                    if (hapticEnabled) {
+                        val strengthLabel = when {
+                            hapticDuration <= 15f -> if (isEnglish) "Light" else "হালকা"
+                            hapticDuration <= 35f -> if (isEnglish) "Medium" else "মাঝারি"
+                            else -> if (isEnglish) "Strong" else "জোরালো"
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (isEnglish) "Vibration strength" else "ভাইব্রেশনের মাত্রা",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                            )
+                            Text(
+                                text = "$strengthLabel (${hapticDuration.toInt()} ms)",
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Slider(
+                            value = hapticDuration,
+                            onValueChange = {
+                                val snapped = ((it / 5f).roundToInt() * 5).coerceIn(5, 60).toFloat()
+                                hapticDuration = snapped
+                                prefs.hapticDurationMs = snapped.toInt()
+                            },
+                            onValueChangeFinished = {
+                                feedbackManager.onKeyFeedback(view)
+                            },
+                            valueRange = 5f..60f
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(
+                                10 to (if (isEnglish) "Light (10 ms)" else "হালকা (১০ ms)"),
+                                25 to (if (isEnglish) "Medium (25 ms)" else "মাঝারি (২৫ ms)"),
+                                45 to (if (isEnglish) "Strong (45 ms)" else "জোরালো (৪৫ ms)")
+                            ).forEach { (ms, label) ->
+                                val isSelected = hapticDuration.toInt() == ms
+                                FilterChip(
+                                    selected = isSelected,
+                                    onClick = {
+                                        hapticDuration = ms.toFloat()
+                                        prefs.hapticDurationMs = ms
+                                        feedbackManager.onKeyFeedback(view)
+                                    },
+                                    label = { Text(label, fontSize = 11.sp, maxLines = 1) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                    // Sound Toggle
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                text = if (isEnglish) "Keypress Sound" else "কী চাপলে শব্দ",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                            )
+                            Text(
+                                text = if (isEnglish) "Play click sound on key press" else "কী চাপলে অডিও সাউন্ড হবে",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = soundEnabled,
+                            onCheckedChange = {
+                                soundEnabled = it
+                                prefs.soundEnabled = it
+                            }
+                        )
+                    }
+
+                    if (soundEnabled) {
+                        // Sound Pack Selector
+                        Text(
+                            text = if (isEnglish) "Sound Pack" else "সাউন্ড প্যাক",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                        )
+                        val packs = listOf(
+                            Pair(KeyboardPreferences.SOUND_SYSTEM, if (isEnglish) "System" else "সিস্টেম"),
+                            Pair(KeyboardPreferences.SOUND_BUBBLE, if (isEnglish) "Bubble" else "বাবল"),
+                            Pair(KeyboardPreferences.SOUND_MECHANICAL, if (isEnglish) "Mechanical" else "মেকানিক্যাল")
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                                .border(
+                                    width = 1.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                                    shape = RoundedCornerShape(10.dp)
+                                )
+                                .padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            packs.forEach { (pack, label) ->
+                                val isSel = activeSoundPack == pack
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(7.dp))
+                                        .background(
+                                            if (isSel) MaterialTheme.colorScheme.primaryContainer
+                                            else Color.Transparent
+                                        )
+                                        .clickable {
+                                            activeSoundPack = pack
+                                            prefs.soundPack = pack
+                                            feedbackManager.updateCache()
+                                            feedbackManager.onKeyFeedback(view)
+                                        }
+                                        .padding(vertical = 7.dp, horizontal = 2.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                                            fontSize = 11.5.sp
+                                        ),
+                                        color = if (isSel) MaterialTheme.colorScheme.onPrimaryContainer
+                                               else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+
+                        // Sound Volume Slider
+                        Text(
+                            text = if (isEnglish) "Sound Volume: ${(soundVolume * 100).toInt()}%"
+                                   else "শব্দের মাত্রা: ${(soundVolume * 100).toInt()}%",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                        )
+                        Slider(
+                            value = soundVolume,
+                            onValueChange = {
+                                soundVolume = it
+                                prefs.soundVolume = it
+                            },
+                            onValueChangeFinished = {
+                                feedbackManager.updateCache()
+                                feedbackManager.onKeyFeedback(view)
+                            },
+                            valueRange = 0.1f..1.0f,
+                            steps = 8
+                        )
+                    }
+                }
+            }
+        }
+
+        // ── 5. Form Factor Card ────────────────────────────────────────────
+        if (showFormFactor) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                )
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Smartphone,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = if (isEnglish) "Form Factor & Modes" else "কীবোর্ড মোড",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+                    FormFactorPrefOption(
+                        title = if (isEnglish) "Standard" else "সাধারণ",
+                        subtitle = if (isEnglish) "Full width" else "পূর্ণ প্রস্থ",
+                        icon = Icons.Filled.Smartphone,
+                        selected = formFactor == KeyboardPreferences.FormFactor.STANDARD,
+                        onSelect = {
+                            formFactor = KeyboardPreferences.FormFactor.STANDARD
+                            prefs.formFactor = KeyboardPreferences.FormFactor.STANDARD
+                        }
+                    )
+                    FormFactorPrefOption(
+                        title = if (isEnglish) "One-Handed" else "একহাতে ব্যবহার",
+                        subtitle = if (isEnglish) "Compact side dock" else "এক হাতে টাইপিং",
+                        icon = Icons.Filled.Smartphone,
+                        selected = formFactor == KeyboardPreferences.FormFactor.ONE_HANDED_RIGHT || formFactor == KeyboardPreferences.FormFactor.ONE_HANDED_LEFT,
+                        onSelect = {
+                            formFactor = KeyboardPreferences.FormFactor.ONE_HANDED_RIGHT
+                            prefs.formFactor = KeyboardPreferences.FormFactor.ONE_HANDED_RIGHT
+                        }
+                    )
+                    FormFactorPrefOption(
+                        title = if (isEnglish) "Floating" else "ভাসমান",
+                        subtitle = if (isEnglish) "Movable mini keyboard" else "যেকোনো জায়গায় সরানো যায়",
+                        icon = Icons.Filled.PictureInPictureAlt,
+                        selected = formFactor == KeyboardPreferences.FormFactor.FLOATING,
+                        onSelect = {
+                            formFactor = KeyboardPreferences.FormFactor.FLOATING
+                            prefs.formFactor = KeyboardPreferences.FormFactor.FLOATING
+                        }
+                    )
+                    FormFactorPrefOption(
+                        title = if (isEnglish) "Split" else "বিভক্ত",
+                        subtitle = if (isEnglish) "Two-thumb layout for wide screens" else "বড় স্ক্রিনের জন্য দুই ভাগ",
+                        icon = Icons.Filled.VerticalSplit,
+                        selected = formFactor == KeyboardPreferences.FormFactor.SPLIT,
+                        onSelect = {
+                            formFactor = KeyboardPreferences.FormFactor.SPLIT
+                            prefs.formFactor = KeyboardPreferences.FormFactor.SPLIT
+                        }
+                    )
+                }
+            }
+        }
+
+        // ── 6. Tools & Vocabulary Card ─────────────────────────────────────
+        if (showTools) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                )
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Book,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = if (isEnglish) "Tools & Vocabulary" else "টুলস ও শব্দকোষ",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+                    // Toolbar customizer button
+                    SettingsActionRow(
+                        title = if (isEnglish) "Strip Toolbar" else "টুলবার বিন্যাস",
+                        actionLabel = if (isEnglish) "Customize" else "সাজান",
+                        onClick = onOpenToolbarCustomizer
+                    )
+
+                    if (!showDictionaryQuickCard) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                        SettingsActionRow(
+                            title = if (isEnglish) "Personal Dictionary ($userWordsCount)" else "ব্যক্তিগত ডিকশনারি ($userWordsCount)",
+                            actionLabel = if (isEnglish) "Manage" else "ব্যবস্থাপনা",
+                            onClick = onOpenDictionaryManager
+                        )
+                    }
+
+                    if (onOpenBackupRestore != null) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                        // Backup & Restore
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(
+                                    text = if (isEnglish) "Backup & Restore" else "ব্যাকআপ ও রিস্টোর",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                                )
+                                Text(
+                                    text = if (isEnglish) "Export or restore memory, shortcuts & settings" else "টাইপিং স্মৃতি, শর্টকাট ও সেটিংস ব্যাকআপ নিন",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            FilledTonalButton(
+                                onClick = onOpenBackupRestore,
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(if (isEnglish) "Backup" else "ব্যাকআপ")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ── 7. Privacy & About Card ─────────────────────────────────────────
+        if (showPrivacy) {
+            SettingsSectionCard(
+                title = if (isEnglish) "Privacy & About" else "গোপনীয়তা ও পরিচিতি",
+                icon = Icons.Filled.Security
+            ) {
+                Text(
+                    text = if (isEnglish) "Keystrokes and learned words stay on your device."
+                           else "টাইপিং ও ব্যক্তিগত শব্দ শুধু আপনার ডিভাইসেই থাকে।",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                SettingsActionRow(
+                    title = if (isEnglish) "About & Updates" else "পরিচিতি ও আপডেট",
+                    subtitle = "v${com.lekhani.android.BuildConfig.VERSION_NAME}",
+                    actionLabel = if (isEnglish) "Open" else "খুলুন",
+                    onClick = onOpenAbout
+                )
+            }
+        }
+
+}
+
+@Composable
+internal fun FormFactorPrefOption(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onSelect: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onSelect),
+        shape = RoundedCornerShape(10.dp),
+        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f) else Color.Transparent
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(
+                        if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                    )
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            RadioButton(
+                selected = selected,
+                onClick = onSelect
+            )
+        }
+    }
+}

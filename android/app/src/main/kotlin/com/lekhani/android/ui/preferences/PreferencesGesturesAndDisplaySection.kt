@@ -1,0 +1,688 @@
+package com.lekhani.android.ui.preferences
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.BrightnessAuto
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Gesture
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.PictureInPictureAlt
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.SettingsBackupRestore
+import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.Swipe
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.VerticalSplit
+import androidx.compose.material.icons.filled.Vibration
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.lekhani.android.data.dictionary.LekhaniDictionaryManager
+import com.lekhani.android.data.settings.KeyboardPreferences
+import com.lekhani.android.ui.components.SettingsActionRow
+import com.lekhani.android.ui.components.SettingsSectionCard
+import com.lekhani.android.ui.components.SettingsSwitchRow
+import kotlin.math.roundToInt
+import com.lekhani.android.feedback.LekhaniFeedbackManager
+
+
+@Composable
+internal fun PreferencesGesturesAndDisplaySection(
+    prefs: KeyboardPreferences,
+    isEnglish: Boolean,
+    showGestures: Boolean,
+    showDisplay: Boolean,
+) {
+    val context = LocalContext.current
+    var spacebarSwipeMode by remember { mutableStateOf(prefs.spacebarSwipeMode) }
+    var volumeKeyCursorMode by remember { mutableStateOf(prefs.volumeKeyCursorMode) }
+    var bottomRowKeyMode by remember { mutableStateOf(prefs.bottomRowKeyMode) }
+    var swipeToDelete by remember { mutableStateOf(prefs.swipeToDeleteEnabled) }
+    var showKeyPreviews by remember { mutableStateOf(prefs.showKeyPreviews) }
+    var showLayoutNameOnSpacebar by remember { mutableStateOf(prefs.showLayoutNameOnSpacebar) }
+    var keyGlowRipple by remember { mutableStateOf(prefs.keyGlowRippleEnabled) }
+    var showKeyHints by remember { mutableStateOf(prefs.showKeyHints) }
+    var swipeUpFlickEnabled by remember { mutableStateOf(prefs.swipeUpFlickEnabled) }
+    var longPressClipboardShortcuts by remember { mutableStateOf(prefs.longPressClipboardShortcuts) }
+    var fontStyle by remember { mutableStateOf(prefs.fontStyle) }
+    var fontScale by remember { mutableFloatStateOf(prefs.fontScale) }
+    var bottomChinPadding by remember { mutableFloatStateOf(prefs.bottomChinPadding) }
+
+        // ── 2. Gestures & Navigation Card ──────────────────────────────────
+        if (showGestures) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                )
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Swipe,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = if (isEnglish) "Gestures & Navigation" else "জেশ্চার ও নেভিগেশন",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+                    // Spacebar Swipe Action
+                    Text(
+                        text = if (isEnglish) "Spacebar Swipe Action" else "স্পেসবারে সোয়াইপ মোড",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val swipeOptions = listOf(
+                            Pair(
+                                if (isEnglish) "Cursor Navigation" else "কার্সর সরানো",
+                                KeyboardPreferences.SpacebarSwipeMode.CURSOR_NAV
+                            ),
+                            Pair(
+                                if (isEnglish) "Switch Layout" else "লেআউট পরিবর্তন",
+                                KeyboardPreferences.SpacebarSwipeMode.LAYOUT_SWITCH
+                            ),
+                            Pair(
+                                if (isEnglish) "Off" else "বন্ধ",
+                                KeyboardPreferences.SpacebarSwipeMode.DISABLED
+                            )
+                        )
+                        swipeOptions.forEach { pair ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        spacebarSwipeMode = pair.second
+                                        prefs.spacebarSwipeMode = pair.second
+                                    }
+                                    .padding(vertical = 4.dp, horizontal = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = spacebarSwipeMode == pair.second,
+                                    onClick = {
+                                        spacebarSwipeMode = pair.second
+                                        prefs.spacebarSwipeMode = pair.second
+                                    }
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(text = pair.first, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                    // Bottom Row Key Mode
+                    Text(
+                        text = if (isEnglish) "Bottom Row Key (Beside Space)" else "নিচের সারির বোতাম (স্পেসের বামে)",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val bottomKeyOptions = listOf(
+                            Pair(
+                                if (isEnglish) "Language / Layout Switcher" else "ভাষা ও লেআউট সুইচার",
+                                KeyboardPreferences.BottomRowKeyMode.LANGUAGE_SWITCH
+                            ),
+                            Pair(
+                                if (isEnglish) "Emoji Key" else "ইমোজি কী",
+                                KeyboardPreferences.BottomRowKeyMode.EMOJI
+                            ),
+                            Pair(
+                                if (isEnglish) "Comma (,)" else "কমা (,)",
+                                KeyboardPreferences.BottomRowKeyMode.SMART
+                            )
+                        )
+                        bottomKeyOptions.forEach { pair ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        bottomRowKeyMode = pair.second
+                                        prefs.bottomRowKeyMode = pair.second
+                                    }
+                                    .padding(vertical = 4.dp, horizontal = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = bottomRowKeyMode == pair.second,
+                                    onClick = {
+                                        bottomRowKeyMode = pair.second
+                                        prefs.bottomRowKeyMode = pair.second
+                                    }
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(text = pair.first, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                    // Swipe to Delete
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                text = if (isEnglish) "Swipe to Delete" else "সোয়াইপ করে মুছুন",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                            )
+                            Text(
+                                text = if (isEnglish) "Slide left from backspace to delete" else "মুছতে ব্যাকস্পেস থেকে বামে সোয়াইপ করুন",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = swipeToDelete,
+                            onCheckedChange = {
+                                swipeToDelete = it
+                                prefs.swipeToDeleteEnabled = it
+                            }
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                    // Volume Key Cursor
+                    Text(
+                        text = if (isEnglish) "Volume Key Cursor" else "ভলিউম কী দিয়ে কার্সর",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val volOptions = listOf(
+                            Pair(
+                                if (isEnglish) "Off" else "বন্ধ",
+                                KeyboardPreferences.VolumeKeyCursorMode.DISABLED
+                            ),
+                            Pair(
+                                if (isEnglish) "Up = Left, Down = Right" else "ভলিউম আপ = বামে, ডাউন = ডানে",
+                                KeyboardPreferences.VolumeKeyCursorMode.UP_LEFT_DOWN_RIGHT
+                            ),
+                            Pair(
+                                if (isEnglish) "Up = Right, Down = Left" else "ভলিউম আপ = ডানে, ডাউন = বামে",
+                                KeyboardPreferences.VolumeKeyCursorMode.UP_RIGHT_DOWN_LEFT
+                            )
+                        )
+                        volOptions.forEach { pair ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        volumeKeyCursorMode = pair.second
+                                        prefs.volumeKeyCursorMode = pair.second
+                                    }
+                                    .padding(vertical = 4.dp, horizontal = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = volumeKeyCursorMode == pair.second,
+                                    onClick = {
+                                        volumeKeyCursorMode = pair.second
+                                        prefs.volumeKeyCursorMode = pair.second
+                                    }
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(text = pair.first, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ── 3. Display & Keys Card ─────────────────────────────────────────
+        if (showDisplay) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                )
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Palette,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = if (isEnglish) "Display & Keys" else "ডিসপ্লে ও কী বিন্যাস",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+                    // Font Style
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = if (isEnglish) "Font Style" else "কী ফন্ট স্টাইল",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                        )
+                        val fonts = listOf(
+                            Pair(KeyboardPreferences.FONT_SYSTEM, if (isEnglish) "System" else "সিস্টেম"),
+                            Pair(KeyboardPreferences.FONT_SANS_SERIF, "Sans"),
+                            Pair(KeyboardPreferences.FONT_SERIF, "Serif"),
+                            Pair(KeyboardPreferences.FONT_MONOSPACE, "Mono")
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                                .border(
+                                    width = 1.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                                    shape = RoundedCornerShape(10.dp)
+                                )
+                                .padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            fonts.forEach { (style, label) ->
+                                val isSel = fontStyle == style
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(7.dp))
+                                        .background(
+                                            if (isSel) MaterialTheme.colorScheme.primaryContainer
+                                            else Color.Transparent
+                                        )
+                                        .clickable {
+                                            fontStyle = style
+                                            prefs.fontStyle = style
+                                        }
+                                        .padding(vertical = 7.dp, horizontal = 2.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                                            fontSize = 11.5.sp
+                                        ),
+                                        color = if (isSel) MaterialTheme.colorScheme.onPrimaryContainer
+                                               else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Font Scale
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = if (isEnglish) "Key Font Size" else "ফন্ট সাইজ স্কেল",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                            )
+                            Text(
+                                text = "${(fontScale * 100).toInt()}%",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Slider(
+                            value = fontScale,
+                            onValueChange = {
+                                fontScale = it
+                                prefs.fontScale = it
+                            },
+                            valueRange = 0.8f..1.3f,
+                            steps = 4
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                    // Bottom Spacing (Ergonomics)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(
+                                    text = if (isEnglish) "Bottom Space" else "নিচের ফাঁকা জায়গা",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                                )
+                                Text(
+                                    text = if (isEnglish) "Adjust clearance below spacebar for navigation bar"
+                                           else "ন্যাভিগেশন বারের সাথে টাইপিংয়ের সুবিধাজনক দূরত্ব",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text(
+                                text = if (bottomChinPadding.toInt() == 0) {
+                                    if (isEnglish) "None (0 dp)" else "বন্ধ (০ dp)"
+                                } else {
+                                    "${bottomChinPadding.toInt()} dp"
+                                },
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Slider(
+                            value = bottomChinPadding,
+                            onValueChange = {
+                                bottomChinPadding = it
+                                prefs.bottomChinPadding = it
+                            },
+                            valueRange = 0f..24f,
+                            steps = 5
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                    // Key Borders
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                text = if (isEnglish) "Key Borders" else "কী বর্ডার",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                            )
+                            Text(
+                                text = if (isEnglish) "Show outlines around keys" else "কী-এর চারপাশে বর্ডার দেখাবে",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = prefs.showKeyBorders,
+                            onCheckedChange = { prefs.showKeyBorders = it }
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                    // Key Previews (Popups)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                text = if (isEnglish) "Key Press Popups" else "কী প্রেস প্রিভিউ বাবল",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                            )
+                            Text(
+                                text = if (isEnglish) "Show character preview above pressed key" else "কী চাপলে উপরে প্রিভিউ বাবল দেখাবে",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = showKeyPreviews,
+                            onCheckedChange = {
+                                showKeyPreviews = it
+                                prefs.showKeyPreviews = it
+                            }
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                    // Key Subscripts (Hints)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                text = if (isEnglish) "Key Hints" else "কী সহায়িকা",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                            )
+                            Text(
+                                text = if (isEnglish) "Show shifted characters on keys"
+                                       else "কী-এর কোণায় শিফট বর্ণ দেখাবে",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = showKeyHints,
+                            onCheckedChange = {
+                                showKeyHints = it
+                                prefs.showKeyHints = it
+                            }
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                    // Swipe Up Flick
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                text = if (isEnglish) "Swipe-Up for Shift" else "উপরে সোয়াইপ করে শিফট",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                            )
+                            Text(
+                                text = if (isEnglish) "Flick key upward to type shifted letter"
+                                       else "কী-এর উপর সোয়াইপ করে শিফট বর্ণ লিখুন",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = swipeUpFlickEnabled,
+                            onCheckedChange = {
+                                swipeUpFlickEnabled = it
+                                prefs.swipeUpFlickEnabled = it
+                            }
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                    // Long-Press Clipboard Shortcuts (C, V, X, A)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                text = if (isEnglish) "Long-Press Copy & Paste" else "লং প্রেসে কপি ও পেস্ট",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                            )
+                            Text(
+                                text = if (isEnglish) "Long-press C to copy, V to paste, X to cut on English / Avro"
+                                       else "ইংরেজি ও অভ্রতে C চেপে কপি, V চেপে পেস্ট, X চেপে কাট",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = longPressClipboardShortcuts,
+                            onCheckedChange = {
+                                longPressClipboardShortcuts = it
+                                prefs.longPressClipboardShortcuts = it
+                            }
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                    // Show Layout Name on Spacebar
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                text = if (isEnglish) "Layout Name on Spacebar" else "স্পেসবারে লেআউটের নাম",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                            )
+                            Text(
+                                text = if (isEnglish) "Show layout label on spacebar" else "স্পেসবারে লেআউটের নাম দেখাবে",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = showLayoutNameOnSpacebar,
+                            onCheckedChange = {
+                                showLayoutNameOnSpacebar = it
+                                prefs.showLayoutNameOnSpacebar = it
+                            }
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                    // Key Glow Ripple
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                text = if (isEnglish) "Touch Ripple" else "টাচ রিপল",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                            )
+                            Text(
+                                text = if (isEnglish) "Visual ripple effect on key press" else "কী চাপলে রিপল অ্যানিমেশন দেখাবে",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = keyGlowRipple,
+                            onCheckedChange = {
+                                keyGlowRipple = it
+                                prefs.keyGlowRippleEnabled = it
+                            }
+                        )
+                    }
+                }
+            }
+        }
+}
