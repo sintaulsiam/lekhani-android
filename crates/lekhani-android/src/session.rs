@@ -792,6 +792,31 @@ impl AndroidLekhaniSession {
             });
         }
 
+        if state.layout == LekhaniLayoutType::Avro && !state.pure_avro_mode {
+            state.composing_buffer.push_str(&key);
+            let buf = state.composing_buffer.clone();
+            let surr = state.surrounding_context.clone();
+            let right = state.right_context.clone();
+            drop(state);
+
+            let mut words_buf = [""; 16];
+            let count = if !surr.is_empty() {
+                get_context_words(&surr, &mut words_buf)
+            } else {
+                0
+            };
+            let words = &words_buf[..count];
+            let right_word = right.split_whitespace().next();
+            let (preedit, candidates) = crate::avro::resolve_avro_candidates(&buf, words, right_word);
+            let len = preedit.graphemes(true).count() as u32;
+            return Ok(TypingResult {
+                preedit,
+                commit_text: None,
+                candidates,
+                cursor_position: len,
+            });
+        }
+
         crate::layout::get_layout_strategy(state.layout).process_key(&key, &mut state)
     }
 
@@ -818,14 +843,18 @@ impl AndroidLekhaniSession {
         match state.layout {
             LekhaniLayoutType::Avro => {
                 let raw_token = keys.join("");
+                let surr = state.surrounding_context.clone();
+                let right = state.right_context.clone();
+                drop(state);
+
                 let mut words_buf = [""; 16];
-                let count = if !state.surrounding_context.is_empty() {
-                    get_context_words(&state.surrounding_context, &mut words_buf)
+                let count = if !surr.is_empty() {
+                    get_context_words(&surr, &mut words_buf)
                 } else {
                     0
                 };
                 let words = &words_buf[..count];
-                let right_word = state.right_context.split_whitespace().next();
+                let right_word = right.split_whitespace().next();
                 let (top_word, candidates) =
                     crate::avro::resolve_avro_candidates(&raw_token, words, right_word);
 

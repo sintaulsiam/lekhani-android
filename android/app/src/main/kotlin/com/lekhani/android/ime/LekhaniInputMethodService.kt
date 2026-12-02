@@ -2288,56 +2288,23 @@ class LekhaniInputMethodService : InputMethodService() {
      * or where the cursor is placed at the start of the span.
      */
     private fun ensureCursorInComposingRegion(ic: InputConnection) {
-        if (!session.isComposing() && preeditShadow.isEmpty()) return
-        if (composingCursorTrusted) return
-
-        val textBefore = try {
-            ic.getTextBeforeCursor(preeditShadow.length + 32, 0)?.toString()
-        } catch (_: Exception) {
-            null
-        } ?: return
-
-        // In Chromium WebViews, Compose, or Flutter, getTextBeforeCursor may return empty
-        // or return text preceding the composing span. Never wipe composing on empty text.
-        if (textBefore.isEmpty()) return
-
-        // 1. Direct match: preeditShadow is present at or before the cursor
-        if (textBefore.endsWith(preeditShadow) || textBefore.contains(preeditShadow)) {
-            return
-        }
-
-        // 2. Chromium / WebView resilience:
-        // In Chromium WebViews and certain custom editors, getTextBeforeCursor returns ONLY the
-        // committed text before the active composing span. If textBefore matches or ends with
-        // the context captured right before this composition started (or cached surrounding context),
-        // the cursor is still at the composing span boundary. Do NOT destroy composition!
-        if (contextBeforeComposing.isNotEmpty() && (textBefore == contextBeforeComposing || textBefore.endsWith(contextBeforeComposing))) {
-            return
-        }
-        if (cachedSurroundingContext.isNotEmpty() && (textBefore == cachedSurroundingContext || textBefore.endsWith(cachedSurroundingContext))) {
-            return
-        }
-
-        // 3. Check if preedit is in textAfterCursor (cursor placed before or inside composing span)
-        val textAfter = try {
-            ic.getTextAfterCursor(preeditShadow.length + 8, 0)?.toString()
-        } catch (_: Exception) {
-            null
-        }
-        if (textAfter != null && (textAfter.startsWith(preeditShadow) || textAfter.contains(preeditShadow))) {
-            return
-        }
-
-        // 4. Cursor genuinely jumped away to a completely different location:
-        if (textBefore.length >= preeditShadow.length) {
-            ic.finishComposingText()
-            session.reset()
-            preeditShadow = ""
-            contextBeforeComposing = ""
-            rawInputBuffer.clear()
-            clearCandidates()
-            clearUndo()
-        }
+        ComposingSessionHelper.ensureCursorInComposingRegion(
+            ic = ic,
+            isSessionComposing = session.isComposing(),
+            preeditShadow = preeditShadow,
+            composingCursorTrusted = composingCursorTrusted,
+            contextBeforeComposing = contextBeforeComposing,
+            cachedSurroundingContext = cachedSurroundingContext,
+            onCursorJumpedAway = {
+                session.reset()
+                preeditShadow = ""
+                composingCursorTrusted = false
+                contextBeforeComposing = ""
+                rawInputBuffer.clear()
+                clearCandidates()
+                clearUndo()
+            },
+        )
     }
 
     /**
@@ -4119,22 +4086,9 @@ class LekhaniInputMethodService : InputMethodService() {
      * existing composing spans without premature commit flushes.
      */
     private fun setComposingTextSafe(ic: InputConnection, preedit: String) {
-        ic.beginBatchEdit()
-        try {
-            if (preedit.isEmpty()) {
-                if (preeditShadow.isNotEmpty()) {
-                    ic.commitText("", 1)
-                    preeditShadow = ""
-                }
-                composingCursorTrusted = false
-            } else {
-                ic.setComposingText(preedit, 1)
-                preeditShadow = preedit
-                composingCursorTrusted = true
-            }
-        } finally {
-            ic.endBatchEdit()
-        }
+        val (newShadow, trusted) = ComposingSessionHelper.setComposingTextSafe(ic, preedit, preeditShadow)
+        preeditShadow = newShadow
+        composingCursorTrusted = trusted
     }
 
     private fun updateAvroStripForWordAtCursor(ic: InputConnection) {
