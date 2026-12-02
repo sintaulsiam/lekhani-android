@@ -265,3 +265,8 @@ freq_sweep	jurano	জুড়ানো
 freq_sweep	deshobasi	দেশবাসী
 freq_sweep	bhalobasi	ভালোবাসি
 freq_sweep	bhalobhabe	ভালোভাবে
+# 8. Systemic chh -> ch fallback checks
+chh_sweep	korchho	করছো
+chh_sweep	jacchhi	যাচ্ছি
+chh_sweep	chhoto	ছোট
+chh_sweep	chhara	ছাড়া
