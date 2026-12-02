@@ -251,3 +251,17 @@ open_lex	byabshayi	ব্যবসায়ী
 open_lex	khelowar	খেলোয়াড়
 open_lex	nach	নাচ
 open_lex	uponnash	উপন্যাস
+# 7. High-frequency fixes from CORE_BENGALI_FREQUENCIES sweep
+freq_sweep	seta	সেটা
+freq_sweep	hoya	হওয়া
+freq_sweep	to	তো
+freq_sweep	gulo	গুলো
+freq_sweep	machh	মাছ
+freq_sweep	gachh	গাছ
+freq_sweep	achho	আছো
+freq_sweep	chao	চাও
+freq_sweep	chaoya	চাওয়া
+freq_sweep	jurano	জুড়ানো
+freq_sweep	deshobasi	দেশবাসী
+freq_sweep	bhalobasi	ভালোবাসি
+freq_sweep	bhalobhabe	ভালোভাবে
