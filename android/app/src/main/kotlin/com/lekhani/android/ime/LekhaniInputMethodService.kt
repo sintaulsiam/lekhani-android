@@ -1617,42 +1617,22 @@ class LekhaniInputMethodService : InputMethodService() {
                 emojiSearchRawQuery = ""
                 emojiSearchSession = null
 
-                if (emojiPickerView == null || emojiPickerView?.parent != container) {
-                    (emojiPickerView?.parent as? ViewGroup)?.removeView(emojiPickerView)
-                    emojiPickerView = null
-                    val compose = ComposeView(this).apply {
-                        attachLifecycleOwner(this)
-                        setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-                        setContent {
-                            val theme by _themeFlow.collectAsState()
-                            val heightDp by _paletteHeightDp.collectAsState()
-                            EmojiPickerView(
-                                recentsManager = recentsManager,
-                                theme = theme,
-                                isEnglish = (keyboardPrefs.uiLanguage == "en"),
-                                paletteHeight = heightDp,
-                                onEmojiSelected = { emoji ->
-                                    emojiPickerView?.let { feedbackManager.onKeyFeedback(it) }
-                                    currentInputConnection?.commitText(emoji, 1)
-                                },
-                                onBackspace = { onBackspace() },
-                                onSpace = { onSpace() },
-                                onClose = { setInputViewMode(InputViewMode.KEYBOARD) },
-                                onSearchClick = { query ->
-                                    setInputViewMode(InputViewMode.EMOJI_SEARCH, query)
-                                },
-                            )
-                        }
-                    }
-                    emojiPickerView = compose
-                    container.addView(
-                        compose,
-                        FrameLayout.LayoutParams(
-                            FrameLayout.LayoutParams.MATCH_PARENT,
-                            FrameLayout.LayoutParams.WRAP_CONTENT
-                        )
-                    )
-                }
+                emojiPickerView = ImeSheetOverlayHost.ensureEmojiPicker(
+                    context = this,
+                    container = container,
+                    existing = emojiPickerView,
+                    attachLifecycle = ::attachLifecycleOwner,
+                    themeFlow = _themeFlow,
+                    paletteHeightDp = _paletteHeightDp,
+                    recentsManager = recentsManager,
+                    keyboardPrefs = keyboardPrefs,
+                    feedbackManager = feedbackManager,
+                    getInputConnection = { currentInputConnection },
+                    onBackspace = { onBackspace() },
+                    onSpace = { onSpace() },
+                    onClose = { setInputViewMode(InputViewMode.KEYBOARD) },
+                    onSearchClick = { query -> setInputViewMode(InputViewMode.EMOJI_SEARCH, query) },
+                )
                 crossfadeViewMode(emojiPickerView, keyboardView, clipboardView, textEditorView, toolsMenuView)
             }
             InputViewMode.CLIPBOARD -> {
@@ -1661,38 +1641,19 @@ class LekhaniInputMethodService : InputMethodService() {
                 emojiSearchSession = null
                 syncSystemClipboard()
 
-                if (clipboardView == null || clipboardView?.parent != container) {
-                    (clipboardView?.parent as? ViewGroup)?.removeView(clipboardView)
-                    clipboardView = null
-                    val compose = ComposeView(this).apply {
-                        attachLifecycleOwner(this)
-                        setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-                        setContent {
-                            val theme by _themeFlow.collectAsState()
-                            val heightDp by _paletteHeightDp.collectAsState()
-                            ClipboardSheetView(
-                                clipboardStore = clipboardStore,
-                                theme = theme,
-                                sheetHeight = heightDp,
-                                isEnglish = (keyboardPrefs.uiLanguage == "en"),
-                                onPaste = { text ->
-                                    runCatching { currentInputConnection?.commitText(text, 1) }
-                                    setInputViewMode(InputViewMode.KEYBOARD)
-                                },
-                                onOpenEditor = { openClipboardEditor() },
-                                onClose = { setInputViewMode(InputViewMode.KEYBOARD) },
-                            )
-                        }
-                    }
-                    clipboardView = compose
-                    container.addView(
-                        compose,
-                        FrameLayout.LayoutParams(
-                            FrameLayout.LayoutParams.MATCH_PARENT,
-                            FrameLayout.LayoutParams.WRAP_CONTENT
-                        )
-                    )
-                }
+                clipboardView = ImeSheetOverlayHost.ensureClipboardSheet(
+                    context = this,
+                    container = container,
+                    existing = clipboardView,
+                    attachLifecycle = ::attachLifecycleOwner,
+                    themeFlow = _themeFlow,
+                    paletteHeightDp = _paletteHeightDp,
+                    clipboardStore = clipboardStore,
+                    keyboardPrefs = keyboardPrefs,
+                    getInputConnection = { currentInputConnection },
+                    onOpenEditor = { openClipboardEditor() },
+                    onClose = { setInputViewMode(InputViewMode.KEYBOARD) },
+                )
                 crossfadeViewMode(clipboardView, keyboardView, emojiPickerView, textEditorView, toolsMenuView)
             }
             InputViewMode.TEXT_EDITOR -> {
@@ -1700,72 +1661,24 @@ class LekhaniInputMethodService : InputMethodService() {
                 emojiSearchQuery = ""
                 emojiSearchSession = null
 
-                if (textEditorView == null || textEditorView?.parent != container) {
-                    (textEditorView?.parent as? ViewGroup)?.removeView(textEditorView)
-                    textEditorView = null
-                    val compose = ComposeView(this).apply {
-                        attachLifecycleOwner(this)
-                        setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-                        setContent {
-                            val theme by _themeFlow.collectAsState()
-                            val heightDp by _paletteHeightDp.collectAsState()
-                            TextEditorSheetView(
-                                theme = theme,
-                                sheetHeight = heightDp,
-                                isEnglish = (keyboardPrefs.uiLanguage == "en"),
-                                onMoveLeft = { select -> sendEditorNavKey(KeyEvent.KEYCODE_DPAD_LEFT, select) },
-                                onMoveRight = { select -> sendEditorNavKey(KeyEvent.KEYCODE_DPAD_RIGHT, select) },
-                                onMoveUp = { select -> sendEditorNavKey(KeyEvent.KEYCODE_DPAD_UP, select) },
-                                onMoveDown = { select -> sendEditorNavKey(KeyEvent.KEYCODE_DPAD_DOWN, select) },
-                                onMoveHome = { select -> sendEditorNavKey(KeyEvent.KEYCODE_MOVE_HOME, select) },
-                                onMoveEnd = { select -> sendEditorNavKey(KeyEvent.KEYCODE_MOVE_END, select) },
-                                onSelectAll = {
-                                    editorSelectionAnchor = -1
-                                    val ic = currentInputConnection ?: return@TextEditorSheetView
-                                    if (!ic.performContextMenuAction(android.R.id.selectAll)) {
-                                        sendEditorKeyWithMeta(KeyEvent.KEYCODE_A, KeyEvent.META_CTRL_ON)
-                                    }
-                                },
-                                onCut = {
-                                    editorSelectionAnchor = -1
-                                    val ic = currentInputConnection
-                                    ic?.performContextMenuAction(android.R.id.cut)
-                                    updateCandidatesVisibility()
-                                },
-                                onCopy = {
-                                    editorSelectionAnchor = -1
-                                    val ic = currentInputConnection
-                                    ic?.performContextMenuAction(android.R.id.copy)
-                                    val end = maxOf(currentSelStart, currentSelEnd)
-                                    if (end >= 0) {
-                                        ic?.setSelection(end, end)
-                                    }
-                                    updateCandidatesVisibility()
-                                },
-                                onPaste = {
-                                    editorSelectionAnchor = -1
-                                    val ic = currentInputConnection
-                                    ic?.performContextMenuAction(android.R.id.paste)
-                                    updateCandidatesVisibility()
-                                },
-                                onBackspace = { onBackspace() },
-                                onEnter = { commitEnter() },
-                                onClose = {
-                                    editorSelectionAnchor = -1
-                                    setInputViewMode(InputViewMode.KEYBOARD)
-                                },
-                            )
-                        }
-                    }
-                    textEditorView = compose
-                    container.addView(
-                        compose,
-                        FrameLayout.LayoutParams(
-                            FrameLayout.LayoutParams.MATCH_PARENT,
-                            FrameLayout.LayoutParams.WRAP_CONTENT
-                        )
-                    )
-                }
+                textEditorView = ImeSheetOverlayHost.ensureTextEditorSheet(
+                    context = this,
+                    container = container,
+                    existing = textEditorView,
+                    attachLifecycle = ::attachLifecycleOwner,
+                    themeFlow = _themeFlow,
+                    paletteHeightDp = _paletteHeightDp,
+                    keyboardPrefs = keyboardPrefs,
+                    getInputConnection = { currentInputConnection },
+                    resetSelectionAnchor = { editorSelectionAnchor = -1 },
+                    getSelBounds = { Pair(currentSelStart, currentSelEnd) },
+                    sendNavKey = ::sendEditorNavKey,
+                    sendKeyWithMeta = ::sendEditorKeyWithMeta,
+                    onUpdateCandidatesVisibility = ::updateCandidatesVisibility,
+                    onBackspace = { onBackspace() },
+                    onEnter = { commitEnter() },
+                    onClose = { setInputViewMode(InputViewMode.KEYBOARD) },
+                )
                 crossfadeViewMode(textEditorView, keyboardView, emojiPickerView, clipboardView, toolsMenuView)
             }
             InputViewMode.RESIZE -> {
@@ -1779,33 +1692,27 @@ class LekhaniInputMethodService : InputMethodService() {
 
                 val initialScale = keyboardPrefs.heightScale
                 val initialChin = keyboardPrefs.bottomChinPadding
-                resizeOverlayComposeView?.setContent {
-                    com.lekhani.android.ui.resize.KeyboardResizeOverlayView(
-                        initialScale = initialScale,
-                        initialChin = initialChin,
-                        theme = activeTheme,
-                        isEnglish = (keyboardPrefs.uiLanguage == "en"),
-                        onScaleLiveChange = { liveScale ->
-                            keyboardView?.setLiveHeightScale(liveScale)
-                        },
-                        onChinLiveChange = { liveChin ->
-                            keyboardView?.setLiveBottomChin(liveChin)
-                        },
-                        onConfirm = { confirmedScale, confirmedChin ->
-                            keyboardPrefs.heightScale = confirmedScale
-                            keyboardPrefs.bottomChinPadding = confirmedChin
-                            setInputViewMode(InputViewMode.KEYBOARD)
-                            keyboardView?.applyPreferences(keyboardPrefs, feedbackManager)
-                        },
-                        onDismiss = {
-                            keyboardView?.setLiveHeightScale(initialScale)
-                            keyboardView?.setLiveBottomChin(initialChin)
-                            setInputViewMode(InputViewMode.KEYBOARD)
-                            keyboardView?.applyPreferences(keyboardPrefs, feedbackManager)
-                        },
-                    )
-                }
-                resizeOverlayComposeView?.visibility = View.VISIBLE
+                ImeSheetOverlayHost.bindResizeOverlay(
+                    overlayView = resizeOverlayComposeView,
+                    initialScale = initialScale,
+                    initialChin = initialChin,
+                    activeTheme = activeTheme,
+                    isEnglish = (keyboardPrefs.uiLanguage == "en"),
+                    onScaleLiveChange = { liveScale -> keyboardView?.setLiveHeightScale(liveScale) },
+                    onChinLiveChange = { liveChin -> keyboardView?.setLiveBottomChin(liveChin) },
+                    onConfirm = { confirmedScale, confirmedChin ->
+                        keyboardPrefs.heightScale = confirmedScale
+                        keyboardPrefs.bottomChinPadding = confirmedChin
+                        setInputViewMode(InputViewMode.KEYBOARD)
+                        keyboardView?.applyPreferences(keyboardPrefs, feedbackManager)
+                    },
+                    onDismiss = {
+                        keyboardView?.setLiveHeightScale(initialScale)
+                        keyboardView?.setLiveBottomChin(initialChin)
+                        setInputViewMode(InputViewMode.KEYBOARD)
+                        keyboardView?.applyPreferences(keyboardPrefs, feedbackManager)
+                    },
+                )
             }
             InputViewMode.TOOLS_MENU -> {
                 keyboardView?.isResizeVisualGuide = false
@@ -1818,45 +1725,21 @@ class LekhaniInputMethodService : InputMethodService() {
                 val minMenuHeight = (265 * resources.displayMetrics.density).toInt()
                 val kbHeight = maxOf(keyboardView?.height ?: 0, minMenuHeight)
 
-                if (toolsMenuView == null || toolsMenuView?.parent != container) {
-                    (toolsMenuView?.parent as? ViewGroup)?.removeView(toolsMenuView)
-                    toolsMenuView = null
-                    val compose = ComposeView(this).apply {
-                        attachLifecycleOwner(this)
-                        setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-                        setContent {
-                            val theme by _themeFlow.collectAsState()
-                            ExtraToolsSheetView(
-                                theme = theme,
-                                prefs = keyboardPrefs,
-                                isEnglish = (keyboardPrefs.uiLanguage == "en"),
-                                onToolSelected = { tool ->
-                                    setInputViewMode(InputViewMode.KEYBOARD)
-                                    handleToolbarToolClick(tool)
-                                },
-                                onToolsUpdated = { newTools ->
-                                    _toolsFlow.value = newTools
-                                },
-                                onClose = {
-                                    setInputViewMode(InputViewMode.KEYBOARD)
-                                }
-                            )
-                        }
-                    }
-                    toolsMenuView = compose
-                    container.addView(
-                        compose,
-                        FrameLayout.LayoutParams(
-                            FrameLayout.LayoutParams.MATCH_PARENT,
-                            kbHeight
-                        )
-                    )
-                } else {
-                    toolsMenuView?.layoutParams = FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.MATCH_PARENT,
-                        kbHeight
-                    )
-                }
+                toolsMenuView = ImeSheetOverlayHost.ensureToolsMenu(
+                    context = this,
+                    container = container,
+                    existing = toolsMenuView,
+                    attachLifecycle = ::attachLifecycleOwner,
+                    kbHeightPx = kbHeight,
+                    themeFlow = _themeFlow,
+                    keyboardPrefs = keyboardPrefs,
+                    onToolSelected = { tool ->
+                        setInputViewMode(InputViewMode.KEYBOARD)
+                        handleToolbarToolClick(tool)
+                    },
+                    onToolsUpdated = { newTools -> _toolsFlow.value = newTools },
+                    onClose = { setInputViewMode(InputViewMode.KEYBOARD) },
+                )
                 crossfadeViewMode(toolsMenuView, keyboardView, emojiPickerView, clipboardView, textEditorView)
             }
         }
@@ -2152,48 +2035,31 @@ class LekhaniInputMethodService : InputMethodService() {
 
     private fun showQuickLayoutPicker() {
         val container = modesContainer ?: return
-        if (quickLayoutPickerComposeView == null) {
-            val compose = ComposeView(this).apply {
-                attachLifecycleOwner(this)
-                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-                setContent {
-                    val isVisible by _showQuickLayoutPickerFlow.collectAsState()
-                    val theme by _themeFlow.collectAsState()
-                    val enabledLayouts = remember(isVisible) { getEnabledLayouts() }
-                    val currentLayout = session.getLayout()
-
-                    QuickLayoutPickerSheet(
-                        visible = isVisible,
-                        theme = theme,
-                        enabledLayouts = enabledLayouts,
-                        currentLayout = currentLayout,
-                        isEnglish = (keyboardPrefs.uiLanguage == "en"),
-                        onSelectLayout = { selected ->
-                            switchLayout(selected)
-                            _showQuickLayoutPickerFlow.value = false
-                            quickLayoutPickerComposeView?.visibility = View.GONE
-                        },
-                        onOpenTextEditor = {
-                            _showQuickLayoutPickerFlow.value = false
-                            quickLayoutPickerComposeView?.visibility = View.GONE
-                            setInputViewMode(InputViewMode.TEXT_EDITOR)
-                        },
-                        onDismiss = {
-                            _showQuickLayoutPickerFlow.value = false
-                            quickLayoutPickerComposeView?.visibility = View.GONE
-                        }
-                    )
-                }
-            }
-            quickLayoutPickerComposeView = compose
-            container.addView(
-                compose,
-                FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT,
-                    FrameLayout.LayoutParams.MATCH_PARENT
-                )
-            )
-        }
+        quickLayoutPickerComposeView = ImeSheetOverlayHost.ensureQuickLayoutPicker(
+            context = this,
+            container = container,
+            existing = quickLayoutPickerComposeView,
+            attachLifecycle = ::attachLifecycleOwner,
+            showFlow = _showQuickLayoutPickerFlow,
+            themeFlow = _themeFlow,
+            getEnabledLayouts = ::getEnabledLayouts,
+            getCurrentLayout = { session.getLayout() },
+            isEnglish = (keyboardPrefs.uiLanguage == "en"),
+            onSelectLayout = { selected ->
+                switchLayout(selected)
+                _showQuickLayoutPickerFlow.value = false
+                quickLayoutPickerComposeView?.visibility = View.GONE
+            },
+            onOpenTextEditor = {
+                _showQuickLayoutPickerFlow.value = false
+                quickLayoutPickerComposeView?.visibility = View.GONE
+                setInputViewMode(InputViewMode.TEXT_EDITOR)
+            },
+            onDismiss = {
+                _showQuickLayoutPickerFlow.value = false
+                quickLayoutPickerComposeView?.visibility = View.GONE
+            },
+        )
         quickLayoutPickerComposeView?.visibility = View.VISIBLE
         _showQuickLayoutPickerFlow.value = true
     }
