@@ -1,0 +1,359 @@
+package com.lekhani.android.ui.candidate
+
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.lekhani.android.data.settings.KeyboardPreferences
+import com.lekhani.android.theme.KeyboardTheme
+import com.lekhani.android.ui.theme.iconVector
+
+@Composable
+internal fun EmojiSearchStrip(
+    query: String,
+    emojis: List<String>,
+    onEmojiClick: (String) -> Unit,
+    onBack: () -> Unit,
+    onClearQuery: () -> Unit,
+    onExitToKeyboard: () -> Unit,
+    theme: KeyboardTheme,
+    isEnglish: Boolean = false,
+) {
+    val accentColor = Color(theme.accentColor)
+    val labelColor = Color(theme.labelColor)
+    val labelDimColor = Color(theme.labelDimColor)
+    val keyBg = Color(theme.keyNormalColor)
+    val borderColor = Color(theme.keyBorderColor)
+    val barBg = Color(theme.keyShiftColor)
+
+    val infiniteTransition = rememberInfiniteTransition(label = "SearchCursorBlink")
+    val cursorAlpha by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 530, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "CursorAlpha"
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(124.dp)
+            .background(Color(theme.backgroundColor))
+    ) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 2.dp)
+        ) {
+            if (emojis.isEmpty() && query.isNotBlank()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = if (isEnglish) "No emojis matching \"$query\""
+                        else "\"$query\"-এর জন্য কোনো ইমোজি পাওয়া যায়নি",
+                        fontSize = 12.sp,
+                        color = labelDimColor,
+                    )
+                }
+            } else {
+                val gridState = rememberLazyGridState()
+                LaunchedEffect(query) {
+                    gridState.scrollToItem(0)
+                }
+                LazyHorizontalGrid(
+                    rows = GridCells.Fixed(2),
+                    state = gridState,
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                ) {
+                    items(emojis) { emoji ->
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(keyBg.copy(alpha = 0.35f))
+                                .clickable { onEmojiClick(emoji) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = emoji,
+                                fontSize = 21.sp,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .background(barBg)
+                .padding(horizontal = 8.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(keyBg)
+                    .clickable { onBack() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = if (isEnglish) "Back to emojis" else "ইমোজিতে ফিরে যান",
+                    tint = accentColor,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(34.dp)
+                    .clip(RoundedCornerShape(17.dp))
+                    .background(keyBg)
+                    .border(1.dp, borderColor.copy(alpha = 0.5f), RoundedCornerShape(17.dp))
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Search,
+                    contentDescription = null,
+                    tint = if (query.isEmpty()) labelDimColor else accentColor,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (query.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .width(2.dp)
+                                .height(16.dp)
+                                .alpha(cursorAlpha)
+                                .background(accentColor, RoundedCornerShape(1.dp))
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text(
+                            text = if (isEnglish) "Search emojis..." else "ইমোজি খুঁজুন...",
+                            fontSize = 13.sp,
+                            color = labelDimColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                        )
+                    } else {
+                        Text(
+                            text = query,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = labelColor,
+                            maxLines = 1,
+                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                        )
+                        Spacer(modifier = Modifier.width(2.dp))
+                        Box(
+                            modifier = Modifier
+                                .width(2.dp)
+                                .height(16.dp)
+                                .alpha(cursorAlpha)
+                                .background(accentColor, RoundedCornerShape(1.dp))
+                        )
+                    }
+                }
+                if (query.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .clickable { onClearQuery() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Clear",
+                            tint = labelDimColor,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                } else if (emojis.isNotEmpty()) {
+                    Text(
+                        text = "${emojis.size}",
+                        fontSize = 11.sp,
+                        color = labelDimColor.copy(alpha = 0.7f)
+                    )
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .height(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(keyBg)
+                    .clickable { onExitToKeyboard() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "ABC",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = labelColor,
+                    modifier = Modifier.padding(horizontal = 10.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ToolbarContent(
+    tools: List<KeyboardPreferences.ToolbarTool>,
+    onToolClick: ((KeyboardPreferences.ToolbarTool) -> Unit)?,
+    onOpenToolsMenu: (() -> Unit)?,
+    theme: KeyboardTheme,
+    isEnglish: Boolean = false,
+    isToolsMenuOpen: Boolean = false,
+) {
+    val scrollState = rememberScrollState()
+    val accentColor = Color(theme.accentColor)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(StripHeight)
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .width(44.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = { onOpenToolsMenu?.invoke() }
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(accentColor.copy(alpha = if (isToolsMenuOpen) 0.25f else 0.14f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (isToolsMenuOpen) Icons.Filled.Close else Icons.Filled.GridView,
+                    contentDescription = if (isToolsMenuOpen) {
+                        if (isEnglish) "Close tools" else "টুলস বন্ধ করুন"
+                    } else {
+                        if (isEnglish) "More tools" else "আরও টুলস"
+                    },
+                    modifier = Modifier.size(19.dp),
+                    tint = accentColor
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.width(4.dp))
+
+        BoxWithConstraints(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+        ) {
+            val totalWidth = maxWidth
+            val toolCount = tools.size
+            val itemWidth = if (toolCount > 0) totalWidth / toolCount else 48.dp
+            val needsScroll = itemWidth < 42.dp
+
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (needsScroll) Modifier.horizontalScroll(scrollState) else Modifier),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = if (needsScroll) Arrangement.spacedBy(4.dp) else Arrangement.SpaceEvenly,
+            ) {
+                for (tool in tools) {
+                    Box(
+                        modifier = (if (needsScroll) Modifier.width(44.dp) else Modifier.weight(1f))
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onToolClick?.invoke(tool) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = tool.iconVector,
+                            contentDescription = if (isEnglish) tool.titleEnglish else tool.titleBengali,
+                            modifier = Modifier.size(20.dp),
+                            tint = Color(theme.labelColor).copy(alpha = 0.85f)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
