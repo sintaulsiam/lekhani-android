@@ -785,15 +785,18 @@ pub(crate) fn resolve_avro_candidates(
                 preedit_is_in_dict,
                 top_is_in_dict,
             );
-        let is_oov_gibberish = !preedit_is_in_dict && !top_is_in_dict && !has_override_word(raw);
+        let has_override_inflected = db.lookup_override_inflected(raw).is_some()
+            || db.lookup_override_inflected(&raw.to_lowercase()).is_some();
+        let is_oov_gibberish =
+            !preedit_is_in_dict && !top_is_in_dict && !has_override_word(raw) && !has_override_inflected;
 
         let is_contextual_rule_winner =
             is_contextual_homophone_winner(raw, context_words, candidates.first());
 
         if !is_contextual_rule_winner
             && (has_explicit_avro_intent(raw)
-                || is_oov_gibberish
-                || (is_top_distant && !has_candidate_memory))
+                || (!has_override_inflected
+                    && (is_oov_gibberish || (is_top_distant && !has_candidate_memory))))
         {
             if let Some(pos) = candidates.iter().position(|c| c == &preedit) {
                 if pos != 0 {
