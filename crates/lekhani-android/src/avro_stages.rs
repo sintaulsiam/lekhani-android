@@ -449,7 +449,16 @@ pub fn resolve_generative_morphology(input: &str) -> Option<(String, Vec<String>
 
     // ── 0. Morphological Compound Lattice (Soft-Hyphen & Unhyphenated Morpheme Snapping) ──
     let def_conv = get_avro_parser().convert(input);
-    let is_whole_dict_word = !def_conv.is_empty() && db.is_exact_dictionary_word(&def_conv);
+    let (no_morph_primary, _) = if !def_conv.is_empty() && db.is_exact_dictionary_word(&def_conv) {
+        (def_conv.clone(), Vec::new())
+    } else {
+        transliterate_avro_no_morphology(input)
+    };
+    let is_whole_dict_word = (!def_conv.is_empty() && db.is_exact_dictionary_word(&def_conv))
+        || (!no_morph_primary.is_empty()
+            && no_morph_primary != input
+            && (db.is_exact_dictionary_word(&no_morph_primary)
+                || db.trie.contains_exact(&no_morph_primary)));
 
     if !is_whole_dict_word {
         let resolve_stem = |stem: &str| -> Option<String> {

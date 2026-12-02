@@ -541,7 +541,10 @@ fn transliterate_avro_with_context_inner(
         }
     }
 
-    let is_explicit_common = has_override_word(input) || has_override_word(&lower);
+    let is_explicit_common = has_override_word(input)
+        || has_override_word(&lower)
+        || db.lookup_override(input).is_some()
+        || db.lookup_override(&lower).is_some();
     let autocorrect_replacement = if remembered_choice.is_none() && !is_explicit_common {
         db.autocorrect
             .get(input)

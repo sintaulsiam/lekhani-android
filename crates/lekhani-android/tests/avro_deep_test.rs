@@ -1329,3 +1329,48 @@ fn test_real_chat_banglish_and_loanwords() {
         );
     }
 }
+
+#[test]
+#[serial]
+fn test_common_tones_and_clitic_regression() {
+    let session = AndroidLekhaniSession::new();
+    session.set_layout(LekhaniLayoutType::Avro);
+
+    let cases = [
+        ("mori", "মরি"),
+        ("boli", "বলি"),
+        ("pari", "পারি"),
+        ("hashi", "হাসি"),
+        ("bolo", "বলো"),
+        ("jano", "জানো"),
+        ("paro", "পারো"),
+        ("asho", "আসো"),
+        ("tomay", "তোমায়"),
+        ("tor", "তোর"),
+        ("mor", "মোর"),
+        ("jai", "যাই"),
+        ("hya", "হ্যাঁ"),
+        ("abasthantar", "অবস্থান্তর"),
+        // Invariance: -bo future verbs stay without ো-kar at Slot 0
+        ("korbo", "করব"),
+        ("jabo", "যাব"),
+        ("bolbo", "বলব"),
+    ];
+
+    for (input, expected) in cases {
+        session.reset();
+        let mut last_res = None;
+        for ch in input.chars() {
+            last_res = Some(session.process_key(ch.to_string()).unwrap());
+        }
+        let res = last_res.unwrap();
+        assert_eq!(
+            res.candidates.first().map(String::as_str),
+            Some(expected),
+            "{} must produce {} at Slot 0 (got {:?})",
+            input,
+            expected,
+            res.candidates
+        );
+    }
+}
