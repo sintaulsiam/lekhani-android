@@ -443,7 +443,11 @@ pub fn resolve_generative_morphology(input: &str) -> Option<(String, Vec<String>
     }
     let lower = input.to_lowercase();
     let db = crate::session::get_core_database();
-    if db.lookup_override(input).is_some() || db.lookup_override(&lower).is_some() {
+    if db.lookup_override(input).is_some()
+        || db.lookup_override(&lower).is_some()
+        || db.lookup_override_inflected(input).is_some()
+        || db.lookup_override_inflected(&lower).is_some()
+    {
         return None;
     }
 

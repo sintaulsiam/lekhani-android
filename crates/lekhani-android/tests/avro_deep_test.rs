@@ -1511,3 +1511,56 @@ fn test_common_tones_and_clitic_regression() {
         );
     }
 }
+
+#[test]
+#[serial]
+fn test_avro_golden_corpus_gate() {
+    let tsv = include_str!("fixtures/avro_golden.tsv");
+    let session = AndroidLekhaniSession::new();
+    session.set_layout(LekhaniLayoutType::Avro);
+
+    let mut total = 0usize;
+    let mut failures = Vec::new();
+
+    for line in tsv.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        let mut parts = trimmed.split('\t');
+        let category = parts.next().unwrap_or("");
+        let input = parts.next().unwrap_or("");
+        let expected_raw = parts.next().unwrap_or("");
+        if input.is_empty() || expected_raw.is_empty() {
+            continue;
+        }
+        let accepted: Vec<&str> = expected_raw.split('|').collect();
+
+        total += 1;
+        session.reset();
+        let mut last = None;
+        for ch in input.chars() {
+            last = Some(session.process_key(ch.to_string()).unwrap());
+        }
+        let res = last.unwrap();
+        let top = res.candidates.first().map(String::as_str).unwrap_or("");
+        if !accepted.contains(&top) {
+            failures.push(format!(
+                "[{}] '{}' expected {:?} | got '{}' (all: {:?})",
+                category,
+                input,
+                accepted,
+                top,
+                &res.candidates[..res.candidates.len().min(4)]
+            ));
+        }
+    }
+
+    assert!(
+        failures.is_empty(),
+        "Golden corpus gate failed {}/{} cases:\n{}",
+        failures.len(),
+        total,
+        failures.join("\n")
+    );
+}
