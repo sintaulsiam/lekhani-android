@@ -636,140 +636,14 @@ impl AndroidLekhaniSession {
             state.pending_touch_samples.push((key, touch_x, touch_y));
         }
 
-        if !state.spatial_model.is_empty() && state.pending_touch_samples.len() <= 14 {
-            let db = get_core_database();
-            let raw_buf = state.composing_buffer.clone();
-            let current_is_valid = match state.layout {
-                LekhaniLayoutType::English => crate::english::get_english_trie()
-                    .map(|t| t.contains_exact(&raw_buf.to_lowercase()))
-                    .unwrap_or(false),
-                LekhaniLayoutType::Avro | LekhaniLayoutType::LpsPhonetic => {
-                    db.is_exact_dictionary_word(&result.preedit)
-                        || db.trie.contains_exact(&result.preedit)
-                        || crate::avro::has_override_word(&raw_buf)
-                }
-                _ => db.trie.contains_exact(&result.preedit),
-            };
-
-            // Evaluate spatial neighbor swaps at each tap position (starting from most recent),
-            // skipped when the current word is already valid and capped at 2 Avro evaluations
-            // per keystroke to stay well under the < 3 ms touch-to-screen latency budget.
-            let mut best_slot0: Option<(String, Vec<String>, f32)> = None;
-            let tap_count = state.pending_touch_samples.len();
-            let raw_chars: Vec<char> = raw_buf.chars().collect();
-            let mut avro_evals: usize = 0;
-
-            if tap_count == raw_chars.len() && !current_is_valid {
-                for pos in (0..tap_count).rev() {
-                    if state.layout == LekhaniLayoutType::Avro && avro_evals >= 2 {
-                        break;
-                    }
-                    let (ref tap_key, tx, ty) = state.pending_touch_samples[pos];
-                    let spatial_candidates = state.spatial_model.rank_keys_at(tx, ty, 2);
-                    if spatial_candidates.len() < 2 {
-                        continue;
-                    }
-                    let neighbor = if spatial_candidates[0].key == *tap_key {
-                        &spatial_candidates[1]
-                    } else {
-                        &spatial_candidates[0]
-                    };
-                    if neighbor.key.chars().count() != 1 {
-                        continue;
-                    }
-                    let key_prob = state.spatial_model.log_prob_for_key(tap_key, tx, ty);
-                    if (neighbor.log_prob - key_prob).abs() > 2.8 {
-                        continue;
-                    }
-
-                    let mut alt_chars = raw_chars.clone();
-                    if let Some(nc) = neighbor.key.chars().next() {
-                        alt_chars[pos] = nc;
-                    }
-                    let alt_buf: String = alt_chars.into_iter().collect();
-
-                    match state.layout {
-                        LekhaniLayoutType::English => {
-                            let alt_cands = crate::english::get_english_candidates(&alt_buf, 3);
-                            for cand in alt_cands {
-                                if !result.candidates.contains(&cand)
-                                    && result.candidates.len() < 7
-                                {
-                                    result.candidates.push(cand);
-                                }
-                            }
-                        }
-                        LekhaniLayoutType::Avro => {
-                            avro_evals += 1;
-                            let (alt_preedit, alt_cands) =
-                                crate::avro::transliterate_avro(&alt_buf);
-                            let alt_top = alt_cands.first().cloned().unwrap_or(alt_preedit);
-                            let alt_freq = db.get_frequency(&alt_top);
-                            if !current_is_valid
-                                && (alt_freq > 0
-                                    || db.trie.contains_exact(&alt_top)
-                                    || crate::avro::has_override_word(&alt_buf))
-                            {
-                                let score = neighbor.log_prob + (alt_freq as f32).ln_1p();
-                                if best_slot0.as_ref().is_none_or(|b| score > b.2) {
-                                    best_slot0 = Some((alt_top, alt_cands, score));
-                                }
-                            } else {
-                                for cand in alt_cands {
-                                    if !result.candidates.contains(&cand)
-                                        && result.candidates.len() < 7
-                                    {
-                                        result.candidates.push(cand);
-                                    }
-                                }
-                            }
-                        }
-                        LekhaniLayoutType::LpsPhonetic => {
-                            let engine = lekhani_parser::lps::LpsEngine::new();
-                            let (alt_cands, _) = engine.parse(&alt_buf);
-                            for cand in alt_cands {
-                                if !result.candidates.contains(&cand.text)
-                                    && result.candidates.len() < 7
-                                {
-                                    result.candidates.push(cand.text);
-                                }
-                            }
-                        }
-                        LekhaniLayoutType::Probaho
-                        | LekhaniLayoutType::Probhat
-                        | LekhaniLayoutType::National
-                        | LekhaniLayoutType::Gboard => {
-                            let prefix_matches = db.trie.find_prefix_entries(&alt_buf, 3);
-                            for (word, _) in prefix_matches {
-                                let w = word.to_string();
-                                if !result.candidates.contains(&w)
-                                    && result.candidates.len() < 7
-                                {
-                                    result.candidates.push(w);
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            if let Some((promoted_preedit, promoted_cands, _)) = best_slot0 {
-                let old_preedit = result.preedit.clone();
-                result.preedit = promoted_preedit.clone();
-                result.cursor_position = promoted_preedit.graphemes(true).count() as u32;
-                let mut merged = Vec::with_capacity(7);
-                merged.push(promoted_preedit);
-                if !old_preedit.is_empty() && !merged.contains(&old_preedit) {
-                    merged.push(old_preedit);
-                }
-                for c in promoted_cands.into_iter().chain(result.candidates) {
-                    if !merged.contains(&c) && merged.len() < 7 {
-                        merged.push(c);
-                    }
-                }
-                result.candidates = merged;
-            }
-        }
+        let raw_buf = state.composing_buffer.clone();
+        crate::spatial::evaluate_spatial_neighbors(
+            state.layout,
+            &state.spatial_model,
+            &state.pending_touch_samples,
+            &raw_buf,
+            &mut result,
+        );
 
         Ok(result)
     }

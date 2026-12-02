@@ -279,6 +279,111 @@ impl SpatialTouchModel {
     }
 }
 
+/// Evaluates spatial neighbor key swaps across the active composing word's touch history
+/// and appends valid alternative candidates (capped at 2 Avro evaluations per keystroke).
+pub(crate) fn evaluate_spatial_neighbors(
+    layout: crate::layout::LekhaniLayoutType,
+    spatial_model: &SpatialTouchModel,
+    pending_touch_samples: &[(String, f32, f32)],
+    raw_buf: &str,
+    result: &mut crate::session::TypingResult,
+) {
+    if spatial_model.is_empty() || pending_touch_samples.len() > 14 {
+        return;
+    }
+    let db = crate::session::get_core_database();
+    let current_is_valid = match layout {
+        crate::layout::LekhaniLayoutType::English => crate::english::get_english_trie()
+            .map(|t| t.contains_exact(&raw_buf.to_lowercase()))
+            .unwrap_or(false),
+        crate::layout::LekhaniLayoutType::Avro | crate::layout::LekhaniLayoutType::LpsPhonetic => {
+            db.is_exact_dictionary_word(&result.preedit)
+                || db.trie.contains_exact(&result.preedit)
+                || crate::avro::has_override_word(raw_buf)
+        }
+        _ => db.trie.contains_exact(&result.preedit),
+    };
+
+    if current_is_valid {
+        return;
+    }
+
+    let tap_count = pending_touch_samples.len();
+    let raw_chars: Vec<char> = raw_buf.chars().collect();
+    if tap_count != raw_chars.len() {
+        return;
+    }
+
+    let mut avro_evals: usize = 0;
+    for pos in (0..tap_count).rev() {
+        if layout == crate::layout::LekhaniLayoutType::Avro && avro_evals >= 2 {
+            break;
+        }
+        let (ref tap_key, tx, ty) = pending_touch_samples[pos];
+        let spatial_candidates = spatial_model.rank_keys_at(tx, ty, 2);
+        if spatial_candidates.len() < 2 {
+            continue;
+        }
+        let neighbor = if spatial_candidates[0].key == *tap_key {
+            &spatial_candidates[1]
+        } else {
+            &spatial_candidates[0]
+        };
+        if neighbor.key.chars().count() != 1 {
+            continue;
+        }
+        let key_prob = spatial_model.log_prob_for_key(tap_key, tx, ty);
+        if (neighbor.log_prob - key_prob).abs() > 2.8 {
+            continue;
+        }
+
+        let mut alt_chars = raw_chars.clone();
+        if let Some(nc) = neighbor.key.chars().next() {
+            alt_chars[pos] = nc;
+        }
+        let alt_buf: String = alt_chars.into_iter().collect();
+
+        match layout {
+            crate::layout::LekhaniLayoutType::English => {
+                for cand in crate::english::get_english_candidates(&alt_buf, 3) {
+                    if !result.candidates.contains(&cand) && result.candidates.len() < 7 {
+                        result.candidates.push(cand);
+                    }
+                }
+            }
+            crate::layout::LekhaniLayoutType::Avro => {
+                avro_evals += 1;
+                let (_, alt_cands) = crate::avro::transliterate_avro(&alt_buf);
+                for cand in alt_cands {
+                    if !result.candidates.contains(&cand) && result.candidates.len() < 7 {
+                        result.candidates.push(cand);
+                    }
+                }
+            }
+            crate::layout::LekhaniLayoutType::LpsPhonetic => {
+                let engine = lekhani_parser::lps::LpsEngine::new();
+                let (alt_cands, _) = engine.parse(&alt_buf);
+                for cand in alt_cands {
+                    if !result.candidates.contains(&cand.text) && result.candidates.len() < 7 {
+                        result.candidates.push(cand.text);
+                    }
+                }
+            }
+            crate::layout::LekhaniLayoutType::Probaho
+            | crate::layout::LekhaniLayoutType::Probhat
+            | crate::layout::LekhaniLayoutType::National
+            | crate::layout::LekhaniLayoutType::Gboard => {
+                for (word, _) in db.trie.find_prefix_entries(&alt_buf, 3) {
+                    let w = word.to_string();
+                    if !result.candidates.contains(&w) && result.candidates.len() < 7 {
+                        result.candidates.push(w);
+                    }
+                }
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
