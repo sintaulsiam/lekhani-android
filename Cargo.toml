@@ -20,10 +20,10 @@ hashbrown = { version = "0.14", features = ["serde", "rayon"] }
 tracing = "0.1"
 unicode-segmentation = "1.11"
 edit-distance = "2.1"
-lekhani-parser = { git = "https://github.com/sintaulsiam/lekhani-engine", branch = "main" }
-lekhani-ai     = { git = "https://github.com/sintaulsiam/lekhani-engine", branch = "main" }
-lekhani-core   = { git = "https://github.com/sintaulsiam/lekhani-engine", branch = "main" }
-lekhani-neural = { git = "https://github.com/sintaulsiam/lekhani-engine", branch = "main" }
+lekhani-parser = { version = "1.2.4", git = "https://github.com/sintaulsiam/lekhani-engine", branch = "main" }
+lekhani-ai     = { version = "1.2.4", git = "https://github.com/sintaulsiam/lekhani-engine", branch = "main" }
+lekhani-core   = { version = "1.2.4", git = "https://github.com/sintaulsiam/lekhani-engine", branch = "main" }
+lekhani-neural = { version = "1.2.4", git = "https://github.com/sintaulsiam/lekhani-engine", branch = "main" }
 
 # ── Local override for simultaneous engine development ───────────────────────
 # Uncomment the block below when you are actively editing lekhani-engine locally,

@@ -173,6 +173,14 @@ val cargoBuild = tasks.register<Exec>("cargoBuild") {
     if (isRelease) {
         cmd.add("--release")
     }
+    val siblingEngineDir = File(rootDir.parentFile.parentFile, "lekhani-engine")
+    if (siblingEngineDir.isDirectory && System.getenv("CI") != "true") {
+        val repoUrl = "https://github.com/sintaulsiam/lekhani-engine"
+        listOf("lekhani-parser", "lekhani-core", "lekhani-ai", "lekhani-neural").forEach { crate ->
+            val cratePath = File(siblingEngineDir, crate).absolutePath
+            cmd.addAll(listOf("--config", "patch.\"$repoUrl\".$crate.path=\"$cratePath\""))
+        }
+    }
     commandLine(cmd)
 
     onlyIf {
