@@ -1,5 +1,6 @@
 package com.lekhani.android.ui.preferences
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -162,8 +163,9 @@ fun LayoutOverrideSection(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -268,8 +270,9 @@ fun BengaliSmartInputSection(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -357,109 +360,71 @@ fun ProbahoSettingsDialog(
 ) {
     var showBilateralAura by remember { mutableStateOf(prefs.showBilateralAura) }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+    LayoutSettingsScaffold(
+        title = if (isEnglish) "Lekhani প্রবাহ (Flow) Settings" else "লেখনী প্রবাহ সেটিংস",
+        subtitle = if (isEnglish) "Ergonomic two-thumb layout" else "দ্বি-আঙুল এরগনোমিক লেআউট",
+        isEnglish = isEnglish,
+        onDismiss = onDismiss,
     ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding(),
-            color = MaterialTheme.colorScheme.background
+        LayoutKeymapPreviewCard(
+            layout = LekhaniLayoutType.PROBAHO,
+            isEnglish = isEnglish,
+        )
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            )
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                // Top App Bar
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                // Bilateral Thumb Aura
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = if (isEnglish) "Back" else "ফিরে যান"
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(
-                            text = if (isEnglish) "Lekhani প্রবাহ (Flow) Settings" else "লেখনী প্রবাহ সেটিংস",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                            text = if (isEnglish) "Thumb Zone Tint" else "থাম্ব জোন আভা",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
                         )
                         Text(
-                            text = if (isEnglish) "Ergonomic two-thumb layout" else "দ্বি-আঙুল এরগনোমিক লেআউট",
+                            text = if (isEnglish) "Subtle color tint for vowel and consonant zones"
+                                   else "স্বরবর্ণ ও ব্যঞ্জনবর্ণ অঞ্চলে রঙের আভা দেখাবে",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            // Bilateral Thumb Aura
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                    Text(
-                                        text = if (isEnglish) "Thumb Zone Tint" else "থাম্ব জোন আভা",
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
-                                    )
-                                    Text(
-                                        text = if (isEnglish) "Subtle color tint for vowel and consonant zones"
-                                               else "স্বরবর্ণ ও ব্যঞ্জনবর্ণ অঞ্চলে রঙের আভা দেখাবে",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Switch(
-                                    checked = showBilateralAura,
-                                    onCheckedChange = {
-                                        showBilateralAura = it
-                                        prefs.showBilateralAura = it
-                                    }
-                                )
-                            }
+                    Switch(
+                        checked = showBilateralAura,
+                        onCheckedChange = {
+                            showBilateralAura = it
+                            prefs.showBilateralAura = it
                         }
-                    }
-
-                    // Bengali Smart Input Section
-                    BengaliSmartInputSection(
-                        layout = LekhaniLayoutType.PROBAHO,
-                        prefs = prefs,
-                        isEnglish = isEnglish
-                    )
-
-                    // Layout Overrides Card
-                    LayoutOverrideSection(
-                        layout = LekhaniLayoutType.PROBAHO,
-                        prefs = prefs,
-                        isEnglish = isEnglish
                     )
                 }
             }
         }
+
+        // Bengali Smart Input Section
+        BengaliSmartInputSection(
+            layout = LekhaniLayoutType.PROBAHO,
+            prefs = prefs,
+            isEnglish = isEnglish
+        )
+
+        // Layout Overrides Card
+        LayoutOverrideSection(
+            layout = LekhaniLayoutType.PROBAHO,
+            prefs = prefs,
+            isEnglish = isEnglish
+        )
     }
 }
 
@@ -480,53 +445,16 @@ fun AvroSettingsDialog(
     var pureAvroMode by remember { mutableStateOf(prefs.pureAvroMode) }
     var showCheatSheet by remember { mutableStateOf(false) }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+    LayoutSettingsScaffold(
+        title = if (isEnglish) "Avro Phonetic Settings" else "অভ্র ফোনেটিক সেটিংস",
+        subtitle = if (isEnglish) "Phonetic typing and previews" else "উচ্চারণভিত্তিক টাইপিং ও প্রিভিউ",
+        isEnglish = isEnglish,
+        onDismiss = onDismiss,
     ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding(),
-            color = MaterialTheme.colorScheme.background
-        ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                // Top App Bar
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = if (isEnglish) "Back" else "ফিরে যান"
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column {
-                        Text(
-                            text = if (isEnglish) "Avro Phonetic Settings" else "অভ্র ফোনেটিক সেটিংস",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                        )
-                        Text(
-                            text = if (isEnglish) "Phonetic typing and previews" else "উচ্চারণভিত্তিক টাইপিং ও প্রিভিউ",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
+        LayoutKeymapPreviewCard(
+            layout = LekhaniLayoutType.AVRO,
+            isEnglish = isEnglish,
+        )
                     // Avro Guide & Cheat Sheet Banner
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -797,9 +725,6 @@ fun AvroSettingsDialog(
                         prefs = prefs,
                         isEnglish = isEnglish
                     )
-                }
-            }
-        }
     }
 
     if (showCheatSheet) {
@@ -819,69 +744,30 @@ fun ProbhatSettingsDialog(
     isEnglish: Boolean = false,
     onDismiss: () -> Unit
 ) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+    LayoutSettingsScaffold(
+        title = if (isEnglish) "Probhat Settings" else "প্রভাত লেআউট সেটিংস",
+        subtitle = if (isEnglish) "Probhat layout preferences" else "প্রভাত লেআউট কনফিগারেশন",
+        isEnglish = isEnglish,
+        onDismiss = onDismiss,
     ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding(),
-            color = MaterialTheme.colorScheme.background
-        ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                // Top App Bar
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = if (isEnglish) "Back" else "ফিরে যান"
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column {
-                        Text(
-                            text = if (isEnglish) "Probhat Settings" else "প্রভাত লেআউট সেটিংস",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                        )
-                        Text(
-                            text = if (isEnglish) "Probhat layout preferences" else "প্রভাত লেআউট কনফিগারেশন",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+        LayoutKeymapPreviewCard(
+            layout = LekhaniLayoutType.PROBHAT,
+            isEnglish = isEnglish,
+        )
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        // Bengali Smart Input Overrides
+        BengaliSmartInputSection(
+            layout = LekhaniLayoutType.PROBHAT,
+            prefs = prefs,
+            isEnglish = isEnglish
+        )
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    // Bengali Smart Input Overrides
-                    BengaliSmartInputSection(
-                        layout = LekhaniLayoutType.PROBHAT,
-                        prefs = prefs,
-                        isEnglish = isEnglish
-                    )
-
-                    // Layout Overrides Card
-                    LayoutOverrideSection(
-                        layout = LekhaniLayoutType.PROBHAT,
-                        prefs = prefs,
-                        isEnglish = isEnglish
-                    )
-                }
-            }
-        }
+        // Layout Overrides Card
+        LayoutOverrideSection(
+            layout = LekhaniLayoutType.PROBHAT,
+            prefs = prefs,
+            isEnglish = isEnglish
+        )
     }
 }
 
@@ -897,60 +783,25 @@ fun NationalSettingsDialog(
     var nationalJuktobornoAssist by remember { mutableStateOf(prefs.nationalJuktobornoAssist) }
     var nationalNumeralsBengali by remember { mutableStateOf(prefs.nationalNumeralsBengali) }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+    LayoutSettingsScaffold(
+        title = if (isEnglish) "National (BBS) Settings" else "জাতীয় (BBS) লেআউট সেটিংস",
+        subtitle = if (isEnglish) "Official BBS National layout" else "সরকারি মানসম্মত ফিক্সড লেআউট",
+        isEnglish = isEnglish,
+        onDismiss = onDismiss,
     ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding(),
-            color = MaterialTheme.colorScheme.background
+        LayoutKeymapPreviewCard(
+            layout = LekhaniLayoutType.NATIONAL,
+            isEnglish = isEnglish,
+        )
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            )
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                // Top App Bar
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = if (isEnglish) "Back" else "ফিরে যান"
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column {
-                        Text(
-                            text = if (isEnglish) "National (BBS) Settings" else "জাতীয় (BBS) লেআউট সেটিংস",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                        )
-                        Text(
-                            text = if (isEnglish) "Official BBS National layout" else "সরকারি মানসম্মত ফিক্সড লেআউট",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                        )
-                    ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -1026,9 +877,6 @@ fun NationalSettingsDialog(
                         prefs = prefs,
                         isEnglish = isEnglish
                     )
-                }
-            }
-        }
     }
 }
 
@@ -1044,60 +892,25 @@ fun GboardSettingsDialog(
     var gboardAlternatePopups by remember { mutableStateOf(prefs.gboardAlternatePopups) }
     var gboardDynamicPhalaRow by remember { mutableStateOf(prefs.gboardDynamicPhalaRow) }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+    LayoutSettingsScaffold(
+        title = if (isEnglish) "Gboard Style Settings" else "জি-বোর্ড স্টাইল সেটিংস",
+        subtitle = if (isEnglish) "Familiar Android Bengali layout" else "অ্যান্ড্রয়েড পরিচিত লেআউট",
+        isEnglish = isEnglish,
+        onDismiss = onDismiss,
     ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding(),
-            color = MaterialTheme.colorScheme.background
+        LayoutKeymapPreviewCard(
+            layout = LekhaniLayoutType.GBOARD,
+            isEnglish = isEnglish,
+        )
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            )
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                // Top App Bar
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = if (isEnglish) "Back" else "ফিরে যান"
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column {
-                        Text(
-                            text = if (isEnglish) "Gboard Style Settings" else "জি-বোর্ড স্টাইল সেটিংস",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                        )
-                        Text(
-                            text = if (isEnglish) "Familiar Android Bengali layout" else "অ্যান্ড্রয়েড পরিচিত লেআউট",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                        )
-                    ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -1173,9 +986,6 @@ fun GboardSettingsDialog(
                         prefs = prefs,
                         isEnglish = isEnglish
                     )
-                }
-            }
-        }
     }
 }
 
@@ -1191,60 +1001,25 @@ fun EnglishSettingsDialog(
     var englishAutoCapitalize by remember { mutableStateOf(prefs.englishAutoCapitalize) }
     var englishPredictiveSuggestions by remember { mutableStateOf(prefs.englishPredictiveSuggestions) }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+    LayoutSettingsScaffold(
+        title = if (isEnglish) "English (QWERTY) Settings" else "ইংরেজি (QWERTY) সেটিংস",
+        subtitle = if (isEnglish) "Alphanumeric & password entry" else "ইংরেজি টাইপিং ও টেক্সট এন্ট্রি",
+        isEnglish = isEnglish,
+        onDismiss = onDismiss,
     ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding(),
-            color = MaterialTheme.colorScheme.background
+        LayoutKeymapPreviewCard(
+            layout = LekhaniLayoutType.ENGLISH,
+            isEnglish = isEnglish,
+        )
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            )
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                // Top App Bar
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = if (isEnglish) "Back" else "ফিরে যান"
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column {
-                        Text(
-                            text = if (isEnglish) "English (QWERTY) Settings" else "ইংরেজি (QWERTY) সেটিংস",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                        )
-                        Text(
-                            text = if (isEnglish) "Alphanumeric & password entry" else "ইংরেজি টাইপিং ও টেক্সট এন্ট্রি",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                        )
-                    ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -1313,9 +1088,6 @@ fun EnglishSettingsDialog(
                         prefs = prefs,
                         isEnglish = isEnglish
                     )
-                }
-            }
-        }
     }
 }
 
