@@ -664,12 +664,13 @@ private fun CleanClipCard(
     dangerColor: Color,
 ) {
     val containsLinks = remember(clip.text) { LekhaniClipboardStore.URL_REGEX.containsMatchIn(clip.text) }
+    val isKept = clip.isPinned || clip.isSaved
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(if (clip.isPinned) cardPinnedBg else cardBg)
+            .background(if (isKept) cardPinnedBg else cardBg)
             .pointerInput(clip.id) {
                 detectTapGestures(
                     onTap = {
@@ -686,12 +687,12 @@ private fun CleanClipCard(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             // Badges row
-            if (clip.isPinned || clip.isSensitive || containsLinks) {
+            if (isKept || clip.isSensitive || containsLinks) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (clip.isPinned) {
+                    if (isKept) {
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(4.dp))

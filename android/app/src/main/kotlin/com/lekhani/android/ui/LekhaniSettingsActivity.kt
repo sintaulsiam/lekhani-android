@@ -1075,8 +1075,8 @@ private fun LayoutsTabContent(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = if (isEnglish) "Active layouts and settings"
-                                       else "সক্রিয় লেআউট ও সেটিংস",
+                                text = if (isEnglish) "Tap gear to customize"
+                                       else "গিয়ারে ট্যাপ করে সাজান",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,

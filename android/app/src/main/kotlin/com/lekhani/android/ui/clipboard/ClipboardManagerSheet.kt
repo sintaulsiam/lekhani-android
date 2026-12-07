@@ -116,6 +116,7 @@ fun ClipboardManagerSheet(
     isEnglish: Boolean = false,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    showBackButton: Boolean = false,
 ) {
     val context = LocalContext.current
     androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -144,18 +145,34 @@ fun ClipboardManagerSheet(
     }
 
     val pinnedClips = remember(filteredClips) { filteredClips.filter { it.isPinned || it.isSaved } }
-    val extractedLinks = remember(clips) { clipboardStore.extractLinks(clips) }
+    val extractedLinks = remember(clips, searchQuery) {
+        val allLinks = clipboardStore.extractLinks(clips)
+        if (searchQuery.isBlank()) {
+            allLinks
+        } else {
+            allLinks.filter {
+                it.url.contains(searchQuery, ignoreCase = true) ||
+                    it.domain.contains(searchQuery, ignoreCase = true) ||
+                    it.sourceClipText.contains(searchQuery, ignoreCase = true)
+            }
+        }
+    }
 
     Surface(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // ── Top App Bar ───────────────────────────────────────────────────────
+            // ── Compact Status & Action Bar ───────────────────────────────────────
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 6.dp, end = 12.dp, top = 8.dp, bottom = 4.dp),
+                    .padding(
+                        start = if (showBackButton) 6.dp else 16.dp,
+                        end = 12.dp,
+                        top = 8.dp,
+                        bottom = 4.dp,
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -163,29 +180,33 @@ fun ClipboardManagerSheet(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = onClose, modifier = Modifier.size(38.dp)) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
+                    if (showBackButton) {
+                        IconButton(onClick = onClose, modifier = Modifier.size(38.dp)) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(4.dp))
                     }
-                    Spacer(modifier = Modifier.width(4.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (isEnglish) "Clipboard" else "ক্লিপবোর্ড",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        )
+                        if (showBackButton) {
+                            Text(
+                                text = if (isEnglish) "Clipboard" else "ক্লিপবোর্ড",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
+                        }
                         Text(
                             text = if (isEnglish) {
                                 if (clips.size == 1) "1 item stored locally" else "${clips.size} items stored locally"
                             } else {
                                 "${clips.size}টি আইটেম সংরক্ষিত"
                             },
-                            style = MaterialTheme.typography.bodySmall,
+                            style = if (showBackButton) MaterialTheme.typography.bodySmall else MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,

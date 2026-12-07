@@ -6,7 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -145,15 +147,15 @@ internal fun RetentionPeriodDialog(
 
                 Spacer(Modifier.height(8.dp))
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ) {
                     Text(
-                        text = if (isEnglish) "Pinned items and Saved vault items will never be auto-cleared."
-                        else "পিন করা এবং ভল্টে সংরক্ষিত লেখা কখনো স্বয়ংক্রিয়ভাবে মুছে যাবে না।",
+                        text = if (isEnglish) "Pinned items will never be auto-cleared."
+                        else "পিন করা লেখা কখনো স্বয়ংক্রিয়ভাবে মুছে যাবে না।",
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(8.dp),
+                        modifier = Modifier.padding(10.dp),
                     )
                 }
             }
@@ -195,9 +197,10 @@ internal fun CombinedTextDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 280.dp),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                     ),
                 ) {
                     val scrollState = rememberScrollState()
@@ -227,16 +230,21 @@ internal fun CombinedTextDialog(
                         Toast.LENGTH_SHORT
                     ).show()
                 },
-                shape = RoundedCornerShape(12.dp),
+                shape = CircleShape,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
             ) {
-                Icon(imageVector = Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                Icon(imageVector = Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(if (isEnglish) "Copy All" else "সব কপি করুন")
+                Text(
+                    text = if (isEnglish) "Copy All" else "সব কপি",
+                    maxLines = 1,
+                    softWrap = false,
+                )
             }
         },
         dismissButton = {
-            Row {
-                TextButton(
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
                     onClick = {
                         val sendIntent = Intent().apply {
                             action = Intent.ACTION_SEND
@@ -246,14 +254,18 @@ internal fun CombinedTextDialog(
                         val shareIntent = Intent.createChooser(sendIntent, null)
                         shareIntent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
                         context.startActivity(shareIntent)
-                    }
+                    },
+                    modifier = Modifier.size(36.dp),
                 ) {
-                    Icon(imageVector = Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(if (isEnglish) "Share" else "শেয়ার")
+                    Icon(
+                        imageVector = Icons.Filled.Share,
+                        contentDescription = if (isEnglish) "Share" else "শেয়ার",
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
                 }
                 TextButton(onClick = onDismiss) {
-                    Text(if (isEnglish) "Close" else "বন্ধ")
+                    Text(if (isEnglish) "Close" else "বন্ধ", maxLines = 1, softWrap = false)
                 }
             }
         }

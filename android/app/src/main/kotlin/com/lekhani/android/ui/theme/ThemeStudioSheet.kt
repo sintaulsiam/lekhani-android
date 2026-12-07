@@ -139,6 +139,7 @@ fun ThemeStudioSheet(
     onThemeChanged: ((String) -> Unit)? = null,
     onAppThemeModeChanged: ((KeyboardPreferences.AppThemeMode) -> Unit)? = null,
     onClose: () -> Unit,
+    showBackButton: Boolean = false,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -214,14 +215,16 @@ fun ThemeStudioSheet(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onClose, modifier = Modifier.size(34.dp)) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = if (isEnglish) "Back" else "ফিরে যান",
-                            tint = MaterialTheme.colorScheme.onBackground
-                        )
+                    if (showBackButton) {
+                        IconButton(onClick = onClose, modifier = Modifier.size(34.dp)) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = if (isEnglish) "Back" else "ফিরে যান",
+                                tint = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
                     }
-                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = if (isEnglish) "Themes" else "থিম",
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
