@@ -9,9 +9,9 @@ import java.io.FileOutputStream
 
 /**
  * Memory-safe helper for importing, persisting, and decoding custom keyboard wallpapers.
- * Persists a downsampled copy inside app-private storage with a unique filename so IME
- * processes never lose temporary SAF/ContentResolver read permissions and Compose caches
- * always refresh when a new image is selected.
+ * Copies the picked stream once to a temp file, decodes downsampled, and persists a
+ * compressed JPEG inside app-private storage with a unique filename so IME processes
+ * never lose temporary SAF/ContentResolver read permissions and Compose caches refresh.
  */
 object WallpaperImageHelper {
     private const val WALLPAPER_PREFIX = "keyboard_wallpaper_"
@@ -73,15 +73,20 @@ object WallpaperImageHelper {
     }
 
     private fun decodeDownsampledFromUri(context: Context, uri: Uri, maxDim: Int): Bitmap? {
-        val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(uri)?.use { stream ->
-            BitmapFactory.decodeStream(stream, null, boundsOpts)
-        } ?: return null
-
-        val sampleSize = computeSampleSize(boundsOpts.outWidth, boundsOpts.outHeight, maxDim)
-        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-        return context.contentResolver.openInputStream(uri)?.use { stream ->
-            BitmapFactory.decodeStream(stream, null, decodeOpts)
+        val tempFile = File(context.cacheDir, "wallpaper_import_tmp")
+        return try {
+            val copied = context.contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(tempFile).use { output ->
+                    input.copyTo(output)
+                }
+                true
+            } ?: false
+            if (!copied || !tempFile.exists() || tempFile.length() == 0L) return null
+            decodeDownsampledFromFile(tempFile.absolutePath, maxDim)
+        } catch (_: Exception) {
+            null
+        } finally {
+            runCatching { if (tempFile.exists()) tempFile.delete() }
         }
     }
 
