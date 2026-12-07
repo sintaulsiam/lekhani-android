@@ -106,6 +106,17 @@ object AvroPhoneticLayout {
      */
     val layout: KeyboardLayout = EnglishQwertyLayout.layout.copy(
         name = "Avro Phonetic",
+        spacebarRow = EnglishQwertyLayout.layout.spacebarRow.map { key ->
+            if (key.label == ".") {
+                key.copy(
+                    hintLabel = "`",
+                    longPressAction = KeyAction.Character("`"),
+                    contentDesc = "Period, long press for Avro conjunct break (`)",
+                )
+            } else {
+                key
+            }
+        },
     )
 }
 

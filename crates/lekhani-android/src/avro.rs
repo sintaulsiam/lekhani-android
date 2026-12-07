@@ -337,6 +337,60 @@ pub struct AvroRequestContext<'a> {
     pub is_explicit_common: bool,
 }
 
+fn is_ascii_consonant(b: u8) -> bool {
+    b.is_ascii_alphabetic() && !matches!(b.to_ascii_lowercase(), b'a' | b'e' | b'i' | b'o' | b'u')
+}
+
+fn is_single_aspirate_digraph(prev: u8, curr: u8) -> bool {
+    curr.eq_ignore_ascii_case(&b'h')
+        && matches!(
+            prev.to_ascii_lowercase(),
+            b'c' | b'k' | b'g' | b'j' | b't' | b'd' | b'p' | b'b' | b's'
+        )
+}
+
+/// Generates up to 2 unmerged consonant-cluster variants (e.g. `sintaul` -> `sin`taul` -> `সিনতাউল`)
+/// for OOV words so mobile users can tap the unmerged form without typing a separator.
+fn collect_split_conjunct_candidates(input: &str, base_norm: &str) -> Vec<String> {
+    if !input.is_ascii()
+        || input.len() < 4
+        || has_explicit_avro_intent(input)
+        || !base_norm.contains('\u{09CD}')
+    {
+        return Vec::new();
+    }
+    let bytes = input.as_bytes();
+    let base_viramas = base_norm.matches('\u{09CD}').count();
+    let parser = get_avro_parser();
+    let mut out = Vec::with_capacity(2);
+    let mut buf = String::with_capacity(input.len() + 1);
+
+    for i in 1..bytes.len() {
+        if !is_ascii_consonant(bytes[i - 1]) || !is_ascii_consonant(bytes[i]) {
+            continue;
+        }
+        if is_single_aspirate_digraph(bytes[i - 1], bytes[i]) {
+            continue;
+        }
+        buf.clear();
+        buf.push_str(&input[..i]);
+        buf.push('`');
+        buf.push_str(&input[i..]);
+        let converted = crate::probaho::nfc_normalize(&parser.convert(&buf));
+        if !converted.is_empty()
+            && converted != base_norm
+            && converted.matches('\u{09CD}').count() < base_viramas
+            && !out.contains(&converted)
+        {
+            out.push(converted);
+            if out.len() >= 2 {
+                break;
+            }
+        }
+    }
+    out
+}
+
 fn stage_phonetic_engine(ctx: &AvroRequestContext<'_>) -> (String, Vec<String>) {
     let mut candidate_memory = HashMap::new();
     if let Some(ref choice) = ctx.remembered_choice {
@@ -401,7 +455,18 @@ fn stage_phonetic_engine(ctx: &AvroRequestContext<'_>) -> (String, Vec<String>) 
                 } else {
                     1.min(raw_candidates.len())
                 };
-            raw_candidates.insert(insert_idx, def_norm);
+            raw_candidates.insert(insert_idx, def_norm.clone());
+        }
+
+        // 1b. For OOV words with merged conjuncts (e.g. "sintaul" -> "সিন্তাউল"), surface the
+        // unmerged syllable-split variant ("সিনতাউল") in Slot 1 so one tap selects & learns it.
+        if !def_in_dict && !ctx.is_explicit_common {
+            for split_cand in collect_split_conjunct_candidates(ctx.input, &def_norm) {
+                if !raw_candidates.contains(&split_cand) {
+                    let idx = 1.min(raw_candidates.len());
+                    raw_candidates.insert(idx, split_cand);
+                }
+            }
         }
     }
 

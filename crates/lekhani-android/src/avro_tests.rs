@@ -1024,3 +1024,13 @@ fn test_sristikari_and_dialect_resolution() {
         );
     }
 }
+
+#[test]
+fn test_oov_split_conjunct_candidate_surfacing() {
+    let (preedit, cands) = transliterate_avro("sintaul");
+    assert_eq!(preedit, "সিন্তাউল");
+    assert!(
+        cands.contains(&"সিনতাউল".to_string()),
+        "OOV 'sintaul' must surface unmerged 'সিনতাউল' in candidates: {cands:?}"
+    );
+}
