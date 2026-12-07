@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -293,7 +295,12 @@ fun ThemeEditorDialog(
                                     .then(hasantaBorderModifier),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("্", color = Color(accentColor), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = if (isEnglish) "." else "।",
+                                    color = Color(accentColor),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                             Box(
                                 modifier = Modifier
@@ -508,11 +515,13 @@ fun ThemeEditorDialog(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
 
-                LazyRow(
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    items(ColorTarget.values()) { target ->
+                    ColorTarget.values().forEach { target ->
                         val isSelected = activeColorTarget == target
                         val title = when (target) {
                             ColorTarget.BACKGROUND -> if (isEnglish) "Background" else "ব্যাকগ্রাউন্ড"
@@ -523,12 +532,12 @@ fun ThemeEditorDialog(
                         }
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                                .clip(CircleShape)
+                                .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
                                 .border(
-                                    width = if (isSelected) 1.5.dp else 0.dp,
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                                    shape = RoundedCornerShape(10.dp)
+                                    width = if (isSelected) 1.5.dp else 1.dp,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                                    shape = CircleShape
                                 )
                                 .clickable { activeColorTarget = target }
                                 .padding(horizontal = 12.dp, vertical = 6.dp)
@@ -536,8 +545,10 @@ fun ThemeEditorDialog(
                             Text(
                                 text = title,
                                 fontSize = 12.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false,
                             )
                         }
                     }
@@ -568,12 +579,12 @@ fun ThemeEditorDialog(
                 }
                 Spacer(modifier = Modifier.height(6.dp))
 
-                // Swatch Grid
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    swatches.chunked(8).forEach { row ->
+                // Swatch Grid (6 columns for crisp circular proportions on all screen widths)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    swatches.chunked(6).forEach { row ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             row.forEach { colorInt ->
                                 val isChosen = when (activeColorTarget) {
@@ -584,33 +595,38 @@ fun ThemeEditorDialog(
                                     ColorTarget.SPACE -> spaceColor == colorInt
                                 }
                                 Box(
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(colorInt))
-                                        .border(
-                                            width = if (isChosen) 2.5.dp else 1.dp,
-                                            color = if (isChosen) MaterialTheme.colorScheme.primary else Color.Gray.copy(alpha = 0.4f),
-                                            shape = CircleShape
-                                        )
-                                        .clickable {
-                                            when (activeColorTarget) {
-                                                ColorTarget.BACKGROUND -> bgColor = colorInt
-                                                ColorTarget.KEY -> keyColor = colorInt
-                                                ColorTarget.TEXT -> labelColor = colorInt
-                                                ColorTarget.ACCENT -> accentColor = colorInt
-                                                ColorTarget.SPACE -> spaceColor = colorInt
-                                            }
-                                        },
-                                    contentAlignment = Alignment.Center
+                                    modifier = Modifier.weight(1f),
+                                    contentAlignment = Alignment.Center,
                                 ) {
-                                    if (isChosen) {
-                                        Icon(
-                                            imageVector = Icons.Default.Check,
-                                            contentDescription = null,
-                                            tint = if (calculateLuminance(colorInt) > 0.5) Color.Black else Color.White,
-                                            modifier = Modifier.size(16.dp)
-                                        )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(colorInt))
+                                            .border(
+                                                width = if (isChosen) 2.5.dp else 1.dp,
+                                                color = if (isChosen) MaterialTheme.colorScheme.primary else Color.Gray.copy(alpha = 0.4f),
+                                                shape = CircleShape
+                                            )
+                                            .clickable {
+                                                when (activeColorTarget) {
+                                                    ColorTarget.BACKGROUND -> bgColor = colorInt
+                                                    ColorTarget.KEY -> keyColor = colorInt
+                                                    ColorTarget.TEXT -> labelColor = colorInt
+                                                    ColorTarget.ACCENT -> accentColor = colorInt
+                                                    ColorTarget.SPACE -> spaceColor = colorInt
+                                                }
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (isChosen) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = if (calculateLuminance(colorInt) > 0.5) Color.Black else Color.White,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -623,15 +639,14 @@ fun ThemeEditorDialog(
                 // Action Buttons (Cancel / Save)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
                 ) {
                     OutlinedButton(
                         onClick = onDismiss,
-                        shape = RoundedCornerShape(10.dp)
+                        shape = CircleShape
                     ) {
                         Text(if (isEnglish) "Cancel" else "বাতিল")
                     }
-                    Spacer(modifier = Modifier.width(10.dp))
                     Button(
                         onClick = {
                             val isDark = calculateLuminance(bgColor) < 0.5
@@ -660,7 +675,7 @@ fun ThemeEditorDialog(
                             )
                             onSave(finalTheme)
                         },
-                        shape = RoundedCornerShape(10.dp)
+                        shape = CircleShape
                     ) {
                         Text(if (isEnglish) "Save Theme" else "থিম সংরক্ষণ করুন")
                     }
