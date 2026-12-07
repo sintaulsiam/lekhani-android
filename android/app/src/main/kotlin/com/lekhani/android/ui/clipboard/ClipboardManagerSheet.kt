@@ -115,7 +115,6 @@ fun ClipboardManagerSheet(
 ) {
     val context = LocalContext.current
     val clips by clipboardStore.clips.collectAsState()
-    val snapshots by clipboardStore.snapshots.collectAsState()
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -124,7 +123,6 @@ fun ClipboardManagerSheet(
     var showRetentionDialog by remember { mutableStateOf(false) }
     var showCombinedTextDialog by remember { mutableStateOf(false) }
     var showClearConfirmDialog by remember { mutableStateOf(false) }
-    var snapshotToPreview by remember { mutableStateOf<ClipboardSnapshot?>(null) }
     var clipToEdit by remember { mutableStateOf<ClipItem?>(null) }
 
     val currentRetention = RetentionPeriod.fromMinutes(prefs.clipboardRetentionMinutes)
@@ -138,8 +136,7 @@ fun ClipboardManagerSheet(
         }
     }
 
-    val pinnedClips = remember(filteredClips) { filteredClips.filter { it.isPinned } }
-    val savedClips = remember(filteredClips) { filteredClips.filter { it.isSaved } }
+    val pinnedClips = remember(filteredClips) { filteredClips.filter { it.isPinned || it.isSaved } }
     val extractedLinks = remember(clips) { clipboardStore.extractLinks(clips) }
 
     Surface(
@@ -182,136 +179,62 @@ fun ClipboardManagerSheet(
                         }
                     }
 
-                    // Auto-Clear Retention Config Chip Button
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable { showRetentionDialog = true }
+                    // Compact Header Actions: Retention + Combine + Clean Up
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable { showRetentionDialog = true }
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Timer,
-                                contentDescription = null,
-                                modifier = Modifier.size(14.dp),
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                            Text(
-                                text = if (isEnglish) currentRetention.labelEnglish else currentRetention.labelBengali,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Timer,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp),
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                                Text(
+                                    text = if (isEnglish) currentRetention.labelEnglish else currentRetention.labelBengali,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                            }
                         }
-                    }
-                }
-            }
-
-            // ── Quick Action Strip ────────────────────────────────────────────────
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                LazyRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // Take Snapshot Action
-                    item {
-                        FilledTonalButton(
-                            onClick = {
-                                val snap = clipboardStore.takeSnapshot()
-                                Toast.makeText(
-                                    context,
-                                    if (isEnglish) "Snapshot created: ${snap.title}"
-                                    else "স্ন্যাপশট সংরক্ষিত হয়েছে (${snap.items.size}টি আইটেম)",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.CameraAlt,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = if (isEnglish) "Snapshot" else "স্ন্যাপশট নিন",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                            )
+                        if (clips.size >= 2) {
+                            IconButton(
+                                onClick = { showCombinedTextDialog = true },
+                                modifier = Modifier.size(36.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Assignment,
+                                    contentDescription = if (isEnglish) "Combine All" else "একত্রিত টেক্সট",
+                                    modifier = Modifier.size(18.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
-                    }
-
-                    // Combined Text Action
-                    item {
-                        FilledTonalButton(
-                            onClick = { showCombinedTextDialog = true },
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Assignment,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = if (isEnglish) "Combine All" else "একত্রিত টেক্সট",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
-                    }
-
-                    // Links Tab Shortcut
-                    item {
-                        FilledTonalButton(
-                            onClick = { selectedTab = 3 },
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Link,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = if (isEnglish) "Links (${extractedLinks.size})" else "লিংক (${extractedLinks.size})",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
-                    }
-
-                    // Clean Up Unpinned Action
-                    item {
-                        OutlinedButton(
-                            onClick = { showClearConfirmDialog = true },
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.DeleteSweep,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = if (isEnglish) "Clean Up" else "মুছুন",
-                                fontSize = 12.sp,
-                            )
+                        if (clips.any { !it.isPinned && !it.isSaved }) {
+                            IconButton(
+                                onClick = { showClearConfirmDialog = true },
+                                modifier = Modifier.size(36.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.DeleteSweep,
+                                    contentDescription = if (isEnglish) "Clean Up" else "মুছুন",
+                                    modifier = Modifier.size(19.dp),
+                                    tint = MaterialTheme.colorScheme.error.copy(alpha = 0.85f),
+                                )
+                            }
                         }
                     }
                 }
@@ -353,18 +276,15 @@ fun ClipboardManagerSheet(
                 shape = RoundedCornerShape(14.dp),
             )
 
-            // ── Filter Tabs ───────────────────────────────────────────────────────
+            // ── Filter Tabs (3 clean tabs: All · Pinned · Links) ──────────────────
             val tabs = listOf(
                 Pair(if (isEnglish) "All" else "সব", filteredClips.size),
                 Pair(if (isEnglish) "Pinned" else "পিন করা", pinnedClips.size),
-                Pair(if (isEnglish) "Saved Vault" else "সংরক্ষিত", savedClips.size),
                 Pair(if (isEnglish) "Links" else "লিংক", extractedLinks.size),
-                Pair(if (isEnglish) "Snapshots" else "স্ন্যাপশট", snapshots.size),
             )
 
-            ScrollableTabRow(
-                selectedTabIndex = selectedTab,
-                edgePadding = 8.dp,
+            androidx.compose.material3.TabRow(
+                selectedTabIndex = selectedTab.coerceIn(0, tabs.lastIndex),
                 divider = { HorizontalDivider() }
             ) {
                 tabs.forEachIndexed { index, pair ->
@@ -419,29 +339,15 @@ fun ClipboardManagerSheet(
                     1 -> ClipsListView(
                         clips = pinnedClips,
                         isEnglish = isEnglish,
-                        emptyMessage = if (isEnglish) "No pinned items. Tap the pin icon on any item to keep it at top."
-                        else "কোনো পিন করা আইটেম নেই। আইটেম পিন করতে পিন আইকনে চাপুন।",
+                        emptyMessage = if (isEnglish) "No pinned items. Tap the pin icon on any item to keep it."
+                        else "কোনো পিন করা আইটেম নেই। আইটেম রাখতে পিন আইকনে চাপুন।",
                         clipboardStore = clipboardStore,
                         onEdit = { clipToEdit = it },
                     )
-                    2 -> ClipsListView(
-                        clips = savedClips,
-                        isEnglish = isEnglish,
-                        emptyMessage = if (isEnglish) "No long-term saved items in vault. Tap the bookmark icon to save permanently."
-                        else "ভল্টে কোনো দীর্ঘমেয়াদী সংরক্ষিত লেখা নেই। বুকমার্ক আইকনে চেপে স্থায়ীভাবে সংরক্ষণ করুন।",
-                        clipboardStore = clipboardStore,
-                        onEdit = { clipToEdit = it },
-                    )
-                    3 -> LinksListView(
+                    else -> LinksListView(
                         links = extractedLinks,
                         isEnglish = isEnglish,
                         clipboardStore = clipboardStore,
-                    )
-                    4 -> SnapshotsListView(
-                        snapshots = snapshots,
-                        isEnglish = isEnglish,
-                        clipboardStore = clipboardStore,
-                        onPreviewSnapshot = { snapshotToPreview = it },
                     )
                 }
             }
@@ -511,7 +417,6 @@ fun ClipboardManagerSheet(
     if (showCombinedTextDialog) {
         val targetClips = when (selectedTab) {
             1 -> pinnedClips
-            2 -> savedClips
             else -> filteredClips
         }
         val combined = remember(targetClips) { clipboardStore.getCombinedText(targetClips) }
@@ -524,25 +429,6 @@ fun ClipboardManagerSheet(
         )
     }
 
-    // ── Snapshot Preview / Restore Dialog ─────────────────────────────────────
-    snapshotToPreview?.let { snapshot ->
-        SnapshotDetailDialog(
-            snapshot = snapshot,
-            isEnglish = isEnglish,
-            onRestore = { replace ->
-                clipboardStore.restoreSnapshot(snapshot.id, replace = replace)
-                snapshotToPreview = null
-                Toast.makeText(
-                    context,
-                    if (isEnglish) "Snapshot restored (${snapshot.items.size} items)"
-                    else "স্ন্যাপশট পুনরুদ্ধার করা হয়েছে",
-                    Toast.LENGTH_SHORT
-                ).show()
-            },
-            onDismiss = { snapshotToPreview = null },
-        )
-    }
-
     // ── Clean Up Confirmation Dialog ──────────────────────────────────────────
     if (showClearConfirmDialog) {
         AlertDialog(
@@ -552,8 +438,8 @@ fun ClipboardManagerSheet(
             },
             text = {
                 Text(
-                    if (isEnglish) "This will remove all unpinned and unsaved clips. Pinned and saved vault items will be kept safe."
-                    else "পিন ছাড়া ও সাধারণ সব ক্লিপ মুছে যাবে। পিন করা এবং ভল্টে সংরক্ষিত লেখা সম্পূর্ণ নিরাপদ থাকবে।"
+                    if (isEnglish) "This will remove all unpinned clips. Pinned items will be kept safe."
+                    else "পিন ছাড়া সব ক্লিপ মুছে যাবে। পিন করা লেখা সম্পূর্ণ নিরাপদ থাকবে।"
                 )
             },
             confirmButton = {

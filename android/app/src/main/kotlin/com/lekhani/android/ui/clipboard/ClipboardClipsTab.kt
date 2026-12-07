@@ -152,8 +152,14 @@ internal fun ClipsListView(
                         ).show()
                     },
                     onEdit = { onEdit(clip) },
-                    onTogglePin = { clipboardStore.togglePin(clip.id) },
-                    onToggleSave = { clipboardStore.toggleSave(clip.id) },
+                    onTogglePin = {
+                        if (clip.isSaved && !clip.isPinned) {
+                            clipboardStore.toggleSave(clip.id)
+                        } else {
+                            clipboardStore.togglePin(clip.id)
+                            if (clip.isSaved) clipboardStore.toggleSave(clip.id)
+                        }
+                    },
                     onDelete = { clipboardStore.deleteClip(clip.id) },
                 )
             }
@@ -168,11 +174,11 @@ internal fun ClipItemCard(
     onCopy: () -> Unit,
     onEdit: () -> Unit,
     onTogglePin: () -> Unit,
-    onToggleSave: () -> Unit,
     onDelete: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val containsLinks = remember(clip.text) { LekhaniClipboardStore.URL_REGEX.containsMatchIn(clip.text) }
+    val isKept = clip.isPinned || clip.isSaved
 
     val formattedDate = remember(clip.timestamp) {
         val sdf = SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault())
@@ -185,10 +191,8 @@ internal fun ClipItemCard(
             .clickable { expanded = !expanded },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (clip.isPinned) {
+            containerColor = if (isKept) {
                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
-            } else if (clip.isSaved) {
-                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.25f)
             } else {
                 MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
             }
@@ -205,7 +209,7 @@ internal fun ClipItemCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (clip.isPinned) {
+                    if (isKept) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
@@ -226,32 +230,6 @@ internal fun ClipItemCard(
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                        }
-                    }
-
-                    if (clip.isSaved) {
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.2f),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(3.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Bookmark,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.tertiary,
-                                    modifier = Modifier.size(11.dp)
-                                )
-                                Text(
-                                    text = if (isEnglish) "Saved Vault" else "সংরক্ষিত ভল্ট",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.tertiary,
                                 )
                             }
                         }
@@ -361,18 +339,8 @@ internal fun ClipItemCard(
                 IconButton(onClick = onTogglePin, modifier = Modifier.size(34.dp)) {
                     Icon(
                         imageVector = Icons.Filled.PushPin,
-                        contentDescription = if (clip.isPinned) "Unpin" else "Pin",
-                        tint = if (clip.isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-
-                // Save Vault Button
-                IconButton(onClick = onToggleSave, modifier = Modifier.size(34.dp)) {
-                    Icon(
-                        imageVector = if (clip.isSaved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
-                        contentDescription = if (clip.isSaved) "Unsave" else "Save to Vault",
-                        tint = if (clip.isSaved) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        contentDescription = if (isKept) "Unpin" else "Pin",
+                        tint = if (isKept) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp),
                     )
                 }
