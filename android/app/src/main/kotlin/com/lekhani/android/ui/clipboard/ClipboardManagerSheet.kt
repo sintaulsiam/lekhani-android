@@ -418,15 +418,26 @@ fun ClipboardManagerSheet(
 
     // ── Combined Text Dialog ──────────────────────────────────────────────────
     if (showCombinedTextDialog) {
-        val targetClips = when (selectedTab) {
-            1 -> pinnedClips
-            else -> filteredClips
+        val (combined, count) = remember(selectedTab, filteredClips, pinnedClips, extractedLinks) {
+            when (selectedTab) {
+                2 -> Pair(
+                    extractedLinks.joinToString("\n") { it.url },
+                    extractedLinks.size,
+                )
+                1 -> Pair(
+                    clipboardStore.getCombinedText(pinnedClips),
+                    pinnedClips.size,
+                )
+                else -> Pair(
+                    clipboardStore.getCombinedText(filteredClips),
+                    filteredClips.size,
+                )
+            }
         }
-        val combined = remember(targetClips) { clipboardStore.getCombinedText(targetClips) }
 
         CombinedTextDialog(
             text = combined,
-            itemCount = targetClips.size,
+            itemCount = count,
             isEnglish = isEnglish,
             onDismiss = { showCombinedTextDialog = false },
         )

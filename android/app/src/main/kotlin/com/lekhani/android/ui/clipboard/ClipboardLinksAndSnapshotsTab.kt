@@ -131,20 +131,39 @@ internal fun LinksListView(
                 }
 
                 if (links.isNotEmpty()) {
-                    Button(
-                        onClick = {
-                            clipboardStore.saveExtractedLinks(links)
-                            Toast.makeText(
-                                context,
-                                if (isEnglish) "All ${links.size} links pinned!"
-                                else "সবগুলো লিংক পিন করা হয়েছে!",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    ) {
-                        Text(if (isEnglish) "Pin All" else "সব পিন করুন", fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilledTonalButton(
+                            onClick = {
+                                val combinedLinks = links.joinToString("\n") { it.url }
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("Lekhani Links", combinedLinks))
+                                Toast.makeText(
+                                    context,
+                                    if (isEnglish) "Copied all ${links.size} links"
+                                    else "সব ${links.size}টি লিংক কপি করা হয়েছে",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        ) {
+                            Text(if (isEnglish) "Copy All" else "সব কপি", fontSize = 12.sp)
+                        }
+                        Button(
+                            onClick = {
+                                clipboardStore.saveExtractedLinks(links)
+                                Toast.makeText(
+                                    context,
+                                    if (isEnglish) "All ${links.size} links pinned!"
+                                    else "সবগুলো লিংক পিন করা হয়েছে!",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        ) {
+                            Text(if (isEnglish) "Pin All" else "সব পিন", fontSize = 12.sp)
+                        }
                     }
                 }
             }
