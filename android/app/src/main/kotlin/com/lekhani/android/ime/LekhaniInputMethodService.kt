@@ -201,6 +201,8 @@ class LekhaniInputMethodService : InputMethodService() {
     private val _showQuickLayoutPickerFlow = MutableStateFlow(false)
     private val _paletteHeightDp = MutableStateFlow(304.dp)
     private var isCurrentFieldPrivate: Boolean = false
+    @Volatile
+    private var isCurrentFieldLearningFrozen: Boolean = false
     private var consumedBackOnKeyDown: Boolean = false
     private val isEnglishDictLoaded: Boolean
         get() = assetPersistenceCoordinator.isEnglishDictLoaded
@@ -394,6 +396,8 @@ class LekhaniInputMethodService : InputMethodService() {
         imeLifecycleOwner.onCreate()
         imeLifecycleOwner.onResume()
 
+        val savedLayout = getSavedLayout()
+
         // Unpack bundled offline dictionaries and load models asynchronously off the main thread
         serviceScope.launch(Dispatchers.IO) {
             try {
@@ -411,6 +415,12 @@ class LekhaniInputMethodService : InputMethodService() {
                 Log.e(TAG, "Error installing offline assets: ${e.message}")
             }
             try {
+                // Initialize Rust engine + restore user state off the main UI thread
+                session.setLayout(savedLayout)
+                session.setPureAvroMode(keyboardPrefs.pureAvroMode)
+                session.setAutoLearnEnabled(keyboardPrefs.autoLearnWordsEnabled)
+                session.setPrivateField(isCurrentFieldLearningFrozen)
+
                 val f = getUserLearnedFile()
                 session.setLearnerAutosavePath(f.absolutePath)
                 if (f.exists()) {
@@ -441,9 +451,7 @@ class LekhaniInputMethodService : InputMethodService() {
             }
         }
 
-        // Restore the user's last-used layout from Device Protected Storage.
-        val savedLayout = getSavedLayout()
-        session.setLayout(savedLayout)
+        // Apply layout preferences without blocking main thread on Rust engine construction
         applyLayoutSpecificPreferences(savedLayout)
         Log.i(TAG, "Lekhani IME created; layout = $savedLayout")
 
@@ -591,15 +599,22 @@ class LekhaniInputMethodService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        ensureEnglishDictionaryLoaded()
-        clipboardStore.retentionMinutes = keyboardPrefs.clipboardRetentionMinutes
-        clipboardStore.pruneExpiredClips()
-        syncSystemClipboard()
+        val engineReady = assetsReadyLatch.count == 0L
+        serviceScope.launch(Dispatchers.IO) {
+            ensureEnglishDictionaryLoaded()
+            clipboardStore.retentionMinutes = keyboardPrefs.clipboardRetentionMinutes
+            clipboardStore.pruneExpiredClips()
+            syncSystemClipboard()
+        }
         currentSelStart = -1
         currentSelEnd = -1
         // Re-apply policy in case the editor info changed after the view appeared,
         // but avoid disruptive layout switches if this is an in-flight restart while typing.
-        if (!restarting || (!session.isComposing() && rawInputBuffer.isEmpty())) {
+        if (engineReady) {
+            if (!restarting || (!session.isComposing() && rawInputBuffer.isEmpty())) {
+                applyInputTypePolicy(info)
+            }
+        } else {
             applyInputTypePolicy(info)
         }
         updateEnterActionAndFieldType(info)
@@ -609,8 +624,12 @@ class LekhaniInputMethodService : InputMethodService() {
         keyboardView?.setGboardKarsActive(false)
         keyboardView?.enabledLayoutsCount = getEnabledLayouts().size
         // Self-healing synchronization: Ensure keyboardView's layout matches session layout
-        session.setPureAvroMode(keyboardPrefs.pureAvroMode)
-        val curLayout = session.getLayout()
+        val curLayout = if (engineReady) {
+            session.setPureAvroMode(keyboardPrefs.pureAvroMode)
+            session.getLayout()
+        } else {
+            getSavedLayout()
+        }
         if (!isNumericMode && !isNumericFieldMode && !isPhoneDialpadMode) {
             if (keyboardView?.currentLayoutType != curLayout) {
                 keyboardView?.setLayout(LayoutRegistry.get(curLayout), curLayout, shifted = false)
@@ -626,7 +645,9 @@ class LekhaniInputMethodService : InputMethodService() {
         candidateStripComposeView?.setBackgroundColor(if (keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING) android.graphics.Color.TRANSPARENT else activeTheme.backgroundColor)
         updateWindowSystemBars(theme = activeTheme)
         syncNavBarInsets()
-        session.setAutoLearnEnabled(keyboardPrefs.autoLearnWordsEnabled)
+        if (engineReady) {
+            session.setAutoLearnEnabled(keyboardPrefs.autoLearnWordsEnabled)
+        }
         updateCandidatesVisibility()
         checkAndShowQuickChip()
         updateAutoCaps()
@@ -3782,7 +3803,10 @@ class LekhaniInputMethodService : InputMethodService() {
         val isLearningFrozen = isPassword || noSuggestions || noPersonalizedLearning
 
         isCurrentFieldPrivate = isPrivate
-        session.setPrivateField(isLearningFrozen)
+        isCurrentFieldLearningFrozen = isLearningFrozen
+        if (assetsReadyLatch.count == 0L) {
+            session.setPrivateField(isLearningFrozen)
+        }
 
         if (isPrivate) {
             clearCandidates()

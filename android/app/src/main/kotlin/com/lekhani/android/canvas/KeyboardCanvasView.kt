@@ -156,6 +156,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
     private val alternatePopup = AlternatePopupWindow(context)
 
     private var wallpaperBitmap: Bitmap? = null
+    private var loadedWallpaperUri: String = ""
     private var wallpaperOpacity: Float = 0.35f
     private var wallpaperDim: Float = 0.25f
 
@@ -546,9 +547,14 @@ class KeyboardCanvasView @JvmOverloads constructor(
         wallpaperOpacity = opacity.coerceIn(0f, 1f)
         wallpaperDim = dim.coerceIn(0f, 0.85f)
         if (uriString.isBlank()) {
+            loadedWallpaperUri = ""
             wallpaperBitmap = null
             return
         }
+        if (uriString == loadedWallpaperUri && wallpaperBitmap?.isRecycled == false) {
+            return
+        }
+        loadedWallpaperUri = uriString
         wallpaperBitmap = com.lekhani.android.data.settings.WallpaperImageHelper.loadWallpaperBitmap(
             context = context,
             uriString = uriString,
