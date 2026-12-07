@@ -179,6 +179,12 @@ fun ThemeStudioSheet(
                     wallpaperUri = savedUri
                     prefs.customWallpaperUri = savedUri
                     showWallpaperPanel = true
+                } else {
+                    android.widget.Toast.makeText(
+                        context,
+                        if (isEnglish) "Could not load selected image" else "ছবিটি লোড করা যায়নি",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
                 }
             }
         }

@@ -9,22 +9,26 @@ import java.io.FileOutputStream
 
 /**
  * Memory-safe helper for importing, persisting, and decoding custom keyboard wallpapers.
- * Persists a downsampled copy inside app-private storage so IME processes never lose
- * temporary SAF/ContentResolver read permissions across restarts or Direct Boot.
+ * Persists a downsampled copy inside app-private storage with a unique filename so IME
+ * processes never lose temporary SAF/ContentResolver read permissions and Compose caches
+ * always refresh when a new image is selected.
  */
 object WallpaperImageHelper {
-    private const val WALLPAPER_FILENAME = "keyboard_wallpaper.jpg"
+    private const val WALLPAPER_PREFIX = "keyboard_wallpaper_"
+    private const val WALLPAPER_EXT = ".jpg"
     private const val DEFAULT_MAX_DIM = 1080
 
     fun savePickedWallpaper(context: Context, sourceUri: Uri): String? {
-        val decoded = decodeDownsampledFromUri(context, sourceUri, DEFAULT_MAX_DIM) ?: return null
+        val appContext = context.applicationContext
+        val decoded = decodeDownsampledFromUri(appContext, sourceUri, DEFAULT_MAX_DIM) ?: return null
         return try {
-            val outFile = File(context.filesDir, WALLPAPER_FILENAME)
+            deleteStoredWallpaper(appContext)
+            val outFile = File(appContext.filesDir, "${WALLPAPER_PREFIX}${System.currentTimeMillis()}$WALLPAPER_EXT")
             FileOutputStream(outFile).use { out ->
                 decoded.compress(Bitmap.CompressFormat.JPEG, 88, out)
             }
             decoded.recycle()
-            outFile.toURI().toString()
+            Uri.fromFile(outFile).toString()
         } catch (_: Exception) {
             decoded.recycle()
             null
@@ -32,9 +36,13 @@ object WallpaperImageHelper {
     }
 
     fun deleteStoredWallpaper(context: Context) {
+        val appContext = context.applicationContext
         runCatching {
-            val file = File(context.filesDir, WALLPAPER_FILENAME)
-            if (file.exists()) file.delete()
+            appContext.filesDir.listFiles()?.forEach { file ->
+                if (file.name.startsWith(WALLPAPER_PREFIX) || file.name == "keyboard_wallpaper.jpg") {
+                    file.delete()
+                }
+            }
         }
     }
 
@@ -44,12 +52,12 @@ object WallpaperImageHelper {
         maxDim: Int = DEFAULT_MAX_DIM,
     ): Bitmap? {
         if (uriString.isBlank()) return null
-        return if (uriString.startsWith("file://")) {
-            val path = Uri.parse(uriString).path ?: return null
+        return if (uriString.startsWith("file:") || uriString.startsWith("/")) {
+            val path = if (uriString.startsWith("/")) uriString else Uri.parse(uriString).path ?: return null
             decodeDownsampledFromFile(path, maxDim)
         } else {
             runCatching {
-                decodeDownsampledFromUri(context, Uri.parse(uriString), maxDim)
+                decodeDownsampledFromUri(context.applicationContext, Uri.parse(uriString), maxDim)
             }.getOrNull()
         }
     }
