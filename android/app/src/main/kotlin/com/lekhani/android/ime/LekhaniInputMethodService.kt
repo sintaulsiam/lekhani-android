@@ -416,7 +416,8 @@ class LekhaniInputMethodService : InputMethodService() {
             }
             try {
                 // Initialize Rust engine + restore user state off the main UI thread
-                session.setLayout(savedLayout)
+                // Re-read getSavedLayout() here so any layout switch made before init completes is preserved
+                session.setLayout(getSavedLayout())
                 session.setPureAvroMode(keyboardPrefs.pureAvroMode)
                 session.setAutoLearnEnabled(keyboardPrefs.autoLearnWordsEnabled)
                 session.setPrivateField(isCurrentFieldLearningFrozen)
@@ -905,35 +906,9 @@ class LekhaniInputMethodService : InputMethodService() {
         floatingCardContainer = cardLayout
         rootLayout.addView(cardLayout)
 
-        val floatingHeader = ComposeView(this).apply {
-            attachLifecycleOwner(this)
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            setContent {
-                val currentTheme by _themeFlow.collectAsState()
-                FloatingHeaderView(
-                    theme = currentTheme,
-                    isEnglish = (keyboardPrefs.uiLanguage == "en"),
-                    onDragDelta = { dx, dy ->
-                        handleFloatingDrag(dx, dy)
-                    },
-                    onDragEnd = {
-                        saveFloatingPosition()
-                    },
-                    onDockToStandard = {
-                        setFormFactor(KeyboardPreferences.FormFactor.STANDARD)
-                    }
-                )
-            }
-            visibility = if (keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING) View.VISIBLE else View.GONE
+        if (keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING) {
+            ensureFloatingHeader(cardLayout)
         }
-        floatingHeaderComposeView = floatingHeader
-        cardLayout.addView(
-            floatingHeader,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        )
 
         val candidateStrip = ComposeView(this).apply {
             attachLifecycleOwner(this)
@@ -3569,6 +3544,34 @@ class LekhaniInputMethodService : InputMethodService() {
         }
     }
 
+    private fun ensureFloatingHeader(cardLayout: LinearLayout): ComposeView {
+        floatingHeaderComposeView?.let { return it }
+        val floatingHeader = ComposeView(this).apply {
+            attachLifecycleOwner(this)
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                val currentTheme by _themeFlow.collectAsState()
+                FloatingHeaderView(
+                    theme = currentTheme,
+                    isEnglish = (keyboardPrefs.uiLanguage == "en"),
+                    onDragDelta = { dx, dy -> handleFloatingDrag(dx, dy) },
+                    onDragEnd = { saveFloatingPosition() },
+                    onDockToStandard = { setFormFactor(KeyboardPreferences.FormFactor.STANDARD) }
+                )
+            }
+        }
+        floatingHeaderComposeView = floatingHeader
+        cardLayout.addView(
+            floatingHeader,
+            0,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+        return floatingHeader
+    }
+
     private fun applyFloatingCardLayout(formFactor: KeyboardPreferences.FormFactor) {
         val card = floatingCardContainer ?: return
         val root = rootInputContainer ?: return
@@ -3578,7 +3581,7 @@ class LekhaniInputMethodService : InputMethodService() {
         val activeTheme = ThemeRegistry.resolveTheme(this, keyboardPrefs.themeId)
 
         if (formFactor == KeyboardPreferences.FormFactor.FLOATING) {
-            floatingHeaderComposeView?.visibility = View.VISIBLE
+            ensureFloatingHeader(card).visibility = View.VISIBLE
             floatingFooterComposeView?.visibility = View.VISIBLE
             root.setBackgroundColor(android.graphics.Color.TRANSPARENT)
             candidateStripComposeView?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
