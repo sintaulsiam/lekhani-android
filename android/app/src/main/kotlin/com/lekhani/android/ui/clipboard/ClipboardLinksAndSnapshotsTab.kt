@@ -111,12 +111,11 @@ internal fun LinksListView(
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Column {
                     Text(
@@ -131,7 +130,7 @@ internal fun LinksListView(
                 }
 
                 if (links.isNotEmpty()) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilledTonalButton(
                             onClick = {
                                 val combinedLinks = links.joinToString("\n") { it.url }
@@ -145,9 +144,14 @@ internal fun LinksListView(
                                 ).show()
                             },
                             shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                         ) {
-                            Text(if (isEnglish) "Copy All" else "সব কপি", fontSize = 12.sp)
+                            Text(
+                                text = if (isEnglish) "Copy All" else "সব কপি",
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
                         }
                         Button(
                             onClick = {
@@ -160,9 +164,14 @@ internal fun LinksListView(
                                 ).show()
                             },
                             shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                         ) {
-                            Text(if (isEnglish) "Pin All" else "সব পিন", fontSize = 12.sp)
+                            Text(
+                                text = if (isEnglish) "Pin All" else "সব পিন",
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
                         }
                     }
                 }

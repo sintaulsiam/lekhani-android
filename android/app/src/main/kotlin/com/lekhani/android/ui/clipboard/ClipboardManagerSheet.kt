@@ -159,7 +159,10 @@ fun ClipboardManagerSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         IconButton(onClick = onClose) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -168,19 +171,28 @@ fun ClipboardManagerSheet(
                             )
                         }
                         Spacer(modifier = Modifier.width(4.dp))
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (isEnglish) "Clipboard Manager" else "ক্লিপবোর্ড ম্যানেজার",
+                                text = if (isEnglish) "Clipboard" else "ক্লিপবোর্ড",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = if (isEnglish) "${clips.size} items stored locally" else "${clips.size}টি আইটেম সংরক্ষিত",
+                                text = if (isEnglish) {
+                                    if (clips.size == 1) "1 item stored locally" else "${clips.size} items stored locally"
+                                } else {
+                                    "${clips.size}টি আইটেম সংরক্ষিত"
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
                         }
                     }
+                    Spacer(modifier = Modifier.width(6.dp))
 
                     // Compact Header Actions: Retention + Combine + Clean Up
                     Row(
