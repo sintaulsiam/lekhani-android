@@ -19,8 +19,11 @@ import java.io.InputStreamReader
  *   - Stored locally on-device in application private storage
  */
 class LekhaniDictionaryManager(
-    private val session: AndroidLekhaniSession = AndroidLekhaniSession()
+    sessionProvider: () -> AndroidLekhaniSession = { AndroidLekhaniSession() }
 ) {
+    constructor(session: AndroidLekhaniSession) : this({ session })
+
+    private val session: AndroidLekhaniSession by lazy(sessionProvider)
 
     companion object {
         private const val TAG = "LekhaniDictMgr"

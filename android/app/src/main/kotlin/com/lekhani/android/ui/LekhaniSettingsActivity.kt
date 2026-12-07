@@ -277,18 +277,19 @@ fun LekhaniSettingsScreen(
     }
 
     val keyboardPrefs = remember { KeyboardPreferences.get(context) }
-    val dictManager = remember {
-        val dm = LekhaniDictionaryManager()
-        dm.sanitizeUserAutocorrect(context)
-        val userAc = java.io.File(context.filesDir, "user_autocorrect.json")
-        if (userAc.exists()) {
-            dm.loadAutocorrect(userAc.absolutePath)
+    val dictManager = remember { LekhaniDictionaryManager() }
+    LaunchedEffect(dictManager) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            dictManager.sanitizeUserAutocorrect(context)
+            val userAc = java.io.File(context.filesDir, "user_autocorrect.json")
+            if (userAc.exists()) {
+                dictManager.loadAutocorrect(userAc.absolutePath)
+            }
+            val userLearned = java.io.File(context.filesDir, "user_learned.bin")
+            if (userLearned.exists()) {
+                dictManager.loadLearned(userLearned.absolutePath)
+            }
         }
-        val userLearned = java.io.File(context.filesDir, "user_learned.bin")
-        if (userLearned.exists()) {
-            dm.loadLearned(userLearned.absolutePath)
-        }
-        dm
     }
     val clipboardStore = remember { LekhaniClipboardStore.getInstance(context) }
 

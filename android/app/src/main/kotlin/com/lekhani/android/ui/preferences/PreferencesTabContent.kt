@@ -73,6 +73,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -193,8 +194,13 @@ fun PreferencesTabContent(
         }
     }
 
-    val userWordsCount = dictManager.getUserWords().size
-    val autocorrectCount = dictManager.getAutocorrectRules().size
+    val dictCounts by produceState(initialValue = 0 to 0, dictManager) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            dictManager.getUserWords().size to dictManager.getAutocorrectRules().size
+        }
+    }
+    val userWordsCount = dictCounts.first
+    val autocorrectCount = dictCounts.second
 
     val powerManager = remember { context.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager }
     val isIgnoringBattery by remember {
