@@ -6,7 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -108,22 +110,31 @@ internal fun LinksListView(
     Column(modifier = modifier.fillMaxSize()) {
         // Summary Header Card
         Surface(
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Column {
                     Text(
-                        text = if (isEnglish) "${links.size} Links Parsed" else "${links.size}টি লিংক পাওয়া গেছে",
+                        text = if (isEnglish) {
+                            if (links.size == 1) "1 Link Found" else "${links.size} Links Found"
+                        } else {
+                            "${links.size}টি লিংক পাওয়া গেছে"
+                        },
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = if (isEnglish) "Extracted from all clipboard history" else "ক্লিপবোর্ডের সব লেখা থেকে স্বয়ংক্রিয়ভাবে আলাদা করা",
+                        text = if (isEnglish) "Extracted from clipboard history" else "ক্লিপবোর্ডের সব লেখা থেকে আলাদা করা",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -143,9 +154,15 @@ internal fun LinksListView(
                                     Toast.LENGTH_SHORT
                                 ).show()
                             },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = CircleShape,
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                         ) {
+                            Icon(
+                                imageVector = Icons.Filled.ContentCopy,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
                             Text(
                                 text = if (isEnglish) "Copy All" else "সব কপি",
                                 fontSize = 12.sp,
@@ -163,9 +180,15 @@ internal fun LinksListView(
                                     Toast.LENGTH_SHORT
                                 ).show()
                             },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = CircleShape,
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                         ) {
+                            Icon(
+                                imageVector = Icons.Filled.PushPin,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
                             Text(
                                 text = if (isEnglish) "Pin All" else "সব পিন",
                                 fontSize = 12.sp,
@@ -207,33 +230,45 @@ internal fun LinksListView(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 itemsIndexed(links, key = { index, link -> "${link.url}_$index" }) { _, link ->
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                         ),
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
                             // Domain Badge
                             Surface(
-                                shape = RoundedCornerShape(6.dp),
+                                shape = RoundedCornerShape(8.dp),
                                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
                             ) {
-                                Text(
-                                    text = link.domain,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                Row(
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                )
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Link,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(12.dp),
+                                    )
+                                    Text(
+                                        text = link.domain,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    )
+                                }
                             }
 
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(8.dp))
 
                             // Full URL
                             Text(
@@ -244,11 +279,11 @@ internal fun LinksListView(
                                 overflow = TextOverflow.Ellipsis,
                             )
 
-                            // Source preview
-                            if (link.sourceClipText.isNotBlank()) {
+                            // Source preview (only when surrounding text differs from the URL itself)
+                            if (link.sourceClipText.isNotBlank() && link.sourceClipText.trim() != link.url.trim()) {
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = if (isEnglish) "Source: \"${link.sourceClipText.take(60)}...\""
+                                    text = if (isEnglish) "From: \"${link.sourceClipText.take(60)}...\""
                                     else "উৎস: \"${link.sourceClipText.take(60)}...\"",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -258,74 +293,94 @@ internal fun LinksListView(
                                 )
                             }
 
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(10.dp))
 
                             // Actions
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End,
+                                horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                // Open in Browser
-                                IconButton(
-                                    onClick = {
-                                        runCatching {
-                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link.url))
-                                            intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                                            context.startActivity(intent)
-                                        }.onFailure {
-                                            Toast.makeText(context, "Could not open link", Toast.LENGTH_SHORT).show()
-                                        }
-                                    },
-                                    modifier = Modifier.size(32.dp),
+                                // Primary Tonal Copy Pill
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .clickable {
+                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                            cm.setPrimaryClip(ClipData.newPlainText("Link", link.url))
+                                            Toast.makeText(
+                                                context,
+                                                if (isEnglish) "Link copied" else "লিংক কপি করা হয়েছে",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        },
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                                        contentDescription = "Open",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(16.dp),
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.ContentCopy,
+                                            contentDescription = "Copy",
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                        Text(
+                                            text = if (isEnglish) "Copy" else "কপি",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        )
+                                    }
                                 }
 
-                                // Copy Link
-                                IconButton(
-                                    onClick = {
-                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                        cm.setPrimaryClip(ClipData.newPlainText("Link", link.url))
-                                        Toast.makeText(
-                                            context,
-                                            if (isEnglish) "Link copied" else "লিংক কপি করা হয়েছে",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    },
-                                    modifier = Modifier.size(32.dp),
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.ContentCopy,
-                                        contentDescription = "Copy",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
+                                    // Open in Browser
+                                    IconButton(
+                                        onClick = {
+                                            runCatching {
+                                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link.url))
+                                                intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                                                context.startActivity(intent)
+                                            }.onFailure {
+                                                Toast.makeText(context, "Could not open link", Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
+                                        modifier = Modifier.size(34.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                            contentDescription = "Open",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(17.dp),
+                                        )
+                                    }
 
-                                // Pin Link
-                                IconButton(
-                                    onClick = {
-                                        clipboardStore.addClip(link.url, isSaved = true)
-                                        Toast.makeText(
-                                            context,
-                                            if (isEnglish) "Link pinned" else "লিংক পিন করা হয়েছে",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    },
-                                    modifier = Modifier.size(32.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.PushPin,
-                                        contentDescription = "Pin",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(16.dp),
-                                    )
+                                    // Pin Link
+                                    IconButton(
+                                        onClick = {
+                                            clipboardStore.addClip(link.url, isSaved = true)
+                                            Toast.makeText(
+                                                context,
+                                                if (isEnglish) "Link pinned" else "লিংক পিন করা হয়েছে",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        },
+                                        modifier = Modifier.size(34.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.PushPin,
+                                            contentDescription = "Pin",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(17.dp),
+                                        )
+                                    }
                                 }
                             }
                         }
