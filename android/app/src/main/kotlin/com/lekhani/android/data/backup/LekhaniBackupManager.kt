@@ -112,7 +112,7 @@ object LekhaniBackupManager {
         // 4. Pinned / Saved Clipboard Vault Items
         if (includeClipboard) {
             try {
-                val clipStore = LekhaniClipboardStore(context)
+                val clipStore = LekhaniClipboardStore.getInstance(context)
                 val pinnedClips = clipStore.clips.value.filter { it.isPinned || it.isSaved }
                 val clipsArray = JSONArray()
                 for (item in pinnedClips) {
@@ -254,7 +254,7 @@ object LekhaniBackupManager {
         // 4. Restore Pinned Clipboard
         if (restoreClipboard && root.has("pinnedClipboard")) {
             try {
-                val clipStore = LekhaniClipboardStore(context)
+                val clipStore = LekhaniClipboardStore.getInstance(context)
                 val clipsArray = root.getJSONArray("pinnedClipboard")
                 for (i in 0 until clipsArray.length()) {
                     val obj = clipsArray.getJSONObject(i)

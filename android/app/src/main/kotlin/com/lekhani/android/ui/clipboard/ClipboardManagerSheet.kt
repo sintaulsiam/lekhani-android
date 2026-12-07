@@ -114,6 +114,9 @@ fun ClipboardManagerSheet(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        clipboardStore.syncFromSystemClipboard(context)
+    }
     val clips by clipboardStore.clips.collectAsState()
 
     var searchQuery by remember { mutableStateOf("") }

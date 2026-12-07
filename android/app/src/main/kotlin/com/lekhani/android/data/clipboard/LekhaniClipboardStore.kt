@@ -133,13 +133,15 @@ class LekhaniClipboardStore(context: Context) {
                 }
                 val text = obj.optString("text", "")
                 if (!isValidClipText(text)) continue
+                val legacySaved = obj.optBoolean("isSaved", false)
+                val pinned = obj.optBoolean("isPinned", false) || legacySaved
                 list.add(
                     ClipItem(
                         id = id,
                         text = text.trim(),
                         timestamp = obj.getLong("timestamp"),
-                        isPinned = obj.optBoolean("isPinned", false),
-                        isSaved = obj.optBoolean("isSaved", false),
+                        isPinned = pinned,
+                        isSaved = false,
                         isSensitive = obj.optBoolean("isSensitive", false),
                     )
                 )
@@ -263,8 +265,7 @@ class LekhaniClipboardStore(context: Context) {
         val current = _clips.value.toMutableList()
         // Remove existing identical clip so it moves to top (preserve pinned/saved state)
         val existing = current.find { it.text == trimmed }
-        val wasPinned = existing?.isPinned ?: false
-        val wasSaved = existing?.isSaved ?: isSaved
+        val wasPinned = (existing?.isPinned ?: false) || (existing?.isSaved ?: false) || isSaved
         current.removeAll { it.text == trimmed }
 
         val newClip = ClipItem(
@@ -272,7 +273,7 @@ class LekhaniClipboardStore(context: Context) {
             text = trimmed,
             timestamp = now,
             isPinned = wasPinned,
-            isSaved = wasSaved,
+            isSaved = false,
             isSensitive = isSensitive,
         )
 
@@ -309,13 +310,37 @@ class LekhaniClipboardStore(context: Context) {
         saveClips(updated)
     }
 
-    /** Toggle pin status of a clip */
+    /** Toggle pin status of a clip (unifying any legacy isSaved state) */
     @Synchronized
     fun togglePin(id: Long) {
         val updated = _clips.value.map {
-            if (it.id == id) it.copy(isPinned = !it.isPinned) else it
+            if (it.id == id) it.copy(isPinned = !(it.isPinned || it.isSaved), isSaved = false) else it
         }
         saveClips(updated)
+    }
+
+    /** Seeds store with current system primaryClip if anything was copied while IME was closed */
+    fun syncFromSystemClipboard(context: Context) {
+        try {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager ?: return
+            val clip = cm.primaryClip ?: return
+            if (clip.itemCount == 0) return
+            val desc = clip.description
+            if (desc != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                val isSensitive = desc.extras?.getBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, false) == true
+                if (isSensitive) return
+            }
+            val text = clip.getItemAt(0).coerceToText(context)?.toString()
+            if (isValidClipText(text)) {
+                val trimmed = text!!.trim()
+                val alreadyTop = _clips.value.firstOrNull()?.text == trimmed
+                if (!alreadyTop) {
+                    addClip(trimmed)
+                }
+            }
+        } catch (_: Exception) {
+            // Android 10+ blocks background clipboard reads when window lacks focus; ignore safely.
+        }
     }
 
     /** Toggle saved long-term vault status of a clip */
@@ -499,6 +524,15 @@ class LekhaniClipboardStore(context: Context) {
     }
 
     companion object {
+        @Volatile
+        private var instance: LekhaniClipboardStore? = null
+
+        fun getInstance(context: Context): LekhaniClipboardStore {
+            return instance ?: synchronized(this) {
+                instance ?: LekhaniClipboardStore(context.applicationContext).also { instance = it }
+            }
+        }
+
         private const val PREFS_NAME = "lekhani_clipboard"
         private const val KEY_CLIPS = "saved_clips"
         private const val KEY_SNAPSHOTS = "saved_snapshots"

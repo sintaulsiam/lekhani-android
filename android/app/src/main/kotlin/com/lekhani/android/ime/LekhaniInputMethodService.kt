@@ -233,7 +233,7 @@ class LekhaniInputMethodService : InputMethodService() {
         get() = modeController.previousLayoutBeforeNumeric
         set(value) { modeController.previousLayoutBeforeNumeric = value }
     private val recentsManager: EmojiRecentsManager by lazy { EmojiRecentsManager(this) }
-    private val clipboardStore: LekhaniClipboardStore by lazy { LekhaniClipboardStore(this) }
+    private val clipboardStore: LekhaniClipboardStore by lazy { LekhaniClipboardStore.getInstance(this) }
     private val clipboardCoordinator: SmartClipboardCoordinator by lazy {
         SmartClipboardCoordinator(
             context = this,

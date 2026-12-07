@@ -290,7 +290,7 @@ fun LekhaniSettingsScreen(
         }
         dm
     }
-    val clipboardStore = remember { LekhaniClipboardStore(context) }
+    val clipboardStore = remember { LekhaniClipboardStore.getInstance(context) }
 
     var uiLanguage by remember { mutableStateOf(keyboardPrefs.uiLanguage) }
     val isEnglish = uiLanguage == "en"

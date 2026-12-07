@@ -136,15 +136,15 @@ internal fun LinksListView(
                             clipboardStore.saveExtractedLinks(links)
                             Toast.makeText(
                                 context,
-                                if (isEnglish) "All ${links.size} links saved to vault!"
-                                else "সবগুলো লিংক ভল্টে সংরক্ষিত হয়েছে!",
+                                if (isEnglish) "All ${links.size} links pinned!"
+                                else "সবগুলো লিংক পিন করা হয়েছে!",
                                 Toast.LENGTH_SHORT
                             ).show()
                         },
                         shape = RoundedCornerShape(12.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     ) {
-                        Text(if (isEnglish) "Save All to Vault" else "সব ভল্টে রাখুন", fontSize = 12.sp)
+                        Text(if (isEnglish) "Pin All" else "সব পিন করুন", fontSize = 12.sp)
                     }
                 }
             }
@@ -280,22 +280,22 @@ internal fun LinksListView(
                                     )
                                 }
 
-                                // Save Link to Vault
+                                // Pin Link
                                 IconButton(
                                     onClick = {
                                         clipboardStore.addClip(link.url, isSaved = true)
                                         Toast.makeText(
                                             context,
-                                            if (isEnglish) "Link saved to vault" else "লিংক ভল্টে সংরক্ষিত হয়েছে",
+                                            if (isEnglish) "Link pinned" else "লিংক পিন করা হয়েছে",
                                             Toast.LENGTH_SHORT
                                         ).show()
                                     },
                                     modifier = Modifier.size(32.dp),
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Filled.Bookmark,
-                                        contentDescription = "Save",
-                                        tint = MaterialTheme.colorScheme.tertiary,
+                                        imageVector = Icons.Filled.PushPin,
+                                        contentDescription = "Pin",
+                                        tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(16.dp),
                                     )
                                 }
