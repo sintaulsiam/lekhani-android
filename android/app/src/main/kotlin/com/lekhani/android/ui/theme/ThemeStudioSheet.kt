@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.Gradient
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.rememberScrollState
@@ -108,7 +109,7 @@ import com.lekhani.android.theme.ThemeRegistry
  */
 fun ThemeCategory.getIcon(): ImageVector = when (this) {
     ThemeCategory.ALL -> Icons.Filled.AutoAwesome
-    ThemeCategory.RGB_CHROMA -> Icons.Filled.Animation
+    ThemeCategory.RGB_CHROMA -> Icons.Filled.Gradient
     ThemeCategory.NEON -> Icons.Filled.Bolt
     ThemeCategory.AESTHETIC -> Icons.Filled.Palette
     ThemeCategory.CLASSIC -> Icons.Filled.Star

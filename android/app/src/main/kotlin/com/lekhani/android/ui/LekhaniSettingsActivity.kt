@@ -1171,7 +1171,11 @@ private fun LayoutsTabContent(
                                     Icon(
                                         imageVector = Icons.Filled.Settings,
                                         contentDescription = if (isEnglish) "Settings for $title" else "$title সেটিংস",
-                                        tint = MaterialTheme.colorScheme.primary,
+                                        tint = if (isChecked) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.40f)
+                                        },
                                         modifier = Modifier.size(19.dp)
                                     )
                                 }

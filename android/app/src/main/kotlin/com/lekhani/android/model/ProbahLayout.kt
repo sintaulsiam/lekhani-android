@@ -78,7 +78,7 @@ object ProbahLayout {
                 contentDesc = "Numbers and symbols, long press for number pad",
             ),
             Key(
-                label = "🌐", shiftedLabel = "🌐",
+                label = "Layout", shiftedLabel = "Layout",
                 action = KeyAction.SwitchLayout, shiftedAction = KeyAction.SwitchLayout,
                 widthWeight = 1.0f,
                 contentDesc = "Switch keyboard layout",

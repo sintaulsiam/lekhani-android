@@ -88,7 +88,7 @@ class NumberSymbolsLayoutTest {
         val probhat = ProbhatLayout.layout
         val globeKey = probhat.spacebarRow.find { it.action == KeyAction.SwitchLayout }
         assertNotNull("Globe switch layout key must be present in Probhat layout", globeKey)
-        assertEquals("🌐", globeKey?.label)
+        assertEquals("Layout", globeKey?.label)
     }
 
     @Test

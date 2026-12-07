@@ -88,9 +88,19 @@ data class Key(
         if (shifted && shiftedLabel != null) shiftedLabel else label
 
     /** Returns the active hint for the current shift state */
-    fun displayHint(shifted: Boolean): String? =
-        if (shifted) shiftedHintLabel ?: (if (hintLabel != shiftedLabel) hintLabel else null)
-        else hintLabel ?: if (shiftedLabel != null && shiftedLabel != label) shiftedLabel else null
+    fun displayHint(shifted: Boolean): String? {
+        if (shifted) {
+            return shiftedHintLabel ?: (if (hintLabel != shiftedLabel) hintLabel else null)
+        }
+        if (hintLabel != null) return hintLabel
+        val trivialAsciiCasePair =
+            label.length == 1 && label[0] in 'a'..'z' && shiftedLabel == label.uppercase()
+        return if (!trivialAsciiCasePair && shiftedLabel != null && shiftedLabel != label) {
+            shiftedLabel
+        } else {
+            null
+        }
+    }
 
     /** Returns the active action for the current shift state */
     fun activeAction(shifted: Boolean): KeyAction =

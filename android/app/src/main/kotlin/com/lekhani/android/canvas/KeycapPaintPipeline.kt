@@ -484,14 +484,16 @@ class KeycapPaintPipeline(
                         if (hint != null) {
                             val hintX = drawBounds.right - 5f * density
                             val hintY = drawBounds.top + 13f * density
-                            val isShiftedSpecialHint = host.isShifted && key.shiftedHintLabel != null
+                            val isShiftedSpecialHint =
+                                (host.isShifted && key.shiftedHintLabel != null) || hint == "`"
+                            val drawY = if (hint == "`") drawBounds.top + 15.5f * density else hintY
                             if (isShiftedSpecialHint) {
                                 val prevColor = hintPaint.color
                                 hintPaint.color = activeTheme.accentColor
-                                canvas.drawText(hint, hintX, hintY, hintPaint)
+                                canvas.drawText(hint, hintX, drawY, hintPaint)
                                 hintPaint.color = prevColor
                             } else {
-                                canvas.drawText(hint, hintX, hintY, hintPaint)
+                                canvas.drawText(hint, hintX, drawY, hintPaint)
                             }
                         }
                     }
@@ -503,14 +505,16 @@ class KeycapPaintPipeline(
                         if (hint != null) {
                             val hintX = drawBounds.right - 5f * density
                             val hintY = drawBounds.top + 13f * density
-                            val isShiftedSpecialHint = host.isShifted && key.shiftedHintLabel != null
+                            val isShiftedSpecialHint =
+                                (host.isShifted && key.shiftedHintLabel != null) || hint == "`"
+                            val drawY = if (hint == "`") drawBounds.top + 15.5f * density else hintY
                             if (isShiftedSpecialHint) {
                                 val prevColor = hintPaint.color
                                 hintPaint.color = activeTheme.accentColor
-                                canvas.drawText(hint, hintX, hintY, hintPaint)
+                                canvas.drawText(hint, hintX, drawY, hintPaint)
                                 hintPaint.color = prevColor
                             } else {
-                                canvas.drawText(hint, hintX, hintY, hintPaint)
+                                canvas.drawText(hint, hintX, drawY, hintPaint)
                             }
                         }
                     }

@@ -364,7 +364,7 @@ fun ClipboardManagerSheet(
 
             ScrollableTabRow(
                 selectedTabIndex = selectedTab,
-                edgePadding = 16.dp,
+                edgePadding = 8.dp,
                 divider = { HorizontalDivider() }
             ) {
                 tabs.forEachIndexed { index, pair ->
