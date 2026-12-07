@@ -52,8 +52,12 @@ class KeyboardPreferences private constructor(context: Context) {
         set(value) = prefs.edit().putString(KEY_CUSTOM_WALLPAPER_URI, value).apply()
 
     var wallpaperOpacity: Float
-        get() = prefs.getFloat(KEY_WALLPAPER_OPACITY, 0.25f)
+        get() = prefs.getFloat(KEY_WALLPAPER_OPACITY, 0.35f)
         set(value) = prefs.edit().putFloat(KEY_WALLPAPER_OPACITY, value).apply()
+
+    var wallpaperDim: Float
+        get() = prefs.getFloat(KEY_WALLPAPER_DIM, 0.25f)
+        set(value) = prefs.edit().putFloat(KEY_WALLPAPER_DIM, value).apply()
 
     var heightScale: Float
         get() = prefs.getFloat(KEY_HEIGHT_SCALE, 1.0f)
@@ -632,6 +636,7 @@ class KeyboardPreferences private constructor(context: Context) {
         const val KEY_APP_THEME_MODE = "app_theme_mode"
         const val KEY_CUSTOM_WALLPAPER_URI = "custom_wallpaper_uri"
         const val KEY_WALLPAPER_OPACITY = "custom_wallpaper_opacity"
+        const val KEY_WALLPAPER_DIM = "custom_wallpaper_dim"
 
         const val KEY_HEIGHT_SCALE = "keyboard_height_scale"
         const val KEY_HEIGHT_SCALE_LANDSCAPE = "keyboard_height_scale_landscape"

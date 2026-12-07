@@ -156,7 +156,8 @@ class KeyboardCanvasView @JvmOverloads constructor(
     private val alternatePopup = AlternatePopupWindow(context)
 
     private var wallpaperBitmap: Bitmap? = null
-    private var wallpaperOpacity: Float = 0.25f
+    private var wallpaperOpacity: Float = 0.35f
+    private var wallpaperDim: Float = 0.25f
 
     // ── Layout state ──────────────────────────────────────────────────────────
 
@@ -220,6 +221,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
         override val resolvedKeys: List<ResolvedKey> get() = this@KeyboardCanvasView.resolvedKeys
         override val wallpaperBitmap: Bitmap? get() = this@KeyboardCanvasView.wallpaperBitmap
         override val wallpaperOpacity: Float get() = this@KeyboardCanvasView.wallpaperOpacity
+        override val wallpaperDim: Float get() = this@KeyboardCanvasView.wallpaperDim
 
         override val pressedKeyIndex: Int get() = this@KeyboardCanvasView.pressedKeyIndex
         override val pressStartTime: Long get() = this@KeyboardCanvasView.pressStartTime
@@ -490,7 +492,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
         val theme = ThemeRegistry.resolveTheme(context, prefs.themeId)
         applyTheme(theme)
 
-        loadWallpaper(prefs.customWallpaperUri, prefs.wallpaperOpacity)
+        loadWallpaper(prefs.customWallpaperUri, prefs.wallpaperOpacity, prefs.wallpaperDim)
 
         if (width > 0 && height > 0) {
             computeKeyBounds()
@@ -540,21 +542,17 @@ class KeyboardCanvasView @JvmOverloads constructor(
     /**
      * Loads a background wallpaper image with memory-safe downsampling.
      */
-    fun loadWallpaper(uriString: String, opacity: Float) {
+    fun loadWallpaper(uriString: String, opacity: Float, dim: Float = 0.25f) {
         wallpaperOpacity = opacity.coerceIn(0f, 1f)
+        wallpaperDim = dim.coerceIn(0f, 0.85f)
         if (uriString.isBlank()) {
             wallpaperBitmap = null
             return
         }
-        try {
-            val uri = Uri.parse(uriString)
-            val stream = context.contentResolver.openInputStream(uri)
-            val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
-            wallpaperBitmap = BitmapFactory.decodeStream(stream, null, opts)
-            stream?.close()
-        } catch (_: Exception) {
-            wallpaperBitmap = null
-        }
+        wallpaperBitmap = com.lekhani.android.data.settings.WallpaperImageHelper.loadWallpaperBitmap(
+            context = context,
+            uriString = uriString,
+        )
     }
 
     /**

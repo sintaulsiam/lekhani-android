@@ -64,6 +64,7 @@ class KeycapPaintPipeline(
         val resolvedKeys: List<ResolvedKey>
         val wallpaperBitmap: Bitmap?
         val wallpaperOpacity: Float
+        val wallpaperDim: Float
 
         val pressedKeyIndex: Int
         val pressStartTime: Long
@@ -205,6 +206,10 @@ class KeycapPaintPipeline(
         color = 0xFFFFFFFF.toInt()
     }
     private val wallpaperPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val wallpaperDimPaint = Paint().apply {
+        color = android.graphics.Color.BLACK
+        style = Paint.Style.FILL
+    }
     private val wallpaperSrcRect = Rect()
     private val wallpaperDstRect = RectF()
     private val scratchRect = RectF()
@@ -271,11 +276,27 @@ class KeycapPaintPipeline(
         // ── Keyboard Canvas Background ─────────────────────────────────────
         canvas.drawColor(activeTheme.backgroundColor)
         host.wallpaperBitmap?.let { bmp ->
-            if (!bmp.isRecycled) {
-                wallpaperSrcRect.set(0, 0, bmp.width, bmp.height)
+            if (!bmp.isRecycled && host.width > 0f && host.height > 0f) {
+                val bmpW = bmp.width.toFloat()
+                val bmpH = bmp.height.toFloat()
+                val viewAspect = host.width / host.height
+                val bmpAspect = bmpW / bmpH
+                if (bmpAspect > viewAspect) {
+                    val cropW = (bmpH * viewAspect).toInt().coerceIn(1, bmp.width)
+                    val left = ((bmp.width - cropW) / 2).coerceAtLeast(0)
+                    wallpaperSrcRect.set(left, 0, left + cropW, bmp.height)
+                } else {
+                    val cropH = (bmpW / viewAspect).toInt().coerceIn(1, bmp.height)
+                    val top = ((bmp.height - cropH) / 2).coerceAtLeast(0)
+                    wallpaperSrcRect.set(0, top, bmp.width, top + cropH)
+                }
                 wallpaperDstRect.set(0f, 0f, host.width, host.height)
                 wallpaperPaint.alpha = (host.wallpaperOpacity * 255).toInt().coerceIn(0, 255)
                 canvas.drawBitmap(bmp, wallpaperSrcRect, wallpaperDstRect, wallpaperPaint)
+                if (host.wallpaperDim > 0.01f) {
+                    wallpaperDimPaint.alpha = (host.wallpaperDim * 255).toInt().coerceIn(0, 220)
+                    canvas.drawRect(wallpaperDstRect, wallpaperDimPaint)
+                }
             }
         }
 

@@ -140,16 +140,11 @@ internal fun LiveKeyboardMiniPreview(
     // Load custom wallpaper if active in preferences
     val wallpaperBitmap = remember(prefs.customWallpaperUri) {
         if (prefs.customWallpaperUri.isNotBlank()) {
-            try {
-                val uri = Uri.parse(prefs.customWallpaperUri)
-                val stream = context.contentResolver.openInputStream(uri)
-                val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
-                val bmp = BitmapFactory.decodeStream(stream, null, opts)
-                stream?.close()
-                bmp?.asImageBitmap()
-            } catch (_: Exception) {
-                null
-            }
+            com.lekhani.android.data.settings.WallpaperImageHelper.loadWallpaperBitmap(
+                context = context,
+                uriString = prefs.customWallpaperUri,
+                maxDim = 720,
+            )?.asImageBitmap()
         } else null
     }
 
@@ -191,7 +186,7 @@ internal fun LiveKeyboardMiniPreview(
         )
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
-            // Background wallpaper layer
+            // Background wallpaper layer + dim scrim
             if (wallpaperBitmap != null) {
                 Image(
                     bitmap = wallpaperBitmap,
@@ -202,6 +197,14 @@ internal fun LiveKeyboardMiniPreview(
                         .matchParentSize()
                         .clip(RoundedCornerShape(12.dp))
                 )
+                if (prefs.wallpaperDim > 0.01f) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.Black.copy(alpha = prefs.wallpaperDim.coerceIn(0f, 0.85f)))
+                    )
+                }
             }
 
             Column(

@@ -232,9 +232,9 @@ internal fun PreferencesAudioAndMiscSection(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             listOf(
-                                10 to (if (isEnglish) "Light (10 ms)" else "হালকা (১০ ms)"),
-                                25 to (if (isEnglish) "Medium (25 ms)" else "মাঝারি (২৫ ms)"),
-                                45 to (if (isEnglish) "Strong (45 ms)" else "জোরালো (৪৫ ms)")
+                                10 to (if (isEnglish) "Light 10ms" else "হালকা ১০ms"),
+                                25 to (if (isEnglish) "Med 25ms" else "মাঝারি ২৫ms"),
+                                45 to (if (isEnglish) "Strong 45ms" else "জোরালো ৪৫ms")
                             ).forEach { (ms, label) ->
                                 val isSelected = hapticDuration.toInt() == ms
                                 FilterChip(
@@ -244,7 +244,14 @@ internal fun PreferencesAudioAndMiscSection(
                                         prefs.hapticDurationMs = ms
                                         feedbackManager.onKeyFeedback(view)
                                     },
-                                    label = { Text(label, fontSize = 11.sp, maxLines = 1) },
+                                    label = {
+                                        Text(
+                                            text = label,
+                                            fontSize = 10.5.sp,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                    },
                                     modifier = Modifier.weight(1f)
                                 )
                             }

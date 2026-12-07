@@ -46,6 +46,7 @@ class KeycapPaintPipelineTest {
         override var resolvedKeys: List<ResolvedKey> = emptyList()
         override var wallpaperBitmap: Bitmap? = null
         override var wallpaperOpacity: Float = 0.25f
+        override var wallpaperDim: Float = 0.25f
 
         override var pressedKeyIndex: Int = -1
         override var pressStartTime: Long = 0L
