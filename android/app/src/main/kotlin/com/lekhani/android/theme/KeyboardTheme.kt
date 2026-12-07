@@ -1122,16 +1122,16 @@ object ThemeRegistry {
         THEME_AVRO_BLUE,
         THEME_DAYLIGHT_LIGHT,
 
-        // Aesthetic & Pastel  (warm dark → cool dark → light)
+        // Aesthetic & Pastel  (interleaved dark & light for immediate gallery variety)
         THEME_SAKURA_BLOSSOM,
-        THEME_DUSK_ROSE,
+        THEME_MATCHA_MINT,
         THEME_LAVENDER_HAZE,
+        THEME_NORDIC_FROST,
+        THEME_DUSK_ROSE,
         THEME_PEACH_SORBET,
         THEME_MIDNIGHT_BOTANICAL,
         THEME_CHAMPAGNE_LUXURY,
         THEME_OBSIDIAN_MARBLE,
-        THEME_MATCHA_MINT,
-        THEME_NORDIC_FROST,
         THEME_ICE_CRYSTAL,
         THEME_MOCHA_LATTE,
 

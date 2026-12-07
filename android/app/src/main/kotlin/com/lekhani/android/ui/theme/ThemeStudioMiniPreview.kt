@@ -113,6 +113,7 @@ internal fun LiveKeyboardMiniPreview(
     val context = LocalContext.current
     val view = LocalView.current
     var testInput by remember { mutableStateOf("") }
+    var previewEnglish by remember(isEnglish) { mutableStateOf(isEnglish) }
 
     val duration = ThemeChromaUtils.getCycleDuration(theme.chromaMode).toInt()
     val infiniteTransition = rememberInfiniteTransition(label = "ChromaFlow")
@@ -180,7 +181,14 @@ internal fun LiveKeyboardMiniPreview(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = Color(theme.backgroundColor)),
-        border = BorderStroke(1.2.dp, liveAccentColor.copy(alpha = 0.8f))
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (theme.isRgbChroma) {
+                liveAccentColor.copy(alpha = 0.6f)
+            } else {
+                Color(theme.keyBorderColor).copy(alpha = 0.35f)
+            }
+        )
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             // Background wallpaper layer
@@ -220,15 +228,34 @@ internal fun LiveKeyboardMiniPreview(
                         maxLines = 1,
                         modifier = Modifier.weight(1f)
                     )
-                    if (testInput.isNotBlank()) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (testInput.isNotBlank()) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(Color(theme.keyNormalColor))
+                                    .clickable { testInput = "" }
+                                    .padding(horizontal = 5.dp, vertical = 2.dp)
+                            ) {
+                                Text("Clear", fontSize = 9.sp, color = Color(theme.labelColor))
+                            }
+                        }
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(4.dp))
                                 .background(Color(theme.keyNormalColor))
-                                .clickable { testInput = "" }
-                                .padding(horizontal = 5.dp, vertical = 2.dp)
+                                .clickable { previewEnglish = !previewEnglish }
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
                         ) {
-                            Text("Clear", fontSize = 9.sp, color = Color(theme.labelDimColor))
+                            Text(
+                                text = if (previewEnglish) "EN" else "বাং",
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = liveAccentColor,
+                            )
                         }
                     }
                 }
@@ -307,7 +334,11 @@ internal fun LiveKeyboardMiniPreview(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(2.5.dp)
                 ) {
-                    val r1Keys = listOf("আ", "ি", "ী", "ু", "ূ", "প", "ফ", "ব", "ভ", "ম")
+                    val r1Keys = if (previewEnglish) {
+                        listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p")
+                    } else {
+                        listOf("অ", "আ", "ই", "ঈ", "উ", "প", "ফ", "ব", "ভ", "ম")
+                    }
                     r1Keys.forEachIndexed { colIdx, ch ->
                         val xRatio = colIdx / 9f
                         val border = getKeyBorder(xRatio, false)
@@ -336,7 +367,11 @@ internal fun LiveKeyboardMiniPreview(
                         .padding(horizontal = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(2.5.dp)
                 ) {
-                    val r2Keys = listOf("অ", "া", "ে", "র", "ত", "থ", "দ", "ধ", "ন")
+                    val r2Keys = if (previewEnglish) {
+                        listOf("a", "s", "d", "f", "g", "h", "j", "k", "l")
+                    } else {
+                        listOf("এ", "ঐ", "ও", "র", "ত", "থ", "দ", "ধ", "ন")
+                    }
                     r2Keys.forEachIndexed { colIdx, ch ->
                         val xRatio = (colIdx + 0.5f) / 9f
                         val border = getKeyBorder(xRatio, false)
@@ -374,10 +409,14 @@ internal fun LiveKeyboardMiniPreview(
                             .then(if (shiftBorder != null) Modifier.border(shiftBorder.width, shiftBorder.brush, RoundedCornerShape(4.dp)) else Modifier),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("⇧", color = Color(theme.labelDimColor), fontSize = 10.5.sp)
+                        Text("⇧", color = Color(theme.labelColor), fontSize = 11.sp, fontWeight = FontWeight.Medium)
                     }
 
-                    val r3Keys = listOf("ক", "খ", "গ", "ঘ", "ঙ", "স", "হ")
+                    val r3Keys = if (previewEnglish) {
+                        listOf("z", "x", "c", "v", "b", "n", "m")
+                    } else {
+                        listOf("ক", "খ", "গ", "ঘ", "ঙ", "স", "হ")
+                    }
                     r3Keys.forEachIndexed { colIdx, ch ->
                         val xRatio = (colIdx + 1.5f) / 9f
                         val border = getKeyBorder(xRatio, false)
@@ -438,10 +477,10 @@ internal fun LiveKeyboardMiniPreview(
                             .then(if (symBorder != null) Modifier.border(symBorder.width, symBorder.brush, RoundedCornerShape(4.dp)) else Modifier),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("!#1", color = Color(theme.labelDimColor), fontSize = 9.sp)
+                        Text("!#1", color = Color(theme.labelColor).copy(alpha = 0.85f), fontSize = 9.sp)
                     }
 
-                    // Hasanta
+                    // Punctuation / Dari
                     val hasantaBorder = getKeyBorder(0.2f, false)
                     Box(
                         modifier = Modifier
@@ -452,11 +491,16 @@ internal fun LiveKeyboardMiniPreview(
                             .then(if (hasantaBorder != null) Modifier.border(hasantaBorder.width, hasantaBorder.brush, RoundedCornerShape(4.dp)) else Modifier)
                             .clickable {
                                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                testInput += "্"
+                                testInput += if (previewEnglish) "." else "।"
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("্", color = liveAccentColor, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = if (previewEnglish) "." else "।",
+                            color = liveAccentColor,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
 
                     // Spacebar
@@ -475,8 +519,8 @@ internal fun LiveKeyboardMiniPreview(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = if (isEnglish) "Lekhani" else "বাংলা",
-                            color = Color(theme.labelDimColor),
+                            text = if (previewEnglish) "English" else "বাংলা",
+                            color = Color(theme.labelColor).copy(alpha = 0.75f),
                             fontSize = 9.sp
                         )
                     }

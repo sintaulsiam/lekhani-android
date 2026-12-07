@@ -201,36 +201,54 @@ internal fun ThemeGridThumbnailCard(
                     }
 
                     // Mini Key Row 1 (7 keys)
+                    val row1Glyphs = listOf("অ", "আ", "প", "ব", "ম", "দ", "ন")
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        repeat(7) {
+                        row1Glyphs.forEach { glyph ->
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(12.dp)
                                     .clip(RoundedCornerShape(2.5.dp))
                                     .background(Color(theme.keyNormalColor))
-                                    .border(0.5.dp, Color(theme.keyBorderColor).copy(alpha = 0.35f), RoundedCornerShape(2.5.dp))
-                            )
+                                    .border(0.5.dp, Color(theme.keyBorderColor).copy(alpha = 0.35f), RoundedCornerShape(2.5.dp)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = glyph,
+                                    fontSize = 6.5.sp,
+                                    color = Color(theme.labelColor).copy(alpha = 0.78f),
+                                    lineHeight = 7.sp,
+                                )
+                            }
                         }
                     }
 
                     // Mini Key Row 2 (7 keys)
+                    val row2Glyphs = listOf("ক", "খ", "গ", "র", "ত", "স", "হ")
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        repeat(7) {
+                        row2Glyphs.forEach { glyph ->
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(12.dp)
                                     .clip(RoundedCornerShape(2.5.dp))
                                     .background(Color(theme.keyNormalColor))
-                                    .border(0.5.dp, Color(theme.keyBorderColor).copy(alpha = 0.35f), RoundedCornerShape(2.5.dp))
-                            )
+                                    .border(0.5.dp, Color(theme.keyBorderColor).copy(alpha = 0.35f), RoundedCornerShape(2.5.dp)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = glyph,
+                                    fontSize = 6.5.sp,
+                                    color = Color(theme.labelColor).copy(alpha = 0.78f),
+                                    lineHeight = 7.sp,
+                                )
+                            }
                         }
                     }
 
@@ -252,8 +270,16 @@ internal fun ThemeGridThumbnailCard(
                                 .height(12.dp)
                                 .clip(RoundedCornerShape(2.5.dp))
                                 .background(Color(theme.keySpaceColor))
-                                .border(0.5.dp, Color(theme.keyBorderColor).copy(alpha = 0.35f), RoundedCornerShape(2.5.dp))
-                        )
+                                .border(0.5.dp, Color(theme.keyBorderColor).copy(alpha = 0.35f), RoundedCornerShape(2.5.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "বাংলা",
+                                fontSize = 6.sp,
+                                color = Color(theme.labelColor).copy(alpha = 0.55f),
+                                lineHeight = 7.sp,
+                            )
+                        }
                         Box(
                             modifier = Modifier
                                 .width(16.dp)
