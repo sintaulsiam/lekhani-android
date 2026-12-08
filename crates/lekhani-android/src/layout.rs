@@ -199,29 +199,63 @@ fn lps_ortho_alts(ch: char) -> &'static [char] {
     }
 }
 
+#[inline]
+fn record_ortho_probe(
+    s: String,
+    db: &lekhani_core::PhoneticDatabase,
+    candidates: &[String],
+    hits: &mut Vec<(String, u32)>,
+    one_flip_seeds: Option<&mut Vec<Vec<char>>>,
+) {
+    if db.is_exact_dictionary_word(&s) || db.trie.contains_exact(&s) {
+        if !candidates.contains(&s) && !hits.iter().any(|(w, _)| w == &s) {
+            let freq = db.get_frequency(&s);
+            hits.push((s, freq));
+        }
+    } else if let Some(seeds) = one_flip_seeds {
+        if seeds.len() < 24 {
+            seeds.push(s.chars().collect());
+        }
+    }
+}
+
+#[inline]
+fn is_bengali_consonant(ch: char) -> bool {
+    matches!(ch, '\u{0995}'..='\u{09B9}' | 'ড়' | 'ঢ়' | 'য়')
+}
+
 /// Fast zero-parse orthographic disambiguation against `db.trie`:
-/// resolves `ি/ী`, `ু/ূ`, `ন/ণ`, `ত/ট`, `থ/ঠ`, `দ/ড`, `শ/ষ/স`, `র/ড়` in microseconds.
+/// resolves `ি/ী`, `ু/ূ`, `ন/ণ`, `ত/ট/ৎ`, `থ/ঠ`, `দ/ড`, `শ/ষ/স`, `র/ড়`, `ৃ/্রি`, `ন্দ/ণ্ড`, and `ো` in microseconds.
 fn recover_lps_orthographic_dict_hits(
     db: &lekhani_core::PhoneticDatabase,
     candidates: &mut Vec<String>,
 ) {
     let mut hits: Vec<(String, u32)> = Vec::with_capacity(4);
-    let mut one_flip_seeds: Vec<Vec<char>> = Vec::with_capacity(18);
+    let mut one_flip_seeds: Vec<Vec<char>> = Vec::with_capacity(24);
 
     for base in candidates.iter().take(4) {
         if base.is_ascii() {
             continue;
         }
         if base.contains('ৃ') {
-            let ri_expanded = base.replace('ৃ', "্রি");
-            if (db.is_exact_dictionary_word(&ri_expanded) || db.trie.contains_exact(&ri_expanded))
-                && !candidates.contains(&ri_expanded)
-                && !hits.iter().any(|(w, _)| w == &ri_expanded)
-            {
-                let freq = db.get_frequency(&ri_expanded);
-                hits.push((ri_expanded, freq));
-            } else if one_flip_seeds.len() < 18 {
-                one_flip_seeds.push(ri_expanded.chars().collect());
+            record_ortho_probe(
+                base.replace('ৃ', "্রি"),
+                db,
+                candidates,
+                &mut hits,
+                Some(&mut one_flip_seeds),
+            );
+        }
+        for (from, to) in [("ন্দ", "ণ্ড"), ("ন্ত", "ণ্ট"), ("ন্ধ", "ণ্ঠ")]
+        {
+            if base.contains(from) {
+                record_ortho_probe(
+                    base.replacen(from, to, 1),
+                    db,
+                    candidates,
+                    &mut hits,
+                    Some(&mut one_flip_seeds),
+                );
             }
         }
         let chars: Vec<char> = base.chars().collect();
@@ -229,34 +263,42 @@ fn recover_lps_orthographic_dict_hits(
             for &alt in lps_ortho_alts(ch) {
                 let mut probe = chars.clone();
                 probe[idx] = alt;
-                let s: String = probe.iter().collect();
-                if db.is_exact_dictionary_word(&s) || db.trie.contains_exact(&s) {
-                    if !candidates.contains(&s) && !hits.iter().any(|(w, _)| w == &s) {
-                        let freq = db.get_frequency(&s);
-                        hits.push((s, freq));
-                    }
-                } else if one_flip_seeds.len() < 18 {
-                    one_flip_seeds.push(probe);
-                }
+                record_ortho_probe(
+                    probe.iter().collect(),
+                    db,
+                    candidates,
+                    &mut hits,
+                    Some(&mut one_flip_seeds),
+                );
+            }
+            // Probe inserting 'ো' after a bare consonant followed by another consonant (e.g. অগ্নিগলক -> অগ্নিগোলক).
+            if is_bengali_consonant(ch)
+                && idx + 1 < chars.len()
+                && is_bengali_consonant(chars[idx + 1])
+            {
+                let mut probe = Vec::with_capacity(chars.len() + 1);
+                probe.extend_from_slice(&chars[..=idx]);
+                probe.push('ো');
+                probe.extend_from_slice(&chars[idx + 1..]);
+                record_ortho_probe(
+                    probe.iter().collect(),
+                    db,
+                    candidates,
+                    &mut hits,
+                    Some(&mut one_flip_seeds),
+                );
             }
         }
     }
 
-    // Bounded 2-flip pass when 1-flip found nothing (e.g. অংশগ্রহণ + কারী: ন->ণ & ি->ী).
+    // Bounded 2-flip pass when 1-flip found nothing (e.g. অংশগ্রহণ + কারী, অখণ্ডমণ্ডল).
     if hits.is_empty() {
-        for seed in one_flip_seeds.iter().take(12) {
-            for (idx, &ch) in seed.iter().enumerate().rev().take(6) {
+        for seed in one_flip_seeds.iter().take(16) {
+            for (idx, &ch) in seed.iter().enumerate().rev().take(8) {
                 for &alt in lps_ortho_alts(ch) {
                     let mut probe = seed.clone();
                     probe[idx] = alt;
-                    let s: String = probe.iter().collect();
-                    if (db.is_exact_dictionary_word(&s) || db.trie.contains_exact(&s))
-                        && !candidates.contains(&s)
-                        && !hits.iter().any(|(w, _)| w == &s)
-                    {
-                        let freq = db.get_frequency(&s);
-                        hits.push((s, freq));
-                    }
+                    record_ortho_probe(probe.iter().collect(), db, candidates, &mut hits, None);
                 }
             }
         }
