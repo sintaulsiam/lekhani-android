@@ -1034,3 +1034,22 @@ fn test_oov_split_conjunct_candidate_surfacing() {
         "OOV 'sintaul' must surface unmerged 'সিনতাউল' in candidates: {cands:?}"
     );
 }
+
+#[test]
+fn test_akram_arkram_and_skeleton_noise_pruning() {
+    let (p_akram, c_akram) = transliterate_avro("akram");
+    assert_eq!(p_akram, "আকরাম");
+    assert!(c_akram.contains(&"আক্রাম".to_string()), "cands={c_akram:?}");
+    assert!(!c_akram.contains(&"আকছি".to_string()), "cands={c_akram:?}");
+
+    let (p_arkram, c_arkram) = transliterate_avro("arkram");
+    assert_eq!(p_arkram, "আরকরাম");
+    assert!(
+        c_arkram.contains(&"আরক্রাম".to_string()),
+        "cands={c_arkram:?}"
+    );
+    assert!(
+        !c_arkram.contains(&"আরকছি".to_string()),
+        "cands={c_arkram:?}"
+    );
+}

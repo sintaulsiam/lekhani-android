@@ -201,6 +201,15 @@ fn stage_generative_morphology(input: &str) -> Option<(String, Vec<String>)> {
     }
     if let Some((primary, mut candidates)) = resolve_generative_morphology(input) {
         let def_pure = get_avro_parser().convert(input);
+        let def_nfc = crate::probaho::nfc_normalize(&def_pure);
+        if !def_nfc.is_empty() {
+            candidates.retain(|c| {
+                c == &primary
+                    || c == &def_nfc
+                    || c.eq_ignore_ascii_case(input)
+                    || !is_phonetic_skeleton_noise(c, &def_nfc)
+            });
+        }
         if !def_pure.is_empty() && !candidates.contains(&def_pure) {
             candidates.push(def_pure);
         }
@@ -447,6 +456,31 @@ fn stage_phonetic_engine(ctx: &AvroRequestContext<'_>) -> (String, Vec<String>) 
             &mut raw_candidates,
             !ctx.context.is_empty(),
         );
+    }
+
+    // Prune divergent fuzzy/stem noise (e.g. "আকছি" for "akram", "লঙ্ঘ" for "ongh")
+    // while keeping literal transliteration, explicit overrides, phonetic equivalents, and contextual winners.
+    if !has_explicit_avro_intent(ctx.input)
+        && lekhani_core::phonetic::PhoneticDatabase::get_bilingual_loanword(ctx.lower).is_none()
+    {
+        let literal_nfc = def_norm.clone();
+        let override_words = ctx
+            .db
+            .lookup_override(ctx.input)
+            .or_else(|| ctx.db.lookup_override(ctx.lower));
+        raw_candidates.retain(|c| {
+            if c == &literal_nfc
+                || ctx.remembered_choice.as_deref() == Some(c.as_str())
+                || c.eq_ignore_ascii_case(ctx.input)
+                || override_words
+                    .as_ref()
+                    .is_some_and(|e| e.iter().any(|(w, _)| w == c))
+                || is_contextual_homophone_winner(ctx.input, ctx.context, Some(c))
+            {
+                return true;
+            }
+            !is_phonetic_skeleton_noise(c, &literal_nfc)
+        });
     }
 
     let primary = raw_candidates.first().cloned().unwrap_or_default();
@@ -738,6 +772,63 @@ fn is_top_truncated_or_distant(
     lit_len >= 4
         && top_len + 1 < lit_len
         && !(top_in_dict && !literal_in_dict && top_len >= 4 && lit_len <= top_len + 3)
+}
+
+fn normalize_phonetic_consonant(ch: char) -> Option<char> {
+    match ch {
+        'ক' | 'খ' => Some('ক'),
+        'গ' | 'ঘ' => Some('গ'),
+        'চ' | 'ছ' => Some('চ'),
+        'জ' | 'ঝ' | 'য' => Some('জ'),
+        'ঙ' | 'ঞ' | 'ং' => Some('ঙ'),
+        'ট' | 'ঠ' | 'ত' | 'থ' | 'ৎ' => Some('ত'),
+        'ড' | 'ঢ' | 'দ' | 'ধ' => Some('দ'),
+        'ণ' | 'ন' => Some('ন'),
+        'প' | 'ফ' => Some('প'),
+        'ব' | 'ভ' => Some('ব'),
+        'ম' => Some('ম'),
+        'র' | 'ড়' | 'ঢ়' => Some('র'),
+        'ল' => Some('ল'),
+        'শ' | 'ষ' | 'স' => Some('স'),
+        'হ' => Some('হ'),
+        'য়' => Some('য়'),
+        _ => None,
+    }
+}
+
+fn is_phonetic_skeleton_noise(cand: &str, literal: &str) -> bool {
+    let lit_skel: Vec<char> = literal
+        .chars()
+        .filter_map(normalize_phonetic_consonant)
+        .collect();
+    if lit_skel.len() < 2 {
+        return false;
+    }
+    let cand_skel: Vec<char> = cand
+        .chars()
+        .filter_map(normalize_phonetic_consonant)
+        .collect();
+    if cand_skel.is_empty() || cand_skel.starts_with(&lit_skel) {
+        return false;
+    }
+
+    let mut dp: Vec<usize> = (0..=cand_skel.len()).collect();
+    for (i, &lc) in lit_skel.iter().enumerate() {
+        let mut prev = dp[0];
+        dp[0] = i + 1;
+        for (j, &cc) in cand_skel.iter().enumerate() {
+            let cur = dp[j + 1];
+            dp[j + 1] = if lc == cc {
+                prev
+            } else {
+                1 + prev.min(dp[j]).min(dp[j + 1])
+            };
+            prev = cur;
+        }
+    }
+    let dist = dp[cand_skel.len()];
+    let max_len = lit_skel.len().max(cand_skel.len());
+    dist >= 2 && dist * 2 >= max_len
 }
 
 pub(crate) fn is_contextual_homophone_winner(
