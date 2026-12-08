@@ -68,6 +68,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
 import com.lekhani.android.ui.preferences.ProbahoSettingsDialog
 import com.lekhani.android.ui.preferences.AvroSettingsDialog
+import com.lekhani.android.ui.preferences.LpsPhoneticSettingsDialog
 import com.lekhani.android.ui.preferences.ProbhatSettingsDialog
 import com.lekhani.android.ui.preferences.NationalSettingsDialog
 import com.lekhani.android.ui.preferences.GboardSettingsDialog
@@ -695,7 +696,12 @@ fun LekhaniSettingsScreen(
             isEnglish = isEnglish,
             onDismiss = { selectedLayoutConfig = null }
         )
-        LekhaniLayoutType.AVRO, LekhaniLayoutType.LPS_PHONETIC -> AvroSettingsDialog(
+        LekhaniLayoutType.AVRO -> AvroSettingsDialog(
+            prefs = keyboardPrefs,
+            isEnglish = isEnglish,
+            onDismiss = { selectedLayoutConfig = null }
+        )
+        LekhaniLayoutType.LPS_PHONETIC -> LpsPhoneticSettingsDialog(
             prefs = keyboardPrefs,
             isEnglish = isEnglish,
             onDismiss = { selectedLayoutConfig = null }

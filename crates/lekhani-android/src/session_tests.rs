@@ -1754,6 +1754,41 @@ fn test_lps_chips_scoped_strictly_to_lps_layout() {
 }
 
 #[test]
+fn test_lps_smart_ranking_clitics_and_overrides() {
+    crate::avro::set_bilingual_clitic_enabled(true);
+    let session = AndroidLekhaniSession::new();
+    for (input, expected_top) in [
+        ("ami", "আমি"),
+        ("bari", "বাড়ি"),
+        ("shomoy", "সময়"),
+        ("bhalobashi", "ভালোবাসি"),
+        ("chinho", "চিহ্ন"),
+        ("akram", "আকরাম"),
+        ("WhatsAppe", "WhatsApp-এ"),
+    ] {
+        session.reset();
+        session.set_layout(LekhaniLayoutType::LpsPhonetic);
+        let mut last = None;
+        for ch in input.chars() {
+            last = Some(session.process_key(ch.to_string()).unwrap());
+        }
+        let res = last.unwrap();
+        assert_eq!(
+            crate::probaho::nfc_normalize(&res.preedit),
+            crate::probaho::nfc_normalize(expected_top),
+            "LPS '{input}' should resolve to '{expected_top}', got preedit='{}', cands={:?}",
+            res.preedit,
+            res.candidates
+        );
+        assert!(
+            res.candidates.len() <= 8,
+            "LPS '{input}' candidates should be capped cleanly: {:?}",
+            res.candidates
+        );
+    }
+}
+
+#[test]
 fn test_homophone_topic_disambiguation_and_candidate_annotations() {
     let session = AndroidLekhaniSession::new();
 

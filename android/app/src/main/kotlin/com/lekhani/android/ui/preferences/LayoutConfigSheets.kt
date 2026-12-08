@@ -736,6 +736,68 @@ fun AvroSettingsDialog(
 }
 
 /**
+ * Dedicated settings sheet for Lekhani Phonetic (LPS) Smart Disambiguation layout.
+ */
+@Composable
+fun LpsPhoneticSettingsDialog(
+    prefs: KeyboardPreferences,
+    isEnglish: Boolean = false,
+    onDismiss: () -> Unit
+) {
+    LayoutSettingsScaffold(
+        title = if (isEnglish) "Lekhani Phonetic Settings" else "লেখনী ফোনেটিক সেটিংস",
+        subtitle = if (isEnglish) "Smart disambiguated phonetic preferences" else "স্মার্ট ও সহজবোধ্য ফোনেটিক কনফিগারেশন",
+        isEnglish = isEnglish,
+        onDismiss = onDismiss,
+    ) {
+        LayoutKeymapPreviewCard(
+            layout = LekhaniLayoutType.LPS_PHONETIC,
+            isEnglish = isEnglish,
+        )
+
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            ),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = if (isEnglish) {
+                        "Letter Disambiguation Chips & Smart Ranking"
+                    } else {
+                        "অক্ষর বাছাই চিপ ও স্মার্ট র‍্যাংকিং"
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = if (isEnglish) {
+                        "Lowercase-first zero-case phonetic typing with dictionary frequency ranking, bilingual clitics (e.g. WhatsAppe), and on-device learning."
+                    } else {
+                        "বড় হাতের অক্ষর ছাড়াই সহজ টাইপিং, অভিধানভিত্তিক র‍্যাংকিং, বাংলা-ইংরেজি ক্লিটিক্স (যেমন WhatsAppe) এবং ডিভাইসেই শব্দ শেখার সুবিধা।"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        LayoutOverrideSection(
+            layout = LekhaniLayoutType.LPS_PHONETIC,
+            prefs = prefs,
+            isEnglish = isEnglish
+        )
+    }
+}
+
+/**
  * Dedicated settings dialog for Probhat (প্রভাত) layout.
  */
 @Composable

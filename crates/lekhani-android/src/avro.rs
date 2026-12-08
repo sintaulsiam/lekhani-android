@@ -139,7 +139,7 @@ fn stage_digit_units_and_numbers(input: &str) -> Option<(String, Vec<String>)> {
     None
 }
 
-fn stage_bilingual_clitics(input: &str) -> Option<(String, Vec<String>)> {
+pub(crate) fn stage_bilingual_clitics(input: &str) -> Option<(String, Vec<String>)> {
     if is_bilingual_clitic_enabled() {
         if let Some((primary, mut candidates)) = resolve_bilingual_hyphen_clitic(input) {
             let def_pure = get_avro_parser().convert(input);
@@ -801,7 +801,7 @@ fn is_top_truncated_or_distant(
         && !(top_in_dict && !literal_in_dict && top_len >= 4 && lit_len <= top_len + 3)
 }
 
-fn common_phonetic_override(lower: &str) -> Option<&'static str> {
+pub(crate) fn common_phonetic_override(lower: &str) -> Option<&'static str> {
     match lower {
         "chinho" => Some("চিহ্ন"),
         _ => None,
