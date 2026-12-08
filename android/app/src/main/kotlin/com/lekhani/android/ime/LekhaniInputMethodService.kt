@@ -3282,7 +3282,9 @@ class LekhaniInputMethodService : InputMethodService() {
             return
         }
 
-        val lpsChips = if (session.getLayout() == LekhaniLayoutType.LPS_PHONETIC) {
+        val lpsChips = if (session.getLayout() == LekhaniLayoutType.LPS_PHONETIC &&
+            keyboardPrefs.lpsDisambiguationChips
+        ) {
             try { session.getLpsLetterChips() } catch (_: Exception) { emptyList() }
         } else {
             emptyList()

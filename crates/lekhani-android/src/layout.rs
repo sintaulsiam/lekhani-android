@@ -51,7 +51,115 @@ pub(crate) fn get_lps_engine() -> &'static lekhani_parser::lps::LpsEngine {
 
 pub(crate) struct LpsStrategy;
 
-fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<String> {
+fn lps_qwerty_neighbors(ch: char) -> &'static [char] {
+    match ch.to_ascii_lowercase() {
+        'a' => &['s', 'q', 'w', 'z'],
+        'b' => &['v', 'g', 'h', 'n'],
+        'c' => &['x', 'd', 'f', 'v'],
+        'd' => &['s', 'e', 'r', 'f', 'c', 'x'],
+        'e' => &['w', 's', 'd', 'r'],
+        'f' => &['d', 'r', 't', 'g', 'v', 'c'],
+        'g' => &['f', 't', 'y', 'h', 'b', 'v'],
+        'h' => &['g', 'y', 'u', 'j', 'n', 'b'],
+        'i' => &['u', 'j', 'k', 'o'],
+        'j' => &['h', 'u', 'i', 'k', 'm', 'n'],
+        'k' => &['j', 'i', 'o', 'l', 'm'],
+        'l' => &['k', 'o', 'p'],
+        'm' => &['n', 'j', 'k'],
+        'n' => &['b', 'h', 'j', 'm'],
+        'o' => &['i', 'k', 'l', 'p'],
+        'p' => &['o', 'l'],
+        'q' => &['w', 'a'],
+        'r' => &['e', 'd', 'f', 't'],
+        's' => &['a', 'w', 'e', 'd', 'x', 'z'],
+        't' => &['r', 'f', 'g', 'y'],
+        'u' => &['y', 'h', 'j', 'i'],
+        'v' => &['c', 'f', 'g', 'b'],
+        'w' => &['q', 'a', 's', 'e'],
+        'x' => &['z', 's', 'd', 'c'],
+        'y' => &['t', 'g', 'h', 'u'],
+        'z' => &['a', 's', 'x'],
+        _ => &[],
+    }
+}
+
+fn recover_lps_typo_candidates(
+    input: &str,
+    db: &lekhani_core::PhoneticDatabase,
+    candidates: &mut Vec<String>,
+) {
+    let len = input.chars().count();
+    if !(3..=14).contains(&len) || !input.is_ascii() {
+        return;
+    }
+    let engine = get_lps_engine();
+    let chars: Vec<char> = input.chars().collect();
+    let mut recovered: Vec<(String, u32)> = Vec::with_capacity(6);
+
+    for (idx, &orig) in chars.iter().enumerate() {
+        for &nb in lps_qwerty_neighbors(orig) {
+            let mut alt = chars.clone();
+            alt[idx] = nb;
+            let alt_str: String = alt.into_iter().collect();
+            let (parsed, _) = engine.parse(&alt_str);
+            for cand in parsed.into_iter().take(3) {
+                let norm = crate::probaho::nfc_normalize(&cand.text);
+                if (db.is_exact_dictionary_word(&norm) || db.trie.contains_exact(&norm))
+                    && !candidates.contains(&norm)
+                    && !recovered.iter().any(|(w, _)| w == &norm)
+                {
+                    let freq = db.get_frequency(&norm);
+                    recovered.push((norm, freq));
+                }
+            }
+        }
+    }
+
+    recovered.sort_by_key(|a| std::cmp::Reverse(a.1));
+    for (word, _) in recovered.into_iter().take(3) {
+        candidates.push(word);
+    }
+}
+
+fn append_lps_prefix_completions(
+    input: &str,
+    db: &lekhani_core::PhoneticDatabase,
+    candidates: &mut Vec<String>,
+) {
+    if input.chars().count() < 4 || candidates.is_empty() {
+        return;
+    }
+    let mut completions: Vec<(String, u32)> = Vec::with_capacity(6);
+    for stem in candidates.iter().take(12) {
+        if stem.is_ascii() {
+            continue;
+        }
+        for (word, freq) in db.trie.find_prefix_entries(stem, 20) {
+            let norm = crate::probaho::nfc_normalize(word);
+            if !norm.is_empty()
+                && !candidates.contains(&norm)
+                && !completions.iter().any(|(w, _)| w == &norm)
+            {
+                completions.push((norm, freq));
+            }
+        }
+    }
+    if completions.is_empty() {
+        return;
+    }
+    completions.sort_by_key(|a| std::cmp::Reverse(a.1));
+    // Insert dictionary prefix completions right after exact dictionary hits, ahead of OOV noise.
+    let insert_idx = candidates
+        .iter()
+        .position(|c| !(db.is_exact_dictionary_word(c) || db.trie.contains_exact(c)))
+        .unwrap_or(candidates.len())
+        .min(5);
+    for (offset, (word, _)) in completions.into_iter().take(3).enumerate() {
+        candidates.insert(insert_idx + offset, word);
+    }
+}
+
+pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<String> {
     if let Some((_primary, mut clitic_cands)) = crate::avro::stage_bilingual_clitics(input) {
         if state.is_private_field {
             clitic_cands.retain(|c| c != input);
@@ -90,7 +198,25 @@ fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<String> {
         }
     }
 
+    // Prefix completion for partial words (len >= 4) before typo recovery so valid
+    // in-progress words like "bhalobash" suggest "ভালোবাসা"/"ভালোবাসি" instead of 1-edit typos.
+    let pre_prefix_len = candidates.len();
+    if !state.is_private_field {
+        append_lps_prefix_completions(input, &db, &mut candidates);
+    }
+    let has_prefix_completion = candidates.len() > pre_prefix_len;
+
     // Zero-context dictionary & corpus frequency ranking (so "bari" -> "বাড়ি", "shomoy" -> "সময়")
+    let has_dict_hit = candidates
+        .iter()
+        .any(|c| db.is_exact_dictionary_word(c) || db.trie.contains_exact(c));
+    if !has_dict_hit
+        && !has_prefix_completion
+        && crate::avro::common_phonetic_override(&lower).is_none()
+    {
+        recover_lps_typo_candidates(input, &db, &mut candidates);
+    }
+
     if candidates.len() > 1 {
         let alias_match = crate::avro::common_phonetic_override(&lower);
         candidates.sort_by(|a, b| {
@@ -107,15 +233,45 @@ fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<String> {
         });
     }
 
-    // Bidirectional Pragyan AI context-aware ranking when surrounding text is available
-    if candidates.len() > 1
-        && (!state.surrounding_context.is_empty() || !state.right_context.is_empty())
-    {
+    // Contextual homophone rules + Bidirectional Pragyan AI / OOV neural scoring
+    if candidates.len() > 1 {
         let mut words_buf = [""; 16];
-        let count = crate::session::get_context_words(&state.surrounding_context, &mut words_buf);
+        let count = if !state.surrounding_context.is_empty() {
+            crate::session::get_context_words(&state.surrounding_context, &mut words_buf)
+        } else {
+            0
+        };
         let context_words = &words_buf[..count];
         let right_word = state.right_context.split_whitespace().next();
-        if count > 0 || right_word.is_some() {
+
+        if count > 0 {
+            let mut ctx_probe = Vec::with_capacity(1);
+            lekhani_core::phonetic::contextual_rules::apply_contextual_homophone_rules(
+                input,
+                context_words,
+                "",
+                "",
+                false,
+                false,
+                &mut ctx_probe,
+            );
+            if let Some(ctx_winner) = ctx_probe.first() {
+                let winner_norm = crate::probaho::nfc_normalize(ctx_winner);
+                if let Some(pos) = candidates.iter().position(|c| c == &winner_norm) {
+                    if pos != 0 {
+                        let cand = candidates.remove(pos);
+                        candidates.insert(0, cand);
+                    }
+                } else {
+                    candidates.insert(0, winner_norm);
+                }
+            }
+        }
+
+        let any_dict = candidates
+            .iter()
+            .any(|c| db.is_exact_dictionary_word(c) || db.trie.contains_exact(c));
+        if count > 0 || right_word.is_some() || !any_dict {
             let scorer = crate::session::get_context_scorer();
             scorer.rank_candidates_in_place_bidirectional(
                 context_words,

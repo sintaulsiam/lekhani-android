@@ -390,20 +390,52 @@ impl AndroidLekhaniSession {
         if let Ok(state) = self.state.lock() {
             if state.layout == LekhaniLayoutType::LpsPhonetic && !state.composing_buffer.is_empty()
             {
+                let ranked = crate::layout::resolve_lps_candidates(&state, &state.composing_buffer);
+                let top_text = ranked.first().map(String::as_str).unwrap_or("");
                 let engine = crate::layout::get_lps_engine();
                 let (cands, _) = engine.parse(&state.composing_buffer);
-                for cand in cands {
-                    if !cand.chips.is_empty() {
-                        return cand
-                            .chips
-                            .into_iter()
-                            .map(|c| LpsLetterChipItem {
+                let db = get_core_database();
+                let selected = cands
+                    .iter()
+                    .find(|c| {
+                        crate::probaho::nfc_normalize(&c.text) == top_text && !c.chips.is_empty()
+                    })
+                    .or_else(|| cands.iter().find(|c| !c.chips.is_empty()));
+                if let Some(cand) = selected {
+                    let base_chars: Vec<char> = cand.text.chars().collect();
+                    return cand
+                        .chips
+                        .iter()
+                        .map(|c| {
+                            let mut siblings = c.siblings.clone();
+                            if siblings.len() > 1 && c.char_index < base_chars.len() {
+                                siblings.sort_by(|a, b| {
+                                    let a_active = *a == c.active;
+                                    let b_active = *b == c.active;
+                                    let mut a_chars = base_chars.clone();
+                                    let mut b_chars = base_chars.clone();
+                                    if let Some(ch) = a.chars().next() {
+                                        a_chars[c.char_index] = ch;
+                                    }
+                                    if let Some(ch) = b.chars().next() {
+                                        b_chars[c.char_index] = ch;
+                                    }
+                                    let a_str: String = a_chars.into_iter().collect();
+                                    let b_str: String = b_chars.into_iter().collect();
+                                    let a_valid =
+                                        !db.trie.find_prefix_entries(&a_str, 1).is_empty();
+                                    let b_valid =
+                                        !db.trie.find_prefix_entries(&b_str, 1).is_empty();
+                                    b_active.cmp(&a_active).then_with(|| b_valid.cmp(&a_valid))
+                                });
+                            }
+                            LpsLetterChipItem {
                                 char_index: c.char_index as u32,
-                                active: c.active,
-                                siblings: c.siblings,
-                            })
-                            .collect();
-                    }
+                                active: c.active.clone(),
+                                siblings,
+                            }
+                        })
+                        .collect();
                 }
             }
         }
@@ -715,9 +747,8 @@ impl AndroidLekhaniSession {
                     && !state.composing_buffer.is_empty()
                 {
                     let raw = std::mem::take(&mut state.composing_buffer);
-                    let engine = lekhani_parser::lps::LpsEngine::new();
-                    let (cands, _) = engine.parse(&raw);
-                    cands.first().map(|c| c.text.clone()).unwrap_or(raw)
+                    let candidates = crate::layout::resolve_lps_candidates(&state, &raw);
+                    candidates.first().cloned().unwrap_or(raw)
                 } else {
                     std::mem::take(&mut state.composing_buffer)
                 };
@@ -1230,17 +1261,12 @@ impl AndroidLekhaniSession {
                         cursor_position: 0,
                     })
                 } else {
-                    let engine = lekhani_parser::lps::LpsEngine::new();
-                    let (lps_cands, _) = engine.parse(&state.composing_buffer);
-                    let mut candidates: Vec<String> =
-                        lps_cands.iter().map(|c| c.text.clone()).collect();
+                    let candidates =
+                        crate::layout::resolve_lps_candidates(&state, &state.composing_buffer);
                     let preedit = candidates
                         .first()
                         .cloned()
                         .unwrap_or_else(|| state.composing_buffer.clone());
-                    if !state.is_private_field && !candidates.contains(&state.composing_buffer) {
-                        candidates.push(state.composing_buffer.clone());
-                    }
                     let len = unicode_segmentation::UnicodeSegmentation::graphemes(
                         preedit.as_str(),
                         true,

@@ -1789,6 +1789,67 @@ fn test_lps_smart_ranking_clitics_and_overrides() {
 }
 
 #[test]
+fn test_lps_typo_recovery_prefix_punct_and_backspace() {
+    let session = AndroidLekhaniSession::new();
+    session.set_layout(LekhaniLayoutType::LpsPhonetic);
+
+    // 1. QWERTY proximity typo recovery ("amj" -> "ami" -> "আমি")
+    let mut typo_res = None;
+    for ch in "amj".chars() {
+        typo_res = Some(session.process_key(ch.to_string()).unwrap());
+    }
+    let typo = typo_res.unwrap();
+    assert!(
+        typo.candidates
+            .iter()
+            .any(|c| crate::probaho::nfc_normalize(c) == "আমি"),
+        "LPS should recover 'আমি' from QWERTY typo 'amj', got {:?}",
+        typo.candidates
+    );
+
+    // 2. Prefix completion ("bhalobash" -> includes "ভালোবাসা" or "ভালোবাসি")
+    session.reset();
+    session.set_layout(LekhaniLayoutType::LpsPhonetic);
+    let mut prefix_res = None;
+    for ch in "bhalobash".chars() {
+        prefix_res = Some(session.process_key(ch.to_string()).unwrap());
+    }
+    let pref = prefix_res.unwrap();
+    assert!(
+        pref.candidates
+            .iter()
+            .any(|c| c == "ভালোবাসা" || c == "ভালোবাসি"),
+        "LPS should surface prefix completions for 'bhalobash', got {:?}",
+        pref.candidates
+    );
+
+    // 3. Backspace preserves smart LPS ranking ("baria" + backspace -> "বাড়ি")
+    session.reset();
+    session.set_layout(LekhaniLayoutType::LpsPhonetic);
+    for ch in "baria".chars() {
+        session.process_key(ch.to_string()).unwrap();
+    }
+    let bs = session.handle_backspace().unwrap();
+    assert_eq!(
+        crate::probaho::nfc_normalize(&bs.preedit),
+        crate::probaho::nfc_normalize("বাড়ি"),
+        "LPS backspace should preserve smart ranking for 'bari', got '{}'",
+        bs.preedit
+    );
+
+    // 4. Punctuation flush preserves smart LPS ranking ("bari." -> "বাড়ি।")
+    let punct = session.process_key(".".to_string()).unwrap();
+    assert_eq!(
+        punct
+            .commit_text
+            .as_deref()
+            .map(crate::probaho::nfc_normalize),
+        Some(crate::probaho::nfc_normalize("বাড়ি।")),
+        "LPS punctuation flush should commit smart ranked 'বাড়ি।'"
+    );
+}
+
+#[test]
 fn test_homophone_topic_disambiguation_and_candidate_annotations() {
     let session = AndroidLekhaniSession::new();
 

@@ -361,11 +361,21 @@ pub(crate) fn evaluate_spatial_neighbors(
                 }
             }
             crate::layout::LekhaniLayoutType::LpsPhonetic => {
-                let engine = lekhani_parser::lps::LpsEngine::new();
+                let engine = crate::layout::get_lps_engine();
                 let (alt_cands, _) = engine.parse(&alt_buf);
                 for cand in alt_cands {
-                    if !result.candidates.contains(&cand.text) && result.candidates.len() < 7 {
-                        result.candidates.push(cand.text);
+                    let norm = crate::probaho::nfc_normalize(&cand.text);
+                    if (db.is_exact_dictionary_word(&norm) || db.trie.contains_exact(&norm))
+                        && !result.candidates.contains(&norm)
+                    {
+                        if result.candidates.len() < 7 {
+                            result.candidates.insert(0, norm.clone());
+                        }
+                        result.preedit = norm;
+                        return;
+                    }
+                    if !result.candidates.contains(&norm) && result.candidates.len() < 7 {
+                        result.candidates.push(norm);
                     }
                 }
             }

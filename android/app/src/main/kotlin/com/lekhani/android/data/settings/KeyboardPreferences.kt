@@ -152,6 +152,15 @@ class KeyboardPreferences private constructor(context: Context) {
         get() = prefs.getBoolean(KEY_HASANTA_HAPTIC, true)
         set(value) = prefs.edit().putBoolean(KEY_HASANTA_HAPTIC, value).apply()
 
+    // ── Lekhani Phonetic (LPS) Layout Preferences ─────────────────────────
+    var lpsDisambiguationChips: Boolean
+        get() = prefs.getBoolean(KEY_LPS_DISAMBIGUATION_CHIPS, true)
+        set(value) = prefs.edit().putBoolean(KEY_LPS_DISAMBIGUATION_CHIPS, value).apply()
+
+    var lpsSmartAutocorrect: Boolean
+        get() = prefs.getBoolean(KEY_LPS_SMART_AUTOCORRECT, true)
+        set(value) = prefs.edit().putBoolean(KEY_LPS_SMART_AUTOCORRECT, value).apply()
+
     // ── Probhat Layout Preferences (Legacy mappings) ─────────────────────────
     var probhatHasantaConjuncts: Boolean
         get() = isHasantaConjunctsActive(LekhaniLayoutType.PROBHAT)
@@ -775,6 +784,9 @@ class KeyboardPreferences private constructor(context: Context) {
         const val PREFIX_GEMINATE_DOUBLE_TAP = "override_geminate_double_tap"
         const val PREFIX_HASANTA_HAPTIC = "override_hasanta_haptic"
         const val PREFIX_SWIPE_UP_FLICK = "override_swipe_up_flick"
+
+        const val KEY_LPS_DISAMBIGUATION_CHIPS = "lps_disambiguation_chips"
+        const val KEY_LPS_SMART_AUTOCORRECT = "lps_smart_autocorrect"
 
         const val KEY_PROBHAT_HASANTA_CONJUNCTS = "probhat_hasanta_conjuncts"
         const val KEY_PROBHAT_SMART_INITIAL_KAR = "probhat_smart_initial_kar"

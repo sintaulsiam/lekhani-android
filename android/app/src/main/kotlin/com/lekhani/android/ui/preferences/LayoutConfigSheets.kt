@@ -744,6 +744,10 @@ fun LpsPhoneticSettingsDialog(
     isEnglish: Boolean = false,
     onDismiss: () -> Unit
 ) {
+    var disambiguationChips by remember { mutableStateOf(prefs.lpsDisambiguationChips) }
+    var smartAutocorrect by remember { mutableStateOf(prefs.lpsSmartAutocorrect) }
+    var showEnglishPreview by remember { mutableStateOf(prefs.avroShowEnglishPreview) }
+
     LayoutSettingsScaffold(
         title = if (isEnglish) "Lekhani Phonetic Settings" else "লেখনী ফোনেটিক সেটিংস",
         subtitle = if (isEnglish) "Smart disambiguated phonetic preferences" else "স্মার্ট ও সহজবোধ্য ফোনেটিক কনফিগারেশন",
@@ -766,26 +770,104 @@ fun LpsPhoneticSettingsDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = if (isEnglish) {
-                        "Letter Disambiguation Chips & Smart Ranking"
-                    } else {
-                        "অক্ষর বাছাই চিপ ও স্মার্ট র‍্যাংকিং"
-                    },
+                    text = if (isEnglish) "Smart Phonetic Controls" else "স্মার্ট ফোনেটিক নিয়ন্ত্রণ",
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Text(
-                    text = if (isEnglish) {
-                        "Lowercase-first zero-case phonetic typing with dictionary frequency ranking, bilingual clitics (e.g. WhatsAppe), and on-device learning."
-                    } else {
-                        "বড় হাতের অক্ষর ছাড়াই সহজ টাইপিং, অভিধানভিত্তিক র‍্যাংকিং, বাংলা-ইংরেজি ক্লিটিক্স (যেমন WhatsAppe) এবং ডিভাইসেই শব্দ শেখার সুবিধা।"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(
+                            text = if (isEnglish) "Letter Disambiguation Chips" else "অক্ষর বাছাই চিপ",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                        )
+                        Text(
+                            text = if (isEnglish) {
+                                "Show quick character chips (e.g. ত/ট, দ/ড) while typing"
+                            } else {
+                                "টাইপ করার সময় দ্রুত অক্ষর বাছাই চিপ (যেমন ত/ট, দ/ড) দেখাবে"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = disambiguationChips,
+                        onCheckedChange = {
+                            disambiguationChips = it
+                            prefs.lpsDisambiguationChips = it
+                        }
+                    )
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(
+                            text = if (isEnglish) "Smart Autocorrect & Learning" else "স্মার্ট অটো-কারেক্ট ও লার্নিং",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                        )
+                        Text(
+                            text = if (isEnglish) {
+                                "Dictionary frequency ranking, typo recovery, bilingual clitics, and on-device learning"
+                            } else {
+                                "অভিধানভিত্তিক র‍্যাংকিং, টাইপো সংশোধন, বাংলা-ইংরেজি ক্লিটিক্স ও ডিভাইসেই শব্দ শেখা"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = smartAutocorrect,
+                        onCheckedChange = {
+                            smartAutocorrect = it
+                            prefs.lpsSmartAutocorrect = it
+                        }
+                    )
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(
+                            text = if (isEnglish) "English Input Preview" else "ইংরেজি প্রিভিউ",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                        )
+                        Text(
+                            text = if (isEnglish) {
+                                "Show typed English letters in the candidate strip"
+                            } else {
+                                "সাজেশন বারে টাইপ করা ইংরেজি অক্ষর দেখাবে"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = showEnglishPreview,
+                        onCheckedChange = {
+                            showEnglishPreview = it
+                            prefs.avroShowEnglishPreview = it
+                        }
+                    )
+                }
             }
         }
 
