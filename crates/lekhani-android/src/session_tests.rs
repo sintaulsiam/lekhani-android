@@ -1847,6 +1847,31 @@ fn test_lps_typo_recovery_prefix_punct_and_backspace() {
         Some(crate::probaho::nfc_normalize("বাড়ি।")),
         "LPS punctuation flush should commit smart ranked 'বাড়ি।'"
     );
+
+    // 5. LPS v2 compression & consonant-skeleton shorthand
+    for (input, expected) in [
+        ("achen", "আছেন"),
+        ("xoma", "ক্ষমা"),
+        ("shixa", "শিক্ষা"),
+        ("kmn", "কেমন"),
+        ("tmi", "তুমি"),
+        ("bgl", "বাংলা"),
+    ] {
+        session.reset();
+        session.set_layout(LekhaniLayoutType::LpsPhonetic);
+        let mut last = None;
+        for ch in input.chars() {
+            last = Some(session.process_key(ch.to_string()).unwrap());
+        }
+        let res = last.unwrap();
+        assert_eq!(
+            crate::probaho::nfc_normalize(&res.preedit),
+            crate::probaho::nfc_normalize(expected),
+            "LPS v2 '{input}' should resolve to '{expected}', got preedit='{}', cands={:?}",
+            res.preedit,
+            res.candidates
+        );
+    }
 }
 
 #[test]

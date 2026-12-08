@@ -83,6 +83,94 @@ fn lps_qwerty_neighbors(ch: char) -> &'static [char] {
     }
 }
 
+fn lps_skeleton_shorthand(lower: &str) -> Option<&'static [&'static str]> {
+    match lower {
+        "kmn" => Some(&["কেমন"]),
+        "tmi" => Some(&["তুমি"]),
+        "tmr" => Some(&["তোমার"]),
+        "tmdr" => Some(&["তোমাদের"]),
+        "amr" => Some(&["আমার"]),
+        "amdr" => Some(&["আমাদের"]),
+        "apn" => Some(&["আপনি", "আপনার"]),
+        "bgl" | "bngl" => Some(&["বাংলা", "বাংলাদেশ"]),
+        "dhk" => Some(&["ঢাকা"]),
+        "smoy" | "smy" => Some(&["সময়"]),
+        "ktha" | "kth" => Some(&["কথা"]),
+        "bhl" | "bhlo" => Some(&["ভালো"]),
+        "thk" => Some(&["ঠিক", "থাকা"]),
+        "kchu" => Some(&["কিছু"]),
+        "kno" => Some(&["কেন", "কোনো"]),
+        "jdi" => Some(&["যদি"]),
+        "jkhn" => Some(&["যখন"]),
+        "tkhn" => Some(&["তখন"]),
+        "ekhn" => Some(&["এখন"]),
+        "kthay" | "ktay" => Some(&["কোথায়"]),
+        "shb" | "sb" => Some(&["সব"]),
+        "bndhu" => Some(&["বন্ধু"]),
+        "mnush" => Some(&["মানুষ"]),
+        "ajk" => Some(&["আজকে"]),
+        "klk" => Some(&["কালকে"]),
+        "prsn" => Some(&["প্রশ্ন"]),
+        "utr" => Some(&["উত্তর"]),
+        _ => None,
+    }
+}
+
+fn recover_lps_skeleton_candidates(
+    input: &str,
+    db: &lekhani_core::PhoneticDatabase,
+    candidates: &mut Vec<String>,
+) {
+    let lower = input.to_ascii_lowercase();
+    if let Some(words) = lps_skeleton_shorthand(&lower) {
+        for &w in words {
+            let norm = crate::probaho::nfc_normalize(w);
+            if !candidates.contains(&norm) {
+                candidates.push(norm);
+            }
+        }
+        return;
+    }
+
+    // Dynamic consonant-skeleton recovery for 2..=6 consonant-only ASCII inputs (e.g. "ghr" -> "ঘর")
+    let len = lower.len();
+    let is_consonant_only = (2..=6).contains(&len)
+        && lower.is_ascii()
+        && lower
+            .bytes()
+            .all(|b| b.is_ascii_alphabetic() && !matches!(b, b'a' | b'e' | b'i' | b'o' | b'u'));
+    if !is_consonant_only {
+        return;
+    }
+
+    let engine = get_lps_engine();
+    let mut recovered: Vec<(String, u32)> = Vec::with_capacity(4);
+    for vowel in ['o', 'a', 'i', 'e', 'u'] {
+        let mut expanded = String::with_capacity(len + 1);
+        let mut chars = lower.chars();
+        if let Some(first) = chars.next() {
+            expanded.push(first);
+            expanded.push(vowel);
+            expanded.extend(chars);
+        }
+        let (parsed, _) = engine.parse(&expanded);
+        for cand in parsed.into_iter().take(2) {
+            let norm = crate::probaho::nfc_normalize(&cand.text);
+            if (db.is_exact_dictionary_word(&norm) || db.trie.contains_exact(&norm))
+                && !candidates.contains(&norm)
+                && !recovered.iter().any(|(w, _)| w == &norm)
+            {
+                let freq = db.get_frequency(&norm);
+                recovered.push((norm, freq));
+            }
+        }
+    }
+    recovered.sort_by_key(|a| std::cmp::Reverse(a.1));
+    for (word, _) in recovered.into_iter().take(2) {
+        candidates.push(word);
+    }
+}
+
 fn recover_lps_typo_candidates(
     input: &str,
     db: &lekhani_core::PhoneticDatabase,
@@ -148,23 +236,28 @@ fn append_lps_prefix_completions(
         return;
     }
     completions.sort_by_key(|a| std::cmp::Reverse(a.1));
-    // Insert dictionary prefix completions right after exact dictionary hits, ahead of OOV noise.
+    // Insert dictionary prefix completions after the top phonetic candidate so exact-length
+    // parses like "akram" -> "আকরাম" stay at Slot 0 while completions appear in Slots 1..3.
     let insert_idx = candidates
         .iter()
         .position(|c| !(db.is_exact_dictionary_word(c) || db.trie.contains_exact(c)))
         .unwrap_or(candidates.len())
-        .min(5);
+        .clamp(1, 4)
+        .min(candidates.len());
     for (offset, (word, _)) in completions.into_iter().take(3).enumerate() {
         candidates.insert(insert_idx + offset, word);
     }
 }
 
 pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<String> {
-    if let Some((_primary, mut clitic_cands)) = crate::avro::stage_bilingual_clitics(input) {
-        if state.is_private_field {
-            clitic_cands.retain(|c| c != input);
+    let is_lps_split_op = input.contains('-') && input.split('-').any(|seg| seg.len() <= 1);
+    if !is_lps_split_op {
+        if let Some((_primary, mut clitic_cands)) = crate::avro::stage_bilingual_clitics(input) {
+            if state.is_private_field {
+                clitic_cands.retain(|c| c != input);
+            }
+            return clitic_cands;
         }
-        return clitic_cands;
     }
 
     let engine = get_lps_engine();
@@ -198,30 +291,37 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
         }
     }
 
-    // Prefix completion for partial words (len >= 4) before typo recovery so valid
-    // in-progress words like "bhalobash" suggest "ভালোবাসা"/"ভালোবাসি" instead of 1-edit typos.
-    let pre_prefix_len = candidates.len();
-    if !state.is_private_field {
-        append_lps_prefix_completions(input, &db, &mut candidates);
+    // Curated texting skeletons (e.g. "kmn" -> "কেমন", "tmi" -> "তুমি") run unconditionally
+    // so rare homographs like "তমি" never block "তুমি".
+    if let Some(shorthands) = lps_skeleton_shorthand(&lower) {
+        for &w in shorthands.iter().rev() {
+            let norm = crate::probaho::nfc_normalize(w);
+            if let Some(pos) = candidates.iter().position(|c| c == &norm) {
+                candidates.remove(pos);
+            }
+            candidates.insert(0, norm);
+        }
     }
-    let has_prefix_completion = candidates.len() > pre_prefix_len;
 
     // Zero-context dictionary & corpus frequency ranking (so "bari" -> "বাড়ি", "shomoy" -> "সময়")
     let has_dict_hit = candidates
         .iter()
         .any(|c| db.is_exact_dictionary_word(c) || db.trie.contains_exact(c));
-    if !has_dict_hit
-        && !has_prefix_completion
-        && crate::avro::common_phonetic_override(&lower).is_none()
-    {
+    if !has_dict_hit && crate::avro::common_phonetic_override(&lower).is_none() {
+        recover_lps_skeleton_candidates(input, &db, &mut candidates);
         recover_lps_typo_candidates(input, &db, &mut candidates);
     }
 
     if candidates.len() > 1 {
         let alias_match = crate::avro::common_phonetic_override(&lower);
+        let shorthand_top = lps_skeleton_shorthand(&lower)
+            .and_then(|s| s.first().copied())
+            .map(crate::probaho::nfc_normalize);
         candidates.sort_by(|a, b| {
-            let a_alias = alias_match == Some(a.as_str());
-            let b_alias = alias_match == Some(b.as_str());
+            let a_alias =
+                alias_match == Some(a.as_str()) || shorthand_top.as_deref() == Some(a.as_str());
+            let b_alias =
+                alias_match == Some(b.as_str()) || shorthand_top.as_deref() == Some(b.as_str());
             let a_dict = db.is_exact_dictionary_word(a) || db.trie.contains_exact(a);
             let b_dict = db.is_exact_dictionary_word(b) || db.trie.contains_exact(b);
             let a_freq = db.get_frequency(a);
@@ -231,6 +331,12 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
                 .then_with(|| b_dict.cmp(&a_dict))
                 .then_with(|| b_freq.cmp(&a_freq))
         });
+    }
+
+    // Prefix completion runs after primary sorting so Slot 0 keeps exact-length parses
+    // (e.g. "akram" -> "আকরাম") while completions appear in Slots 1..3.
+    if !state.is_private_field {
+        append_lps_prefix_completions(input, &db, &mut candidates);
     }
 
     // Contextual homophone rules + Bidirectional Pragyan AI / OOV neural scoring
