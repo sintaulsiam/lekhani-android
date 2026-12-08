@@ -206,11 +206,23 @@ fn recover_lps_orthographic_dict_hits(
     candidates: &mut Vec<String>,
 ) {
     let mut hits: Vec<(String, u32)> = Vec::with_capacity(4);
-    let mut one_flip_seeds: Vec<Vec<char>> = Vec::with_capacity(8);
+    let mut one_flip_seeds: Vec<Vec<char>> = Vec::with_capacity(18);
 
-    for base in candidates.iter().take(3) {
+    for base in candidates.iter().take(4) {
         if base.is_ascii() {
             continue;
+        }
+        if base.contains('ৃ') {
+            let ri_expanded = base.replace('ৃ', "্রি");
+            if (db.is_exact_dictionary_word(&ri_expanded) || db.trie.contains_exact(&ri_expanded))
+                && !candidates.contains(&ri_expanded)
+                && !hits.iter().any(|(w, _)| w == &ri_expanded)
+            {
+                let freq = db.get_frequency(&ri_expanded);
+                hits.push((ri_expanded, freq));
+            } else if one_flip_seeds.len() < 18 {
+                one_flip_seeds.push(ri_expanded.chars().collect());
+            }
         }
         let chars: Vec<char> = base.chars().collect();
         for (idx, &ch) in chars.iter().enumerate() {
@@ -223,7 +235,7 @@ fn recover_lps_orthographic_dict_hits(
                         let freq = db.get_frequency(&s);
                         hits.push((s, freq));
                     }
-                } else if one_flip_seeds.len() < 8 {
+                } else if one_flip_seeds.len() < 18 {
                     one_flip_seeds.push(probe);
                 }
             }
@@ -232,7 +244,7 @@ fn recover_lps_orthographic_dict_hits(
 
     // Bounded 2-flip pass when 1-flip found nothing (e.g. অংশগ্রহণ + কারী: ন->ণ & ি->ী).
     if hits.is_empty() {
-        for seed in one_flip_seeds.iter().take(6) {
+        for seed in one_flip_seeds.iter().take(12) {
             for (idx, &ch) in seed.iter().enumerate().rev().take(6) {
                 for &alt in lps_ortho_alts(ch) {
                     let mut probe = seed.clone();

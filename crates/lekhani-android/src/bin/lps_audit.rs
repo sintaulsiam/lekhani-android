@@ -188,7 +188,11 @@ fn main() {
         fs::read_to_string("data/dictionaries/dictionary.json").expect("read dictionary.json");
     let dict_map: HashMap<String, Vec<String>> =
         serde_json::from_str(&dict_raw).expect("parse dictionary.json");
-    let mut dict_words: Vec<String> = dict_map.into_values().flatten().collect();
+    let mut dict_words: Vec<String> = dict_map
+        .into_values()
+        .flatten()
+        .map(|w| lekhani_android::probaho::nfc_normalize(&w))
+        .collect();
     dict_words.sort();
     dict_words.dedup();
 
