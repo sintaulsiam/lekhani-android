@@ -202,12 +202,20 @@ fn stage_generative_morphology(input: &str) -> Option<(String, Vec<String>)> {
     if let Some((primary, mut candidates)) = resolve_generative_morphology(input) {
         let def_pure = get_avro_parser().convert(input);
         let def_nfc = crate::probaho::nfc_normalize(&def_pure);
-        if !def_nfc.is_empty() {
+        let lit_skel = build_phonetic_skeleton(&def_nfc);
+        if lit_skel.len() >= 2 {
+            let mut cand_skel = Vec::with_capacity(16);
+            let mut dp = Vec::with_capacity(17);
             candidates.retain(|c| {
                 c == &primary
                     || c == &def_nfc
                     || c.eq_ignore_ascii_case(input)
-                    || !is_phonetic_skeleton_noise(c, &def_nfc)
+                    || !is_phonetic_skeleton_noise_precomputed(
+                        c,
+                        &lit_skel,
+                        &mut cand_skel,
+                        &mut dp,
+                    )
             });
         }
         if !def_pure.is_empty() && !candidates.contains(&def_pure) {
@@ -463,24 +471,30 @@ fn stage_phonetic_engine(ctx: &AvroRequestContext<'_>) -> (String, Vec<String>) 
     if !has_explicit_avro_intent(ctx.input)
         && lekhani_core::phonetic::PhoneticDatabase::get_bilingual_loanword(ctx.lower).is_none()
     {
-        let literal_nfc = def_norm.clone();
-        let override_words = ctx
-            .db
-            .lookup_override(ctx.input)
-            .or_else(|| ctx.db.lookup_override(ctx.lower));
-        raw_candidates.retain(|c| {
-            if c == &literal_nfc
-                || ctx.remembered_choice.as_deref() == Some(c.as_str())
-                || c.eq_ignore_ascii_case(ctx.input)
-                || override_words
-                    .as_ref()
-                    .is_some_and(|e| e.iter().any(|(w, _)| w == c))
-                || is_contextual_homophone_winner(ctx.input, ctx.context, Some(c))
-            {
-                return true;
-            }
-            !is_phonetic_skeleton_noise(c, &literal_nfc)
-        });
+        let lit_skel = build_phonetic_skeleton(&def_norm);
+        if lit_skel.len() >= 2 {
+            let override_words = ctx
+                .db
+                .lookup_override(ctx.input)
+                .or_else(|| ctx.db.lookup_override(ctx.lower));
+            let mut cand_skel = Vec::with_capacity(16);
+            let mut dp = Vec::with_capacity(17);
+            raw_candidates.retain(|c| {
+                if c == &def_norm
+                    || ctx.remembered_choice.as_deref() == Some(c.as_str())
+                    || c.eq_ignore_ascii_case(ctx.input)
+                    || override_words
+                        .as_ref()
+                        .is_some_and(|e| e.iter().any(|(w, _)| w == c))
+                {
+                    return true;
+                }
+                if !is_phonetic_skeleton_noise_precomputed(c, &lit_skel, &mut cand_skel, &mut dp) {
+                    return true;
+                }
+                is_contextual_homophone_winner(ctx.input, ctx.context, Some(c))
+            });
+        }
     }
 
     let primary = raw_candidates.first().cloned().unwrap_or_default();
@@ -556,6 +570,19 @@ fn transliterate_avro_with_context_inner(
     // Stage 5: Explicit Avro Grammar & Intent Fast-Path
     if let Some(res) = stage_explicit_avro_intent(input, &lower, &db) {
         return res;
+    }
+
+    // Stage 5.5: Canonical phonetic aliases for words whose Avro spelling differs from pronunciation
+    if !has_explicit_avro_intent(input) {
+        if let Some(alias) = common_phonetic_override(&lower) {
+            let def_pure = get_avro_parser().convert(input);
+            let mut cands = vec![alias.to_string()];
+            if !def_pure.is_empty() && def_pure != alias {
+                cands.push(def_pure);
+            }
+            cands.push(input.to_string());
+            return (alias.to_string(), cands);
+        }
     }
 
     // Stage 6: Generative morphology & dialectal verb conjugations
@@ -774,6 +801,13 @@ fn is_top_truncated_or_distant(
         && !(top_in_dict && !literal_in_dict && top_len >= 4 && lit_len <= top_len + 3)
 }
 
+fn common_phonetic_override(lower: &str) -> Option<&'static str> {
+    match lower {
+        "chinho" => Some("চিহ্ন"),
+        _ => None,
+    }
+}
+
 fn normalize_phonetic_consonant(ch: char) -> Option<char> {
     match ch {
         'ক' | 'খ' => Some('ক'),
@@ -796,23 +830,29 @@ fn normalize_phonetic_consonant(ch: char) -> Option<char> {
     }
 }
 
-fn is_phonetic_skeleton_noise(cand: &str, literal: &str) -> bool {
-    let lit_skel: Vec<char> = literal
-        .chars()
-        .filter_map(normalize_phonetic_consonant)
-        .collect();
+fn build_phonetic_skeleton(s: &str) -> Vec<char> {
+    let mut skel = Vec::with_capacity(12);
+    skel.extend(s.chars().filter_map(normalize_phonetic_consonant));
+    skel
+}
+
+fn is_phonetic_skeleton_noise_precomputed(
+    cand: &str,
+    lit_skel: &[char],
+    cand_skel: &mut Vec<char>,
+    dp: &mut Vec<usize>,
+) -> bool {
     if lit_skel.len() < 2 {
         return false;
     }
-    let cand_skel: Vec<char> = cand
-        .chars()
-        .filter_map(normalize_phonetic_consonant)
-        .collect();
-    if cand_skel.is_empty() || cand_skel.starts_with(&lit_skel) {
+    cand_skel.clear();
+    cand_skel.extend(cand.chars().filter_map(normalize_phonetic_consonant));
+    if cand_skel.is_empty() || cand_skel.starts_with(lit_skel) {
         return false;
     }
 
-    let mut dp: Vec<usize> = (0..=cand_skel.len()).collect();
+    dp.clear();
+    dp.extend(0..=cand_skel.len());
     for (i, &lc) in lit_skel.iter().enumerate() {
         let mut prev = dp[0];
         dp[0] = i + 1;
