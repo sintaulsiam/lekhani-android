@@ -1856,6 +1856,8 @@ fn test_lps_typo_recovery_prefix_punct_and_backspace() {
         ("kmn", "কেমন"),
         ("tmi", "তুমি"),
         ("bgl", "বাংলা"),
+        ("attotag", "আত্মত্যাগ"),
+        ("atmotyag", "আত্মত্যাগ"),
     ] {
         session.reset();
         session.set_layout(LekhaniLayoutType::LpsPhonetic);

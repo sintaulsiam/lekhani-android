@@ -804,6 +804,7 @@ fn is_top_truncated_or_distant(
 pub(crate) fn common_phonetic_override(lower: &str) -> Option<&'static str> {
     match lower {
         "chinho" => Some("চিহ্ন"),
+        "attotag" | "attotyag" | "atmotag" | "atmotyag" => Some("আত্মত্যাগ"),
         _ => None,
     }
 }
