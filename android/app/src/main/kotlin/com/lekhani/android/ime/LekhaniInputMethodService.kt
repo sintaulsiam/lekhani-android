@@ -125,6 +125,13 @@ class LekhaniInputMethodService : InputMethodService() {
      */
     private val session: AndroidLekhaniSession by lazy { AndroidLekhaniSession() }
 
+    private inline val isEngineReady: Boolean
+        get() = assetsReadyLatch.count == 0L
+
+    private fun activeLayoutFast(): LekhaniLayoutType =
+        keyboardView?.currentLayoutType
+            ?: if (isEngineReady) session.getLayout() else getSavedLayout()
+
     // ── Coroutine scope ────────────────────────────────────────────────────────
 
     /**
@@ -417,10 +424,19 @@ class LekhaniInputMethodService : InputMethodService() {
             try {
                 // Initialize Rust engine + restore user state off the main UI thread
                 // Re-read getSavedLayout() here so any layout switch made before init completes is preserved
-                session.setLayout(getSavedLayout())
+                val saved = getSavedLayout()
+                session.setLayout(saved)
                 session.setPureAvroMode(keyboardPrefs.pureAvroMode)
                 session.setAutoLearnEnabled(keyboardPrefs.autoLearnWordsEnabled)
                 session.setPrivateField(isCurrentFieldLearningFrozen)
+                session.setSmartInitialKarEnabled(keyboardPrefs.isSmartInitialKarActive(saved))
+                session.setGeminateDoubleTapEnabled(keyboardPrefs.isGeminateDoubleTapActive(saved))
+                val hasantaConjuncts = if (saved == LekhaniLayoutType.NATIONAL) {
+                    keyboardPrefs.nationalJuktobornoAssist && keyboardPrefs.isHasantaConjunctsActive(saved)
+                } else {
+                    keyboardPrefs.isHasantaConjunctsActive(saved)
+                }
+                session.setHasantaConjunctsEnabled(hasantaConjuncts)
 
                 val f = getUserLearnedFile()
                 session.setLearnerAutosavePath(f.absolutePath)
@@ -452,8 +468,8 @@ class LekhaniInputMethodService : InputMethodService() {
             }
         }
 
-        // Apply layout preferences without blocking main thread on Rust engine construction
-        applyLayoutSpecificPreferences(savedLayout)
+        // Apply layout visibility without blocking main thread on Rust engine construction
+        updateCandidatesVisibility()
         Log.i(TAG, "Lekhani IME created; layout = $savedLayout")
 
         // Attach smart clipboard coordinator for primary clip sync
@@ -507,8 +523,8 @@ class LekhaniInputMethodService : InputMethodService() {
     private fun checkAndShowQuickChip() {
         val quickChip = clipboardCoordinator.resolveQuickChip(
             isPrivateField = isCurrentFieldPrivate,
-            isComposing = session.isComposing() || preeditShadow.isNotEmpty(),
-            isEnglish = session.getLayout() == LekhaniLayoutType.ENGLISH,
+            isComposing = (isEngineReady && session.isComposing()) || preeditShadow.isNotEmpty(),
+            isEnglish = activeLayoutFast() == LekhaniLayoutType.ENGLISH,
         )
         if (quickChip != null) {
             _candidateState.value = quickChip
@@ -562,7 +578,9 @@ class LekhaniInputMethodService : InputMethodService() {
         super.onStartInput(info, restarting)
         clearUndo()
         rawInputBuffer.clear()
-        session.reset()
+        if (isEngineReady) {
+            session.reset()
+        }
         preeditShadow = ""
         contextBeforeComposing = ""
         cachedSurroundingContext = ""
@@ -579,7 +597,9 @@ class LekhaniInputMethodService : InputMethodService() {
         clearUndo()
         rawInputBuffer.clear()
         audioManager.cancelStreaming()
-        session.reset()
+        if (isEngineReady) {
+            session.reset()
+        }
         // Fix #3: Reset the word-inspection session so stale composing state from
         // the previous editor field (e.g. tapping into a committed word to inspect it)
         // never bleeds into the next editor focus. Use nullable backing field to avoid
@@ -1902,7 +1922,7 @@ class LekhaniInputMethodService : InputMethodService() {
 
     private fun updateCandidatesVisibility() {
         val isSymbols = isNumericMode || isMoreSymbolsMode
-        val isStripActive = keyboardPrefs.isCandidateStripActive(session.getLayout())
+        val isStripActive = keyboardPrefs.isCandidateStripActive(activeLayoutFast())
         val show = ((currentMode == InputViewMode.KEYBOARD && !isSymbols && isStripActive) ||
                    currentMode == InputViewMode.EMOJI_SEARCH ||
                    currentMode == InputViewMode.TOOLS_MENU)
@@ -3192,15 +3212,17 @@ class LekhaniInputMethodService : InputMethodService() {
     }
 
     private fun applyLayoutSpecificPreferences(layout: LekhaniLayoutType) {
-        session.setSmartInitialKarEnabled(keyboardPrefs.isSmartInitialKarActive(layout))
-        session.setGeminateDoubleTapEnabled(keyboardPrefs.isGeminateDoubleTapActive(layout))
-        val hasantaConjuncts = if (layout == LekhaniLayoutType.NATIONAL) {
-            keyboardPrefs.nationalJuktobornoAssist && keyboardPrefs.isHasantaConjunctsActive(layout)
-        } else {
-            keyboardPrefs.isHasantaConjunctsActive(layout)
+        if (isEngineReady) {
+            session.setSmartInitialKarEnabled(keyboardPrefs.isSmartInitialKarActive(layout))
+            session.setGeminateDoubleTapEnabled(keyboardPrefs.isGeminateDoubleTapActive(layout))
+            val hasantaConjuncts = if (layout == LekhaniLayoutType.NATIONAL) {
+                keyboardPrefs.nationalJuktobornoAssist && keyboardPrefs.isHasantaConjunctsActive(layout)
+            } else {
+                keyboardPrefs.isHasantaConjunctsActive(layout)
+            }
+            session.setHasantaConjunctsEnabled(hasantaConjuncts)
+            session.setPureAvroMode(keyboardPrefs.pureAvroMode)
         }
-        session.setHasantaConjunctsEnabled(hasantaConjuncts)
-        session.setPureAvroMode(keyboardPrefs.pureAvroMode)
         updateCandidatesVisibility()
     }
 
@@ -3900,7 +3922,7 @@ class LekhaniInputMethodService : InputMethodService() {
      * sentence boundaries (including Bengali Dari '।'), and editor capitalization flags.
      */
     fun updateAutoCaps() {
-        if (session.getLayout() != LekhaniLayoutType.ENGLISH) return
+        if (activeLayoutFast() != LekhaniLayoutType.ENGLISH) return
         val kv = keyboardView ?: return
         if (!keyboardPrefs.englishAutoCapitalize) {
             if (!kv.isShiftLocked) kv.setShifted(false)
