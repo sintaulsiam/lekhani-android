@@ -171,26 +171,116 @@ fn recover_lps_skeleton_candidates(
     }
 }
 
+fn lps_ortho_alts(ch: char) -> &'static [char] {
+    match ch {
+        'ি' => &['ী'],
+        'ী' => &['ি'],
+        'ু' => &['ূ'],
+        'ূ' => &['ু'],
+        'ন' => &['ণ'],
+        'ণ' => &['ন'],
+        'ত' => &['ট', 'ৎ'],
+        'ট' => &['ত'],
+        'ৎ' => &['ত'],
+        'থ' => &['ঠ'],
+        'ঠ' => &['থ'],
+        'দ' => &['ড'],
+        'ড' => &['দ'],
+        'ধ' => &['ঢ'],
+        'ঢ' => &['ধ'],
+        'র' => &['ড়'],
+        'ড়' => &['র'],
+        'শ' => &['ষ', 'স'],
+        'ষ' => &['শ', 'স'],
+        'স' => &['শ', 'ষ'],
+        'জ' => &['য'],
+        'য' => &['জ'],
+        _ => &[],
+    }
+}
+
+/// Fast zero-parse orthographic disambiguation against `db.trie`:
+/// resolves `ি/ী`, `ু/ূ`, `ন/ণ`, `ত/ট`, `থ/ঠ`, `দ/ড`, `শ/ষ/স`, `র/ড়` in microseconds.
+fn recover_lps_orthographic_dict_hits(
+    db: &lekhani_core::PhoneticDatabase,
+    candidates: &mut Vec<String>,
+) {
+    let mut hits: Vec<(String, u32)> = Vec::with_capacity(4);
+    let mut one_flip_seeds: Vec<Vec<char>> = Vec::with_capacity(8);
+
+    for base in candidates.iter().take(3) {
+        if base.is_ascii() {
+            continue;
+        }
+        let chars: Vec<char> = base.chars().collect();
+        for (idx, &ch) in chars.iter().enumerate() {
+            for &alt in lps_ortho_alts(ch) {
+                let mut probe = chars.clone();
+                probe[idx] = alt;
+                let s: String = probe.iter().collect();
+                if db.is_exact_dictionary_word(&s) || db.trie.contains_exact(&s) {
+                    if !candidates.contains(&s) && !hits.iter().any(|(w, _)| w == &s) {
+                        let freq = db.get_frequency(&s);
+                        hits.push((s, freq));
+                    }
+                } else if one_flip_seeds.len() < 8 {
+                    one_flip_seeds.push(probe);
+                }
+            }
+        }
+    }
+
+    // Bounded 2-flip pass when 1-flip found nothing (e.g. অংশগ্রহণ + কারী: ন->ণ & ি->ী).
+    if hits.is_empty() {
+        for seed in one_flip_seeds.iter().take(6) {
+            for (idx, &ch) in seed.iter().enumerate().rev().take(6) {
+                for &alt in lps_ortho_alts(ch) {
+                    let mut probe = seed.clone();
+                    probe[idx] = alt;
+                    let s: String = probe.iter().collect();
+                    if (db.is_exact_dictionary_word(&s) || db.trie.contains_exact(&s))
+                        && !candidates.contains(&s)
+                        && !hits.iter().any(|(w, _)| w == &s)
+                    {
+                        let freq = db.get_frequency(&s);
+                        hits.push((s, freq));
+                    }
+                }
+            }
+        }
+    }
+
+    hits.sort_by_key(|a| std::cmp::Reverse(a.1));
+    for (w, _) in hits.into_iter().take(3) {
+        candidates.push(w);
+    }
+}
+
 fn recover_lps_typo_candidates(
     input: &str,
     db: &lekhani_core::PhoneticDatabase,
     candidates: &mut Vec<String>,
 ) {
     let len = input.chars().count();
-    if !(3..=14).contains(&len) || !input.is_ascii() {
+    if !(3..=10).contains(&len) || !input.is_ascii() {
         return;
     }
     let engine = get_lps_engine();
     let chars: Vec<char> = input.chars().collect();
-    let mut recovered: Vec<(String, u32)> = Vec::with_capacity(6);
+    let mut recovered: Vec<(String, u32)> = Vec::with_capacity(4);
+    let mut probes = 0usize;
 
-    for (idx, &orig) in chars.iter().enumerate() {
-        for &nb in lps_qwerty_neighbors(orig) {
+    for idx in (0..len).rev().take(2) {
+        for &nb in lps_qwerty_neighbors(chars[idx]) {
+            if probes >= 8 || recovered.len() >= 2 {
+                break;
+            }
+            probes += 1;
             let mut alt = chars.clone();
             alt[idx] = nb;
             let alt_str: String = alt.into_iter().collect();
             let (parsed, _) = engine.parse(&alt_str);
-            for cand in parsed.into_iter().take(3) {
+            for cand in parsed.into_iter().take(2) {
                 let norm = crate::probaho::nfc_normalize(&cand.text);
                 if (db.is_exact_dictionary_word(&norm) || db.trie.contains_exact(&norm))
                     && !candidates.contains(&norm)
@@ -204,7 +294,7 @@ fn recover_lps_typo_candidates(
     }
 
     recovered.sort_by_key(|a| std::cmp::Reverse(a.1));
-    for (word, _) in recovered.into_iter().take(3) {
+    for (word, _) in recovered.into_iter().take(2) {
         candidates.push(word);
     }
 }
@@ -308,8 +398,21 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
         .iter()
         .any(|c| db.is_exact_dictionary_word(c) || db.trie.contains_exact(c));
     if !has_dict_hit && crate::avro::common_phonetic_override(&lower).is_none() {
-        recover_lps_skeleton_candidates(input, &db, &mut candidates);
-        recover_lps_typo_candidates(input, &db, &mut candidates);
+        recover_lps_orthographic_dict_hits(&db, &mut candidates);
+        let has_ortho_hit = candidates
+            .iter()
+            .any(|c| db.is_exact_dictionary_word(c) || db.trie.contains_exact(c));
+        if !has_ortho_hit {
+            recover_lps_skeleton_candidates(input, &db, &mut candidates);
+            let has_prefix = input.chars().count() >= 4
+                && candidates
+                    .iter()
+                    .take(8)
+                    .any(|s| !s.is_ascii() && !db.trie.find_prefix_entries(s, 1).is_empty());
+            if !has_prefix {
+                recover_lps_typo_candidates(input, &db, &mut candidates);
+            }
+        }
     }
 
     if candidates.len() > 1 {
@@ -374,10 +477,7 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
             }
         }
 
-        let any_dict = candidates
-            .iter()
-            .any(|c| db.is_exact_dictionary_word(c) || db.trie.contains_exact(c));
-        if count > 0 || right_word.is_some() || !any_dict {
+        if count > 0 || right_word.is_some() {
             let scorer = crate::session::get_context_scorer();
             scorer.rank_candidates_in_place_bidirectional(
                 context_words,
