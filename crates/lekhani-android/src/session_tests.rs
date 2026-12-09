@@ -2063,12 +2063,18 @@ fn test_shared_phonetic_prestages_lps_digits_and_avro_overrides() {
     session.set_layout(LekhaniLayoutType::LpsPhonetic);
     for (input, expected) in [
         ("500tk", "৫০০ টাকা "),
+        ("21she", "২১শে "),
         ("3.14", "৩.১৪ "),
         ("10:30", "১০:৩০ "),
         ("100%", "১০০% "),
         ("01711-000000", "০১৭১১-০০০০০০ "),
         ("https://t.co", "https://t.co "),
         ("test@gmail.com", "test@gmail.com "),
+        ("parchhi", "পারছি "),
+        ("okhondomondol", "অখণ্ডমণ্ডল "),
+        ("onyanybhabe", "অন্যান্যভাবে "),
+        ("gonymany", "গণ্যমান্য "),
+        ("okolyanokarini", "অকল্যাণকারিণী "),
     ] {
         session.reset();
         for ch in input.chars() {

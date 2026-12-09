@@ -99,7 +99,7 @@ object BengaliAlternates {
         put("3", arrayOf("৩", "³", "¼"))
         put("4", arrayOf("৪", "⁴"))
         put("5", arrayOf("৫", "⅝"))
-        put("6", arrayOf("৬"))
+        put("6", arrayOf("৬", "^"))
         put("7", arrayOf("৭", "⅞"))
         put("8", arrayOf("৮"))
         put("9", arrayOf("৯"))
@@ -108,7 +108,7 @@ object BengaliAlternates {
         // ── Punctuation ─────────────────────────────────────────────────────────
         put("।", arrayOf("॥", ".", "?", "!", "—"))
         put(",", arrayOf(";", "—", ":", "।"))
-        put(".", arrayOf("!", "?", ",", "...", "।"))
+        put(".", arrayOf("^", "!", "?", ",", "..."))
         put("?", arrayOf("!", "¿", "‽"))
         put("!", arrayOf("?", "¡"))
 

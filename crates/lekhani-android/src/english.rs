@@ -208,9 +208,9 @@ pub fn match_casing(source: &str, target: &str) -> String {
     if is_all_upper && source.len() > 1 {
         return target.to_uppercase();
     }
-    // For English first-person contractions ("I'm", "I've", "I'll", "I'd"),
+    // For English first-person pronoun/contractions ("I", "I'm", "I've", "I'll", "I'd"),
     // always preserve the capitalized "I" pronoun even if typed as lowercase.
-    if target.starts_with("I'") {
+    if target == "I" || target.starts_with("I'") {
         return target.to_string();
     }
     let starts_upper = source.chars().next().is_some_and(|c| c.is_uppercase());
@@ -421,6 +421,8 @@ pub const ENGLISH_CONTRACTIONS: &[(&str, &str)] = &[
     ("dont", "don't"),
     ("cant", "can't"),
     ("wont", "won't"),
+    ("i", "I"),
+    ("i'm", "I'm"),
     ("im", "I'm"),
     ("ive", "I've"),
     ("id", "I'd"),

@@ -2513,8 +2513,9 @@ class LekhaniInputMethodService : InputMethodService() {
 
         val touch = lastTouchCoordinates
         lastTouchCoordinates = null
+        val isNumericLayerActive = isNumericMode || isNumericFieldMode || isPhoneDialpadMode
         val result = try {
-            if (touch != null) {
+            if (touch != null && !isNumericLayerActive) {
                 session.processKeyWithTouch(keyToken, touch.first, touch.second)
             } else {
                 session.processKey(keyToken)
@@ -2534,7 +2535,12 @@ class LekhaniInputMethodService : InputMethodService() {
             val textBefore = cachedSurroundingContext.takeLast(4).ifEmpty {
                 try { ic.getTextBeforeCursor(4, 0)?.toString() } catch (_: Exception) { null }
             }
-            when (val punctResult = SmartPunctuationCoordinator.processCommit(rawText, textBefore, isUrlOrEmailOrNumericField())) {
+            when (val punctResult = SmartPunctuationCoordinator.processCommit(
+                rawText = rawText,
+                textBefore = textBefore,
+                isUrlOrEmailOrNumeric = isUrlOrEmailOrNumericField(),
+                isEnglish = (session.getLayout() == LekhaniLayoutType.ENGLISH),
+            )) {
                 is SmartPunctuationCoordinator.PunctuationResult.Replace -> {
                     ic.beginBatchEdit()
                     try {

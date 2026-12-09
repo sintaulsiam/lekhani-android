@@ -107,4 +107,23 @@ class SmartPunctuationCoordinatorTest {
         )
         assertNull(shortcutTimeout)
     }
+
+    @Test
+    fun testEnglishPeriodDoesNotAutoSpace() {
+        val enDot = SmartPunctuationCoordinator.processCommit(
+            rawText = ".",
+            textBefore = "gmail",
+            isUrlOrEmailOrNumeric = false,
+            isEnglish = true,
+        )
+        assertEquals(SmartPunctuationCoordinator.PunctuationResult.PassThrough("."), enDot)
+
+        val digitDot = SmartPunctuationCoordinator.processCommit(
+            rawText = ".",
+            textBefore = "3",
+            isUrlOrEmailOrNumeric = false,
+            isEnglish = false,
+        )
+        assertEquals(SmartPunctuationCoordinator.PunctuationResult.PassThrough("."), digitDot)
+    }
 }

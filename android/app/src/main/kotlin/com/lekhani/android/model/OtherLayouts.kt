@@ -121,6 +121,27 @@ object AvroPhoneticLayout {
 }
 
 /**
+ * Lekhani Phonetic (LPS) Layout
+ * Same QWERTY grid, with '.' long-press mapped to LPS hard-lock (') and '^' in popup alternates.
+ */
+object LpsPhoneticLayout {
+    val layout: KeyboardLayout = EnglishQwertyLayout.layout.copy(
+        name = "Lekhani Phonetic",
+        spacebarRow = EnglishQwertyLayout.layout.spacebarRow.map { key ->
+            if (key.label == ".") {
+                key.copy(
+                    hintLabel = "'",
+                    longPressAction = KeyAction.Character("'"),
+                    contentDesc = "Period, long press for LPS lock (') or chandrabindu (^)",
+                )
+            } else {
+                key
+            }
+        },
+    )
+}
+
+/**
  * Fixed National (জাতীয়) Layout — Official Bangladesh BBS Standard
  * Standard government-mandated fixed layout for official Bengali typing.
  * Commonly used in government offices and educational institutions.

@@ -121,6 +121,23 @@ fn stage_digit_units_and_numbers(input: &str) -> Option<(String, Vec<String>)> {
         return Some((primary, candidates));
     }
 
+    // Fast-path 2a: Bengali date/ordinal suffixes on ASCII digits (e.g. "21she" -> "২১শে", "1la" -> "১লা")
+    let digit_prefix_len = input.bytes().take_while(|b| b.is_ascii_digit()).count();
+    if (1..=4).contains(&digit_prefix_len) && digit_prefix_len < input.len() {
+        let (digits, suffix) = input.split_at(digit_prefix_len);
+        let bn_suffix = match suffix {
+            "she" => Some("শে"),
+            "la" => Some("লা"),
+            "ra" => Some("রা"),
+            "tha" => Some("ঠা"),
+            _ => None,
+        };
+        if let Some(suf) = bn_suffix {
+            let bn = format!("{}{}", ascii_digits_to_bengali(digits), suf);
+            return Some((bn.clone(), vec![bn, input.to_string()]));
+        }
+    }
+
     // Fast-path 2b: Pure numeric literals, decimals, times, percentages, and hyphenated numbers
     // (e.g. "12486" -> "১২৪৮৬", "8.4" -> "৮.৪", "10:30" -> "১০:৩০", "100%" -> "১০০%", "01711-000000" -> "০১৭১১-০০০০০০")
     if !input.is_empty()
@@ -1077,6 +1094,7 @@ pub(crate) fn resolve_avro_candidates(
             && db.lookup_override_inflected(raw).is_none()
             && db.lookup_override_inflected(&lower).is_none()
             && !def_raw_in_dict
+            && db.trie.find_prefix_entries(&def_nfc_raw, 1).is_empty()
             && (!top_is_in_dict || candidates.first().is_some_and(|t| t != &def_nfc_raw))
             && lekhani_core::phonetic::PhoneticDatabase::get_bilingual_loanword(&lower).is_none()
             && raw.len() >= 4

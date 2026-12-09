@@ -11,7 +11,7 @@ object LayoutRegistry {
     fun get(type: LekhaniLayoutType): KeyboardLayout = when (type) {
         LekhaniLayoutType.PROBAHO      -> ProbahLayout.layout
         LekhaniLayoutType.AVRO         -> AvroPhoneticLayout.layout
-        LekhaniLayoutType.LPS_PHONETIC -> AvroPhoneticLayout.layout
+        LekhaniLayoutType.LPS_PHONETIC -> LpsPhoneticLayout.layout
         LekhaniLayoutType.NATIONAL     -> NationalLayout.layout
         LekhaniLayoutType.PROBHAT      -> ProbhatLayout.layout
         LekhaniLayoutType.GBOARD       -> GboardBengaliLayout.layout

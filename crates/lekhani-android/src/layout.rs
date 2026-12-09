@@ -112,6 +112,7 @@ fn lps_skeleton_shorthand(lower: &str) -> Option<&'static [&'static str]> {
         "klk" => Some(&["কালকে"]),
         "prsn" => Some(&["প্রশ্ন"]),
         "utr" => Some(&["উত্তর"]),
+        "parchhi" => Some(&["পারছি"]),
         _ => None,
     }
 }
@@ -246,6 +247,24 @@ fn recover_lps_orthographic_dict_hits(
                 Some(&mut one_flip_seeds),
             );
         }
+        if base.matches('ন').count() >= 2 {
+            record_ortho_probe(
+                base.replace('ন', "ণ"),
+                db,
+                candidates,
+                &mut hits,
+                Some(&mut one_flip_seeds),
+            );
+        }
+        if base.contains('ঞ') {
+            for cand in [
+                base.replace('ঞ', "ন্য"),
+                base.replace('ঞ', "ণ্য"),
+                base.replacen('ঞ', "ণ্য", 1).replace('ঞ', "ন্য"),
+            ] {
+                record_ortho_probe(cand, db, candidates, &mut hits, Some(&mut one_flip_seeds));
+            }
+        }
         for (from, to) in [("ন্দ", "ণ্ড"), ("ন্ত", "ণ্ট"), ("ন্ধ", "ণ্ঠ")]
         {
             if base.contains(from) {
@@ -256,6 +275,16 @@ fn recover_lps_orthographic_dict_hits(
                     &mut hits,
                     Some(&mut one_flip_seeds),
                 );
+                let replaced_all = base.replace(from, to);
+                if replaced_all != base.replacen(from, to, 1) {
+                    record_ortho_probe(
+                        replaced_all,
+                        db,
+                        candidates,
+                        &mut hits,
+                        Some(&mut one_flip_seeds),
+                    );
+                }
             }
         }
         let chars: Vec<char> = base.chars().collect();
@@ -294,12 +323,12 @@ fn recover_lps_orthographic_dict_hits(
     // Bounded 2-flip pass when 1-flip found nothing (e.g. অংশগ্রহণ + কারী, অখণ্ডমণ্ডল).
     if hits.is_empty() {
         let max_seeds = if candidates.first().is_some_and(|c| c.chars().count() > 8) {
-            8
+            12
         } else {
             16
         };
         for seed in one_flip_seeds.iter().take(max_seeds) {
-            for (idx, &ch) in seed.iter().enumerate().rev().take(8) {
+            for (idx, &ch) in seed.iter().enumerate().rev().take(12) {
                 for &alt in lps_ortho_alts(ch) {
                     let mut probe = seed.clone();
                     probe[idx] = alt;

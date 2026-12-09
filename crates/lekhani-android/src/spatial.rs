@@ -288,7 +288,15 @@ pub(crate) fn evaluate_spatial_neighbors(
     raw_buf: &str,
     result: &mut crate::session::TypingResult,
 ) {
-    if spatial_model.is_empty() || pending_touch_samples.len() > 14 {
+    if spatial_model.is_empty()
+        || pending_touch_samples.len() > 14
+        || raw_buf.contains('-')
+        || raw_buf.contains('`')
+        || raw_buf.contains('\'')
+        || raw_buf.contains('+')
+        || raw_buf.contains('^')
+        || raw_buf.contains('\\')
+    {
         return;
     }
     let db = crate::session::get_core_database();
