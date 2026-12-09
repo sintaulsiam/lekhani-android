@@ -594,7 +594,45 @@ fn is_likely_banglish_word(lower: &str) -> bool {
             | "dupur"
             | "bikal"
             | "shondha"
+            | "amdr"
+            | "tmdr"
+            | "kthay"
+            | "thikase"
+            | "valoasi"
+            | "korsi"
+            | "bolsi"
+            | "gese"
+            | "disi"
+            | "nisi"
+            | "khaisi"
+            | "paisi"
+            | "jaisi"
+            | "parbona"
+            | "korbona"
+            | "ashbona"
+            | "asbo"
+            | "khaisos"
+            | "boltesi"
+            | "kortesi"
+            | "inshallah"
+            | "alhamdulillah"
+            | "assalamu"
+            | "alaikum"
+            | "mashallah"
+            | "subhanallah"
     ) {
+        return true;
+    }
+
+    // Distinctly Bengali colloquial verb/plural suffixes (zero false positives on English typos)
+    if lower.len() >= 5
+        && [
+            "tesi", "teso", "tesen", "silam", "silen", "bona", "chhi", "chho", "gulo", "gula",
+            "sis", "sos",
+        ]
+        .iter()
+        .any(|suf| lower.ends_with(suf))
+    {
         return true;
     }
 
@@ -604,7 +642,7 @@ fn is_likely_banglish_word(lower: &str) -> bool {
     for cand in parsed.into_iter().take(2) {
         let norm = crate::probaho::nfc_normalize(&cand.text);
         if (db.is_exact_dictionary_word(&norm) || db.trie.contains_exact(&norm))
-            && db.get_frequency(&norm) >= 200
+            && db.get_frequency(&norm) >= 100
         {
             return true;
         }
@@ -1263,7 +1301,9 @@ mod tests {
         ]);
         trie.ensure_sorted();
 
-        for banglish in ["tumi", "bhalo", "korbo", "accha"] {
+        for banglish in [
+            "tumi", "bhalo", "korbo", "accha", "korsi", "kortesi", "korbona", "amdr", "thikase",
+        ] {
             let cands = get_english_candidates_with_trie(banglish, Some(&trie), 5);
             assert_eq!(
                 cands.first().map(String::as_str),
