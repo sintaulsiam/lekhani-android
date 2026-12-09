@@ -194,6 +194,11 @@ The candidate strip employs a strict, contractually fixed track allocation layou
   - Dedicated preference toggle in Settings.
   - When enabled, completely disables AI homophone reranking, neural semantic blending, Anvaya agreement, and retro-corrections. Transliteration runs solely on pure deterministic grammar trie.
 
+### 6.2.1 Lekhani Phonetic Standard (LPS v2)
+* **Zero-Case Input**: Lowercase `a–z` covers all Bengali consonants and vowels without `Shift`; ambiguous letters surface interactive letter disambiguation chips (`ত/ট/ৎ`, `দ/ড`, `ন/ণ`, `চ/ছ`, `স/শ/ষ`).
+* **Keystroke Compression & Shorthand**: `c`/`ch` ➔ `চ/ছ`, `x` ➔ `ক্ষ/ক্স`, `q` ➔ `ক/জ্ঞ`, automatic nasal assimilation (`ghonta` ➔ `ঘণ্টা`, `chonchol` ➔ `চঞ্চল`), and consonant-skeleton shorthand (`kmn` ➔ `কেমন`, `tmi` ➔ `তুমি`, `bgl` ➔ `বাংলা`).
+* **Explicit Split & `o`-Separation**: `-` and `` ` `` lock Slot 0 to the uncombined split (`k-t` / ``k`t`` ➔ `কত`), and typo recovery never collapses `o`-separated consonants into a hasanta conjunct.
+
 ### 6.3 Fixed Bengali Layouts
 * **জাতীয় (National / BBS Standard)**: Complete BBS keyboard standard with Shift and AltGr layers.
 * **Probhat (प्रभात)**: Classic dead-key layout with dedicated Hasanta (`্`), Chandra Bindu (`ঁ`), and `ঞ`.

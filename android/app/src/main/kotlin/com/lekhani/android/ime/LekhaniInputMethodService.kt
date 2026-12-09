@@ -933,7 +933,14 @@ class LekhaniInputMethodService : InputMethodService() {
         val candidateStrip = ComposeView(this).apply {
             attachLifecycleOwner(this)
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            setContent {
+            minimumHeight = if (lastMeasuredStripHeightPx > 0) {
+                lastMeasuredStripHeightPx
+            } else {
+                (44 * resources.displayMetrics.density).toInt()
+            }
+            post {
+                if (!isAttachedToWindow && rootInputContainer == null) return@post
+                setContent {
                 val currentTheme by _themeFlow.collectAsState()
                 val currentTools by _toolsFlow.collectAsState()
                 val currentMode by _inputViewModeFlow.collectAsState()
@@ -1022,6 +1029,7 @@ class LekhaniInputMethodService : InputMethodService() {
                             audioManager.cancelStreaming()
                         },
                     )
+                }
                 }
             }
         }

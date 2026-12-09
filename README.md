@@ -46,6 +46,7 @@ For the authoritative engineering contract, including the **IME Finite-State Mac
 </p>
 
 - **Lekhani প্রবাহ (Flow)**: Custom two-thumb mobile layout designed for Bengali letter frequencies, separating vowels on the left thumb and consonants on the right thumb. See [LAYOUT_PROBAHO.md](LAYOUT_PROBAHO.md).
+- **Lekhani Phonetic (LPS v2)**: Zero-case smart phonetic layout with letter disambiguation chips (`ত/ট/ৎ`, `দ/ড`, `ন/ণ`, `চ/ছ`), compressed shortcuts (`c`/`ch`→`চ/ছ`, `x`→`ক্ষ/ক্স`, `q`→`ক/জ্ঞ`), consonant-skeleton shorthand (`kmn`→`কেমন`, `tmi`→`তুমি`, `bgl`→`বাংলা`), automatic nasal assimilation, bilingual clitics, and dedicated `LpsPhoneticSettingsDialog`.
 - **Avro Phonetic**: Standard English-to-Bengali phonetic transliteration matching classic Avro muscle memory.
 - **জাতীয় (National)**: Official Bangladesh standard fixed layout with full Shift/AltGr layer support.
 - **প্রভাত (Probhat)**: Classic fixed Bengali layout standard with dedicated dead-key combinations.

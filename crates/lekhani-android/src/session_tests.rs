@@ -1930,6 +1930,21 @@ fn test_explicit_split_and_o_separation_avro_and_lps() {
             assert_eq!(res.preedit, exp, "LPS '{input}' failed");
         }
     }
+
+    // 3. Short-word homograph still surfaces orthographic retroflex ("oto" -> includes "অটো")
+    session.reset();
+    session.set_layout(LekhaniLayoutType::LpsPhonetic);
+    for ch in "oto".chars() {
+        session.process_key(ch.to_string()).unwrap();
+    }
+    let oto = session
+        .process_key("".to_string())
+        .unwrap_or_else(|_| session.handle_backspace().unwrap());
+    assert!(
+        oto.candidates.iter().any(|c| c == "অটো"),
+        "LPS 'oto' should surface 'অটো' alongside 'অত'/'অতো', got {:?}",
+        oto.candidates
+    );
 }
 
 #[test]

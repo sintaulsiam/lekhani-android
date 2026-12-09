@@ -473,12 +473,14 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
     let has_dict_hit = candidates
         .iter()
         .any(|c| db.is_exact_dictionary_word(c) || db.trie.contains_exact(c));
-    if !has_dict_hit && crate::avro::common_phonetic_override(&lower).is_none() {
-        recover_lps_orthographic_dict_hits(&db, &mut candidates);
+    if crate::avro::common_phonetic_override(&lower).is_none() {
+        if !has_dict_hit || input.chars().count() <= 8 {
+            recover_lps_orthographic_dict_hits(&db, &mut candidates);
+        }
         let has_ortho_hit = candidates
             .iter()
             .any(|c| db.is_exact_dictionary_word(c) || db.trie.contains_exact(c));
-        if !has_ortho_hit {
+        if !has_dict_hit && !has_ortho_hit {
             recover_lps_skeleton_candidates(input, &db, &mut candidates);
             let has_prefix = input.chars().count() >= 4
                 && candidates
