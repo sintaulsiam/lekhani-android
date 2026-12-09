@@ -702,26 +702,29 @@ impl AndroidLekhaniSession {
         // Universal punctuation flush across all layouts:
         // Punctuation and newlines immediately flush the composing buffer as committed text.
         // Exception: In Avro layout, a dot preceded by purely numeric digits is a decimal fraction separator (e.g. 8.4, 21.7).
+        let is_phonetic = state.layout == LekhaniLayoutType::Avro
+            || state.layout == LekhaniLayoutType::LpsPhonetic;
         let is_decimal_dot_in_flight = key == "."
-            && (state.layout == LekhaniLayoutType::Avro
-                || state.layout == LekhaniLayoutType::LpsPhonetic)
+            && is_phonetic
             && !state.composing_buffer.is_empty()
             && state
                 .composing_buffer
                 .chars()
                 .all(|c| c.is_ascii_digit() || ('\u{09E6}'..='\u{09EF}').contains(&c));
+        let is_url_email_sep_in_flight = (key == "." || key == ":")
+            && is_phonetic
+            && crate::avro::is_url_or_email_token(&state.composing_buffer);
         let is_punct = (key == "।"
             || key == "॥"
             || key == ","
             || key == ";"
-            || (key == ":"
-                && state.layout != LekhaniLayoutType::Avro
-                && state.layout != LekhaniLayoutType::LpsPhonetic)
+            || (key == ":" && !is_phonetic)
             || key == "?"
             || key == "!"
             || key == "."
             || key == "\n")
-            && !is_decimal_dot_in_flight;
+            && !is_decimal_dot_in_flight
+            && !is_url_email_sep_in_flight;
 
         if is_punct {
             let mut committed =

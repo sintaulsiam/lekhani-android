@@ -659,6 +659,13 @@ pub fn get_english_candidates_with_trie(
     get_english_candidates_with_trie_and_context(buffer, trie, &[], limit)
 }
 
+/// Returns true if the ASCII string contains 3 or more identical consecutive characters (e.g. "hiiii", "naaa").
+#[inline]
+fn has_triple_repeat(s: &str) -> bool {
+    let bytes = s.as_bytes();
+    bytes.windows(3).any(|w| w[0] == w[1] && w[1] == w[2])
+}
+
 fn get_english_candidates_with_trie_and_context(
     buffer: &str,
     trie: Option<&PrefixTrie>,
@@ -718,12 +725,13 @@ fn get_english_candidates_with_trie_and_context(
             let corrections =
                 generate_qwerty_corrections_with_context(&lower_buffer, trie, context_words);
             // Promote top correction to Slot 0 only when the input is >= 4 lowercase letters,
-            // OOV, has no contraction match, is not Banglish, and the correction is high-frequency.
+            // OOV, has no contraction match, is not Banglish, and is not an expressive elongation.
             if !is_exact_in_trie
                 && contraction_match.is_none()
                 && lower_buffer.len() >= 4
                 && lower_buffer.chars().all(|c| c.is_ascii_lowercase())
                 && !is_likely_banglish_word(&lower_buffer)
+                && !has_triple_repeat(&lower_buffer)
             {
                 if let Some(top_corr) = corrections.first() {
                     let top_freq = trie.get_exact(top_corr).map(|(_, f)| f).unwrap_or(0);
@@ -1316,5 +1324,16 @@ mod tests {
         // Real English typo still promotes to Slot 0
         let typo_cands = get_english_candidates_with_trie("wrold", Some(&trie), 5);
         assert_eq!(typo_cands.first().map(String::as_str), Some("world"));
+
+        // Expressive elongations must stay at Slot 0
+        for elong in ["hiiii", "naaa", "plzzz"] {
+            let cands = get_english_candidates_with_trie(elong, Some(&trie), 5);
+            assert_eq!(
+                cands.first().map(String::as_str),
+                Some(elong),
+                "Elongation '{elong}' must stay at Slot 0, got {:?}",
+                cands
+            );
+        }
     }
 }

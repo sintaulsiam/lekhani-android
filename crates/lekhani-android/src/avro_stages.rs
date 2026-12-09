@@ -49,7 +49,7 @@ pub fn resolve_bilingual_hyphen_clitic(input: &str) -> Option<(String, Vec<Strin
         return None;
     }
 
-    if has_explicit_avro_intent(base) {
+    if has_explicit_avro_intent(base) && !crate::english::is_recognized_english_word(base) {
         return None;
     }
 

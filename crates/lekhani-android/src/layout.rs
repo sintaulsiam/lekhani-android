@@ -293,7 +293,12 @@ fn recover_lps_orthographic_dict_hits(
 
     // Bounded 2-flip pass when 1-flip found nothing (e.g. অংশগ্রহণ + কারী, অখণ্ডমণ্ডল).
     if hits.is_empty() {
-        for seed in one_flip_seeds.iter().take(16) {
+        let max_seeds = if candidates.first().is_some_and(|c| c.chars().count() > 8) {
+            8
+        } else {
+            16
+        };
+        for seed in one_flip_seeds.iter().take(max_seeds) {
             for (idx, &ch) in seed.iter().enumerate().rev().take(8) {
                 for &alt in lps_ortho_alts(ch) {
                     let mut probe = seed.clone();
@@ -406,30 +411,33 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
         || input.contains('+')
         || input.contains('^')
         || input.contains('\\');
-    let allow_bilingual_clitic = !has_explicit_operator
-        || (input.contains('-')
-            && !input.contains('`')
-            && !input.contains('\'')
-            && !input.contains('+')
-            && !input.contains('^')
-            && !input.contains('\\')
-            && input.split('-').next().is_some_and(|s| s.len() >= 3)
-            && crate::avro::resolve_bilingual_hyphen_clitic(input).is_some());
-    if allow_bilingual_clitic {
-        if let Some((_primary, mut clitic_cands)) = crate::avro::stage_bilingual_clitics(input) {
+    let db = crate::session::get_core_database();
+    let lower = input.to_lowercase();
+
+    // Shared Phonetic Pre-Stages (user autocorrect, @/# mentions, URLs/emails, digit units/numbers, bilingual clitics, repeated vowels).
+    // Skip hyphenated bilingual clitics when the user explicitly escaped with '\\' or typed a short non-numeric split like "a-i".
+    let is_digit_hyphen = input.contains('-')
+        && input
+            .chars()
+            .any(|c| c.is_ascii_digit() || ('\u{09E6}'..='\u{09EF}').contains(&c));
+    let skip_shared_for_split = input.contains('\\')
+        || (!is_digit_hyphen
+            && input.contains('-')
+            && input.split('-').next().is_some_and(|s| s.len() < 3));
+    if !skip_shared_for_split {
+        if let Some((_primary, mut pre_cands)) =
+            crate::avro::try_shared_phonetic_prestages(input, &lower, &db)
+        {
             if state.is_private_field {
-                clitic_cands.retain(|c| c != input);
+                pre_cands.retain(|c| c != input);
             }
-            return clitic_cands;
+            return pre_cands;
         }
     }
 
     let engine = get_lps_engine();
     let (lps_cands, _) = engine.parse(input);
     let mut candidates: Vec<String> = Vec::with_capacity(lps_cands.len().min(24) + 4);
-    if let Some(rep) = crate::avro::repeated_vowel_candidate(input) {
-        candidates.push(rep);
-    }
     for c in lps_cands {
         let norm = crate::probaho::nfc_normalize(&c.text);
         if !norm.is_empty() && !candidates.contains(&norm) {
@@ -448,9 +456,6 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
         }
         return candidates;
     }
-
-    let db = crate::session::get_core_database();
-    let lower = input.to_lowercase();
 
     if let Some(alias) = crate::avro::common_phonetic_override(&lower) {
         let alias_norm = crate::probaho::nfc_normalize(alias);
@@ -494,7 +499,8 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
             .iter()
             .any(|c| db.is_exact_dictionary_word(c) || db.trie.contains_exact(c));
         if !has_dict_hit && !has_ortho_hit {
-            if input.chars().count() >= 5 {
+            let char_len = input.chars().count();
+            if (5..=11).contains(&char_len) {
                 let primary_has_hasanta = candidates.first().is_some_and(|c| c.contains('্'));
                 if let Some((_morph_top, morph_cands)) =
                     crate::avro::resolve_generative_morphology(input)

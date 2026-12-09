@@ -69,6 +69,7 @@ pub fn is_avro_special_fastpath(input: &str) -> bool {
                 .any(|c| c.is_ascii_digit() || ('\u{09E6}'..='\u{09EF}').contains(&c)))
         || resolve_digit_unit_candidates(input).is_some()
         || has_explicit_avro_intent(input)
+        || repeated_vowel_candidate(input).is_some()
         || (is_bilingual_clitic_enabled()
             && (resolve_bilingual_hyphen_clitic(input).is_some()
                 || resolve_unhyphenated_bilingual_clitic(input).is_some()))
@@ -120,10 +121,14 @@ fn stage_digit_units_and_numbers(input: &str) -> Option<(String, Vec<String>)> {
         return Some((primary, candidates));
     }
 
-    // Fast-path 2b: Pure numeric literals and decimal/comma numbers (e.g. "12486" -> "১২৪৮৬", "8.4" -> "৮.৪")
+    // Fast-path 2b: Pure numeric literals, decimals, times, percentages, and hyphenated numbers
+    // (e.g. "12486" -> "১২৪৮৬", "8.4" -> "৮.৪", "10:30" -> "১০:৩০", "100%" -> "১০০%", "01711-000000" -> "০১৭১১-০০০০০০")
     if !input.is_empty()
+        && !input.starts_with('-')
         && input.chars().all(|c| {
-            c.is_ascii_digit() || ('\u{09E6}'..='\u{09EF}').contains(&c) || c == '.' || c == ','
+            c.is_ascii_digit()
+                || ('\u{09E6}'..='\u{09EF}').contains(&c)
+                || matches!(c, '.' | ',' | ':' | '%' | '-')
         })
         && input
             .chars()
@@ -528,6 +533,49 @@ pub(crate) fn transliterate_avro_no_morphology(input: &str) -> (String, Vec<Stri
     transliterate_avro_with_context_inner(input, &[], false)
 }
 
+/// Returns true if the token is an in-flight URL or email address that should stay Latin.
+pub(crate) fn is_url_or_email_token(s: &str) -> bool {
+    let lower = s.to_ascii_lowercase();
+    lower.starts_with("http://")
+        || lower.starts_with("https://")
+        || lower.starts_with("www.")
+        || (!s.starts_with('@') && s.contains('@'))
+}
+
+/// Runs shared phonetic pre-stages common to Avro and LPS:
+/// user autocorrect, social mentions/hashtags, URLs/emails, digit units/numbers, bilingual clitics, and repeated vowels.
+pub(crate) fn try_shared_phonetic_prestages(
+    input: &str,
+    lower: &str,
+    db: &lekhani_core::phonetic::PhoneticDatabase,
+) -> Option<(String, Vec<String>)> {
+    if let Some(res) = stage_user_autocorrect(input, lower, db) {
+        return Some(res);
+    }
+    if is_url_or_email_token(input) {
+        return Some((input.to_string(), vec![input.to_string()]));
+    }
+    if let Some(res) = stage_social_mentions(input) {
+        return Some(res);
+    }
+    if let Some(res) = stage_digit_units_and_numbers(input) {
+        return Some(res);
+    }
+    if let Some(res) = stage_bilingual_clitics(input) {
+        return Some(res);
+    }
+    if let Some(rep) = repeated_vowel_candidate(input) {
+        let mut cands = vec![rep.clone()];
+        let conv = crate::probaho::nfc_normalize(&get_avro_parser().convert(input));
+        if !conv.is_empty() && !cands.contains(&conv) {
+            cands.push(conv);
+        }
+        cands.push(input.to_string());
+        return Some((rep, cands));
+    }
+    None
+}
+
 fn transliterate_avro_with_context_inner(
     input: &str,
     context: &[&str],
@@ -550,39 +598,14 @@ fn transliterate_avro_with_context_inner(
     let lower = input.to_lowercase();
     let db = crate::session::get_core_database();
 
-    // Stage 1: User explicit autocorrect shortcuts
-    if let Some(res) = stage_user_autocorrect(input, &lower, &db) {
-        return res;
-    }
-
-    // Stage 2: Social mentions & hashtags
-    if let Some(res) = stage_social_mentions(input) {
-        return res;
-    }
-
-    // Stage 3: Digit units, currency, ordinals & numerics
-    if let Some(res) = stage_digit_units_and_numbers(input) {
-        return res;
-    }
-
-    // Stage 4: Bilingual clitics (if enabled)
-    if let Some(res) = stage_bilingual_clitics(input) {
+    // Stages 1..4.5: Shared Phonetic Pre-Stages (user autocorrect, mentions, digits/units, clitics, repeated vowels)
+    if let Some(res) = try_shared_phonetic_prestages(input, &lower, &db) {
         return res;
     }
 
     // Stage 5: Explicit Avro Grammar & Intent Fast-Path
     if let Some(res) = stage_explicit_avro_intent(input, &lower, &db) {
         return res;
-    }
-
-    if let Some(rep) = repeated_vowel_candidate(input) {
-        let mut cands = vec![rep.clone()];
-        let conv = crate::probaho::nfc_normalize(&get_avro_parser().convert(input));
-        if !conv.is_empty() && !cands.contains(&conv) {
-            cands.push(conv);
-        }
-        cands.push(input.to_string());
-        return (rep, cands);
     }
 
     // Stage 5.5: Canonical phonetic aliases for words whose Avro spelling differs from pronunciation
@@ -839,6 +862,8 @@ pub(crate) fn common_phonetic_override(lower: &str) -> Option<&'static str> {
     match lower {
         "chinho" => Some("চিহ্ন"),
         "attotag" | "attotyag" | "atmotag" | "atmotyag" => Some("আত্মত্যাগ"),
+        "boishishto" | "boishishtyo" => Some("বৈশিষ্ট্য"),
+        "shwadhinota" | "swadhinota" => Some("স্বাধীনতা"),
         _ => None,
     }
 }

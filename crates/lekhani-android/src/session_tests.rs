@@ -2054,3 +2054,44 @@ fn test_homophone_topic_disambiguation_and_candidate_annotations() {
     assert_eq!(ann_korchi.domain_hint, None);
     assert!(!ann_korchi.is_topic_winner);
 }
+
+#[test]
+fn test_shared_phonetic_prestages_lps_digits_and_avro_overrides() {
+    let session = AndroidLekhaniSession::new();
+
+    // LPS shares digit units and decimal numbers with Avro
+    session.set_layout(LekhaniLayoutType::LpsPhonetic);
+    for (input, expected) in [
+        ("500tk", "৫০০ টাকা "),
+        ("3.14", "৩.১৪ "),
+        ("10:30", "১০:৩০ "),
+        ("100%", "১০০% "),
+        ("01711-000000", "০১৭১১-০০০০০০ "),
+        ("https://t.co", "https://t.co "),
+        ("test@gmail.com", "test@gmail.com "),
+    ] {
+        session.reset();
+        for ch in input.chars() {
+            let _ = session.process_key(ch.to_string()).unwrap();
+        }
+        assert_eq!(
+            session.handle_space().unwrap().commit_text.as_deref(),
+            Some(expected),
+            "Failed LPS commit for {input}"
+        );
+    }
+
+    // Avro resolves boishishto and shwadhinota accurately
+    session.set_layout(LekhaniLayoutType::Avro);
+    for (input, expected) in [("boishishto", "বৈশিষ্ট্য "), ("shwadhinota", "স্বাধীনতা ")] {
+        session.reset();
+        for ch in input.chars() {
+            let _ = session.process_key(ch.to_string()).unwrap();
+        }
+        assert_eq!(
+            session.handle_space().unwrap().commit_text.as_deref(),
+            Some(expected),
+            "Failed Avro commit for {input}"
+        );
+    }
+}
