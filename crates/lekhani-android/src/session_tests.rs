@@ -1877,6 +1877,62 @@ fn test_lps_typo_recovery_prefix_punct_and_backspace() {
 }
 
 #[test]
+fn test_explicit_split_and_o_separation_avro_and_lps() {
+    let session = AndroidLekhaniSession::new();
+
+    // 1. Avro explicit split (` and ') and 'o' separation
+    for (input, expected_exact) in [
+        ("k`t", Some("কত")),
+        ("k't", Some("কত")),
+        ("rok`to", None),
+        ("rokoto", None),
+        ("shokoti", None),
+    ] {
+        session.reset();
+        session.set_layout(LekhaniLayoutType::Avro);
+        let mut last = None;
+        for ch in input.chars() {
+            last = Some(session.process_key(ch.to_string()).unwrap());
+        }
+        let res = last.unwrap();
+        assert!(
+            !res.preedit.contains('্'),
+            "Avro '{input}' must NOT combine letters into a conjunct, got '{}'",
+            res.preedit
+        );
+        if let Some(exp) = expected_exact {
+            assert_eq!(res.preedit, exp, "Avro '{input}' failed");
+        }
+    }
+
+    // 2. LPS explicit split (- and `) and 'o' separation
+    for (input, expected_exact) in [
+        ("k-t", Some("কত")),
+        ("k`t", Some("কত")),
+        ("kor-bo", None),
+        ("rok-to", None),
+        ("rokoto", None),
+        ("shokoti", None),
+    ] {
+        session.reset();
+        session.set_layout(LekhaniLayoutType::LpsPhonetic);
+        let mut last = None;
+        for ch in input.chars() {
+            last = Some(session.process_key(ch.to_string()).unwrap());
+        }
+        let res = last.unwrap();
+        assert!(
+            !res.preedit.contains('্'),
+            "LPS '{input}' must NOT combine letters into a conjunct, got '{}'",
+            res.preedit
+        );
+        if let Some(exp) = expected_exact {
+            assert_eq!(res.preedit, exp, "LPS '{input}' failed");
+        }
+    }
+}
+
+#[test]
 fn test_homophone_topic_disambiguation_and_candidate_annotations() {
     let session = AndroidLekhaniSession::new();
 

@@ -45,6 +45,8 @@ pub use lekhani_core::bilingual::{
 #[inline]
 pub fn has_explicit_avro_intent(input: &str) -> bool {
     lekhani_parser::has_explicit_avro_intent(input)
+        || (input.contains('\'')
+            && lekhani_parser::has_explicit_avro_intent(&input.replace('\'', "`")))
 }
 
 /// Detects social media mentions (@user) and hashtags (#tag) to preserve verbatim ASCII handles
@@ -66,6 +68,7 @@ pub fn is_avro_special_fastpath(input: &str) -> bool {
                 .chars()
                 .any(|c| c.is_ascii_digit() || ('\u{09E6}'..='\u{09EF}').contains(&c)))
         || resolve_digit_unit_candidates(input).is_some()
+        || has_explicit_avro_intent(input)
         || (is_bilingual_clitic_enabled()
             && (resolve_bilingual_hyphen_clitic(input).is_some()
                 || resolve_unhyphenated_bilingual_clitic(input).is_some()))

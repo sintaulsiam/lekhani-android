@@ -319,6 +319,7 @@ fn recover_lps_typo_candidates(
     if !(3..=10).contains(&len) || !input.is_ascii() {
         return;
     }
+    let primary_has_hasanta = candidates.first().is_some_and(|c| c.contains('্'));
     let engine = get_lps_engine();
     let chars: Vec<char> = input.chars().collect();
     let mut recovered: Vec<(String, u32)> = Vec::with_capacity(4);
@@ -336,6 +337,11 @@ fn recover_lps_typo_candidates(
             let (parsed, _) = engine.parse(&alt_str);
             for cand in parsed.into_iter().take(2) {
                 let norm = crate::probaho::nfc_normalize(&cand.text);
+                // Preserve user's explicit vowel separation ('o' between consonants):
+                // never collapse an uncombined parse into a conjunct via typo recovery.
+                if !primary_has_hasanta && norm.contains('্') {
+                    continue;
+                }
                 if (db.is_exact_dictionary_word(&norm) || db.trie.contains_exact(&norm))
                     && !candidates.contains(&norm)
                     && !recovered.iter().any(|(w, _)| w == &norm)
@@ -394,8 +400,12 @@ fn append_lps_prefix_completions(
 }
 
 pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<String> {
-    let is_lps_split_op = input.contains('-') && input.split('-').any(|seg| seg.len() <= 1);
-    if !is_lps_split_op {
+    let has_explicit_split = input.contains('-') || input.contains('`');
+    let allow_bilingual_clitic = !input.contains('`')
+        && (!input.contains('-')
+            || (input.split('-').next().is_some_and(|s| s.len() >= 3)
+                && crate::avro::resolve_bilingual_hyphen_clitic(input).is_some()));
+    if allow_bilingual_clitic {
         if let Some((_primary, mut clitic_cands)) = crate::avro::stage_bilingual_clitics(input) {
             if state.is_private_field {
                 clitic_cands.retain(|c| c != input);
@@ -412,6 +422,18 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
         if !norm.is_empty() && !candidates.contains(&norm) {
             candidates.push(norm);
         }
+    }
+
+    // Honor explicit split operators ('-' or '`'): lock Slot 0 to the split-respecting parse
+    // so dictionary/fuzzy/orthographic stages never re-combine the letters into a conjunct.
+    if has_explicit_split {
+        if candidates.len() > 7 {
+            candidates.truncate(7);
+        }
+        if !state.is_private_field && !candidates.iter().any(|c| c == input) {
+            candidates.push(input.to_string());
+        }
+        return candidates;
     }
 
     let db = crate::session::get_core_database();

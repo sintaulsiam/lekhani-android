@@ -2329,7 +2329,7 @@ class LekhaniInputMethodService : InputMethodService() {
     private fun isAvroPhoneticKey(keyToken: String): Boolean {
         if (keyToken.length != 1) return false
         val c = keyToken[0]
-        return (c in 'a'..'z') || (c in 'A'..'Z') || (c in '0'..'9') || c == ':' || c == '^' || c == '`' || c == '\''
+        return (c in 'a'..'z') || (c in 'A'..'Z') || (c in '0'..'9') || c == ':' || c == '^' || c == '`' || c == '\'' || c == '-'
     }
 
     /**
