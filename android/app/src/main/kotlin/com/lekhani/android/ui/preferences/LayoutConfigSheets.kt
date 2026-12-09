@@ -1144,6 +1144,7 @@ fun EnglishSettingsDialog(
 ) {
     var englishAutoCapitalize by remember { mutableStateOf(prefs.englishAutoCapitalize) }
     var englishPredictiveSuggestions by remember { mutableStateOf(prefs.englishPredictiveSuggestions) }
+    var englishAutocorrect by remember { mutableStateOf(prefs.isAutocorrectActive(LekhaniLayoutType.ENGLISH)) }
 
     LayoutSettingsScaffold(
         title = if (isEnglish) "English (QWERTY) Settings" else "ইংরেজি (QWERTY) সেটিংস",
@@ -1220,6 +1221,39 @@ fun EnglishSettingsDialog(
                                     onCheckedChange = {
                                         englishPredictiveSuggestions = it
                                         prefs.englishPredictiveSuggestions = it
+                                    }
+                                )
+                            }
+
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                            // Auto-correct on Spacebar
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(
+                                        text = if (isEnglish) "Auto-correct on Spacebar" else "স্পেসবারে অটো-কারেক্ট",
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                                    )
+                                    Text(
+                                        text = if (isEnglish) "Automatically replace typos on space (Banglish words stay safe)"
+                                               else "টাইপো হলে স্পেসবারে ঠিক করবে (বাংলিশ শব্দ অপরিবর্তিত থাকবে)",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = englishAutocorrect,
+                                    onCheckedChange = {
+                                        englishAutocorrect = it
+                                        prefs.setAutocorrectOverride(
+                                            LekhaniLayoutType.ENGLISH,
+                                            if (it) KeyboardPreferences.SettingOverride.ALWAYS_ON
+                                            else KeyboardPreferences.SettingOverride.ALWAYS_OFF
+                                        )
                                     }
                                 )
                             }

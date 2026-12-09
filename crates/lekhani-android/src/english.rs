@@ -489,6 +489,129 @@ pub fn get_english_candidates_with_context(
     get_english_candidates_with_trie_and_context(buffer, get_english_trie(), context_words, limit)
 }
 
+/// Returns true if `lower` is a common Banglish (Romanized Bengali) word or maps
+/// cleanly to a high-frequency Bengali dictionary word, so English Spacebar autocorrect
+/// never overwrites Banglish chat words (e.g. "tumi" -> "tummy", "bhalo" -> "halo").
+fn is_likely_banglish_word(lower: &str) -> bool {
+    if matches!(
+        lower,
+        "ami"
+            | "tumi"
+            | "amar"
+            | "tomar"
+            | "tumar"
+            | "amra"
+            | "tomra"
+            | "apni"
+            | "apnar"
+            | "bhalo"
+            | "valo"
+            | "kemon"
+            | "kmn"
+            | "korbo"
+            | "kori"
+            | "koro"
+            | "khabo"
+            | "khai"
+            | "jabo"
+            | "ashbo"
+            | "ashi"
+            | "achen"
+            | "acho"
+            | "achis"
+            | "keno"
+            | "kotha"
+            | "kothay"
+            | "shomoy"
+            | "somoy"
+            | "ekhon"
+            | "tokhon"
+            | "jokhon"
+            | "ekta"
+            | "ektu"
+            | "onek"
+            | "shob"
+            | "kichu"
+            | "kisu"
+            | "bari"
+            | "basha"
+            | "bhai"
+            | "bondhu"
+            | "dost"
+            | "accha"
+            | "acha"
+            | "thik"
+            | "thako"
+            | "bolo"
+            | "bolen"
+            | "bolchi"
+            | "dekho"
+            | "dekhi"
+            | "shuno"
+            | "paro"
+            | "pari"
+            | "hobe"
+            | "hoye"
+            | "hoyeche"
+            | "hoise"
+            | "geche"
+            | "parbo"
+            | "jani"
+            | "jano"
+            | "chai"
+            | "korte"
+            | "korchi"
+            | "jacchi"
+            | "ashchi"
+            | "khacchi"
+            | "bolte"
+            | "bangla"
+            | "dhaka"
+            | "dhonnobad"
+            | "khushi"
+            | "dukkho"
+            | "beshi"
+            | "choto"
+            | "sundor"
+            | "shundor"
+            | "khub"
+            | "tobe"
+            | "kintu"
+            | "jodi"
+            | "tahole"
+            | "tarpor"
+            | "ekdom"
+            | "hoyto"
+            | "bujhi"
+            | "bujhlam"
+            | "cholo"
+            | "thikache"
+            | "ajke"
+            | "kalke"
+            | "kokhon"
+            | "koto"
+            | "shokal"
+            | "dupur"
+            | "bikal"
+            | "shondha"
+    ) {
+        return true;
+    }
+
+    let db = crate::session::get_core_database();
+    let engine = crate::layout::get_lps_engine();
+    let (parsed, _) = engine.parse(lower);
+    for cand in parsed.into_iter().take(2) {
+        let norm = crate::probaho::nfc_normalize(&cand.text);
+        if (db.is_exact_dictionary_word(&norm) || db.trie.contains_exact(&norm))
+            && db.get_frequency(&norm) >= 200
+        {
+            return true;
+        }
+    }
+    false
+}
+
 /// Computes candidates using an explicitly provided PrefixTrie reference.
 pub fn get_english_candidates_with_trie(
     buffer: &str,
@@ -557,11 +680,12 @@ fn get_english_candidates_with_trie_and_context(
             let corrections =
                 generate_qwerty_corrections_with_context(&lower_buffer, trie, context_words);
             // Promote top correction to Slot 0 only when the input is >= 4 lowercase letters,
-            // OOV, has no contraction match, and the correction is a high-frequency core word.
+            // OOV, has no contraction match, is not Banglish, and the correction is high-frequency.
             if !is_exact_in_trie
                 && contraction_match.is_none()
                 && lower_buffer.len() >= 4
                 && lower_buffer.chars().all(|c| c.is_ascii_lowercase())
+                && !is_likely_banglish_word(&lower_buffer)
             {
                 if let Some(top_corr) = corrections.first() {
                     let top_freq = trie.get_exact(top_corr).map(|(_, f)| f).unwrap_or(0);
@@ -1126,5 +1250,31 @@ mod tests {
             println!("ENGLISH LM 'how are' -> {:?}", next);
             assert!(next.contains(&"you".to_string()));
         }
+    }
+
+    #[test]
+    fn test_banglish_not_overwritten_by_english_autocorrect() {
+        let mut trie = PrefixTrie::new();
+        trie.insert_bulk_weighted(vec![
+            ("tummy".to_string(), 8000),
+            ("halo".to_string(), 8000),
+            ("time".to_string(), 10000),
+            ("world".to_string(), 10000),
+        ]);
+        trie.ensure_sorted();
+
+        for banglish in ["tumi", "bhalo", "korbo", "accha"] {
+            let cands = get_english_candidates_with_trie(banglish, Some(&trie), 5);
+            assert_eq!(
+                cands.first().map(String::as_str),
+                Some(banglish),
+                "Banglish '{banglish}' must stay at Slot 0, got {:?}",
+                cands
+            );
+        }
+
+        // Real English typo still promotes to Slot 0
+        let typo_cands = get_english_candidates_with_trie("wrold", Some(&trie), 5);
+        assert_eq!(typo_cands.first().map(String::as_str), Some("world"));
     }
 }
