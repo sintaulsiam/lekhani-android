@@ -1967,6 +1967,49 @@ fn test_explicit_split_and_o_separation_avro_and_lps() {
 }
 
 #[test]
+fn test_lps_exact_operators_lock_slot0() {
+    let session = AndroidLekhaniSession::new();
+    for (input, expected) in [
+        ("k-l-m", "কলম"),
+        ("b-i", "বই"),
+        ("k+s'", "ক্ষ"),
+        ("suur+j'", "সূর্য"),
+        ("bang''la", "বাংলা"),
+        ("cha^d", "চাঁদ"),
+        ("t''", "ৎ"),
+        (r"r\w+j'a", "\u{09B0}\u{200D}\u{09CD}\u{09AF}\u{09BE}"),
+    ] {
+        session.reset();
+        session.set_layout(LekhaniLayoutType::LpsPhonetic);
+        let mut last = None;
+        for ch in input.chars() {
+            last = Some(session.process_key(ch.to_string()).unwrap());
+        }
+        let res = last.unwrap();
+        assert_eq!(
+            crate::probaho::nfc_normalize(&res.preedit),
+            crate::probaho::nfc_normalize(expected),
+            "LPS exact operator '{input}' must lock Slot 0 to '{expected}', got '{}'",
+            res.preedit
+        );
+    }
+
+    // OOV agglutinative morphology snapping in LPS (e.g. "kolomgulo" -> "কলমগুলো")
+    session.reset();
+    session.set_layout(LekhaniLayoutType::LpsPhonetic);
+    let mut morph_res = None;
+    for ch in "kolomgulo".chars() {
+        morph_res = Some(session.process_key(ch.to_string()).unwrap());
+    }
+    let mres = morph_res.unwrap();
+    assert!(
+        mres.candidates.iter().any(|c| c == "কলমগুলো"),
+        "LPS 'kolomgulo' should surface 'কলমগুলো', got {:?}",
+        mres.candidates
+    );
+}
+
+#[test]
 fn test_homophone_topic_disambiguation_and_candidate_annotations() {
     let session = AndroidLekhaniSession::new();
 

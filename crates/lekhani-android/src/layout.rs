@@ -400,11 +400,21 @@ fn append_lps_prefix_completions(
 }
 
 pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<String> {
-    let has_explicit_split = input.contains('-') || input.contains('`');
-    let allow_bilingual_clitic = !input.contains('`')
-        && (!input.contains('-')
-            || (input.split('-').next().is_some_and(|s| s.len() >= 3)
-                && crate::avro::resolve_bilingual_hyphen_clitic(input).is_some()));
+    let has_explicit_operator = input.contains('-')
+        || input.contains('`')
+        || input.contains('\'')
+        || input.contains('+')
+        || input.contains('^')
+        || input.contains('\\');
+    let allow_bilingual_clitic = !has_explicit_operator
+        || (input.contains('-')
+            && !input.contains('`')
+            && !input.contains('\'')
+            && !input.contains('+')
+            && !input.contains('^')
+            && !input.contains('\\')
+            && input.split('-').next().is_some_and(|s| s.len() >= 3)
+            && crate::avro::resolve_bilingual_hyphen_clitic(input).is_some());
     if allow_bilingual_clitic {
         if let Some((_primary, mut clitic_cands)) = crate::avro::stage_bilingual_clitics(input) {
             if state.is_private_field {
@@ -427,9 +437,9 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
         }
     }
 
-    // Honor explicit split operators ('-' or '`'): lock Slot 0 to the split-respecting parse
-    // so dictionary/fuzzy/orthographic stages never re-combine the letters into a conjunct.
-    if has_explicit_split {
+    // Honor explicit LPS operators ('-', '`', '\'', '+', '^', '\\'): lock Slot 0 to the
+    // deterministic parse so dictionary/fuzzy/orthographic/learner stages never override it.
+    if has_explicit_operator {
         if candidates.len() > 7 {
             candidates.truncate(7);
         }
@@ -484,6 +494,23 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
             .iter()
             .any(|c| db.is_exact_dictionary_word(c) || db.trie.contains_exact(c));
         if !has_dict_hit && !has_ortho_hit {
+            if input.chars().count() >= 5 {
+                let primary_has_hasanta = candidates.first().is_some_and(|c| c.contains('্'));
+                if let Some((_morph_top, morph_cands)) =
+                    crate::avro::resolve_generative_morphology(input)
+                {
+                    for mc in morph_cands.into_iter().take(3) {
+                        let norm = crate::probaho::nfc_normalize(&mc);
+                        if !norm.is_empty()
+                            && !norm.is_ascii()
+                            && (primary_has_hasanta || !norm.contains('্'))
+                            && !candidates.contains(&norm)
+                        {
+                            candidates.push(norm);
+                        }
+                    }
+                }
+            }
             recover_lps_skeleton_candidates(input, &db, &mut candidates);
             let has_prefix = input.chars().count() >= 4
                 && candidates
