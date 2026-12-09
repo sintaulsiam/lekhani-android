@@ -85,14 +85,25 @@ class SmartPunctuationCoordinatorTest {
         )
         assertNull(shortcutAfterPunct)
 
-        // Should not trigger if timeout expired (> 450 ms)
+        // Should not trigger after non-alphanumeric (e.g. quotes, emojis, symbols)
+        val shortcutAfterSymbol = SmartPunctuationCoordinator.resolveDoubleSpaceShortcut(
+            textBefore = "Hello \" ",
+            isEnglish = true,
+            doubleSpaceDariEnabled = true,
+            isComposing = false,
+            isUrlOrEmailOrNumeric = false,
+            timeDeltaMs = 200,
+        )
+        assertNull(shortcutAfterSymbol)
+
+        // Should not trigger if timeout expired (> 300 ms)
         val shortcutTimeout = SmartPunctuationCoordinator.resolveDoubleSpaceShortcut(
             textBefore = "Hello world ",
             isEnglish = true,
             doubleSpaceDariEnabled = true,
             isComposing = false,
             isUrlOrEmailOrNumeric = false,
-            timeDeltaMs = 600,
+            timeDeltaMs = 350,
         )
         assertNull(shortcutTimeout)
     }

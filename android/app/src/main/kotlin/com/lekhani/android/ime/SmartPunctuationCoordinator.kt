@@ -96,13 +96,16 @@ object SmartPunctuationCoordinator {
         isUrlOrEmailOrNumeric: Boolean,
         timeDeltaMs: Long,
     ): String? {
-        if (!doubleSpaceDariEnabled || isComposing || isUrlOrEmailOrNumeric || timeDeltaMs > 450) {
+        if (!doubleSpaceDariEnabled || isComposing || isUrlOrEmailOrNumeric || timeDeltaMs > 300) {
             return null
         }
         if (textBefore != null && textBefore.endsWith(" ") && textBefore.length >= 2) {
             val prevChar = textBefore[textBefore.length - 2]
-            val isPunct = prevChar in listOf('।', '॥', '.', '?', '!', ',', ';', ':', '\n', ' ')
-            if (!isPunct) {
+            val charType = Character.getType(prevChar)
+            val isWordChar = Character.isLetterOrDigit(prevChar) ||
+                charType == Character.NON_SPACING_MARK.toInt() ||
+                charType == Character.COMBINING_SPACING_MARK.toInt()
+            if (isWordChar) {
                 return if (isEnglish) ". " else "। "
             }
         }

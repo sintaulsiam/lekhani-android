@@ -337,6 +337,7 @@ class LekhaniInputMethodService : InputMethodService() {
     private var refreshContextJob: kotlinx.coroutines.Job? = null
     private var avroStripJob: kotlinx.coroutines.Job? = null
     private var lastSpaceTapTime: Long = 0L
+    private var pendingDoubleSpaceRevert: String? = null
     private var lastPredictedContext: String = ""
     private var lastCommitWithTrailingSpaceTime: Long = 0L
     private var lastCommittedWordTime: Long = 0L
@@ -2633,6 +2634,22 @@ class LekhaniInputMethodService : InputMethodService() {
             }
         }
 
+        val doubleSpaceRevert = pendingDoubleSpaceRevert
+        if (doubleSpaceRevert != null && !session.isComposing()) {
+            val textBefore = try { icDispatcher.getTextBeforeCursor(doubleSpaceRevert.length + 2, 0)?.toString() } catch (_: Exception) { null }
+            if (textBefore != null && textBefore.endsWith(doubleSpaceRevert)) {
+                pendingDoubleSpaceRevert = null
+                lastSpaceTapTime = 0L
+                icDispatcher.withBatchEdit {
+                    it.deleteSurroundingText(doubleSpaceRevert.length, 0)
+                    it.commitText(" ", 1)
+                }
+                refreshSurroundingContext()
+                updateAutoCaps()
+                return
+            }
+        }
+
         clearUndo()
 
         // 1. If text is selected in the target app, delete the selection immediately.
@@ -2815,13 +2832,14 @@ class LekhaniInputMethodService : InputMethodService() {
         val ic = currentInputConnection ?: return
 
         // 0. Double-tap space shortcut: insert Bengali Dāṛi ("। ") or English period (". ")
+        val wasComposing = session.isComposing()
         val now = android.os.SystemClock.uptimeMillis()
         val textBefore = try { ic.getTextBeforeCursor(6, 0)?.toString() } catch (_: Exception) { null }
         val doubleSpaceShortcut = SmartPunctuationCoordinator.resolveDoubleSpaceShortcut(
             textBefore = textBefore,
             isEnglish = (session.getLayout() == LekhaniLayoutType.ENGLISH),
             doubleSpaceDariEnabled = keyboardPrefs.doubleSpaceDariEnabled,
-            isComposing = session.isComposing(),
+            isComposing = wasComposing,
             isUrlOrEmailOrNumeric = isUrlOrEmailOrNumericField(),
             timeDeltaMs = (now - lastSpaceTapTime)
         )
@@ -2832,16 +2850,16 @@ class LekhaniInputMethodService : InputMethodService() {
             }
             lastSpaceTapTime = 0L
             clearUndo()
+            pendingDoubleSpaceRevert = doubleSpaceShortcut
             refreshSurroundingContext()
-            if (session.getLayout() == LekhaniLayoutType.ENGLISH) {
-                keyboardView?.setShifted(true)
-            }
+            updateAutoCaps()
             if (isNumericMode && !isNumericFieldMode) {
                 restoreAlphaKeyboard()
             }
             return
         }
-        lastSpaceTapTime = now
+        // Only arm double-space-to-period after a standalone space, not after committing a composing word
+        lastSpaceTapTime = if (wasComposing) 0L else now
 
         if (activeInspectedWord != null && !session.isComposing()) {
             activeInspectedWord = null
@@ -3290,7 +3308,10 @@ class LekhaniInputMethodService : InputMethodService() {
     private fun persistUserLearnedInternal(file: File) =
         assetPersistenceCoordinator.persistUserLearnedInternal(file)
 
-    private fun clearUndo() = undoController.clear()
+    private fun clearUndo() {
+        pendingDoubleSpaceRevert = null
+        undoController.clear()
+    }
 
     private fun scheduleUndoExpiry() = undoController.scheduleExpiry()
 
@@ -3931,6 +3952,7 @@ class LekhaniInputMethodService : InputMethodService() {
      */
     fun updateAutoCaps() {
         if (activeLayoutFast() != LekhaniLayoutType.ENGLISH) return
+        if (session.isComposing()) return
         val kv = keyboardView ?: return
         if (!keyboardPrefs.englishAutoCapitalize) {
             if (!kv.isShiftLocked) kv.setShifted(false)
@@ -3969,7 +3991,8 @@ class LekhaniInputMethodService : InputMethodService() {
             reqModes = reqModes or android.text.TextUtils.CAP_MODE_SENTENCES
         }
         if (reqModes == 0) {
-            reqModes = android.text.TextUtils.CAP_MODE_SENTENCES
+            kv.setShifted(false)
+            return
         }
 
         var shouldShift = try {
