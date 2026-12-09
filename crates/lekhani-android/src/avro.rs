@@ -575,6 +575,16 @@ fn transliterate_avro_with_context_inner(
         return res;
     }
 
+    if let Some(rep) = repeated_vowel_candidate(input) {
+        let mut cands = vec![rep.clone()];
+        let conv = crate::probaho::nfc_normalize(&get_avro_parser().convert(input));
+        if !conv.is_empty() && !cands.contains(&conv) {
+            cands.push(conv);
+        }
+        cands.push(input.to_string());
+        return (rep, cands);
+    }
+
     // Stage 5.5: Canonical phonetic aliases for words whose Avro spelling differs from pronunciation
     if !has_explicit_avro_intent(input) {
         if let Some(alias) = common_phonetic_override(&lower) {
@@ -802,6 +812,27 @@ fn is_top_truncated_or_distant(
     lit_len >= 4
         && top_len + 1 < lit_len
         && !(top_in_dict && !literal_in_dict && top_len >= 4 && lit_len <= top_len + 3)
+}
+
+/// Generates repeated independent Bengali vowels for expressive elongation (e.g. "iiiii" -> "ইইইইই").
+pub(crate) fn repeated_vowel_candidate(input: &str) -> Option<String> {
+    let bytes = input.as_bytes();
+    if bytes.len() < 3 {
+        return None;
+    }
+    let first = bytes[0];
+    if !bytes.iter().all(|&b| b == first) {
+        return None;
+    }
+    let bn = match first {
+        b'a' => 'আ',
+        b'i' => 'ই',
+        b'u' => 'উ',
+        b'e' => 'এ',
+        b'o' => 'ও',
+        _ => return None,
+    };
+    Some(std::iter::repeat_n(bn, bytes.len()).collect())
 }
 
 pub(crate) fn common_phonetic_override(lower: &str) -> Option<&'static str> {

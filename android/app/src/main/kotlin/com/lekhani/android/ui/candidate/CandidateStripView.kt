@@ -259,15 +259,6 @@ fun CandidateStripView(
                             )
                         }
 
-                        if (currentMode.candidates.lpsChips.isNotEmpty()) {
-                            LpsChipsGroup(
-                                chips = currentMode.candidates.lpsChips,
-                                candidates = currentMode.candidates.items,
-                                onCandidateClick = onCandidateClick,
-                                theme = theme,
-                            )
-                        }
-
                         Box(modifier = Modifier.weight(1f)) {
                             val activeParadigm = activeVerbParadigm
                             if (activeParadigm != null) {
@@ -296,6 +287,15 @@ fun CandidateStripView(
                                     theme = theme,
                                 )
                             }
+                        }
+
+                        if (currentMode.candidates.lpsChips.isNotEmpty()) {
+                            LpsChipsGroup(
+                                chips = currentMode.candidates.lpsChips,
+                                candidates = currentMode.candidates.items,
+                                onCandidateClick = onCandidateClick,
+                                theme = theme,
+                            )
                         }
                     }
                 }
@@ -1016,11 +1016,11 @@ private fun LpsChipsGroup(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier.padding(horizontal = 4.dp),
+        modifier = modifier.padding(horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        for (chip in chips.take(2)) {
+        for (chip in chips.takeLast(1)) {
             val otherSiblings = chip.siblings.filter { it != chip.active }
             for (sib in otherSiblings.take(2)) {
                 val match = candidates.firstOrNull { it.text.contains(sib) }
@@ -1038,19 +1038,19 @@ private fun LpsChipsGroup(
                             }
                         }
                     },
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(theme.accentColor).copy(alpha = 0.15f),
-                    border = BorderStroke(1.dp, Color(theme.accentColor).copy(alpha = 0.40f)),
-                    modifier = Modifier.height(30.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(theme.accentColor).copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, Color(theme.accentColor).copy(alpha = 0.35f)),
+                    modifier = Modifier.height(26.dp),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 8.dp)
+                        modifier = Modifier.padding(horizontal = 6.dp)
                     ) {
                         Text(
                             text = sib,
                             color = Color(theme.accentColor),
-                            fontSize = 13.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                         )

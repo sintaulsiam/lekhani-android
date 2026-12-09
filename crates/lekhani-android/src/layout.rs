@@ -417,6 +417,9 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
     let engine = get_lps_engine();
     let (lps_cands, _) = engine.parse(input);
     let mut candidates: Vec<String> = Vec::with_capacity(lps_cands.len().min(24) + 4);
+    if let Some(rep) = crate::avro::repeated_vowel_candidate(input) {
+        candidates.push(rep);
+    }
     for c in lps_cands {
         let norm = crate::probaho::nfc_normalize(&c.text);
         if !norm.is_empty() && !candidates.contains(&norm) {

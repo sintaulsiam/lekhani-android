@@ -1945,6 +1945,25 @@ fn test_explicit_split_and_o_separation_avro_and_lps() {
         "LPS 'oto' should surface 'অটো' alongside 'অত'/'অতো', got {:?}",
         oto.candidates
     );
+
+    // 4. Expressive repeated vowels ("iiiii" -> "ইইইইই", "uuuuu" -> "উউউউউ", "ooooo" -> "ওওওওও")
+    for layout in [LekhaniLayoutType::Avro, LekhaniLayoutType::LpsPhonetic] {
+        for (input, expected) in [("iiiii", "ইইইইই"), ("uuuuu", "উউউউউ"), ("ooooo", "ওওওওও")]
+        {
+            session.reset();
+            session.set_layout(layout);
+            let mut last = None;
+            for ch in input.chars() {
+                last = Some(session.process_key(ch.to_string()).unwrap());
+            }
+            let res = last.unwrap();
+            assert_eq!(
+                res.preedit, expected,
+                "{layout:?} '{input}' should produce '{expected}', got '{}'",
+                res.preedit
+            );
+        }
+    }
 }
 
 #[test]
