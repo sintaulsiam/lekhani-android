@@ -40,10 +40,25 @@ class KeyboardPreferences private constructor(context: Context) {
         }
     }
 
-    // ── Theme Settings ────────────────────────────────────────────────────────
+    // ── Theme & Onboarding Settings ───────────────────────────────────────────
     var themeId: String
-        get() = prefs.getString(KEY_THEME_ID, ThemeRegistry.ID_FLOW_TEAL) ?: ThemeRegistry.ID_FLOW_TEAL
+        get() {
+            val defaultTheme = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                ThemeRegistry.ID_MATERIAL_YOU
+            } else {
+                ThemeRegistry.ID_FLOW_TEAL
+            }
+            return prefs.getString(KEY_THEME_ID, defaultTheme) ?: defaultTheme
+        }
         set(value) = prefs.edit().putString(KEY_THEME_ID, value).apply()
+
+    var hasCompletedOnboarding: Boolean
+        get() = if (prefs.contains(KEY_ONBOARDING_COMPLETED)) {
+            prefs.getBoolean(KEY_ONBOARDING_COMPLETED, false)
+        } else {
+            prefs.contains(com.lekhani.android.model.LayoutRegistry.PREF_ENABLED_LAYOUTS)
+        }
+        set(value) = prefs.edit().putBoolean(KEY_ONBOARDING_COMPLETED, value).apply()
 
     var appThemeMode: AppThemeMode
         get() {
@@ -848,6 +863,7 @@ class KeyboardPreferences private constructor(context: Context) {
 
         const val KEY_TOOLBAR_TOOLS = "toolbar_tools"
         const val KEY_VAULT_TOOLS = "vault_tools"
+        const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
 
         const val FONT_SYSTEM = "SYSTEM_DEFAULT"
         const val FONT_SERIF = "SERIF"

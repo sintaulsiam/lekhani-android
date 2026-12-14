@@ -48,21 +48,29 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.filled.DragHandle
 import com.lekhani.android.ui.components.LekhaniBrandLogo
+import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Shield
+import com.lekhani.android.ui.onboarding.OnboardingWizard
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
@@ -309,21 +317,62 @@ fun LekhaniSettingsScreen(
     var showAboutDialog by remember { mutableStateOf(false) }
     var showLayoutFlowScreen by remember { mutableStateOf(false) }
     var selectedLayoutConfig by remember { mutableStateOf<LekhaniLayoutType?>(null) }
+    var showOnboardingWizard by remember { mutableStateOf(!keyboardPrefs.hasCompletedOnboarding) }
+    var showClipboardScreen by remember { mutableStateOf(initialTab == 3) }
+
+    val mappedInitialTab = when (initialTab) {
+        1 -> 2
+        2 -> 3
+        else -> 0
+    }
+    LaunchedEffect(initialTab) {
+        selectedTab = when (initialTab) {
+            1 -> 2
+            2 -> 3
+            else -> 0
+        }
+        if (initialTab == 3) showClipboardScreen = true
+    }
 
     val navItems = if (isEnglish) {
         listOf(
+            Triple("Home", Icons.Filled.Home, "Home"),
             Triple("Layouts", Icons.Filled.Keyboard, "Layouts"),
             Triple("Themes", Icons.Filled.Palette, "Themes"),
             Triple("Preferences", Icons.Filled.Tune, "Preferences"),
-            Triple("Clipboard", Icons.AutoMirrored.Filled.Assignment, "Clipboard"),
         )
     } else {
         listOf(
+            Triple("হোম", Icons.Filled.Home, "Home"),
             Triple("লেআউট", Icons.Filled.Keyboard, "Layouts"),
             Triple("থিম", Icons.Filled.Palette, "Themes"),
             Triple("পছন্দ", Icons.Filled.Tune, "Preferences"),
-            Triple("ক্লিপবোর্ড", Icons.AutoMirrored.Filled.Assignment, "Clipboard"),
         )
+    }
+
+    if (showOnboardingWizard) {
+        OnboardingWizard(
+            keyboardPrefs = keyboardPrefs,
+            onOpenImeSettings = onOpenImeSettings,
+            onOpenImePicker = onOpenImePicker,
+            onThemeChanged = onThemeChanged,
+            onFinish = {
+                uiLanguage = keyboardPrefs.uiLanguage
+                showOnboardingWizard = false
+            }
+        )
+        return
+    }
+
+    if (showClipboardScreen) {
+        BackHandler { showClipboardScreen = false }
+        ClipboardManagerSheet(
+            clipboardStore = clipboardStore,
+            prefs = keyboardPrefs,
+            isEnglish = isEnglish,
+            onClose = { showClipboardScreen = false }
+        )
+        return
     }
 
     if (showLayoutFlowScreen) {
@@ -499,17 +548,13 @@ fun LekhaniSettingsScreen(
                     }
                 }
                 HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                    thickness = 1.dp
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
+                    thickness = 0.5.dp
                 )
             }
         },
         bottomBar = {
             Column {
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                    thickness = 1.dp
-                )
                 NavigationBar(
                     containerColor = MaterialTheme.colorScheme.surface,
                     tonalElevation = 0.dp,
@@ -553,7 +598,22 @@ fun LekhaniSettingsScreen(
                 .padding(innerPadding)
         ) {
             when (selectedTab) {
-                0 -> LayoutsTabContent(
+                0 -> SettingsHomeHub(
+                    context = context,
+                    prefs = prefs,
+                    keyboardPrefs = keyboardPrefs,
+                    isEnglish = isEnglish,
+                    onOpenImeSettings = onOpenImeSettings,
+                    onOpenImePicker = onOpenImePicker,
+                    onNavigateTab = { selectedTab = it },
+                    onOpenClipboard = { showClipboardScreen = true },
+                    onOpenToolbarCustomizer = { showToolbarSheet = true },
+                    onOpenDictionaryManager = { showDictionarySheet = true },
+                    onOpenBackupRestore = { showBackupRestoreSheet = true },
+                    onOpenAbout = { showAboutDialog = true },
+                    onRunWizard = { showOnboardingWizard = true },
+                )
+                1 -> LayoutsTabContent(
                     context = context,
                     prefs = prefs,
                     isEnglish = isEnglish,
@@ -562,14 +622,14 @@ fun LekhaniSettingsScreen(
                     onOpenLayoutFlow = { showLayoutFlowScreen = true },
                     onOpenLayoutConfig = { layout -> selectedLayoutConfig = layout }
                 )
-                1 -> ThemeStudioSheet(
+                2 -> ThemeStudioSheet(
                     prefs = keyboardPrefs,
                     isEnglish = isEnglish,
                     onThemeChanged = onThemeChanged,
                     onAppThemeModeChanged = onAppThemeModeChanged,
                     onClose = { selectedTab = 0 }
                 )
-                2 -> PreferencesTabContent(
+                3 -> PreferencesTabContent(
                     prefs = keyboardPrefs,
                     dictManager = dictManager,
                     isEnglish = isEnglish,
@@ -577,15 +637,9 @@ fun LekhaniSettingsScreen(
                     onOpenDictionaryManager = { showDictionarySheet = true },
                     onOpenAbout = { showAboutDialog = true },
                     onOpenBackupRestore = { showBackupRestoreSheet = true },
-                    onOpenClipboard = { selectedTab = 3 },
-                    onOpenLayoutsTab = { selectedTab = 0 },
+                    onOpenClipboard = { showClipboardScreen = true },
+                    onOpenLayoutsTab = { selectedTab = 1 },
                     onAppThemeModeChanged = onAppThemeModeChanged
-                )
-                3 -> ClipboardManagerSheet(
-                    clipboardStore = clipboardStore,
-                    prefs = keyboardPrefs,
-                    isEnglish = isEnglish,
-                    onClose = { selectedTab = 0 }
                 )
             }
         }
@@ -728,6 +782,320 @@ fun LekhaniSettingsScreen(
         )
         null -> Unit
     }
+    }
+}
+
+@Composable
+private fun SettingsHomeHub(
+    context: Context,
+    prefs: SharedPreferences,
+    keyboardPrefs: KeyboardPreferences,
+    isEnglish: Boolean,
+    onOpenImeSettings: () -> Unit,
+    onOpenImePicker: () -> Unit,
+    onNavigateTab: (Int) -> Unit,
+    onOpenClipboard: () -> Unit,
+    onOpenToolbarCustomizer: () -> Unit,
+    onOpenDictionaryManager: () -> Unit,
+    onOpenBackupRestore: () -> Unit,
+    onOpenAbout: () -> Unit,
+    onRunWizard: () -> Unit,
+) {
+    val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+    val isEnabled = imm?.enabledInputMethodList?.any { it.packageName == context.packageName } == true
+    val activeId = android.provider.Settings.Secure.getString(
+        context.contentResolver,
+        android.provider.Settings.Secure.DEFAULT_INPUT_METHOD
+    ) ?: ""
+    val isActive = activeId.startsWith("${context.packageName}/")
+
+    var query by remember { mutableStateOf("") }
+    val activeLayoutName = remember(prefs) {
+        val raw = prefs.getString(LayoutRegistry.PREF_ACTIVE_LAYOUT, null)
+        val lt = try {
+            if (raw != null) LekhaniLayoutType.valueOf(raw) else LayoutRegistry.DEFAULT_ACTIVE_LAYOUT
+        } catch (_: Exception) {
+            LayoutRegistry.DEFAULT_ACTIVE_LAYOUT
+        }
+        if (isEnglish) LayoutRegistry.getEnglishName(lt) else LayoutRegistry.getBengaliName(lt)
+    }
+
+    data class HubItem(
+        val title: String,
+        val subtitle: String,
+        val icon: ImageVector,
+        val keywords: String,
+        val onClick: () -> Unit,
+    )
+
+    val items = listOf(
+        HubItem(
+            title = if (isEnglish) "Languages & Layouts" else "ভাষা ও লেআউট",
+            subtitle = if (isEnglish) "Active: $activeLayoutName · Smart / Classic" else "সক্রিয়: $activeLayoutName · স্মার্ট / ক্লাসিক",
+            icon = Icons.Filled.Keyboard,
+            keywords = "layout language avro lps classic smart probaho national probhat gboard",
+            onClick = { onNavigateTab(1) }
+        ),
+        HubItem(
+            title = if (isEnglish) "Theme Studio" else "থিম স্টুডিও",
+            subtitle = if (isEnglish) "Colors, animated backgrounds & Material You" else "রঙ, অ্যানিমেটেড ব্যাকগ্রাউন্ড ও ম্যাটেরিয়াল ইউ",
+            icon = Icons.Filled.Palette,
+            keywords = "theme color dark light material you rgb",
+            onClick = { onNavigateTab(2) }
+        ),
+        HubItem(
+            title = if (isEnglish) "Typing, Gestures & Haptics" else "টাইপিং, জেশ্চার ও কম্পন",
+            subtitle = if (isEnglish) "Autocorrect, height, swipe, sound & vibration" else "অটো-কারেক্ট, উচ্চতা, সোয়াইপ, সাউন্ড ও ভাইব্রেশন",
+            icon = Icons.Filled.Tune,
+            keywords = "typing autocorrect height swipe gesture haptic vibration sound number row",
+            onClick = { onNavigateTab(3) }
+        ),
+        HubItem(
+            title = if (isEnglish) "Clipboard Manager" else "ক্লিপবোর্ড ম্যানেজার",
+            subtitle = if (isEnglish) "Pinned clips, history & retention" else "পিন করা ক্লিপ, ইতিহাস ও সময়সীমা",
+            icon = Icons.AutoMirrored.Filled.Assignment,
+            keywords = "clipboard paste pin history",
+            onClick = onOpenClipboard
+        ),
+        HubItem(
+            title = if (isEnglish) "Toolbar & Quick Tools" else "টুলবার ও কুইক টুলস",
+            subtitle = if (isEnglish) "Customize top strip shortcuts" else "কীবোর্ডের উপরের শর্টকাট সাজান",
+            icon = Icons.Filled.Edit,
+            keywords = "toolbar tools shortcuts",
+            onClick = onOpenToolbarCustomizer
+        ),
+        HubItem(
+            title = if (isEnglish) "Personal Dictionary" else "ব্যক্তিগত শব্দকোষ",
+            subtitle = if (isEnglish) "Custom words & text shortcuts" else "নিজস্ব শব্দ ও টেক্সট শর্টকাট",
+            icon = Icons.Filled.Lock,
+            keywords = "dictionary words shortcuts custom",
+            onClick = onOpenDictionaryManager
+        ),
+        HubItem(
+            title = if (isEnglish) "Backup & Restore" else "ব্যাকআপ ও রিস্টোর",
+            subtitle = if (isEnglish) "Save or restore settings and learned memory" else "সেটিংস ও শেখা শব্দ ব্যাকআপ বা রিস্টোর করুন",
+            icon = Icons.Filled.ContentCopy,
+            keywords = "backup restore export import",
+            onClick = onOpenBackupRestore
+        ),
+        HubItem(
+            title = if (isEnglish) "Setup Wizard" else "সেটআপ উইজার্ড",
+            subtitle = if (isEnglish) "Re-run initial keyboard & theme setup" else "প্রাথমিক কীবোর্ড ও থিম সেটআপ আবার চালান",
+            icon = Icons.Filled.Shield,
+            keywords = "wizard setup onboarding personalize",
+            onClick = onRunWizard
+        ),
+    )
+
+    val filtered = if (query.isBlank()) {
+        items
+    } else {
+        val q = query.trim().lowercase()
+        val matched = items.filter {
+            it.title.lowercase().contains(q) ||
+                it.subtitle.lowercase().contains(q) ||
+                it.keywords.contains(q)
+        }
+        if (matched.isNotEmpty()) {
+            matched
+        } else {
+            listOf(
+                HubItem(
+                    title = if (isEnglish) "Search \"$query\" in Preferences" else "পছন্দে \"$query\" খুঁজুন",
+                    subtitle = if (isEnglish) "Open full Typing, Gestures, Sound & Display settings" else "টাইপিং, জেশ্চার, সাউন্ড ও ডিসপ্লে সেটিংসে যান",
+                    icon = Icons.Filled.Search,
+                    keywords = q,
+                    onClick = { onNavigateTab(3) }
+                )
+            )
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Search pill
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(46.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) {
+                        Text(
+                            text = if (isEnglish) "Search settings..." else "সেটিংস খুঁজুন...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        )
+                    }
+                    androidx.compose.foundation.text.BasicTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                            color = MaterialTheme.colorScheme.onSurface
+                        ),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { query = "" }, modifier = Modifier.size(28.dp)) {
+                        Icon(
+                            imageVector = Icons.Filled.Clear,
+                            contentDescription = if (isEnglish) "Clear" else "মুছুন",
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Auto-collapsing IME status pill
+        if (isEnabled && isActive) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.CheckCircle,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = if (isEnglish) "Active Keyboard · 100% Offline" else "সক্রিয় কীবোর্ড · শতভাগ অফলাইন",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        } else {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.75f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(
+                            text = if (!isEnabled) {
+                                if (isEnglish) "Enable Lekhani Keyboard" else "লেখনী কীবোর্ড চালু করুন"
+                            } else {
+                                if (isEnglish) "Select Lekhani as Active" else "লেখনী কীবোর্ড নির্বাচন করুন"
+                            },
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                        )
+                        Text(
+                            text = if (isEnglish) "Tap to complete activation" else "সক্রিয় করতে ট্যাপ করুন",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Button(onClick = { if (!isEnabled) onOpenImeSettings() else onOpenImePicker() }) {
+                        Text(if (!isEnabled) (if (isEnglish) "Enable" else "চালু করুন") else (if (isEnglish) "Select" else "বেছে নিন"))
+                    }
+                }
+            }
+        }
+
+        // Grouped M3 Expressive surfaceContainerLow items (3dp gaps, zero dividers)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            filtered.forEachIndexed { idx, item ->
+                val topRadius = if (idx == 0) 20.dp else 8.dp
+                val bottomRadius = if (idx == filtered.lastIndex) 20.dp else 8.dp
+                Surface(
+                    shape = RoundedCornerShape(
+                        topStart = topRadius,
+                        topEnd = topRadius,
+                        bottomStart = bottomRadius,
+                        bottomEnd = bottomRadius
+                    ),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(
+                            RoundedCornerShape(
+                                topStart = topRadius,
+                                topEnd = topRadius,
+                                bottomStart = bottomRadius,
+                                bottomEnd = bottomRadius
+                            )
+                        )
+                        .clickable { item.onClick() }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = item.icon,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = item.title,
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+                            )
+                            Text(
+                                text = item.subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1168,6 +1536,47 @@ private fun LayoutsTabContent(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 )
+                                if (type == LekhaniLayoutType.LPS_PHONETIC || type == LekhaniLayoutType.AVRO) {
+                                    val kbP = remember { KeyboardPreferences.get(context) }
+                                    var isClassic by remember {
+                                        mutableStateOf(
+                                            if (type == LekhaniLayoutType.AVRO) kbP.pureAvroMode else kbP.lpsClassicMode
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        listOf(
+                                            false to (if (isEnglish) "Smart" else "স্মার্ট"),
+                                            true to (if (isEnglish) "Classic" else "ক্লাসিক")
+                                        ).forEach { (classicFlag, label) ->
+                                            val active = isClassic == classicFlag
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
+                                                border = if (active) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)) else null,
+                                                modifier = Modifier
+                                                    .clip(CircleShape)
+                                                    .clickable {
+                                                        isClassic = classicFlag
+                                                        if (type == LekhaniLayoutType.AVRO) {
+                                                            kbP.pureAvroMode = classicFlag
+                                                        } else {
+                                                            kbP.lpsClassicMode = classicFlag
+                                                        }
+                                                    }
+                                            ) {
+                                                Text(
+                                                    text = label,
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                                        color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                                    ),
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
 
                             Row(verticalAlignment = Alignment.CenterVertically) {
