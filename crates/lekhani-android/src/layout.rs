@@ -442,22 +442,24 @@ fn append_lps_prefix_completions(
     input: &str,
     db: &lekhani_core::PhoneticDatabase,
     candidates: &mut Vec<String>,
+    is_classic: bool,
 ) {
     if input.chars().count() < 4 || candidates.is_empty() {
         return;
     }
+    let (stem_limit, entry_limit) = if is_classic { (3, 6) } else { (10, 10) };
     let mut completions: Vec<(String, u32)> = Vec::with_capacity(6);
-    for stem in candidates.iter().take(12) {
+    for stem in candidates.iter().take(stem_limit) {
         if stem.is_ascii() {
             continue;
         }
-        for (word, freq) in db.trie.find_prefix_entries(stem, 20) {
-            let norm = crate::probaho::nfc_normalize(word);
+        for (word, freq) in db.trie.find_prefix_entries(stem, entry_limit) {
+            let norm = crate::probaho::nfc_normalize_cow(word);
             if !norm.is_empty()
-                && !candidates.contains(&norm)
-                && !completions.iter().any(|(w, _)| w == &norm)
+                && !candidates.iter().any(|c| c == norm.as_ref())
+                && !completions.iter().any(|(w, _)| w == norm.as_ref())
             {
-                completions.push((norm, freq));
+                completions.push((norm.into_owned(), freq));
             }
         }
     }
@@ -794,7 +796,7 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
     // Prefix completion runs after primary sorting so Slot 0 keeps exact-length parses
     // (e.g. "akram" -> "আকরাম") while completions appear in Slots 1..3.
     if !state.is_private_field {
-        append_lps_prefix_completions(input, &db, &mut candidates);
+        append_lps_prefix_completions(input, &db, &mut candidates, is_classic);
     }
 
     // Contextual homophone rules + Bidirectional Pragyan AI / OOV neural scoring

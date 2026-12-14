@@ -1207,10 +1207,10 @@ pub(crate) fn resolve_avro_candidates(
 
             if !has_override && !is_contextual_rule_winner {
                 let def_pure = get_avro_parser().convert(raw);
-                let def_nfc = crate::probaho::nfc_normalize(&def_pure);
+                let def_nfc = crate::probaho::nfc_normalize_cow(&def_pure);
                 if let Some(pos) = candidates
                     .iter()
-                    .position(|c| crate::probaho::nfc_normalize(c) == def_nfc)
+                    .position(|c| crate::probaho::nfc_normalize_cow(c) == def_nfc)
                 {
                     let is_cch = raw.contains("cch") && def_nfc.contains("চ্ছ");
                     let is_geminate_hijacked = is_geminate
@@ -1246,9 +1246,12 @@ pub(crate) fn resolve_avro_candidates(
 
     let mut norm_candidates = Vec::with_capacity(candidates.len());
     for c in candidates {
-        let n = crate::probaho::nfc_normalize(&c);
-        if !norm_candidates.contains(&n) {
-            norm_candidates.push(n);
+        let n = crate::probaho::nfc_normalize_cow(&c);
+        if !norm_candidates.iter().any(|x| x == n.as_ref()) {
+            norm_candidates.push(match n {
+                std::borrow::Cow::Borrowed(_) => c,
+                std::borrow::Cow::Owned(o) => o,
+            });
         }
     }
 
