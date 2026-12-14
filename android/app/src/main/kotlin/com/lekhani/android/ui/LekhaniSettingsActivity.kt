@@ -47,6 +47,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.filled.DragHandle
@@ -375,6 +377,7 @@ fun LekhaniSettingsScreen(
             clipboardStore = clipboardStore,
             prefs = keyboardPrefs,
             isEnglish = isEnglish,
+            showBackButton = true,
             onClose = { showClipboardScreen = false }
         )
         return
@@ -545,8 +548,8 @@ fun LekhaniSettingsScreen(
                                 Icon(
                                     imageVector = Icons.Filled.Info,
                                     contentDescription = if (isEnglish) "About & Privacy" else "অ্যাপ সম্পর্কিত তথ্য",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(if (isCompactHeight || isCompactWidth) 20.dp else 24.dp)
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(if (isCompactHeight || isCompactWidth) 20.dp else 22.dp)
                                 )
                             }
                         }
@@ -669,6 +672,11 @@ fun LekhaniSettingsScreen(
 
     if (showTestTypingDialog) {
         var testText by remember { mutableStateOf("") }
+        val focusRequester = remember { FocusRequester() }
+        LaunchedEffect(Unit) {
+            kotlinx.coroutines.delay(120)
+            try { focusRequester.requestFocus() } catch (_: Exception) {}
+        }
         Dialog(onDismissRequest = { showTestTypingDialog = false }) {
             Surface(
                 shape = RoundedCornerShape(24.dp),
@@ -698,7 +706,9 @@ fun LekhaniSettingsScreen(
                     OutlinedTextField(
                         value = testText,
                         onValueChange = { testText = it },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester),
                         placeholder = { Text(if (isEnglish) "Type here to test..." else "এখানে লিখে পরীক্ষা করুন...") },
                         shape = RoundedCornerShape(14.dp)
                     )
@@ -1600,20 +1610,13 @@ private fun LayoutsTabContent(
                                             )
                                         )
                                         if (isHome) {
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Surface(
-                                                shape = CircleShape,
-                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-                                            ) {
-                                                Text(
-                                                    text = if (isEnglish) "Active" else "সক্রিয়",
-                                                    style = MaterialTheme.typography.labelSmall.copy(
-                                                        color = MaterialTheme.colorScheme.primary,
-                                                        fontWeight = FontWeight.Bold
-                                                    ),
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                            Text(
+                                                text = if (isEnglish) "  ·  Active" else "  ·  সক্রিয়",
+                                                style = MaterialTheme.typography.labelMedium.copy(
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    fontWeight = FontWeight.SemiBold
                                                 )
-                                            }
+                                            )
                                         }
                                     }
                                     Text(
@@ -1641,8 +1644,7 @@ private fun LayoutsTabContent(
                                                 val active = isClassic == classicFlag
                                                 Surface(
                                                     shape = CircleShape,
-                                                    color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
-                                                    border = if (active) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)) else null,
+                                                    color = if (active) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f) else Color.Transparent,
                                                     modifier = Modifier
                                                         .clip(CircleShape)
                                                         .clickable {

@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
@@ -147,7 +148,7 @@ fun DictionaryManagementSheet(
                 },
                 navigationIcon = {
                     IconButton(onClick = onClose) {
-                        Icon(imageVector = Icons.Default.Close, contentDescription = if (isEnglish) "Close" else "বন্ধ করুন")
+                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = if (isEnglish) "Back" else "ফিরে যান")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -229,7 +230,7 @@ fun DictionaryManagementSheet(
             )
         },
         floatingActionButton = {
-            if (selectedSubTab == 0) {
+            if (selectedSubTab == 0 && userWords.isNotEmpty()) {
                 ExtendedFloatingActionButton(
                     onClick = { showAddWordDialog = true },
                     icon = { Icon(Icons.Default.Add, contentDescription = null) },
