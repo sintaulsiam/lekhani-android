@@ -15,6 +15,16 @@
     android:supportsSwitchingToNextInputMethod="true"
     android:isVrOnly="false">
 
+    <!-- Lekhani Phonetic (LPS v2) — zero-case smart phonetic -->
+    <subtype
+        android:label="@string/subtype_lps_phonetic"
+        android:imeSubtypeLocale="bn"
+        android:languageTag="bn"
+        android:imeSubtypeMode="keyboard"
+        android:isAsciiCapable="true"
+        android:isAuxiliary="false"
+        android:overridesImplicitlyEnabledSubtype="false" />
+
     <!-- Lekhani প্রবাহ (Flow) — primary Bengali ergonomic layout -->
     <subtype
         android:label="@string/subtype_probaho"

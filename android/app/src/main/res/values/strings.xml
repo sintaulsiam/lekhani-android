@@ -5,6 +5,7 @@
     <string name="settings_title">Lekhani Settings</string>
 
     <!-- IME subtype labels shown in Android Language &amp; Input settings -->
+    <string name="subtype_lps_phonetic">Lekhani Phonetic (LPS)</string>
     <string name="subtype_probaho">Lekhani প্রবাহ (Flow)</string>
     <string name="subtype_avro">Avro Phonetic</string>
     <string name="subtype_national">জাতীয় (National)</string>

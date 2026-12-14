@@ -4,6 +4,7 @@
     <string name="ime_name">লেখনী</string>
     <string name="settings_title">লেখনী সেটিংস</string>
 
+    <string name="subtype_lps_phonetic">লেখনী ফোনেটিক (LPS)</string>
     <string name="subtype_probaho">লেখনী প্রবাহ (Flow)</string>
     <string name="subtype_avro">অভ্র ফোনেটিক (Avro)</string>
     <string name="subtype_national">জাতীয় (National)</string>

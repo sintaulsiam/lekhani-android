@@ -217,14 +217,14 @@ class LekhaniSettingsActivity : ComponentActivity() {
                             startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
                         },
                         onOpenImePicker = {
-                            window.decorView.post {
+                            window.decorView.postDelayed({
                                 val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
                                 try {
                                     imm?.showInputMethodPicker()
                                 } catch (_: Exception) {
                                     startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
                                 }
-                            }
+                            }, 150L)
                         }
                     )
                 }
@@ -1491,7 +1491,31 @@ private fun LayoutsTabContent(
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                 )
 
-                orderedLayouts.forEachIndexed { index, type ->
+                Text(
+                    text = if (isEnglish) "ENABLED IN SWITCHER" else "সুইচারে সক্রিয়",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+                )
+
+                val enabledSorted = orderedLayouts.filter { enabledLayouts.contains(it) }
+                val disabledSorted = LayoutRegistry.all.filter { !enabledLayouts.contains(it) }
+                val groupedLayouts = enabledSorted + disabledSorted
+
+                groupedLayouts.forEachIndexed { index, type ->
+                    if (index == enabledSorted.size && disabledSorted.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = if (isEnglish) "MORE LAYOUTS" else "অন্যান্য লেআউট",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+                        )
+                    }
                     key(type) {
                         val isChecked = enabledLayouts.contains(type)
                         val isHome = isChecked && (type == activeLayout)
