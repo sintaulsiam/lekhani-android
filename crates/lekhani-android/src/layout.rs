@@ -447,7 +447,14 @@ fn append_lps_prefix_completions(
     if input.chars().count() < 4 || candidates.is_empty() {
         return;
     }
-    let (stem_limit, entry_limit) = if is_classic { (3, 6) } else { (10, 10) };
+    if is_classic
+        && candidates
+            .first()
+            .is_some_and(|c| db.is_exact_dictionary_word(c) || db.trie.contains_exact(c))
+    {
+        return;
+    }
+    let (stem_limit, entry_limit) = if is_classic { (1, 5) } else { (10, 10) };
     let mut completions: Vec<(String, u32)> = Vec::with_capacity(6);
     for stem in candidates.iter().take(stem_limit) {
         if stem.is_ascii() {
@@ -602,51 +609,50 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
             .any(|c| db.is_exact_dictionary_word(c) || db.trie.contains_exact(c));
         if !has_dict_hit && !has_ortho_hit {
             let char_len = input.chars().count();
-            if (5..=11).contains(&char_len) {
-                let primary_has_hasanta = candidates.first().is_some_and(|c| c.contains('্'));
-                if let Some((_morph_top, morph_cands)) =
-                    crate::avro::resolve_generative_morphology(input)
-                {
-                    for mc in morph_cands.into_iter().take(3) {
-                        let norm = crate::probaho::nfc_normalize(&mc);
-                        if !norm.is_empty()
-                            && !norm.is_ascii()
-                            && (primary_has_hasanta || !norm.contains('্'))
-                            && !candidates.contains(&norm)
-                        {
-                            candidates.push(norm);
+            let has_prefix = char_len >= 4
+                && candidates
+                    .iter()
+                    .take(4)
+                    .any(|s| !s.is_ascii() && !db.trie.find_prefix_entries(s, 1).is_empty());
+            if !has_prefix {
+                if (5..=11).contains(&char_len) {
+                    let primary_has_hasanta = candidates.first().is_some_and(|c| c.contains('্'));
+                    if let Some((_morph_top, morph_cands)) =
+                        crate::avro::resolve_generative_morphology(input)
+                    {
+                        for mc in morph_cands.into_iter().take(3) {
+                            let norm = crate::probaho::nfc_normalize(&mc);
+                            if !norm.is_empty()
+                                && !norm.is_ascii()
+                                && (primary_has_hasanta || !norm.contains('্'))
+                                && !candidates.contains(&norm)
+                            {
+                                candidates.push(norm);
+                            }
                         }
                     }
                 }
-            }
-            recover_lps_skeleton_candidates(input, &db, &mut candidates);
-            let has_prefix = input.chars().count() >= 4
-                && candidates
-                    .iter()
-                    .take(8)
-                    .any(|s| !s.is_ascii() && !db.trie.find_prefix_entries(s, 1).is_empty());
-            if !has_prefix {
+                recover_lps_skeleton_candidates(input, &db, &mut candidates);
                 recover_lps_typo_candidates(input, &db, &mut candidates);
-            }
-            // Merged casual phrase segmentation fallback (e.g. "thikase" / "thikache" -> "ঠিক আছে"),
-            // gated behind !has_prefix so in-flight dictionary prefixes never pay segmentation cost.
-            if input.len() >= 6
-                && !has_prefix
-                && !candidates.iter().any(|c| db.is_exact_dictionary_word(c))
-            {
-                let segmented = lekhani_core::phonetic::segmenter::segment_concatenated_token(
-                    &lower,
-                    &db,
-                    |s| {
-                        engine
-                            .convert_to_strings(s)
-                            .into_iter()
-                            .next()
-                            .unwrap_or_default()
-                    },
-                );
-                for seg in segmented.into_iter().take(2) {
-                    push_unique_nfc(&mut candidates, &seg.text);
+                // Merged casual phrase segmentation fallback (e.g. "thikase" / "thikache" -> "ঠিক আছে"),
+                // gated behind !has_prefix so in-flight dictionary prefixes never pay segmentation cost.
+                if input.len() >= 6
+                    && !candidates.iter().any(|c| db.is_exact_dictionary_word(c))
+                {
+                    let segmented = lekhani_core::phonetic::segmenter::segment_concatenated_token(
+                        &lower,
+                        &db,
+                        |s| {
+                            engine
+                                .convert_to_strings(s)
+                                .into_iter()
+                                .next()
+                                .unwrap_or_default()
+                        },
+                    );
+                    for seg in segmented.into_iter().take(2) {
+                        push_unique_nfc(&mut candidates, &seg.text);
+                    }
                 }
             }
         }
