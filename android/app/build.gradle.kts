@@ -265,6 +265,10 @@ val copyLekhaniAssets = tasks.register<Copy>("copyLekhaniAssets") {
     // Destination is the canonical assets staging dir
     into(file("src/main/assets"))
 
+    doFirst {
+        project.delete(file("src/main/assets/dictionaries/phonetic_overrides.json"))
+    }
+
     outputs.dir(file("src/main/assets"))
 }
 

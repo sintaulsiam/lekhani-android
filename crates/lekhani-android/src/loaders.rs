@@ -318,38 +318,6 @@ pub fn get_neural_predictor() -> Arc<lekhani_neural::NeuralContextPredictor> {
                 }
             }
         }
-
-        // 2. Check for v1 binary pair (bengali_gru.bin + bengali_vocab.bin)
-        let p_model_v1 = dir.join("bengali_gru.bin");
-        let p_vocab_v1 = dir.join("bengali_vocab.bin");
-        if p_model_v1.exists() && p_vocab_v1.exists() {
-            if let (Ok(m), Ok(v)) = (
-                MicroGruModel::load_binary(&p_model_v1),
-                BpeVocabulary::load_binary(&p_vocab_v1),
-            ) {
-                if m.vocab_size() == v.len() {
-                    model_opt = Some(Arc::new(m));
-                    vocab_opt = Some(Arc::new(v));
-                    break;
-                }
-            }
-        }
-
-        // 3. Check for JSON development pair (neural_weights.json + neural_vocab.json)
-        let p_model_json = dir.join("neural_weights.json");
-        let p_vocab_json = dir.join("neural_vocab.json");
-        if p_model_json.exists() && p_vocab_json.exists() {
-            if let (Ok(m), Ok(v)) = (
-                MicroGruModel::load_json(&p_model_json),
-                BpeVocabulary::load_json(&p_vocab_json),
-            ) {
-                if m.vocab_size() == v.len() {
-                    model_opt = Some(Arc::new(m));
-                    vocab_opt = Some(Arc::new(v));
-                    break;
-                }
-            }
-        }
     }
 
     let vocab = vocab_opt.unwrap_or_else(|| {
