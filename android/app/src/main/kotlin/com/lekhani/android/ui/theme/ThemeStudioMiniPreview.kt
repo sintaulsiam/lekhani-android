@@ -51,7 +51,7 @@ import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.automirrored.filled.KeyboardReturn
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Animation
-import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -291,7 +291,7 @@ internal fun LiveKeyboardMiniPreview(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.AutoAwesome,
+                            imageVector = Icons.Filled.Apps,
                             contentDescription = null,
                             tint = Color(theme.labelDimColor).copy(alpha = 0.8f),
                             modifier = Modifier.size(11.dp)
@@ -500,9 +500,9 @@ internal fun LiveKeyboardMiniPreview(
                         modifier = Modifier
                             .weight(1.1f)
                             .height(24.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color(theme.keyHasantaColor))
-                            .then(if (hasantaBorder != null) Modifier.border(hasantaBorder.width, hasantaBorder.brush, RoundedCornerShape(4.dp)) else Modifier)
+                            .clip(keyShape)
+                            .background(previewKeyBrush(theme, Color(theme.keyNormalColor)))
+                            .then(if (hasantaBorder != null) Modifier.border(hasantaBorder.width, hasantaBorder.brush, keyShape) else Modifier)
                             .clickable {
                                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                 testInput += if (previewEnglish) "." else "।"
@@ -511,7 +511,7 @@ internal fun LiveKeyboardMiniPreview(
                     ) {
                         Text(
                             text = if (previewEnglish) "." else "।",
-                            color = liveAccentColor,
+                            color = Color(theme.labelColor),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -539,14 +539,32 @@ internal fun LiveKeyboardMiniPreview(
                         )
                     }
 
-                    // Enter Key — authentic return key with liveAccentColor icon!
+                    // Enter Key — matches KeycapPaintPipeline action accent!
                     val enterBorder = getKeyBorder(1f, true)
+                    val isCraftEnter = theme.surfaceStyle != com.lekhani.android.theme.KeySurfaceStyle.STANDARD &&
+                        theme.surfaceStyle != com.lekhani.android.theme.KeySurfaceStyle.DRAGON_SCALE
+                    val enterBg = if (isCraftEnter) {
+                        androidx.compose.ui.graphics.SolidColor(
+                            if (theme.surfaceStyle == com.lekhani.android.theme.KeySurfaceStyle.FROSTED_GLASS)
+                                liveAccentColor.copy(alpha = 0.55f)
+                            else
+                                liveAccentColor
+                        )
+                    } else {
+                        previewKeyBrush(theme, Color(theme.keyShiftColor))
+                    }
+                    val enterTint = when {
+                        theme.surfaceStyle == com.lekhani.android.theme.KeySurfaceStyle.DRAGON_SCALE -> liveAccentColor
+                        isCraftEnter && androidx.core.graphics.ColorUtils.calculateLuminance(theme.accentColor) > 0.42 -> Color(0xFF0F172A)
+                        isCraftEnter -> Color.White
+                        else -> liveAccentColor
+                    }
                     Box(
                         modifier = Modifier
                             .weight(1.4f)
                             .height(24.dp)
                             .clip(keyShape)
-                            .background(previewKeyBrush(theme, Color(theme.keyShiftColor)))
+                            .background(enterBg)
                             .then(if (enterBorder != null) Modifier.border(enterBorder.width, enterBorder.brush, keyShape) else Modifier)
                             .clickable {
                                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -557,7 +575,7 @@ internal fun LiveKeyboardMiniPreview(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.KeyboardReturn,
                             contentDescription = "Enter",
-                            tint = liveAccentColor,
+                            tint = enterTint,
                             modifier = Modifier.size(13.dp)
                         )
                     }

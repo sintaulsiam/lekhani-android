@@ -210,19 +210,6 @@ internal fun previewKeyBorder(theme: KeyboardTheme, isSpace: Boolean, isAction: 
     }
 
 @Composable
-private fun ensureCardContrast(foreground: Color, backgroundArgb: Int): Color {
-    val opaqueBg = backgroundArgb or 0xFF000000.toInt()
-    val opaqueFg = foreground.toArgb() or 0xFF000000.toInt()
-    return if (androidx.core.graphics.ColorUtils.calculateContrast(opaqueFg, opaqueBg) >= 4.2) {
-        foreground
-    } else if (androidx.core.graphics.ColorUtils.calculateLuminance(opaqueBg) < 0.35) {
-        Color(0xFFF8FAFC)
-    } else {
-        Color(0xFF0F172A)
-    }
-}
-
-@Composable
 internal fun ThemeGridThumbnailCard(
     theme: KeyboardTheme,
     isSelected: Boolean,
@@ -268,53 +255,53 @@ internal fun ThemeGridThumbnailCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .border(cardBorderWidth, cardBorderColor, RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .border(cardBorderWidth, cardBorderColor, RoundedCornerShape(14.dp))
             .clickable(onClick = onSelect),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(theme.backgroundColor))
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(6.dp)
+                .padding(7.dp)
         ) {
-            val keyShape = RoundedCornerShape(previewKeyCorner(theme.surfaceStyle, 2.5.dp))
+            val keyShape = RoundedCornerShape(previewKeyCorner(theme.surfaceStyle, 3.dp))
             val keyBorder = previewKeyBorder(theme, isSpace = false, isAction = false)
             val spaceBorder = previewKeyBorder(theme, isSpace = true, isAction = false)
             val actionBorder = previewKeyBorder(theme, isSpace = false, isAction = true)
 
-            // Miniature Keyboard Mockup Area
+            // Framed Miniature Keyboard Mockup Area (clean keycap silhouettes, zero 6.5sp clutter)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(64.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .height(82.dp)
+                    .clip(RoundedCornerShape(10.dp))
                     .background(Color(theme.backgroundColor))
             ) {
                 ThemeBackdropPreviewLayer(
                     theme = theme,
-                    cornerRadius = 8.dp,
+                    cornerRadius = 10.dp,
                     modifier = Modifier.matchParentSize()
                 )
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 4.dp, vertical = 3.dp),
+                        .padding(horizontal = 6.dp, vertical = 5.dp),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     // Mini Candidate Strip
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(8.dp),
+                            .height(7.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             modifier = Modifier
-                                .width(32.dp)
-                                .height(5.dp)
+                                .width(28.dp)
+                                .height(4.dp)
                                 .clip(RoundedCornerShape(2.dp))
                                 .background(cardAccentColor)
                         )
@@ -324,71 +311,55 @@ internal fun ThemeGridThumbnailCard(
                                 .width(18.dp)
                                 .height(3.dp)
                                 .clip(RoundedCornerShape(2.dp))
-                                .background(Color(theme.labelDimColor).copy(alpha = 0.35f))
+                                .background(Color(theme.labelDimColor).copy(alpha = 0.4f))
                         )
                     }
 
-                    // Mini Key Row 1 (7 keys)
-                    val row1Glyphs = listOf("অ", "আ", "প", "ব", "ম", "দ", "ন")
+                    // Mini Key Row 1 (5 spacious keycaps)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        row1Glyphs.forEach { glyph ->
+                        repeat(5) {
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(12.dp)
+                                    .height(16.dp)
                                     .clip(keyShape)
                                     .background(previewKeyBrush(theme, Color(theme.keyNormalColor)))
-                                    .then(if (keyBorder != null) Modifier.border(keyBorder, keyShape) else Modifier),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = glyph,
-                                    fontSize = 6.5.sp,
-                                    color = Color(theme.labelColor).copy(alpha = 0.78f),
-                                    lineHeight = 7.sp,
-                                )
-                            }
+                                    .then(if (keyBorder != null) Modifier.border(keyBorder, keyShape) else Modifier)
+                            )
                         }
                     }
 
-                    // Mini Key Row 2 (7 keys)
-                    val row2Glyphs = listOf("ক", "খ", "গ", "র", "ত", "স", "হ")
+                    // Mini Key Row 2 (5 spacious keycaps)
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        row2Glyphs.forEach { glyph ->
+                        repeat(5) {
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(12.dp)
+                                    .height(16.dp)
                                     .clip(keyShape)
                                     .background(previewKeyBrush(theme, Color(theme.keyNormalColor)))
-                                    .then(if (keyBorder != null) Modifier.border(keyBorder, keyShape) else Modifier),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = glyph,
-                                    fontSize = 6.5.sp,
-                                    color = Color(theme.labelColor).copy(alpha = 0.78f),
-                                    lineHeight = 7.sp,
-                                )
-                            }
+                                    .then(if (keyBorder != null) Modifier.border(keyBorder, keyShape) else Modifier)
+                            )
                         }
                     }
 
                     // Mini Key Row 3 (Shift, Space, Enter)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .width(14.dp)
-                                .height(12.dp)
+                                .width(20.dp)
+                                .height(16.dp)
                                 .clip(keyShape)
                                 .background(previewKeyBrush(theme, Color(theme.keyShiftColor)))
                                 .then(if (actionBorder != null) Modifier.border(actionBorder, keyShape) else Modifier)
@@ -396,23 +367,15 @@ internal fun ThemeGridThumbnailCard(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(12.dp)
+                                .height(16.dp)
                                 .clip(keyShape)
                                 .background(previewKeyBrush(theme, Color(theme.keySpaceColor)))
-                                .then(if (spaceBorder != null) Modifier.border(spaceBorder, keyShape) else Modifier),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = "বাংলা",
-                                fontSize = 6.sp,
-                                color = Color(theme.labelColor).copy(alpha = 0.55f),
-                                lineHeight = 7.sp,
-                            )
-                        }
+                                .then(if (spaceBorder != null) Modifier.border(spaceBorder, keyShape) else Modifier)
+                        )
                         Box(
                             modifier = Modifier
-                                .width(16.dp)
-                                .height(12.dp)
+                                .width(22.dp)
+                                .height(16.dp)
                                 .clip(keyShape)
                                 .background(
                                     if (theme.surfaceStyle == KeySurfaceStyle.DRAGON_SCALE)
@@ -457,8 +420,8 @@ internal fun ThemeGridThumbnailCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (isEnglish) theme.nameEnglish else theme.nameBengali,
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = ensureCardContrast(Color(theme.labelColor), theme.backgroundColor),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -470,25 +433,25 @@ internal fun ThemeGridThumbnailCard(
                                     .clip(CircleShape)
                                     .background(liveChromaColor)
                             )
-                            Spacer(modifier = Modifier.width(3.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = if (isEnglish) "Chroma" else "ক্রোমা",
-                                fontSize = 9.sp,
-                                color = ensureCardContrast(liveChromaColor, theme.backgroundColor),
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Medium
                             )
                         } else if (theme.surfaceStyle != KeySurfaceStyle.STANDARD) {
                             Text(
                                 text = if (isEnglish) theme.surfaceStyle.titleEnglish else theme.surfaceStyle.titleBengali,
-                                fontSize = 9.sp,
-                                color = ensureCardContrast(Color(theme.accentColor), theme.backgroundColor),
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Medium
                             )
                         } else {
                             Text(
                                 text = if (theme.isDark) "Dark" else "Light",
-                                fontSize = 9.sp,
-                                color = ensureCardContrast(Color(theme.labelDimColor), theme.backgroundColor)
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -537,7 +500,6 @@ internal fun ThemePreviewBottomBar(
     onApply: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var previewInEnglish by remember(isEnglish) { mutableStateOf(isEnglish) }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
@@ -574,7 +536,13 @@ internal fun ThemePreviewBottomBar(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = if (isEnglish) "Live Preview" else "লাইভ প্রিভিউ",
+                        text = buildString {
+                            append(if (theme.isDark) (if (isEnglish) "Dark" else "ডার্ক") else (if (isEnglish) "Light" else "লাইট"))
+                            if (theme.surfaceStyle != KeySurfaceStyle.STANDARD) {
+                                append(" • ")
+                                append(if (isEnglish) theme.surfaceStyle.titleEnglish else theme.surfaceStyle.titleBengali)
+                            }
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -583,21 +551,8 @@ internal fun ThemePreviewBottomBar(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    FilledTonalButton(
-                        onClick = { previewInEnglish = !previewInEnglish },
-                        shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                        modifier = Modifier.height(28.dp)
-                    ) {
-                        Text(
-                            text = if (previewInEnglish) "EN" else "বাংলা",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
                     if (isApplied) {
-                        var previewInEnglish by remember(isEnglish) { mutableStateOf(isEnglish) }
-    Surface(
+                        Surface(
                             shape = RoundedCornerShape(6.dp),
                             color = MaterialTheme.colorScheme.primaryContainer
                         ) {
@@ -645,7 +600,7 @@ internal fun ThemePreviewBottomBar(
             }
 
             // Live interactive mini keyboard preview (authentic 4-row layout)
-            LiveKeyboardMiniPreview(theme = theme, isEnglish = previewInEnglish, prefs = prefs)
+            LiveKeyboardMiniPreview(theme = theme, isEnglish = isEnglish, prefs = prefs)
 
             Spacer(modifier = Modifier.height(2.dp))
         }

@@ -57,7 +57,7 @@ import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.automirrored.filled.KeyboardReturn
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Animation
-import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -122,7 +122,7 @@ import com.lekhani.android.theme.ThemeRegistry
  * Maps each [ThemeCategory] to a Material 3 vector icon.
  */
 fun ThemeCategory.getIcon(): ImageVector = when (this) {
-    ThemeCategory.ALL -> Icons.Filled.AutoAwesome
+    ThemeCategory.ALL -> Icons.Filled.Apps
     ThemeCategory.RGB_CHROMA -> Icons.Filled.Gradient
     ThemeCategory.MATERIALS -> Icons.Filled.Layers
     ThemeCategory.NEON -> Icons.Filled.Bolt
