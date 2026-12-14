@@ -331,6 +331,20 @@ fn recover_lps_orthographic_dict_hits(
                     Some(&mut one_flip_seeds),
                 );
             }
+            // Probe inserting 'ঁ' after first-syllable vowel/kar (e.g. আকা -> আঁকা, কাদা -> কাঁদা, ধাধার -> ধাঁধার).
+            if idx <= 2 && matches!(ch, 'া' | 'ে' | 'ো' | 'আ' | 'এ' | 'ও') && !chars.contains(&'ঁ') {
+                let mut probe = Vec::with_capacity(chars.len() + 1);
+                probe.extend_from_slice(&chars[..=idx]);
+                probe.push('ঁ');
+                probe.extend_from_slice(&chars[idx + 1..]);
+                record_ortho_probe(
+                    probe.iter().collect(),
+                    db,
+                    candidates,
+                    &mut hits,
+                    None,
+                );
+            }
             // Probe inserting 'ো' after a bare consonant followed by another consonant (e.g. অগ্নিগলক -> অগ্নিগোলক).
             if is_bengali_consonant(ch)
                 && idx + 1 < chars.len()
@@ -599,20 +613,6 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
             if !has_prefix {
                 recover_lps_typo_candidates(input, &db, &mut candidates);
             }
-            // Banglish colloquial s -> ছ verb endings (e.g. "bolsi" -> "বলছি", "parsi" -> "পারছি")
-            for (suf, bn_suf) in [("si", "ছি"), ("so", "ছো"), ("se", "ছে")] {
-                if let Some(stem) = lower.strip_suffix(suf) {
-                    if stem.len() >= 3 {
-                        for sc in engine.convert_to_strings(stem).into_iter().take(2) {
-                            let probe = format!("{}{}", crate::probaho::nfc_normalize(&sc), bn_suf);
-                            if db.is_exact_dictionary_word(&probe) || db.trie.contains_exact(&probe) {
-                                promote_unique_nfc(&mut candidates, &probe);
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
             // Merged casual phrase segmentation fallback (e.g. "thikase" / "thikache" -> "ঠিক আছে"),
             // gated behind !has_prefix so in-flight dictionary prefixes never pay segmentation cost.
             if input.len() >= 6
@@ -634,6 +634,66 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
                     push_unique_nfc(&mut candidates, &seg.text);
                 }
             }
+        }
+    }
+
+    // Banglish colloquial s -> ছ verb endings (e.g. "bolsi" -> "বলছি", "parsi" -> "পারছি")
+    // Run even when formal/homograph dict hits exist (e.g. বলসি/পার্সি).
+    let mut colloquial_ch_verb: Option<String> = None;
+    for (suf, bn_suf) in [("si", "ছি"), ("so", "ছো"), ("se", "ছে")] {
+        if let Some(stem) = lower.strip_suffix(suf) {
+            if stem.len() >= 3 {
+                for sc in engine.convert_to_strings(stem).into_iter().take(2) {
+                    let probe = format!("{}{}", crate::probaho::nfc_normalize(&sc), bn_suf);
+                    if db.is_exact_dictionary_word(&probe) || db.trie.contains_exact(&probe) {
+                        colloquial_ch_verb = Some(probe.clone());
+                        promote_unique_nfc(&mut candidates, &probe);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    // 2..=4 letter vowelless English acronym initialisms (e.g. "tvc" -> "টিভিসি")
+    if (2..=4).contains(&lower.len())
+        && lower.bytes().all(|b| b.is_ascii_alphabetic() && !matches!(b, b'a' | b'e' | b'i' | b'o' | b'u'))
+        && lps_skeleton_shorthand(&lower).is_none()
+    {
+        let mut acronym = String::with_capacity(lower.len() * 6);
+        let mut ok = true;
+        for b in lower.bytes() {
+            let syl = match b {
+                b'b' => "বি",
+                b'c' => "সি",
+                b'd' => "ডি",
+                b'f' => "এফ",
+                b'g' => "জি",
+                b'h' => "এইচ",
+                b'j' => "জে",
+                b'k' => "কে",
+                b'l' => "এল",
+                b'm' => "এম",
+                b'n' => "এন",
+                b'p' => "পি",
+                b'q' => "কিউ",
+                b'r' => "আর",
+                b's' => "এস",
+                b't' => "টি",
+                b'v' => "ভি",
+                b'w' => "ডব্লিউ",
+                b'x' => "এক্স",
+                b'y' => "ওয়াই",
+                b'z' => "জেড",
+                _ => {
+                    ok = false;
+                    break;
+                }
+            };
+            acronym.push_str(syl);
+        }
+        if ok && !acronym.is_empty() {
+            push_unique_nfc(&mut candidates, &acronym);
         }
     }
 
@@ -689,10 +749,12 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
             let a_alias = alias_match == Some(a.as_str())
                 || autocorrect_hit.as_deref() == Some(a.as_str())
                 || override_top.as_deref() == Some(a.as_str())
+                || colloquial_ch_verb.as_deref() == Some(a.as_str())
                 || shorthand_top.as_deref() == Some(a.as_str());
             let b_alias = alias_match == Some(b.as_str())
                 || autocorrect_hit.as_deref() == Some(b.as_str())
                 || override_top.as_deref() == Some(b.as_str())
+                || colloquial_ch_verb.as_deref() == Some(b.as_str())
                 || shorthand_top.as_deref() == Some(b.as_str());
             let a_dict = db.is_exact_dictionary_word(a) || db.trie.contains_exact(a);
             let b_dict = db.is_exact_dictionary_word(b) || db.trie.contains_exact(b);
