@@ -498,8 +498,13 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
     let engine = get_lps_engine();
     let (lps_cands, _) = engine.parse(input);
     let mut candidates: Vec<String> = Vec::with_capacity(lps_cands.len().min(24) + 4);
+    let mut rule_costs: Vec<(String, u32)> = Vec::with_capacity(lps_cands.len().min(24));
     for c in lps_cands {
-        push_unique_nfc(&mut candidates, &c.text);
+        let norm = crate::probaho::nfc_normalize(&c.text);
+        if !norm.is_empty() && !candidates.contains(&norm) {
+            candidates.push(norm.clone());
+            rule_costs.push((norm, c.rule_cost));
+        }
     }
 
     // Honor explicit LPS operators ('-', '`', '\'', '+', '^', '\\'): lock Slot 0 to the
@@ -525,12 +530,25 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
     if let Some(ref ac) = autocorrect_hit {
         promote_unique_nfc(&mut candidates, ac);
     }
+    let mut override_top: Option<String> = None;
+    let mut record_ov = |w: &str| {
+        let norm = crate::probaho::nfc_normalize(w);
+        if override_top.is_none() && !norm.is_empty() {
+            override_top = Some(norm.clone());
+        }
+        push_unique_nfc(&mut candidates, &norm);
+    };
+    if let Some(ov) = db.lookup_override(input).or_else(|| db.lookup_override(&lower)) {
+        for (w, _) in ov.iter() {
+            record_ov(w);
+        }
+    }
     if let Some(ov) = db
         .lookup_override_inflected(input)
         .or_else(|| db.lookup_override_inflected(&lower))
     {
         for (w, _) in ov {
-            push_unique_nfc(&mut candidates, &w);
+            record_ov(&w);
         }
     }
 
@@ -581,26 +599,6 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
             if !has_prefix {
                 recover_lps_typo_candidates(input, &db, &mut candidates);
             }
-            // Lazy OOV fallback: only when LPS deterministic + ortho + typo stages have zero
-            // dictionary hits, borrow Avro's neural/fuzzy/sound-law candidates.
-            let still_no_dict = !candidates
-                .iter()
-                .any(|c| db.is_exact_dictionary_word(c) || db.trie.contains_exact(c));
-            if still_no_dict && !has_prefix && input.len() >= 4 && input.is_ascii() {
-                let mut words_buf = [""; 16];
-                let count = if !state.surrounding_context.is_empty() {
-                    crate::session::get_context_words(&state.surrounding_context, &mut words_buf)
-                } else {
-                    0
-                };
-                let (_ap, avro_cands) =
-                    crate::avro::transliterate_avro_with_context(input, &words_buf[..count]);
-                for ac in avro_cands.into_iter().take(4) {
-                    if !ac.is_ascii() {
-                        push_unique_nfc(&mut candidates, &ac);
-                    }
-                }
-            }
             // Banglish colloquial s -> ছ verb endings (e.g. "bolsi" -> "বলছি", "parsi" -> "পারছি")
             for (suf, bn_suf) in [("si", "ছি"), ("so", "ছো"), ("se", "ছে")] {
                 if let Some(stem) = lower.strip_suffix(suf) {
@@ -639,6 +637,24 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
         }
     }
 
+    // Trailing '-o' clitic/colloquial -bo expansion (e.g. "khelaro" -> "খেলারও", "jabo" -> "যাবো")
+    if lower.len() >= 4 && lower.ends_with('o') && !lower.ends_with("oo") {
+        let stem = &lower[..lower.len() - 1];
+        for sc in engine.convert_to_strings(stem).into_iter().take(2) {
+            let norm_stem = crate::probaho::nfc_normalize(&sc);
+            if db.is_exact_dictionary_word(&norm_stem) || db.trie.contains_exact(&norm_stem) {
+                if lower.ends_with("bo") && norm_stem.ends_with('ব') {
+                    let bo_form = format!("{}ো", norm_stem);
+                    push_unique_nfc(&mut candidates, &bo_form);
+                } else if norm_stem.ends_with('র') {
+                    let o_clitic = format!("{}ও", norm_stem);
+                    push_unique_nfc(&mut candidates, &o_clitic);
+                }
+                break;
+            }
+        }
+    }
+
     if candidates.len() > 1 {
         let alias_match = crate::avro::common_phonetic_override(&lower);
         let shorthand_top = lps_skeleton_shorthand(&lower)
@@ -656,26 +672,46 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
             let chars: Vec<char> = cand.chars().collect();
             chars.windows(3).any(|w| w[1] == 'ো' && w[0] == w[2])
         };
+        let rule_cost_of = |cand: &str| -> i64 {
+            rule_costs
+                .iter()
+                .find(|(t, _)| t == cand)
+                .map(|(_, c)| *c as i64)
+                .unwrap_or(2)
+        };
+        let lps_score = |cand: &str, is_dict: bool| -> i64 {
+            let freq = db.get_frequency(cand) as i64;
+            let cost_pen = rule_cost_of(cand) * 40;
+            let base = if is_dict { 10_000 + freq } else { 0 };
+            base - cost_pen
+        };
         candidates.sort_by(|a, b| {
             let a_alias = alias_match == Some(a.as_str())
                 || autocorrect_hit.as_deref() == Some(a.as_str())
+                || override_top.as_deref() == Some(a.as_str())
                 || shorthand_top.as_deref() == Some(a.as_str());
             let b_alias = alias_match == Some(b.as_str())
                 || autocorrect_hit.as_deref() == Some(b.as_str())
+                || override_top.as_deref() == Some(b.as_str())
                 || shorthand_top.as_deref() == Some(b.as_str());
             let a_dict = db.is_exact_dictionary_word(a) || db.trie.contains_exact(a);
             let b_dict = db.is_exact_dictionary_word(b) || db.trie.contains_exact(b);
-            let a_bo = prefers_trailing_bo && a_dict && a.ends_with("বো");
-            let b_bo = prefers_trailing_bo && b_dict && b.ends_with("বো");
-            let a_freq = db.get_frequency(a);
-            let b_freq = db.get_frequency(b);
+            let a_bo = prefers_trailing_bo
+                && a.ends_with("বো")
+                && (a_dict
+                    || a.strip_suffix('ো')
+                        .is_some_and(|st| db.is_exact_dictionary_word(st) || db.trie.contains_exact(st)));
+            let b_bo = prefers_trailing_bo
+                && b.ends_with("বো")
+                && (b_dict
+                    || b.strip_suffix('ো')
+                        .is_some_and(|st| db.is_exact_dictionary_word(st) || db.trie.contains_exact(st)));
             let a_spurious_o = !a_dict && has_split_geminate_o(a);
             let b_spurious_o = !b_dict && has_split_geminate_o(b);
             b_alias
                 .cmp(&a_alias)
                 .then_with(|| b_bo.cmp(&a_bo))
-                .then_with(|| b_dict.cmp(&a_dict))
-                .then_with(|| b_freq.cmp(&a_freq))
+                .then_with(|| lps_score(b, b_dict).cmp(&lps_score(a, a_dict)))
                 .then_with(|| a_spurious_o.cmp(&b_spurious_o))
         });
     }
@@ -785,10 +821,25 @@ impl LayoutStrategy for LpsStrategy {
             crate::probaho::nfc_normalize(cand)
         } else {
             let candidates = self.regenerate_candidates(state, raw);
-            candidates
+            let top = candidates
                 .first()
                 .cloned()
-                .unwrap_or_else(|| raw.to_string())
+                .unwrap_or_else(|| raw.to_string());
+            let db = crate::session::get_core_database();
+            let top_in_dict = db.is_exact_dictionary_word(&top) || db.trie.contains_exact(&top);
+            if !top_in_dict && raw.len() >= 4 && raw.is_ascii() && !raw.contains(['-', '`', '\'', '+', '^', '\\']) {
+                let mut words_buf = [""; 16];
+                let count = if !state.surrounding_context.is_empty() {
+                    crate::session::get_context_words(&state.surrounding_context, &mut words_buf)
+                } else {
+                    0
+                };
+                let (avro_top, _) = crate::avro::transliterate_avro_with_context(raw, &words_buf[..count]);
+                if !avro_top.is_ascii() && (db.is_exact_dictionary_word(&avro_top) || db.trie.contains_exact(&avro_top)) {
+                    return avro_top;
+                }
+            }
+            top
         }
     }
 
