@@ -1,5 +1,7 @@
 package com.lekhani.android.ui.preferences
 
+import com.lekhani.android.ui.components.LekhaniSwitch
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -135,11 +137,12 @@ fun PreferencesTabContent(
     onOpenClipboard: (() -> Unit)? = null,
     onOpenLayoutsTab: (() -> Unit)? = null,
     onAppThemeModeChanged: ((KeyboardPreferences.AppThemeMode) -> Unit)? = null,
+    initialSearchQuery: String = "",
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
 
-    var searchQuery by remember { mutableStateOf("") }
+    var searchQuery by remember(initialSearchQuery) { mutableStateOf(initialSearchQuery) }
     var selectedCategory by remember { mutableStateOf(PrefCategory.ALL) }
 
     var appThemeMode by remember { mutableStateOf(prefs.appThemeMode) }
@@ -383,7 +386,8 @@ fun PreferencesTabContent(
         }
 
         // ── Quick Access: Personal Dictionary & Shortcuts ───────────────────
-        if (showDictionaryQuickCard) {
+        // Show Personal Dictionary quick card only when searching (since Home already has Personal Dictionary)
+        if (searchQuery.isNotEmpty() && showDictionaryQuickCard) {
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -648,7 +652,7 @@ fun PreferencesTabContent(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Switch(
+                        LekhaniSwitch(
                             checked = autoSwitchNumpad,
                             onCheckedChange = {
                                 autoSwitchNumpad = it
@@ -676,7 +680,7 @@ fun PreferencesTabContent(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Switch(
+                        LekhaniSwitch(
                             checked = smartPunctuationSpacing,
                             onCheckedChange = {
                                 smartPunctuationSpacing = it
@@ -704,7 +708,7 @@ fun PreferencesTabContent(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Switch(
+                        LekhaniSwitch(
                             checked = doubleSpaceDari,
                             onCheckedChange = {
                                 doubleSpaceDari = it
@@ -732,7 +736,7 @@ fun PreferencesTabContent(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Switch(
+                        LekhaniSwitch(
                             checked = spacebarAutocomplete,
                             onCheckedChange = {
                                 spacebarAutocomplete = it
@@ -760,7 +764,7 @@ fun PreferencesTabContent(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Switch(
+                        LekhaniSwitch(
                             checked = autoLearnWords,
                             onCheckedChange = {
                                 autoLearnWords = it
@@ -788,7 +792,7 @@ fun PreferencesTabContent(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Switch(
+                        LekhaniSwitch(
                             checked = glideTyping,
                             onCheckedChange = {
                                 glideTyping = it
@@ -816,7 +820,7 @@ fun PreferencesTabContent(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Switch(
+                        LekhaniSwitch(
                             checked = codeShield,
                             onCheckedChange = {
                                 codeShield = it
@@ -891,7 +895,7 @@ fun PreferencesTabContent(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Switch(
+                        LekhaniSwitch(
                             checked = smartInitialKarEnabled,
                             onCheckedChange = {
                                 smartInitialKarEnabled = it
@@ -920,7 +924,7 @@ fun PreferencesTabContent(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Switch(
+                        LekhaniSwitch(
                             checked = hasantaConjunctsEnabled,
                             onCheckedChange = {
                                 hasantaConjunctsEnabled = it
@@ -949,7 +953,7 @@ fun PreferencesTabContent(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Switch(
+                        LekhaniSwitch(
                             checked = geminateDoubleTapEnabled,
                             onCheckedChange = {
                                 geminateDoubleTapEnabled = it
@@ -978,7 +982,7 @@ fun PreferencesTabContent(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Switch(
+                        LekhaniSwitch(
                             checked = hasantaHapticEnabled,
                             onCheckedChange = {
                                 hasantaHapticEnabled = it

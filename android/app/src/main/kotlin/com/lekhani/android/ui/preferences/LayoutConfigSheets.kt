@@ -1,5 +1,7 @@
 package com.lekhani.android.ui.preferences
 
+import com.lekhani.android.ui.components.LekhaniSwitch
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -401,7 +403,7 @@ fun ProbahoSettingsDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Switch(
+                    LekhaniSwitch(
                         checked = showBilateralAura,
                         onCheckedChange = {
                             showBilateralAura = it
@@ -527,7 +529,7 @@ fun AvroSettingsDialog(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Switch(
+                                LekhaniSwitch(
                                     checked = avroShowEnglishPreview,
                                     onCheckedChange = {
                                         avroShowEnglishPreview = it
@@ -556,7 +558,7 @@ fun AvroSettingsDialog(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Switch(
+                                LekhaniSwitch(
                                     checked = avroDynamicRecomposition,
                                     onCheckedChange = {
                                         avroDynamicRecomposition = it
@@ -585,7 +587,7 @@ fun AvroSettingsDialog(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Switch(
+                                LekhaniSwitch(
                                     checked = pureAvroMode,
                                     onCheckedChange = {
                                         pureAvroMode = it
@@ -679,7 +681,7 @@ fun AvroSettingsDialog(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Switch(
+                                LekhaniSwitch(
                                     checked = avroPhoneticBackspaceReopening,
                                     onCheckedChange = {
                                         avroPhoneticBackspaceReopening = it
@@ -708,7 +710,7 @@ fun AvroSettingsDialog(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Switch(
+                                LekhaniSwitch(
                                     checked = avroNumeralsBengali,
                                     onCheckedChange = {
                                         avroNumeralsBengali = it
@@ -799,7 +801,7 @@ fun LpsPhoneticSettingsDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Switch(
+                    LekhaniSwitch(
                         checked = disambiguationChips,
                         onCheckedChange = {
                             disambiguationChips = it
@@ -830,7 +832,7 @@ fun LpsPhoneticSettingsDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Switch(
+                    LekhaniSwitch(
                         checked = smartAutocorrect,
                         onCheckedChange = {
                             smartAutocorrect = it
@@ -861,7 +863,7 @@ fun LpsPhoneticSettingsDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Switch(
+                    LekhaniSwitch(
                         checked = lpsClassicMode,
                         onCheckedChange = {
                             lpsClassicMode = it
@@ -892,7 +894,7 @@ fun LpsPhoneticSettingsDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Switch(
+                    LekhaniSwitch(
                         checked = showEnglishPreview,
                         onCheckedChange = {
                             showEnglishPreview = it
@@ -1000,7 +1002,7 @@ fun NationalSettingsDialog(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Switch(
+                                LekhaniSwitch(
                                     checked = nationalJuktobornoAssist,
                                     onCheckedChange = {
                                         nationalJuktobornoAssist = it
@@ -1029,7 +1031,7 @@ fun NationalSettingsDialog(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Switch(
+                                LekhaniSwitch(
                                     checked = nationalNumeralsBengali,
                                     onCheckedChange = {
                                         nationalNumeralsBengali = it
@@ -1109,7 +1111,7 @@ fun GboardSettingsDialog(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Switch(
+                                LekhaniSwitch(
                                     checked = gboardAlternatePopups,
                                     onCheckedChange = {
                                         gboardAlternatePopups = it
@@ -1138,7 +1140,7 @@ fun GboardSettingsDialog(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Switch(
+                                LekhaniSwitch(
                                     checked = gboardDynamicPhalaRow,
                                     onCheckedChange = {
                                         gboardDynamicPhalaRow = it
@@ -1219,7 +1221,7 @@ fun EnglishSettingsDialog(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Switch(
+                                LekhaniSwitch(
                                     checked = englishAutoCapitalize,
                                     onCheckedChange = {
                                         englishAutoCapitalize = it
@@ -1248,7 +1250,7 @@ fun EnglishSettingsDialog(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Switch(
+                                LekhaniSwitch(
                                     checked = englishPredictiveSuggestions,
                                     onCheckedChange = {
                                         englishPredictiveSuggestions = it
@@ -1277,7 +1279,7 @@ fun EnglishSettingsDialog(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Switch(
+                                LekhaniSwitch(
                                     checked = englishAutocorrect,
                                     onCheckedChange = {
                                         englishAutocorrect = it

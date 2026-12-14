@@ -1,5 +1,7 @@
 package com.lekhani.android.ui.theme
 
+import com.lekhani.android.ui.components.LekhaniSwitch
+
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -137,7 +139,7 @@ fun HapticsSoundSheet(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Switch(
+                                LekhaniSwitch(
                                     checked = hapticEnabled,
                                     onCheckedChange = {
                                         hapticEnabled = it
@@ -234,7 +236,7 @@ fun HapticsSoundSheet(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Switch(
+                                LekhaniSwitch(
                                     checked = soundEnabled,
                                     onCheckedChange = {
                                         soundEnabled = it

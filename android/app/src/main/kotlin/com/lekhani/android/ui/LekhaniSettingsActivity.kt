@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.filled.DragHandle
 import com.lekhani.android.ui.components.LekhaniBrandLogo
+import com.lekhani.android.ui.components.LekhaniSwitch
 import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -319,6 +320,7 @@ fun LekhaniSettingsScreen(
     var selectedLayoutConfig by remember { mutableStateOf<LekhaniLayoutType?>(null) }
     var showOnboardingWizard by remember { mutableStateOf(!keyboardPrefs.hasCompletedOnboarding) }
     var showClipboardScreen by remember { mutableStateOf(initialTab == 3) }
+    var prefsInitialSearch by remember { mutableStateOf("") }
 
     val mappedInitialTab = when (initialTab) {
         1 -> 2
@@ -605,7 +607,14 @@ fun LekhaniSettingsScreen(
                     isEnglish = isEnglish,
                     onOpenImeSettings = onOpenImeSettings,
                     onOpenImePicker = onOpenImePicker,
-                    onNavigateTab = { selectedTab = it },
+                    onNavigateTab = { tab ->
+                        if (tab != 3) prefsInitialSearch = ""
+                        selectedTab = tab
+                    },
+                    onSearchInPreferences = { q ->
+                        prefsInitialSearch = q
+                        selectedTab = 3
+                    },
                     onOpenClipboard = { showClipboardScreen = true },
                     onOpenToolbarCustomizer = { showToolbarSheet = true },
                     onOpenDictionaryManager = { showDictionarySheet = true },
@@ -639,7 +648,8 @@ fun LekhaniSettingsScreen(
                     onOpenBackupRestore = { showBackupRestoreSheet = true },
                     onOpenClipboard = { showClipboardScreen = true },
                     onOpenLayoutsTab = { selectedTab = 1 },
-                    onAppThemeModeChanged = onAppThemeModeChanged
+                    onAppThemeModeChanged = onAppThemeModeChanged,
+                    initialSearchQuery = prefsInitialSearch
                 )
             }
         }
@@ -794,6 +804,7 @@ private fun SettingsHomeHub(
     onOpenImeSettings: () -> Unit,
     onOpenImePicker: () -> Unit,
     onNavigateTab: (Int) -> Unit,
+    onSearchInPreferences: (String) -> Unit,
     onOpenClipboard: () -> Unit,
     onOpenToolbarCustomizer: () -> Unit,
     onOpenDictionaryManager: () -> Unit,
@@ -905,7 +916,7 @@ private fun SettingsHomeHub(
                     subtitle = if (isEnglish) "Open full Typing, Gestures, Sound & Display settings" else "টাইপিং, জেশ্চার, সাউন্ড ও ডিসপ্লে সেটিংসে যান",
                     icon = Icons.Filled.Search,
                     keywords = q,
-                    onClick = { onNavigateTab(3) }
+                    onClick = { onSearchInPreferences(query.trim()) }
                 )
             )
         }
@@ -1568,7 +1579,10 @@ private fun LayoutsTabContent(
                                         )
                                     }
                                     Spacer(modifier = Modifier.height(6.dp))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.graphicsLayer { alpha = if (isChecked) 1f else 0.42f }
+                                    ) {
                                         listOf(
                                             false to (if (isEnglish) "Smart" else "স্মার্ট"),
                                             true to (if (isEnglish) "Classic" else "ক্লাসিক")
@@ -1620,7 +1634,7 @@ private fun LayoutsTabContent(
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Switch(
+                                LekhaniSwitch(
                                     checked = isChecked,
                                     enabled = !isChecked || enabledLayouts.size > 1,
                                     onCheckedChange = { toggleLayout(type, it) }
@@ -1686,7 +1700,7 @@ private fun LayoutsTabContent(
                                 )
                             )
                         }
-                        Switch(
+                        LekhaniSwitch(
                             checked = checked,
                             onCheckedChange = onToggle
                         )

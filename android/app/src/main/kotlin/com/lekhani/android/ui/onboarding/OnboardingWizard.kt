@@ -68,6 +68,7 @@ import com.lekhani.android.ffi.LekhaniLayoutType
 import com.lekhani.android.model.LayoutRegistry
 import com.lekhani.android.theme.ThemeRegistry
 import com.lekhani.android.ui.components.LekhaniBrandLogo
+import com.lekhani.android.ui.components.LekhaniSwitch
 
 @Composable
 fun OnboardingWizard(
@@ -806,7 +807,7 @@ private fun StepPersonalize(
                     text = if (isEnglish) "Dedicated Number Row" else "উপরে আলাদা সংখ্যা সারি",
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
                 )
-                Switch(checked = numberRow, onCheckedChange = onToggleNumberRow)
+                LekhaniSwitch(checked = numberRow, onCheckedChange = onToggleNumberRow)
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -817,7 +818,7 @@ private fun StepPersonalize(
                     text = if (isEnglish) "Keypress Vibration" else "কী চাপলে ভাইব্রেশন",
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
                 )
-                Switch(checked = haptic, onCheckedChange = onToggleHaptic)
+                LekhaniSwitch(checked = haptic, onCheckedChange = onToggleHaptic)
             }
         }
     }

@@ -1,5 +1,7 @@
 package com.lekhani.android.ui.preferences
 
+import com.lekhani.android.ui.components.LekhaniSwitch
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -185,7 +187,7 @@ internal fun PreferencesAudioAndMiscSection(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Switch(
+                        LekhaniSwitch(
                             checked = hapticEnabled,
                             onCheckedChange = {
                                 hapticEnabled = it
@@ -277,7 +279,7 @@ internal fun PreferencesAudioAndMiscSection(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Switch(
+                        LekhaniSwitch(
                             checked = soundEnabled,
                             onCheckedChange = {
                                 soundEnabled = it

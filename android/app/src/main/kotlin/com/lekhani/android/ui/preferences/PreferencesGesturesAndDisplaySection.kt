@@ -1,5 +1,7 @@
 package com.lekhani.android.ui.preferences
 
+import com.lekhani.android.ui.components.LekhaniSwitch
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -263,7 +265,7 @@ internal fun PreferencesGesturesAndDisplaySection(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Switch(
+                        LekhaniSwitch(
                             checked = swipeToDelete,
                             onCheckedChange = {
                                 swipeToDelete = it
@@ -506,7 +508,7 @@ internal fun PreferencesGesturesAndDisplaySection(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Switch(
+                        LekhaniSwitch(
                             checked = prefs.showKeyBorders,
                             onCheckedChange = { prefs.showKeyBorders = it }
                         )
@@ -531,7 +533,7 @@ internal fun PreferencesGesturesAndDisplaySection(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Switch(
+                        LekhaniSwitch(
                             checked = showKeyPreviews,
                             onCheckedChange = {
                                 showKeyPreviews = it
@@ -560,7 +562,7 @@ internal fun PreferencesGesturesAndDisplaySection(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Switch(
+                        LekhaniSwitch(
                             checked = showKeyHints,
                             onCheckedChange = {
                                 showKeyHints = it
@@ -589,7 +591,7 @@ internal fun PreferencesGesturesAndDisplaySection(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Switch(
+                        LekhaniSwitch(
                             checked = swipeUpFlickEnabled,
                             onCheckedChange = {
                                 swipeUpFlickEnabled = it
@@ -618,7 +620,7 @@ internal fun PreferencesGesturesAndDisplaySection(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Switch(
+                        LekhaniSwitch(
                             checked = longPressClipboardShortcuts,
                             onCheckedChange = {
                                 longPressClipboardShortcuts = it
@@ -646,7 +648,7 @@ internal fun PreferencesGesturesAndDisplaySection(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Switch(
+                        LekhaniSwitch(
                             checked = showLayoutNameOnSpacebar,
                             onCheckedChange = {
                                 showLayoutNameOnSpacebar = it
@@ -674,7 +676,7 @@ internal fun PreferencesGesturesAndDisplaySection(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Switch(
+                        LekhaniSwitch(
                             checked = keyGlowRipple,
                             onCheckedChange = {
                                 keyGlowRipple = it

@@ -1,5 +1,7 @@
 package com.lekhani.android.ui.tools
 
+import com.lekhani.android.ui.components.LekhaniSwitch
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -108,7 +110,7 @@ fun ToolsFeedbackTab(
                             )
                         }
                     }
-                    Switch(
+                    LekhaniSwitch(
                         checked = hapticEnabled,
                         onCheckedChange = {
                             hapticEnabled = it
@@ -207,7 +209,7 @@ fun ToolsFeedbackTab(
                             )
                         }
                     }
-                    Switch(
+                    LekhaniSwitch(
                         checked = soundEnabled,
                         onCheckedChange = {
                             soundEnabled = it

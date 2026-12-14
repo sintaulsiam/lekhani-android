@@ -1,5 +1,7 @@
 package com.lekhani.android.ui.theme
 
+import com.lekhani.android.ui.components.LekhaniSwitch
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -428,7 +430,7 @@ fun ThemeEditorDialog(
                                     )
                                 }
                             }
-                            Switch(
+                            LekhaniSwitch(
                                 checked = isRgbChroma,
                                 onCheckedChange = { isRgbChroma = it }
                             )
