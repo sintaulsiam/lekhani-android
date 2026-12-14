@@ -195,14 +195,6 @@ fun CandidateStripView(
             .height(animatedStripHeight)
             .background(Color(theme.backgroundColor)),
     ) {
-        val stripDividerColor = when (theme.surfaceStyle) {
-            com.lekhani.android.theme.KeySurfaceStyle.BRUTALIST -> Color(0xFF000000)
-            com.lekhani.android.theme.KeySurfaceStyle.FROSTED_GLASS -> Color.White.copy(alpha = 0.24f)
-            com.lekhani.android.theme.KeySurfaceStyle.ART_DECO,
-            com.lekhani.android.theme.KeySurfaceStyle.DRAGON_SCALE -> Color(theme.accentColor).copy(alpha = 0.45f)
-            else -> Color.Transparent
-        }
-        val stripDividerHeight = if (theme.surfaceStyle == com.lekhani.android.theme.KeySurfaceStyle.BRUTALIST) 2.dp else 1.dp
         val mode = CandidateStripMode.resolve(
             state = state,
             hasItems = hasItems,
@@ -485,15 +477,6 @@ fun CandidateStripView(
                     }
                 }
             }
-        }
-        if (stripDividerColor != Color.Transparent) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(stripDividerHeight)
-                    .background(stripDividerColor)
-            )
         }
     }
 }

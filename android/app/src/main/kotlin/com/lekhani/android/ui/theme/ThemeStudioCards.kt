@@ -108,10 +108,11 @@ import com.lekhani.android.theme.ThemeRegistry
 
 @Composable
 private fun ensureCardContrast(foreground: Color, backgroundArgb: Int): Color {
-    val fgArgb = foreground.toArgb()
-    return if (androidx.core.graphics.ColorUtils.calculateContrast(fgArgb, backgroundArgb) >= 4.2) {
+    val opaqueBg = backgroundArgb or 0xFF000000.toInt()
+    val opaqueFg = foreground.toArgb() or 0xFF000000.toInt()
+    return if (androidx.core.graphics.ColorUtils.calculateContrast(opaqueFg, opaqueBg) >= 4.2) {
         foreground
-    } else if (androidx.core.graphics.ColorUtils.calculateLuminance(backgroundArgb) < 0.35) {
+    } else if (androidx.core.graphics.ColorUtils.calculateLuminance(opaqueBg) < 0.35) {
         Color(0xFFF8FAFC)
     } else {
         Color(0xFF0F172A)
