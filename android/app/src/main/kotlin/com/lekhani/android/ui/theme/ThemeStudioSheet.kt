@@ -166,6 +166,7 @@ fun ThemeStudioSheet(
     var wallpaperOpacity by remember { mutableFloatStateOf(prefs.wallpaperOpacity) }
     var wallpaperDim by remember { mutableFloatStateOf(prefs.wallpaperDim) }
     var showWallpaperPanel by remember { mutableStateOf(wallpaperUri.isNotBlank()) }
+    var showSearchBar by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
 
     val wallpaperThumb = remember(wallpaperUri) {
@@ -297,8 +298,35 @@ fun ThemeStudioSheet(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    FilledTonalButton(
+                        onClick = {
+                            if (showSearchBar && searchQuery.isNotEmpty()) {
+                                searchQuery = ""
+                            }
+                            showSearchBar = !showSearchBar
+                        },
+                        modifier = Modifier.size(34.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(0.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = if (showSearchBar || searchQuery.isNotEmpty())
+                                MaterialTheme.colorScheme.primaryContainer
+                            else
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                        )
+                    ) {
+                        Icon(
+                            imageVector = if (showSearchBar) Icons.Filled.Close else Icons.Filled.Search,
+                            contentDescription = if (isEnglish) "Search themes" else "থিম খুঁজুন",
+                            modifier = Modifier.size(17.dp),
+                            tint = if (showSearchBar || searchQuery.isNotEmpty())
+                                MaterialTheme.colorScheme.primary
+                            else
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     FilledTonalButton(
                         onClick = { showWallpaperPanel = !showWallpaperPanel },
                         shape = RoundedCornerShape(10.dp),
@@ -497,62 +525,68 @@ fun ThemeStudioSheet(
 
             // (Preview bar is now anchored at the bottom — see Box overlay below)
 
-            // ── Search & Dark/Light Quick Filter ───────────────────────────
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            // ── Collapsible Search & Dark/Light Quick Filter ──────────────
+            AnimatedVisibility(
+                visible = showSearchBar || searchQuery.isNotEmpty(),
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
             ) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    placeholder = {
-                        Text(
-                            text = if (isEnglish) "Search themes..." else "থিম খুঁজুন...",
-                            fontSize = 12.sp
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Filled.Search,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(
-                                onClick = { searchQuery = "" },
-                                modifier = Modifier.size(20.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Close,
-                                    contentDescription = if (isEnglish) "Clear search" else "মুছুন",
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                        }
-                    },
-                    shape = RoundedCornerShape(10.dp)
-                )
-                listOf(
-                    0 to (if (isEnglish) "All" else "সব"),
-                    1 to (if (isEnglish) "Dark" else "ডার্ক"),
-                    2 to (if (isEnglish) "Light" else "লাইট"),
-                ).forEach { (toneId, label) ->
-                    FilterChip(
-                        selected = toneFilter == toneId,
-                        onClick = {
-                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                            toneFilter = toneId
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        placeholder = {
+                            Text(
+                                text = if (isEnglish) "Search themes..." else "থিম খুঁজুন...",
+                                fontSize = 12.sp
+                            )
                         },
-                        label = { Text(label, fontSize = 11.sp) },
-                        shape = RoundedCornerShape(8.dp)
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Filled.Search,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        trailingIcon = {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(
+                                    onClick = { searchQuery = "" },
+                                    modifier = Modifier.size(20.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Close,
+                                        contentDescription = if (isEnglish) "Clear search" else "মুছুন",
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
+                        },
+                        shape = RoundedCornerShape(10.dp)
                     )
+                    listOf(
+                        0 to (if (isEnglish) "All" else "সব"),
+                        1 to (if (isEnglish) "Dark" else "ডার্ক"),
+                        2 to (if (isEnglish) "Light" else "লাইট"),
+                    ).forEach { (toneId, label) ->
+                        FilterChip(
+                            selected = toneFilter == toneId,
+                            onClick = {
+                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                toneFilter = toneId
+                            },
+                            label = { Text(label, fontSize = 11.sp) },
+                            shape = RoundedCornerShape(8.dp)
+                        )
+                    }
                 }
             }
 

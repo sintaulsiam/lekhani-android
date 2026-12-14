@@ -3767,19 +3767,13 @@ class LekhaniInputMethodService : InputMethodService() {
                 targetWin.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     val blurPx = (44f * resources.displayMetrics.density).toInt().coerceIn(24, 100)
-                    targetWin.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                    targetWin.clearFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                     targetWin.setBackgroundBlurRadius(blurPx)
-                    targetWin.attributes = targetWin.attributes.apply {
-                        blurBehindRadius = (blurPx * 0.75f).toInt().coerceIn(18, 80)
-                    }
                 }
             } else {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     targetWin.clearFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                     targetWin.setBackgroundBlurRadius(0)
-                    targetWin.attributes = targetWin.attributes.apply {
-                        blurBehindRadius = 0
-                    }
                 }
             }
         } catch (_: Exception) {}

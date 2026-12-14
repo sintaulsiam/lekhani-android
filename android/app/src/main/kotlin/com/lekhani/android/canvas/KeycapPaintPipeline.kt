@@ -363,8 +363,13 @@ class KeycapPaintPipeline(
 
     private val RIPPLE_DURATION_MS = 180L
     private val RIPPLE_MAX_ALPHA = 80
+    private var lastDensity = 1f
+    private var lastSurfaceStyle = KeySurfaceStyle.STANDARD
+    private var lastIsDark = true
 
     fun applyTheme(theme: KeyboardTheme) {
+        lastSurfaceStyle = theme.surfaceStyle
+        lastIsDark = theme.isDark
         keyBgPaint.color = theme.keyNormalColor
         keyShiftBgPaint.color = theme.keyShiftColor
         keySpaceBgPaint.color = theme.keySpaceColor
@@ -388,16 +393,18 @@ class KeycapPaintPipeline(
         } else {
             theme.accentColor
         }
-        enterVectorStrokePaint.color = if (androidx.core.graphics.ColorUtils.calculateLuminance(theme.accentColor) > 0.42) {
-            0xFF0F172A.toInt()
-        } else {
-            0xFFFFFFFF.toInt()
+        enterVectorStrokePaint.color = when {
+            theme.surfaceStyle == KeySurfaceStyle.DRAGON_SCALE -> theme.accentColor
+            androidx.core.graphics.ColorUtils.calculateLuminance(theme.accentColor) > 0.42 -> 0xFF0F172A.toInt()
+            else -> 0xFFFFFFFF.toInt()
         }
         hintPaint.color = theme.labelDimColor
         vowelAuraPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.accentColor, 18)
+        updateLabelShadows()
     }
 
     fun updateDimensions(density: Float) {
+        lastDensity = density
         glideStrokePaint.strokeWidth = 4.5f * density
         glideGlowPaint.strokeWidth = 11f * density
         spaceSlideTrackPaint.strokeWidth = 2.5f * density
@@ -406,6 +413,22 @@ class KeycapPaintPipeline(
         backspaceBadgeTextPaint.textSize = 12f * density
         vectorIconStrokePaint.strokeWidth = 2.2f * density
         enterVectorStrokePaint.strokeWidth = 2.2f * density
+        updateLabelShadows()
+    }
+
+    private fun updateLabelShadows() {
+        if (lastSurfaceStyle == KeySurfaceStyle.DRAGON_SCALE) {
+            val shadowColor = if (lastIsDark) 0xEE050302.toInt() else 0xCCF6F4EF.toInt()
+            val radius = (1.6f * lastDensity).coerceAtLeast(1.5f)
+            val dy = 0.5f * lastDensity
+            labelPaint.setShadowLayer(radius, 0f, dy, shadowColor)
+            labelPaintSmall.setShadowLayer(radius, 0f, dy, shadowColor)
+            hintPaint.setShadowLayer(radius, 0f, 0.4f * lastDensity, shadowColor)
+        } else {
+            labelPaint.clearShadowLayer()
+            labelPaintSmall.clearShadowLayer()
+            hintPaint.clearShadowLayer()
+        }
     }
 
     fun updateTextSizes(labelSize: Float, labelSizeSmall: Float) {
@@ -552,7 +575,13 @@ class KeycapPaintPipeline(
                 key.action == KeyAction.CursorLeft || key.action == KeyAction.CursorRight ||
                 key.action == KeyAction.Tab -> keyShiftBgPaint
                 key.action == KeyAction.Enter -> {
-                    if (activeTheme.surfaceStyle != KeySurfaceStyle.STANDARD) keyEnterBgPaint else keyShiftBgPaint
+                    if (activeTheme.surfaceStyle != KeySurfaceStyle.STANDARD &&
+                        activeTheme.surfaceStyle != KeySurfaceStyle.DRAGON_SCALE
+                    ) {
+                        keyEnterBgPaint
+                    } else {
+                        keyShiftBgPaint
+                    }
                 }
                 key.action == KeyAction.Space -> keySpaceBgPaint
                 else -> keyBgPaint
@@ -689,25 +718,17 @@ class KeycapPaintPipeline(
                     if (host.themeBackdropBitmap == null) {
                         dragonScalePaint.alpha = if (activeTheme.isDark) 170 else 130
                         canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, dragonScalePaint)
+                        specularEdgePaint.color = if (activeTheme.isDark) 0x26FFFFFF else 0x45FFFFFF
+                        specularEdgePaint.strokeWidth = 0.9f * density
+                        canvas.drawLine(
+                            drawBounds.left + keyCorner,
+                            drawBounds.top + 0.8f * density,
+                            drawBounds.right - keyCorner,
+                            drawBounds.top + 0.8f * density,
+                            specularEdgePaint,
+                        )
+                        specularEdgePaint.color = 0x55FFFFFF
                     }
-                    artDecoAccentPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(activeTheme.accentColor, if (activeTheme.isDark) 0xAA else 0x77)
-                    artDecoAccentPaint.strokeWidth = 1.0f * density
-                    val tick = 3.5f * density
-                    val inset = 2.2f * density
-                    canvas.drawLine(drawBounds.left + inset, drawBounds.top + inset + tick, drawBounds.left + inset, drawBounds.top + inset, artDecoAccentPaint)
-                    canvas.drawLine(drawBounds.left + inset, drawBounds.top + inset, drawBounds.left + inset + tick, drawBounds.top + inset, artDecoAccentPaint)
-                    canvas.drawLine(drawBounds.right - inset - tick, drawBounds.bottom - inset, drawBounds.right - inset, drawBounds.bottom - inset, artDecoAccentPaint)
-                    canvas.drawLine(drawBounds.right - inset, drawBounds.bottom - inset - tick, drawBounds.right - inset, drawBounds.bottom - inset, artDecoAccentPaint)
-                    specularEdgePaint.color = if (activeTheme.isDark) 0x38FFD76A else 0x55FFFFFF
-                    specularEdgePaint.strokeWidth = 1.0f * density
-                    canvas.drawLine(
-                        drawBounds.left + keyCorner,
-                        drawBounds.top + 0.8f * density,
-                        drawBounds.right - keyCorner,
-                        drawBounds.top + 0.8f * density,
-                        specularEdgePaint,
-                    )
-                    specularEdgePaint.color = 0x55FFFFFF
                 }
                 KeySurfaceStyle.RETRO_PIXEL, KeySurfaceStyle.STANDARD -> Unit
             }
@@ -728,6 +749,9 @@ class KeycapPaintPipeline(
                         ChromaStyle.AMBIENT_BREATHE -> true
                         ChromaStyle.CLEAN_MINIMAL -> key.action == KeyAction.Enter || key.action == KeyAction.Space
                     }
+                }
+                activeTheme.surfaceStyle == KeySurfaceStyle.DRAGON_SCALE && host.themeBackdropBitmap != null -> {
+                    key.action == KeyAction.Space
                 }
                 activeTheme.surfaceStyle != KeySurfaceStyle.STANDARD -> true
                 else -> host.showKeyBorders
