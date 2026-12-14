@@ -83,16 +83,46 @@ fn lps_qwerty_neighbors(ch: char) -> &'static [char] {
     }
 }
 
+#[inline]
+fn push_unique_nfc(candidates: &mut Vec<String>, raw: &str) {
+    let norm = crate::probaho::nfc_normalize(raw);
+    if !norm.is_empty() && !candidates.contains(&norm) {
+        candidates.push(norm);
+    }
+}
+
+#[inline]
+fn promote_unique_nfc(candidates: &mut Vec<String>, raw: &str) {
+    let norm = crate::probaho::nfc_normalize(raw);
+    if norm.is_empty() {
+        return;
+    }
+    if let Some(pos) = candidates.iter().position(|c| c == &norm) {
+        if pos == 0 {
+            return;
+        }
+        candidates.remove(pos);
+    }
+    candidates.insert(0, norm);
+}
+
 fn lps_skeleton_shorthand(lower: &str) -> Option<&'static [&'static str]> {
     match lower {
         "kmn" => Some(&["কেমন"]),
         "tmi" => Some(&["তুমি"]),
         "tmr" => Some(&["তোমার"]),
+        "tmk" => Some(&["তোমাকে"]),
         "tmdr" => Some(&["তোমাদের"]),
         "amr" => Some(&["আমার"]),
+        "amk" => Some(&["আমাকে"]),
         "amdr" => Some(&["আমাদের"]),
         "apn" => Some(&["আপনি", "আপনার"]),
         "bgl" | "bngl" => Some(&["বাংলা", "বাংলাদেশ"]),
+        "bngldesh" => Some(&["বাংলাদেশ"]),
+        "ekhno" => Some(&["এখনো"]),
+        "ekhono" => Some(&["এখনো"]),
+        "aro" => Some(&["আরও", "আরো"]),
+        "akhon" => Some(&["এখন"]),
         "dhk" => Some(&["ঢাকা"]),
         "smoy" | "smy" => Some(&["সময়"]),
         "ktha" | "kth" => Some(&["কথা"]),
@@ -468,10 +498,7 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
     let (lps_cands, _) = engine.parse(input);
     let mut candidates: Vec<String> = Vec::with_capacity(lps_cands.len().min(24) + 4);
     for c in lps_cands {
-        let norm = crate::probaho::nfc_normalize(&c.text);
-        if !norm.is_empty() && !candidates.contains(&norm) {
-            candidates.push(norm);
-        }
+        push_unique_nfc(&mut candidates, &c.text);
     }
 
     // Honor explicit LPS operators ('-', '`', '\'', '+', '^', '\\'): lock Slot 0 to the
@@ -487,10 +514,7 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
     }
 
     if let Some(alias) = crate::avro::common_phonetic_override(&lower) {
-        let alias_norm = crate::probaho::nfc_normalize(alias);
-        if !candidates.contains(&alias_norm) {
-            candidates.insert(0, alias_norm);
-        }
+        promote_unique_nfc(&mut candidates, alias);
     }
     let autocorrect_hit = db
         .autocorrect
@@ -498,22 +522,14 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
         .or_else(|| db.autocorrect.get(&lower))
         .map(|s| crate::probaho::nfc_normalize(s));
     if let Some(ref ac) = autocorrect_hit {
-        if !ac.is_empty() {
-            if let Some(pos) = candidates.iter().position(|c| c == ac) {
-                candidates.remove(pos);
-            }
-            candidates.insert(0, ac.clone());
-        }
+        promote_unique_nfc(&mut candidates, ac);
     }
     if let Some(ov) = db
         .lookup_override_inflected(input)
         .or_else(|| db.lookup_override_inflected(&lower))
     {
         for (w, _) in ov {
-            let w_norm = crate::probaho::nfc_normalize(&w);
-            if !w_norm.is_empty() && !candidates.contains(&w_norm) {
-                candidates.push(w_norm);
-            }
+            push_unique_nfc(&mut candidates, &w);
         }
     }
 
@@ -521,11 +537,7 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
     // so rare homographs like "তমি" never block "তুমি".
     if let Some(shorthands) = lps_skeleton_shorthand(&lower) {
         for &w in shorthands.iter().rev() {
-            let norm = crate::probaho::nfc_normalize(w);
-            if let Some(pos) = candidates.iter().position(|c| c == &norm) {
-                candidates.remove(pos);
-            }
-            candidates.insert(0, norm);
+            promote_unique_nfc(&mut candidates, w);
         }
     }
 
@@ -567,6 +579,41 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
                     .any(|s| !s.is_ascii() && !db.trie.find_prefix_entries(s, 1).is_empty());
             if !has_prefix {
                 recover_lps_typo_candidates(input, &db, &mut candidates);
+            }
+            // Banglish colloquial s -> ছ verb endings (e.g. "bolsi" -> "বলছি", "parsi" -> "পারছি")
+            for (suf, bn_suf) in [("si", "ছি"), ("so", "ছো"), ("se", "ছে")] {
+                if let Some(stem) = lower.strip_suffix(suf) {
+                    if stem.len() >= 3 {
+                        for sc in engine.convert_to_strings(stem).into_iter().take(2) {
+                            let probe = format!("{}{}", crate::probaho::nfc_normalize(&sc), bn_suf);
+                            if db.is_exact_dictionary_word(&probe) || db.trie.contains_exact(&probe) {
+                                promote_unique_nfc(&mut candidates, &probe);
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            // Merged casual phrase segmentation fallback (e.g. "thikase" / "thikache" -> "ঠিক আছে"),
+            // gated behind !has_prefix so in-flight dictionary prefixes never pay segmentation cost.
+            if input.len() >= 6
+                && !has_prefix
+                && !candidates.iter().any(|c| db.is_exact_dictionary_word(c))
+            {
+                let segmented = lekhani_core::phonetic::segmenter::segment_concatenated_token(
+                    &lower,
+                    &db,
+                    |s| {
+                        engine
+                            .convert_to_strings(s)
+                            .into_iter()
+                            .next()
+                            .unwrap_or_default()
+                    },
+                );
+                for seg in segmented.into_iter().take(2) {
+                    push_unique_nfc(&mut candidates, &seg.text);
+                }
             }
         }
     }
@@ -641,15 +688,7 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
                 &mut ctx_probe,
             );
             if let Some(ctx_winner) = ctx_probe.first() {
-                let winner_norm = crate::probaho::nfc_normalize(ctx_winner);
-                if let Some(pos) = candidates.iter().position(|c| c == &winner_norm) {
-                    if pos != 0 {
-                        let cand = candidates.remove(pos);
-                        candidates.insert(0, cand);
-                    }
-                } else {
-                    candidates.insert(0, winner_norm);
-                }
+                promote_unique_nfc(&mut candidates, ctx_winner);
             }
         }
 
@@ -678,11 +717,7 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
                         .cloned()
                 });
             if let Some(choice) = remembered {
-                let norm = crate::probaho::nfc_normalize(&choice);
-                if let Some(pos) = candidates.iter().position(|c| c == &norm) {
-                    candidates.remove(pos);
-                }
-                candidates.insert(0, norm);
+                promote_unique_nfc(&mut candidates, &choice);
             }
         }
     }

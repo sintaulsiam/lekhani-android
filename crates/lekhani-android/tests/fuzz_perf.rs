@@ -418,3 +418,222 @@ fn compare_avro_vs_lps_natural_words() {
         println!("  DIFF: {d}");
     }
 }
+
+#[test]
+#[ignore]
+fn audit_lps_vs_avro_real_corpora() {
+    use std::collections::HashMap;
+    use std::fs;
+
+    let avro = AndroidLekhaniSession::new();
+    avro.set_layout(LekhaniLayoutType::Avro);
+    let lps = AndroidLekhaniSession::new();
+    lps.set_layout(LekhaniLayoutType::LpsPhonetic);
+
+    let eval_token = |sess: &AndroidLekhaniSession, raw: &str| -> (String, Vec<String>) {
+        sess.reset();
+        let mut pre = String::new();
+        let mut cands = Vec::new();
+        for ch in raw.chars() {
+            if let Ok(r) = sess.process_key(ch.to_string()) {
+                pre = r.preedit;
+                cands = r.candidates;
+            }
+        }
+        (pre, cands)
+    };
+
+    // 1. phonetic_gold.tsv (latin \t bengali \t category)
+    let mut gold_pairs: Vec<(String, String, String)> = Vec::new();
+    if let Ok(txt) = fs::read_to_string("/mnt/data/lekhani-engine/data/eval/phonetic_gold.tsv") {
+        for line in txt.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let parts: Vec<&str> = line.split('\t').collect();
+            if parts.len() >= 2 {
+                let cat = parts.get(2).copied().unwrap_or("general").to_string();
+                gold_pairs.push((parts[0].to_string(), parts[1].to_string(), cat));
+            }
+        }
+    }
+
+    // 2. llm_banglish_seed.tsv (bengali \t latin)
+    let mut banglish_pairs: Vec<(String, String)> = Vec::new();
+    if let Ok(txt) = fs::read_to_string("/mnt/data/lekhani-engine/data/corpus/llm_banglish_seed.tsv")
+    {
+        for line in txt.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let parts: Vec<&str> = line.split('\t').collect();
+            if parts.len() >= 2 {
+                banglish_pairs.push((parts[1].to_string(), parts[0].to_string()));
+            }
+        }
+    }
+
+    // 3. Dakshina bn.translit.sampled.test.tsv (bengali \t latin \t count) - sample every 9th row (~1025 pairs)
+    let mut dakshina_pairs: Vec<(String, String)> = Vec::new();
+    if let Ok(txt) =
+        fs::read_to_string("/mnt/data/lekhani-engine/data/eval/bn.translit.sampled.test.tsv")
+    {
+        for (idx, line) in txt.lines().enumerate() {
+            if idx % 9 != 0 {
+                continue;
+            }
+            let parts: Vec<&str> = line.trim().split('\t').collect();
+            if parts.len() >= 2 && parts[1].is_ascii() {
+                dakshina_pairs.push((parts[1].to_string(), parts[0].to_string()));
+            }
+        }
+    }
+
+    // Run evaluation on phonetic_gold
+    let mut g_a1 = 0usize;
+    let mut g_a5 = 0usize;
+    let mut g_l1 = 0usize;
+    let mut g_l5 = 0usize;
+    let mut g_cat_misses: HashMap<String, usize> = HashMap::new();
+    let mut g_sample_misses: Vec<String> = Vec::new();
+    for (raw, exp, cat) in &gold_pairs {
+        let (ap, ac) = eval_token(&avro, raw);
+        let (lp, lc) = eval_token(&lps, raw);
+        if &ap == exp {
+            g_a1 += 1;
+        }
+        if ac.iter().take(5).any(|c| c == exp) {
+            g_a5 += 1;
+        }
+        if &lp == exp {
+            g_l1 += 1;
+        } else {
+            *g_cat_misses.entry(cat.clone()).or_insert(0) += 1;
+            if g_sample_misses.len() < 20 {
+                g_sample_misses.push(format!(
+                    "[{cat}] '{raw}' exp='{exp}' | Avro='{ap}' | LPS='{lp}' {:?}",
+                    &lc[..lc.len().min(3)]
+                ));
+            }
+        }
+        if lc.iter().take(5).any(|c| c == exp) {
+            g_l5 += 1;
+        }
+    }
+    println!(
+        "[phonetic_gold n={}] Avro Top1={}/{} ({:.1}%) Top5={:.1}% | LPS Top1={}/{} ({:.1}%) Top5={:.1}%",
+        gold_pairs.len(),
+        g_a1,
+        gold_pairs.len(),
+        100.0 * g_a1 as f64 / gold_pairs.len().max(1) as f64,
+        100.0 * g_a5 as f64 / gold_pairs.len().max(1) as f64,
+        g_l1,
+        gold_pairs.len(),
+        100.0 * g_l1 as f64 / gold_pairs.len().max(1) as f64,
+        100.0 * g_l5 as f64 / gold_pairs.len().max(1) as f64,
+    );
+    println!("  LPS gold miss categories: {:?}", g_cat_misses);
+    for m in g_sample_misses {
+        println!("  GOLD MISS: {m}");
+    }
+
+    // Run evaluation on llm_banglish_seed
+    let mut b_a1 = 0usize;
+    let mut b_a5 = 0usize;
+    let mut b_l1 = 0usize;
+    let mut b_l5 = 0usize;
+    let mut b_sample_misses: Vec<String> = Vec::new();
+    for (raw, exp) in &banglish_pairs {
+        let (ap, ac) = eval_token(&avro, raw);
+        let (lp, lc) = eval_token(&lps, raw);
+        if &ap == exp {
+            b_a1 += 1;
+        }
+        if ac.iter().take(5).any(|c| c == exp) {
+            b_a5 += 1;
+        }
+        if &lp == exp {
+            b_l1 += 1;
+        } else if b_sample_misses.len() < 20 {
+            b_sample_misses.push(format!(
+                "'{raw}' exp='{exp}' | Avro='{ap}' | LPS='{lp}' {:?}",
+                &lc[..lc.len().min(3)]
+            ));
+        }
+        if lc.iter().take(5).any(|c| c == exp) {
+            b_l5 += 1;
+        }
+    }
+    println!(
+        "[llm_banglish_seed n={}] Avro Top1={}/{} ({:.1}%) Top5={:.1}% | LPS Top1={}/{} ({:.1}%) Top5={:.1}%",
+        banglish_pairs.len(),
+        b_a1,
+        banglish_pairs.len(),
+        100.0 * b_a1 as f64 / banglish_pairs.len().max(1) as f64,
+        100.0 * b_a5 as f64 / banglish_pairs.len().max(1) as f64,
+        b_l1,
+        banglish_pairs.len(),
+        100.0 * b_l1 as f64 / banglish_pairs.len().max(1) as f64,
+        100.0 * b_l5 as f64 / banglish_pairs.len().max(1) as f64,
+    );
+    for m in b_sample_misses {
+        println!("  BANGLISH MISS: {m}");
+    }
+
+    // Run evaluation on Dakshina sampled test
+    let mut d_a1 = 0usize;
+    let mut d_a5 = 0usize;
+    let mut d_l1 = 0usize;
+    let mut d_l5 = 0usize;
+    let mut d_avro_only = Vec::new();
+    let mut d_lps_only = Vec::new();
+    for (raw, exp) in &dakshina_pairs {
+        let (ap, ac) = eval_token(&avro, raw);
+        let (lp, lc) = eval_token(&lps, raw);
+        let a_ok = &ap == exp;
+        let l_ok = &lp == exp;
+        if a_ok {
+            d_a1 += 1;
+        }
+        if ac.iter().take(5).any(|c| c == exp) {
+            d_a5 += 1;
+        }
+        if l_ok {
+            d_l1 += 1;
+        }
+        if lc.iter().take(5).any(|c| c == exp) {
+            d_l5 += 1;
+        }
+        if a_ok && !l_ok && d_avro_only.len() < 25 {
+            d_avro_only.push(format!(
+                "'{raw}' exp='{exp}' | Avro='{ap}' | LPS='{lp}' {:?}",
+                &lc[..lc.len().min(3)]
+            ));
+        }
+        if l_ok && !a_ok && d_lps_only.len() < 10 {
+            d_lps_only.push(format!("'{raw}' exp='{exp}' | Avro='{ap}' | LPS='{lp}'"));
+        }
+    }
+    println!(
+        "[Dakshina sample n={}] Avro Top1={}/{} ({:.1}%) Top5={:.1}% | LPS Top1={}/{} ({:.1}%) Top5={:.1}%",
+        dakshina_pairs.len(),
+        d_a1,
+        dakshina_pairs.len(),
+        100.0 * d_a1 as f64 / dakshina_pairs.len().max(1) as f64,
+        100.0 * d_a5 as f64 / dakshina_pairs.len().max(1) as f64,
+        d_l1,
+        dakshina_pairs.len(),
+        100.0 * d_l1 as f64 / dakshina_pairs.len().max(1) as f64,
+        100.0 * d_l5 as f64 / dakshina_pairs.len().max(1) as f64,
+    );
+    println!("  Sample where Avro RIGHT & LPS WRONG:");
+    for m in d_avro_only {
+        println!("    {m}");
+    }
+    println!("  Sample where LPS RIGHT & Avro WRONG:");
+    for m in d_lps_only {
+        println!("    {m}");
+    }
+}
