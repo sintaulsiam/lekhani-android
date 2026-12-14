@@ -122,6 +122,7 @@ fn lps_skeleton_shorthand(lower: &str) -> Option<&'static [&'static str]> {
         "ekhno" => Some(&["এখনো"]),
         "ekhono" => Some(&["এখনো"]),
         "aro" => Some(&["আরও", "আরো"]),
+        "kn" => Some(&["কেন"]),
         "akhon" => Some(&["এখন"]),
         "dhk" => Some(&["ঢাকা"]),
         "smoy" | "smy" => Some(&["সময়"]),
@@ -579,6 +580,26 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
                     .any(|s| !s.is_ascii() && !db.trie.find_prefix_entries(s, 1).is_empty());
             if !has_prefix {
                 recover_lps_typo_candidates(input, &db, &mut candidates);
+            }
+            // Lazy OOV fallback: only when LPS deterministic + ortho + typo stages have zero
+            // dictionary hits, borrow Avro's neural/fuzzy/sound-law candidates.
+            let still_no_dict = !candidates
+                .iter()
+                .any(|c| db.is_exact_dictionary_word(c) || db.trie.contains_exact(c));
+            if still_no_dict && !has_prefix && input.len() >= 4 && input.is_ascii() {
+                let mut words_buf = [""; 16];
+                let count = if !state.surrounding_context.is_empty() {
+                    crate::session::get_context_words(&state.surrounding_context, &mut words_buf)
+                } else {
+                    0
+                };
+                let (_ap, avro_cands) =
+                    crate::avro::transliterate_avro_with_context(input, &words_buf[..count]);
+                for ac in avro_cands.into_iter().take(4) {
+                    if !ac.is_ascii() {
+                        push_unique_nfc(&mut candidates, &ac);
+                    }
+                }
             }
             // Banglish colloquial s -> ছ verb endings (e.g. "bolsi" -> "বলছি", "parsi" -> "পারছি")
             for (suf, bn_suf) in [("si", "ছি"), ("so", "ছো"), ("se", "ছে")] {
