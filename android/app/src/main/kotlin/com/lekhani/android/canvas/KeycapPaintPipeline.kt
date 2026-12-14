@@ -8,6 +8,7 @@ import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
@@ -263,6 +264,108 @@ class KeycapPaintPipeline(
     private val rgbUnderglowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
+    // ── Pre-allocated Aurora Blobs (120 FPS zero-alloc liquid gradients) ──────
+    private val auroraBlobMatrix = Matrix()
+    private val auroraBlobPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+    private val auroraBlobCyan = RadialGradient(
+        0f, 0f, 1f,
+        intArrayOf(0x9A38BDF8.toInt(), 0x4038BDF8, 0x0038BDF8),
+        floatArrayOf(0f, 0.55f, 1f),
+        Shader.TileMode.CLAMP,
+    )
+    private val auroraBlobViolet = RadialGradient(
+        0f, 0f, 1f,
+        intArrayOf(0x94A855F7.toInt(), 0x3CA855F7, 0x00A855F7),
+        floatArrayOf(0f, 0.55f, 1f),
+        Shader.TileMode.CLAMP,
+    )
+    private val auroraBlobEmerald = RadialGradient(
+        0f, 0f, 1f,
+        intArrayOf(0x8810B981.toInt(), 0x3610B981, 0x0010B981),
+        floatArrayOf(0f, 0.55f, 1f),
+        Shader.TileMode.CLAMP,
+    )
+
+    // ── Pre-allocated Topo Contour (procedural vector elevation lines) ────────
+    private val topoPath = Path()
+    private val topoPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = 0x3C2DD4BF
+    }
+    private var lastTopoW = -1f
+    private var lastTopoH = -1f
+
+    // ── Pre-allocated Alpona Naksha (Bengali geometric mandala in 0..500) ─────
+    private val alponaMatrix = Matrix()
+    private val alponaDrawPath = Path()
+    private val alponaStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    private val alponaGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+    private val alponaBasePath = Path().apply {
+        val cx = 250f
+        val cy = 250f
+        // Concentric outer & inner Alpona rings
+        addCircle(cx, cy, 212f, Path.Direction.CW)
+        addCircle(cx, cy, 194f, Path.Direction.CW)
+        addCircle(cx, cy, 132f, Path.Direction.CW)
+        addCircle(cx, cy, 74f, Path.Direction.CW)
+        addCircle(cx, cy, 28f, Path.Direction.CW)
+        // 12-fold lotus petals & outer scalloped arches
+        val petals = 12
+        for (i in 0 until petals) {
+            val a0 = (i * 2.0 * Math.PI / petals).toFloat()
+            val aMid = ((i + 0.5) * 2.0 * Math.PI / petals).toFloat()
+            val a1 = ((i + 1.0) * 2.0 * Math.PI / petals).toFloat()
+            val cos0 = kotlin.math.cos(a0)
+            val sin0 = kotlin.math.sin(a0)
+            val cosM = kotlin.math.cos(aMid)
+            val sinM = kotlin.math.sin(aMid)
+            val cos1 = kotlin.math.cos(a1)
+            val sin1 = kotlin.math.sin(a1)
+            // Inner lotus petal
+            moveTo(cx + 30f * cos0, cy + 30f * sin0)
+            quadTo(cx + 96f * cosM, cy + 96f * sinM, cx + 30f * cos1, cy + 30f * sin1)
+            // Mid diamond petal
+            moveTo(cx + 76f * cos0, cy + 76f * sin0)
+            lineTo(cx + 132f * cosM, cy + 132f * sinM)
+            lineTo(cx + 76f * cos1, cy + 76f * sin1)
+            // Outer scalloped arch
+            moveTo(cx + 134f * cos0, cy + 134f * sin0)
+            quadTo(cx + 206f * cosM, cy + 206f * sinM, cx + 134f * cos1, cy + 134f * sin1)
+            // Radial spoke & outer bead dot
+            moveTo(cx + 194f * cosM, cy + 194f * sinM)
+            lineTo(cx + 212f * cosM, cy + 212f * sinM)
+            addCircle(cx + 224f * cosM, cy + 224f * sinM, 4.5f, Path.Direction.CW)
+        }
+    }
+
+    // ── Pre-allocated Constellation Drift (24 starlight nodes, zero-alloc) ────
+    private val constellationNodes = FloatArray(24 * 4).apply {
+        var seed = 0x4C656B68
+        for (i in 0 until 24) {
+            seed = seed * 1664525 + 1013904223
+            val nx = ((seed ushr 16) and 0xFFFF) / 65535f
+            seed = seed * 1664525 + 1013904223
+            val ny = ((seed ushr 16) and 0xFFFF) / 65535f
+            seed = seed * 1664525 + 1013904223
+            val vx = ((((seed ushr 16) and 0xFFFF) / 65535f) - 0.5f) * 0.018f
+            seed = seed * 1664525 + 1013904223
+            val vy = ((((seed ushr 16) and 0xFFFF) / 65535f) - 0.5f) * 0.022f
+            this[i * 4] = nx
+            this[i * 4 + 1] = ny
+            this[i * 4 + 2] = vx
+            this[i * 4 + 3] = vy
+        }
+    }
+    private val constellationScreenXY = FloatArray(24 * 2)
+    private val constellationPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var shockwaveX = -1f
     private var shockwaveY = -1f
     private var shockwaveTime = 0L
@@ -613,6 +716,130 @@ class KeycapPaintPipeline(
                     canvas.drawLine(vx, 0f, -w * 0.08f, h, synthGridPaint)
                     canvas.drawLine(vx, 0f, w * 1.08f, h, synthGridPaint)
                 }
+                KeySurfaceStyle.AURORA_BLOBS -> {
+                    val w = host.width
+                    val h = host.height
+                    val t = (SystemClock.uptimeMillis() % 24000L) / 24000f * (2f * Math.PI.toFloat())
+                    val r1 = maxOf(w, h) * 0.42f
+                    val r2 = maxOf(w, h) * 0.38f
+                    val r3 = maxOf(w, h) * 0.36f
+
+                    auroraBlobMatrix.setScale(r1, r1)
+                    auroraBlobMatrix.postTranslate(
+                        w * (0.28f + 0.16f * kotlin.math.cos(t)),
+                        h * (0.42f + 0.22f * kotlin.math.sin(t * 1.3f)),
+                    )
+                    auroraBlobCyan.setLocalMatrix(auroraBlobMatrix)
+                    auroraBlobPaint.shader = auroraBlobCyan
+                    canvas.drawRect(0f, 0f, w, h, auroraBlobPaint)
+
+                    auroraBlobMatrix.setScale(r2, r2)
+                    auroraBlobMatrix.postTranslate(
+                        w * (0.68f + 0.18f * kotlin.math.sin(t * 0.9f + 1.4f)),
+                        h * (0.55f + 0.20f * kotlin.math.cos(t * 1.1f)),
+                    )
+                    auroraBlobViolet.setLocalMatrix(auroraBlobMatrix)
+                    auroraBlobPaint.shader = auroraBlobViolet
+                    canvas.drawRect(0f, 0f, w, h, auroraBlobPaint)
+
+                    auroraBlobMatrix.setScale(r3, r3)
+                    auroraBlobMatrix.postTranslate(
+                        w * (0.52f + 0.22f * kotlin.math.cos(t * 0.8f + 3.1f)),
+                        h * (0.68f + 0.18f * kotlin.math.sin(t * 1.4f + 2.2f)),
+                    )
+                    auroraBlobEmerald.setLocalMatrix(auroraBlobMatrix)
+                    auroraBlobPaint.shader = auroraBlobEmerald
+                    canvas.drawRect(0f, 0f, w, h, auroraBlobPaint)
+                }
+                KeySurfaceStyle.TOPO_CONTOUR -> {
+                    val w = host.width
+                    val h = host.height
+                    if (w != lastTopoW || h != lastTopoH) {
+                        lastTopoW = w
+                        lastTopoH = h
+                        topoPath.reset()
+                        val steps = 28
+                        for (band in 0 until 9) {
+                            val baseY = h * (0.06f + band * 0.115f)
+                            val amp1 = h * (0.045f + (band % 3) * 0.014f)
+                            val amp2 = h * 0.022f
+                            val phase = band * 0.72f
+                            for (s in 0..steps) {
+                                val u = s.toFloat() / steps
+                                val x = u * w
+                                val y = baseY +
+                                    amp1 * kotlin.math.sin(u * 5.2f + phase) +
+                                    amp2 * kotlin.math.cos(u * 9.8f - phase * 0.6f)
+                                if (s == 0) topoPath.moveTo(x, y) else topoPath.lineTo(x, y)
+                            }
+                        }
+                        // Two closed elevation peaks
+                        topoPath.addOval(w * 0.14f, h * 0.24f, w * 0.34f, h * 0.60f, Path.Direction.CW)
+                        topoPath.addOval(w * 0.19f, h * 0.32f, w * 0.29f, h * 0.52f, Path.Direction.CW)
+                        topoPath.addOval(w * 0.66f, h * 0.30f, w * 0.88f, h * 0.70f, Path.Direction.CW)
+                        topoPath.addOval(w * 0.72f, h * 0.40f, w * 0.82f, h * 0.60f, Path.Direction.CW)
+                    }
+                    topoPaint.strokeWidth = 1.05f * density
+                    canvas.drawPath(topoPath, topoPaint)
+                }
+                KeySurfaceStyle.ALPONA_NAKSHA -> {
+                    val w = host.width
+                    val h = host.height
+                    val cx = w * 0.5f
+                    val cy = h * 0.52f
+                    val scale = (minOf(w, h) * 0.96f) / 500f
+                    alponaMatrix.setTranslate(-250f, -250f)
+                    alponaMatrix.postScale(scale, scale)
+                    alponaMatrix.postTranslate(cx, cy)
+                    alponaBasePath.transform(alponaMatrix, alponaDrawPath)
+
+                    alponaGlowPaint.color = 0x1AFACC15
+                    canvas.drawCircle(cx, cy, 175f * scale, alponaGlowPaint)
+                    alponaStrokePaint.color = 0x62FACC15
+                    alponaStrokePaint.strokeWidth = 1.15f * density
+                    canvas.drawPath(alponaDrawPath, alponaStrokePaint)
+                }
+                KeySurfaceStyle.CONSTELLATION_DRIFT -> {
+                    val w = host.width
+                    val h = host.height
+                    val tSec = (SystemClock.uptimeMillis() % 600000L) / 1000f
+                    for (i in 0 until 24) {
+                        var nx = (constellationNodes[i * 4] + constellationNodes[i * 4 + 2] * tSec) % 1f
+                        var ny = (constellationNodes[i * 4 + 1] + constellationNodes[i * 4 + 3] * tSec) % 1f
+                        if (nx < 0f) nx += 1f
+                        if (ny < 0f) ny += 1f
+                        constellationScreenXY[i * 2] = nx * w
+                        constellationScreenXY[i * 2 + 1] = ny * h
+                    }
+                    val maxDist = minOf(w, h) * 0.42f
+                    val maxDistSq = maxDist * maxDist
+                    constellationPaint.style = Paint.Style.STROKE
+                    constellationPaint.strokeWidth = 0.9f * density
+                    for (i in 0 until 24) {
+                        val x1 = constellationScreenXY[i * 2]
+                        val y1 = constellationScreenXY[i * 2 + 1]
+                        for (j in i + 1 until 24) {
+                            val dx = constellationScreenXY[j * 2] - x1
+                            val dy = constellationScreenXY[j * 2 + 1] - y1
+                            val dSq = dx * dx + dy * dy
+                            if (dSq < maxDistSq) {
+                                val alpha = ((1f - dSq / maxDistSq) * 85f).toInt().coerceIn(0, 85)
+                                constellationPaint.color = Color.argb(alpha, 147, 197, 253)
+                                canvas.drawLine(x1, y1, constellationScreenXY[j * 2], constellationScreenXY[j * 2 + 1], constellationPaint)
+                            }
+                        }
+                    }
+                    constellationPaint.style = Paint.Style.FILL
+                    for (i in 0 until 24) {
+                        val sx = constellationScreenXY[i * 2]
+                        val sy = constellationScreenXY[i * 2 + 1]
+                        val r = (1.3f + (i % 3) * 0.55f) * density
+                        constellationPaint.color = 0x3360A5FA
+                        canvas.drawCircle(sx, sy, r * 2.2f, constellationPaint)
+                        constellationPaint.color = 0xCCEFF6FF.toInt()
+                        canvas.drawCircle(sx, sy, r, constellationPaint)
+                    }
+                }
                 else -> Unit
             }
         }
@@ -650,6 +877,10 @@ class KeycapPaintPipeline(
             val shift = ((now % 3600L) / 3600f) * 320f
             liquidCrystalMatrix.setTranslate(shift, shift * 0.35f)
             liquidCrystalShader.setLocalMatrix(liquidCrystalMatrix)
+            host.postInvalidateOnAnimation()
+        } else if (activeTheme.surfaceStyle == KeySurfaceStyle.AURORA_BLOBS ||
+            activeTheme.surfaceStyle == KeySurfaceStyle.CONSTELLATION_DRIFT
+        ) {
             host.postInvalidateOnAnimation()
         }
 
@@ -767,7 +998,7 @@ class KeycapPaintPipeline(
             canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, bgPaint)
 
             when (activeTheme.surfaceStyle) {
-                KeySurfaceStyle.FROSTED_GLASS -> {
+                KeySurfaceStyle.FROSTED_GLASS, KeySurfaceStyle.AURORA_BLOBS -> {
                     canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, frostedSheenPaint)
                     surfaceGrainPaint.alpha = 42
                     canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, surfaceGrainPaint)
@@ -954,6 +1185,20 @@ class KeycapPaintPipeline(
                         )
                         specularEdgePaint.color = 0x55FFFFFF
                     }
+                }
+                KeySurfaceStyle.TOPO_CONTOUR,
+                KeySurfaceStyle.ALPONA_NAKSHA,
+                KeySurfaceStyle.CONSTELLATION_DRIFT -> {
+                    specularEdgePaint.color = 0x2EFFFFFF
+                    specularEdgePaint.strokeWidth = 0.9f * density
+                    canvas.drawLine(
+                        drawBounds.left + keyCorner,
+                        drawBounds.top + 0.8f * density,
+                        drawBounds.right - keyCorner,
+                        drawBounds.top + 0.8f * density,
+                        specularEdgePaint,
+                    )
+                    specularEdgePaint.color = 0x55FFFFFF
                 }
                 KeySurfaceStyle.RETRO_PIXEL, KeySurfaceStyle.STANDARD -> Unit
             }

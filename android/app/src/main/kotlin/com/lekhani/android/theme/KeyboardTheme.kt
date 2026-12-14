@@ -76,7 +76,11 @@ enum class KeySurfaceStyle(val titleBengali: String, val titleEnglish: String) {
     BRUSHED_METAL("ব্রাশড মেটাল", "Brushed Metal"),
     LIQUID_CHROME("লিকুইড ক্রোম", "Liquid Chrome"),
     ORIGAMI("অরিগামি", "Origami Paper"),
-    SYNTHWAVE_GRID("সিন্থওয়েভ গ্রিড", "Synthwave Grid");
+    SYNTHWAVE_GRID("সিন্থওয়েভ গ্রিড", "Synthwave Grid"),
+    AURORA_BLOBS("অরোরা ব্লবস", "Aurora Blobs"),
+    TOPO_CONTOUR("টপো কন্ট্যুর", "Topo Contour"),
+    ALPONA_NAKSHA("আলপনা নকশা", "Alpona Naksha"),
+    CONSTELLATION_DRIFT("নক্ষত্রপুঞ্জ", "Constellation Drift");
 }
 
 /**
@@ -270,6 +274,10 @@ object ThemeRegistry {
     const val ID_LIQUID_CHROME = "liquid_chrome"
     const val ID_ORIGAMI_PAPER = "origami_paper"
     const val ID_SYNTHWAVE_GRID = "synthwave_grid"
+    const val ID_AURORA_BLOBS = "aurora_blobs"
+    const val ID_TOPO_CONTOUR = "topo_contour"
+    const val ID_ALPONA_NAKSHA = "alpona_naksha"
+    const val ID_CONSTELLATION_DRIFT = "constellation_drift"
 
     // Legacy Aliases
     const val ID_SAKURA_DUSK = ID_SAKURA_BLOSSOM
@@ -1632,6 +1640,94 @@ object ThemeRegistry {
         category = ThemeCategory.NEON,
         surfaceStyle = KeySurfaceStyle.SYNTHWAVE_GRID,
     )
+
+    // 19. Aurora Blobs (120 FPS Animated Liquid Gradient Blobs + Frosted Glass Keys)
+    val THEME_AURORA_BLOBS = KeyboardTheme(
+        id = ID_AURORA_BLOBS,
+        nameBengali = "অরোরা ব্লবস",
+        nameEnglish = "Aurora Blobs",
+        backgroundColor = 0xFF06080F.toInt(),
+        keyNormalColor = 0x42243048.toInt(),
+        keyShiftColor = 0x5632415E.toInt(),
+        keySpaceColor = 0x42243048.toInt(),
+        keyHasantaColor = 0xFF1A3A4A.toInt(),
+        keyBorderColor = 0x38FFFFFF.toInt(),
+        labelColor = 0xFFF8FAFC.toInt(),
+        labelDimColor = 0xFFB8C7E0.toInt(),
+        accentColor = 0xFF7DD3FC.toInt(),
+        rippleColor = 0x4838BDF8.toInt(),
+        glideStrokeColor = 0xFF38BDF8.toInt(),
+        glideGlowColor = 0x60A855F7.toInt(),
+        isDark = true,
+        category = ThemeCategory.MATERIALS,
+        surfaceStyle = KeySurfaceStyle.AURORA_BLOBS,
+    )
+
+    // 20. Topo Contour (Crisp Teal Topographic Elevation Lines on Dark Slate)
+    val THEME_TOPO_CONTOUR = KeyboardTheme(
+        id = ID_TOPO_CONTOUR,
+        nameBengali = "টপো কন্ট্যুর",
+        nameEnglish = "Topo Contour",
+        backgroundColor = 0xFF0E1418.toInt(),
+        keyNormalColor = 0xB81E272E.toInt(),
+        keyShiftColor = 0xCC26333D.toInt(),
+        keySpaceColor = 0xB81E272E.toInt(),
+        keyHasantaColor = 0xFF163838.toInt(),
+        keyBorderColor = 0x262DD4BF.toInt(),
+        labelColor = 0xFFF1F5F9.toInt(),
+        labelDimColor = 0xFF94A3B8.toInt(),
+        accentColor = 0xFF5EEAD4.toInt(),
+        rippleColor = 0x3D2DD4BF.toInt(),
+        glideStrokeColor = 0xFF2DD4BF.toInt(),
+        glideGlowColor = 0x552DD4BF.toInt(),
+        isDark = true,
+        category = ThemeCategory.MATERIALS,
+        surfaceStyle = KeySurfaceStyle.TOPO_CONTOUR,
+    )
+
+    // 21. Alpona Naksha (Bengali Heritage Gold Mandala Line-Art on Midnight Indigo)
+    val THEME_ALPONA_NAKSHA = KeyboardTheme(
+        id = ID_ALPONA_NAKSHA,
+        nameBengali = "আলপনা নকশা",
+        nameEnglish = "Alpona Naksha",
+        backgroundColor = 0xFF131126.toInt(),
+        keyNormalColor = 0x9923203E.toInt(),
+        keyShiftColor = 0xB82D294E.toInt(),
+        keySpaceColor = 0x9923203E.toInt(),
+        keyHasantaColor = 0xFF3A2D18.toInt(),
+        keyBorderColor = 0x38EAB308.toInt(),
+        labelColor = 0xFFFEF9E7.toInt(),
+        labelDimColor = 0xFFD6C79C.toInt(),
+        accentColor = 0xFFFACC15.toInt(),
+        rippleColor = 0x40FACC15.toInt(),
+        glideStrokeColor = 0xFFFACC15.toInt(),
+        glideGlowColor = 0x55EAB308.toInt(),
+        isDark = true,
+        category = ThemeCategory.MATERIALS,
+        surfaceStyle = KeySurfaceStyle.ALPONA_NAKSHA,
+    )
+
+    // 22. Constellation Drift (120 FPS Starlight Nodes & Mesh on Deep Space Navy)
+    val THEME_CONSTELLATION_DRIFT = KeyboardTheme(
+        id = ID_CONSTELLATION_DRIFT,
+        nameBengali = "নক্ষত্রপুঞ্জ",
+        nameEnglish = "Constellation Drift",
+        backgroundColor = 0xFF071120.toInt(),
+        keyNormalColor = 0x7A17273E.toInt(),
+        keyShiftColor = 0x941E3350.toInt(),
+        keySpaceColor = 0x7A17273E.toInt(),
+        keyHasantaColor = 0xFF173052.toInt(),
+        keyBorderColor = 0x2E93C5FD.toInt(),
+        labelColor = 0xFFF0F9FF.toInt(),
+        labelDimColor = 0xFF93C5FD.toInt(),
+        accentColor = 0xFF93C5FD.toInt(),
+        rippleColor = 0x4060A5FA.toInt(),
+        glideStrokeColor = 0xFF60A5FA.toInt(),
+        glideGlowColor = 0x5538BDF8.toInt(),
+        isDark = true,
+        category = ThemeCategory.MATERIALS,
+        surfaceStyle = KeySurfaceStyle.CONSTELLATION_DRIFT,
+    )
     val PRESET_THEMES: List<KeyboardTheme> = listOf(
         // Classic & Modern  (flagship dark, OLED black, classic blue, light)
         THEME_FLOW_TEAL,
@@ -1690,6 +1786,10 @@ object ThemeRegistry {
         THEME_BRUSHED_TITANIUM,
         THEME_LIQUID_CHROME,
         THEME_ORIGAMI_PAPER,
+        THEME_AURORA_BLOBS,
+        THEME_TOPO_CONTOUR,
+        THEME_ALPONA_NAKSHA,
+        THEME_CONSTELLATION_DRIFT,
 
         // Contrast & Nature
         THEME_HIGH_CONTRAST,

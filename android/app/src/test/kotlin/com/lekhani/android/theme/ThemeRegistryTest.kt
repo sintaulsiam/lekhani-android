@@ -12,10 +12,10 @@ class ThemeRegistryTest {
     fun testPresetThemesIntegrity() {
         val presets = ThemeRegistry.PRESET_THEMES
         assertTrue(presets.isNotEmpty())
-        assertEquals(50, presets.size)
+        assertEquals(54, presets.size)
 
         val materials = presets.filter { it.category == ThemeCategory.MATERIALS }
-        assertEquals(18, materials.size)
+        assertEquals(22, materials.size)
         for (mat in materials) {
             val roundTrip = KeyboardTheme.fromJson(mat.toJson())
             assertEquals(mat.surfaceStyle, roundTrip.surfaceStyle)
@@ -38,6 +38,10 @@ class ThemeRegistryTest {
             ThemeRegistry.ID_LIQUID_CHROME,
             ThemeRegistry.ID_ORIGAMI_PAPER,
             ThemeRegistry.ID_SYNTHWAVE_GRID,
+            ThemeRegistry.ID_AURORA_BLOBS,
+            ThemeRegistry.ID_TOPO_CONTOUR,
+            ThemeRegistry.ID_ALPONA_NAKSHA,
+            ThemeRegistry.ID_CONSTELLATION_DRIFT,
         )
         for (id in newThemeIds) {
             val theme = presets.find { it.id == id }

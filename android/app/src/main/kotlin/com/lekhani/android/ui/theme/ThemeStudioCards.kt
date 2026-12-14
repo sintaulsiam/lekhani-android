@@ -162,6 +162,87 @@ internal fun ThemeBackdropPreviewLayer(
                     )
             )
         }
+        KeySurfaceStyle.AURORA_BLOBS -> {
+            androidx.compose.foundation.Canvas(modifier = modifier.clip(RoundedCornerShape(cornerRadius))) {
+                drawCircle(
+                    brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                        listOf(Color(0xB038BDF8), Color.Transparent),
+                        center = androidx.compose.ui.geometry.Offset(size.width * 0.28f, size.height * 0.45f),
+                        radius = size.maxDimension * 0.42f,
+                    ),
+                    radius = size.maxDimension * 0.42f,
+                    center = androidx.compose.ui.geometry.Offset(size.width * 0.28f, size.height * 0.45f),
+                )
+                drawCircle(
+                    brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                        listOf(Color(0xAA9333EA), Color.Transparent),
+                        center = androidx.compose.ui.geometry.Offset(size.width * 0.68f, size.height * 0.52f),
+                        radius = size.maxDimension * 0.40f,
+                    ),
+                    radius = size.maxDimension * 0.40f,
+                    center = androidx.compose.ui.geometry.Offset(size.width * 0.68f, size.height * 0.52f),
+                )
+                drawCircle(
+                    brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                        listOf(Color(0x9810B981), Color.Transparent),
+                        center = androidx.compose.ui.geometry.Offset(size.width * 0.52f, size.height * 0.72f),
+                        radius = size.maxDimension * 0.36f,
+                    ),
+                    radius = size.maxDimension * 0.36f,
+                    center = androidx.compose.ui.geometry.Offset(size.width * 0.52f, size.height * 0.72f),
+                )
+            }
+        }
+        KeySurfaceStyle.TOPO_CONTOUR -> {
+            androidx.compose.foundation.Canvas(modifier = modifier.clip(RoundedCornerShape(cornerRadius))) {
+                val strokeColor = Color(0x4A2DD4BF)
+                val sw = 1.dp.toPx()
+                for (band in 0 until 5) {
+                    val y = size.height * (0.15f + band * 0.18f)
+                    val path = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(0f, y)
+                        cubicTo(
+                            size.width * 0.3f, y - size.height * 0.12f,
+                            size.width * 0.7f, y + size.height * 0.12f,
+                            size.width, y,
+                        )
+                    }
+                    drawPath(path, strokeColor, style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
+                }
+            }
+        }
+        KeySurfaceStyle.ALPONA_NAKSHA -> {
+            androidx.compose.foundation.Canvas(modifier = modifier.clip(RoundedCornerShape(cornerRadius))) {
+                val gold = Color(0x70FACC15)
+                val sw = 1.dp.toPx()
+                val c = androidx.compose.ui.geometry.Offset(size.width * 0.5f, size.height * 0.52f)
+                val r = size.minDimension * 0.42f
+                drawCircle(gold, radius = r, center = c, style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
+                drawCircle(gold, radius = r * 0.64f, center = c, style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
+                drawCircle(gold, radius = r * 0.28f, center = c, style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
+            }
+        }
+        KeySurfaceStyle.CONSTELLATION_DRIFT -> {
+            androidx.compose.foundation.Canvas(modifier = modifier.clip(RoundedCornerShape(cornerRadius))) {
+                val pts = listOf(
+                    androidx.compose.ui.geometry.Offset(size.width * 0.20f, size.height * 0.30f),
+                    androidx.compose.ui.geometry.Offset(size.width * 0.42f, size.height * 0.22f),
+                    androidx.compose.ui.geometry.Offset(size.width * 0.58f, size.height * 0.54f),
+                    androidx.compose.ui.geometry.Offset(size.width * 0.80f, size.height * 0.36f),
+                    androidx.compose.ui.geometry.Offset(size.width * 0.34f, size.height * 0.74f),
+                )
+                val lineCol = Color(0x4593C5FD)
+                val starCol = Color(0xCCE0F2FE)
+                val sw = 0.8.dp.toPx()
+                for (i in 0 until pts.size - 1) {
+                    drawLine(lineCol, pts[i], pts[i + 1], sw)
+                }
+                drawLine(lineCol, pts[0], pts[4], sw)
+                pts.forEach { p ->
+                    drawCircle(starCol, radius = 2.dp.toPx(), center = p)
+                }
+            }
+        }
         KeySurfaceStyle.BRUSHED_METAL -> {
             Box(
                 modifier = modifier
