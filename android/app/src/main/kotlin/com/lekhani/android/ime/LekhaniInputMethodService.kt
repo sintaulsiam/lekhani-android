@@ -161,6 +161,17 @@ class LekhaniInputMethodService : InputMethodService() {
      */
     private val _candidateState = MutableStateFlow<CandidateStripState>(CandidateStripState.Empty)
     val candidateState: StateFlow<CandidateStripState> = _candidateState.asStateFlow()
+    private var pendingCandidateState: CandidateStripState? = null
+    private var lastCandidateEmitMs: Long = 0L
+    private var candidateFrameScheduled: Boolean = false
+    private val candidateFrameCallback = android.view.Choreographer.FrameCallback {
+        candidateFrameScheduled = false
+        val pending = pendingCandidateState ?: return@FrameCallback
+        pendingCandidateState = null
+        lastCandidateEmitMs = android.os.SystemClock.uptimeMillis()
+        _candidateState.value = pending
+        updateCandidatesVisibility()
+    }
 
     /** Dynamic theme StateFlow observed by CandidateStripView and auxiliary sheets. */
     private val _themeFlow by lazy {
@@ -3470,9 +3481,25 @@ class LekhaniInputMethodService : InputMethodService() {
         )
 
         val newState = CandidateStripCoordinator.resolveStripState(params)
-        if (CandidateStripCoordinator.shouldSkipEmission(_candidateState.value, newState)) {
+        val currentOrPending = pendingCandidateState ?: _candidateState.value
+        if (CandidateStripCoordinator.shouldSkipEmission(currentOrPending, newState)) {
             return
         }
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastCandidateEmitMs < 4L) {
+            pendingCandidateState = newState
+            if (!candidateFrameScheduled) {
+                candidateFrameScheduled = true
+                android.view.Choreographer.getInstance().postFrameCallback(candidateFrameCallback)
+            }
+            return
+        }
+        if (candidateFrameScheduled) {
+            android.view.Choreographer.getInstance().removeFrameCallback(candidateFrameCallback)
+            candidateFrameScheduled = false
+        }
+        pendingCandidateState = null
+        lastCandidateEmitMs = now
         _candidateState.value = newState
         updateCandidatesVisibility()
     }
@@ -3482,6 +3509,11 @@ class LekhaniInputMethodService : InputMethodService() {
      */
     private fun clearCandidates() {
         if (currentMode == InputViewMode.EMOJI_SEARCH) return
+        if (candidateFrameScheduled) {
+            android.view.Choreographer.getInstance().removeFrameCallback(candidateFrameCallback)
+            candidateFrameScheduled = false
+        }
+        pendingCandidateState = null
         activeInspectedWord = null
         _candidateState.value = CandidateStripState.Empty
         updateCandidatesVisibility()

@@ -808,11 +808,7 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
     // Contextual homophone rules + Bidirectional Pragyan AI / OOV neural scoring
     if !is_classic && candidates.len() > 1 {
         let mut words_buf = [""; 16];
-        let count = if !state.surrounding_context.is_empty() {
-            crate::session::get_context_words(&state.surrounding_context, &mut words_buf)
-        } else {
-            0
-        };
+        let count = state.fill_context_words(&mut words_buf);
         let context_words = &words_buf[..count];
         let right_word = state.right_context.split_whitespace().next();
 
@@ -917,11 +913,7 @@ impl LayoutStrategy for LpsStrategy {
                 && !raw.contains(['-', '`', '\'', '+', '^', '\\'])
             {
                 let mut words_buf = [""; 16];
-                let count = if !state.surrounding_context.is_empty() {
-                    crate::session::get_context_words(&state.surrounding_context, &mut words_buf)
-                } else {
-                    0
-                };
+                let count = state.fill_context_words(&mut words_buf);
                 let (avro_top, _) = crate::avro::transliterate_avro_with_context(raw, &words_buf[..count]);
                 if !avro_top.is_ascii() && (db.is_exact_dictionary_word(&avro_top) || db.trie.contains_exact(&avro_top)) {
                     return avro_top;

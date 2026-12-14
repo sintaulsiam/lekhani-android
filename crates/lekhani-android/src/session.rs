@@ -56,6 +56,8 @@ pub(crate) struct SessionState {
     pub(crate) surrounding_context: String,
     /// Tracked character count of surrounding_context to avoid repeated O(n) scans
     pub(crate) surrounding_context_len: usize,
+    /// Pre-computed byte spans `(start, end)` of up to the last 16 whitespace-delimited words in `surrounding_context`
+    pub(crate) context_word_spans: Vec<(usize, usize)>,
     /// Characters immediately following the cursor (up to 64 chars) from `getTextAfterCursor()`.
     /// Used by the AI layer for bi-directional context scoring.
     pub(crate) right_context: String,
@@ -107,6 +109,26 @@ impl SessionState {
             self.surrounding_context.drain(..trim_at);
             self.surrounding_context_len = MAX_CONTEXT_CHARS;
         }
+        self.rebuild_context_spans();
+    }
+
+    pub(crate) fn rebuild_context_spans(&mut self) {
+        self.context_word_spans.clear();
+        let base = self.surrounding_context.as_ptr() as usize;
+        for w in self.surrounding_context.split_whitespace().rev().take(16) {
+            let start = (w.as_ptr() as usize) - base;
+            self.context_word_spans.push((start, start + w.len()));
+        }
+        self.context_word_spans.reverse();
+    }
+
+    #[inline]
+    pub(crate) fn fill_context_words<'a>(&'a self, buffer: &mut [&'a str; 16]) -> usize {
+        let count = self.context_word_spans.len().min(16);
+        for (i, &(s, e)) in self.context_word_spans.iter().take(count).enumerate() {
+            buffer[i] = &self.surrounding_context[s..e];
+        }
+        count
     }
 }
 
@@ -350,6 +372,7 @@ impl AndroidLekhaniSession {
                 composing_buffer: String::with_capacity(64),
                 surrounding_context: String::with_capacity(256),
                 surrounding_context_len: 0,
+                context_word_spans: Vec::with_capacity(16),
                 right_context: String::with_capacity(64),
                 is_private_field: false,
                 auto_learn_enabled: true,
@@ -585,6 +608,7 @@ impl AndroidLekhaniSession {
                 state.surrounding_context = context;
             }
             state.surrounding_context_len = state.surrounding_context.chars().count();
+            state.rebuild_context_spans();
         }
     }
 
@@ -1650,6 +1674,7 @@ impl AndroidLekhaniSession {
             state.pending_touch_samples.clear();
             state.surrounding_context.clear();
             state.surrounding_context_len = 0;
+            state.context_word_spans.clear();
             state.right_context.clear();
             state.is_private_field = false;
             state.last_commit_action = None;

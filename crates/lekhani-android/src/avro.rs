@@ -1285,11 +1285,7 @@ impl crate::layout::LayoutStrategy for AvroStrategy {
             });
         }
         let mut words_buf = [""; 16];
-        let count = if !state.surrounding_context.is_empty() {
-            crate::session::get_context_words(&state.surrounding_context, &mut words_buf)
-        } else {
-            0
-        };
+        let count = state.fill_context_words(&mut words_buf);
         let words = &words_buf[..count];
         let right_word = state.right_context.split_whitespace().next();
 
@@ -1312,11 +1308,7 @@ impl crate::layout::LayoutStrategy for AvroStrategy {
         chosen_candidate: Option<&str>,
     ) -> String {
         let mut words_buf = [""; 16];
-        let count = if !state.surrounding_context.is_empty() {
-            crate::session::get_context_words(&state.surrounding_context, &mut words_buf)
-        } else {
-            0
-        };
+        let count = state.fill_context_words(&mut words_buf);
         let context_words = &words_buf[..count];
 
         if let Some(cand) = chosen_candidate {
@@ -1338,11 +1330,7 @@ impl crate::layout::LayoutStrategy for AvroStrategy {
         input: &str,
     ) -> Vec<String> {
         let mut words_buf = [""; 16];
-        let count = if !state.surrounding_context.is_empty() {
-            crate::session::get_context_words(&state.surrounding_context, &mut words_buf)
-        } else {
-            0
-        };
+        let count = state.fill_context_words(&mut words_buf);
         let words = &words_buf[..count];
         let right_word = state.right_context.split_whitespace().next();
         let (_, cands) = resolve_avro_candidates(input, words, right_word);
