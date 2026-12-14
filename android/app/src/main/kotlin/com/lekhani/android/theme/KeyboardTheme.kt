@@ -1633,59 +1633,45 @@ object ThemeRegistry {
         surfaceStyle = KeySurfaceStyle.SYNTHWAVE_GRID,
     )
     val PRESET_THEMES: List<KeyboardTheme> = listOf(
-        // Classic & Modern  (dark→light order)
+        // Classic & Modern  (flagship dark, OLED black, classic blue, light)
         THEME_FLOW_TEAL,
         THEME_OLED_BLACK,
         THEME_AVRO_BLUE,
         THEME_DAYLIGHT_LIGHT,
 
-        // Aesthetic & Pastel  (interleaved dark & light for immediate gallery variety)
+        // Aesthetic & Pastel  (distinct dark & light moods)
         THEME_SAKURA_BLOSSOM,
-        THEME_MATCHA_MINT,
         THEME_LAVENDER_HAZE,
+        THEME_MATCHA_MINT,
         THEME_NORDIC_FROST,
-        THEME_DUSK_ROSE,
-        THEME_PEACH_SORBET,
-        THEME_MIDNIGHT_BOTANICAL,
-        THEME_CHAMPAGNE_LUXURY,
-        THEME_OBSIDIAN_MARBLE,
         THEME_ICE_CRYSTAL,
         THEME_MOCHA_LATTE,
+        THEME_CHAMPAGNE_LUXURY,
+        THEME_OBSIDIAN_MARBLE,
         THEME_OLYMPUS,
         THEME_PHARAOH,
 
-        // Neon & Cyber  (purple-cyber first, then electric, then fire)
+        // Neon & Cyber  (distinct high-contrast neon & grid)
         THEME_CYBERPUNK_NEON,
-        THEME_SYNTHWAVE_84,
-        THEME_TOKYO_MIDNIGHT,
-        THEME_CYBER_INDIGO,
-        THEME_MATRIX_GREEN,
-        THEME_SOLAR_FLARE,
-        THEME_CRIMSON_VOID,
-        THEME_MIDNIGHT_RUNE,
         THEME_SYNTHWAVE_GRID,
+        THEME_TOKYO_MIDNIGHT,
+        THEME_MATRIX_GREEN,
+        THEME_CRIMSON_VOID,
 
-        // RGB Chroma & Dynamic  (most accessible first, most intense last)
+        // RGB Chroma & Dynamic  (11 distinct animated modes & styles)
         THEME_RGB_CHROMA_FLOW,
         THEME_AURORA_BOREALIS,
-        THEME_NORDIC_LIGHTS,
         THEME_OCEAN_ABYSS,
         THEME_BIOLUMINESCENCE,
-        THEME_FROST_NEBULA,
         THEME_MIDNIGHT_PRISM,
-        THEME_ELECTRIC_CYBER,
         THEME_COSMIC_NEBULA,
-        THEME_CELESTIAL_AMETHYST,
-        THEME_ENCHANTED_JADE,
         THEME_MATRIX_PULSE,
         THEME_VAPORWAVE_DREAM,
         THEME_GLITCH_STATIC,
-        THEME_SAKURA_GLOW,
-        THEME_SUNSET_HORIZON,
         THEME_MAGMA_EMBER,
         THEME_SOLAR_ECLIPSE,
 
-        // Surface Materials & Textures
+        // Surface Materials & Textures  (all unique 3D/material/dragon shaders)
         THEME_FROSTED_GLASS,
         THEME_LIQUID_CRYSTAL,
         THEME_CRAYON_SKETCH,
@@ -1739,6 +1725,22 @@ object ThemeRegistry {
         }
         val preset = PRESET_THEMES.find { it.id == themeId }
         if (preset != null) return preset
+
+        // Graceful fallback for retired duplicate preset IDs
+        val retiredFallback = when (themeId) {
+            ID_NORDIC_LIGHTS, ID_ENCHANTED_JADE -> THEME_AURORA_BOREALIS
+            ID_FROST_NEBULA, ID_CELESTIAL_AMETHYST -> THEME_COSMIC_NEBULA
+            ID_ELECTRIC_CYBER -> THEME_MIDNIGHT_PRISM
+            ID_SAKURA_GLOW -> THEME_VAPORWAVE_DREAM
+            ID_SUNSET_HORIZON -> THEME_MAGMA_EMBER
+            ID_SYNTHWAVE_84 -> THEME_SYNTHWAVE_GRID
+            ID_CYBER_INDIGO, ID_MIDNIGHT_RUNE -> THEME_TOKYO_MIDNIGHT
+            ID_SOLAR_FLARE -> THEME_CRIMSON_VOID
+            ID_MIDNIGHT_BOTANICAL -> THEME_FOREST_EMERALD
+            ID_DUSK_ROSE, ID_PEACH_SORBET -> THEME_SAKURA_BLOSSOM
+            else -> null
+        }
+        if (retiredFallback != null) return retiredFallback
 
         val custom = CustomThemeManager.get(context).getCustomTheme(themeId)
         if (custom != null) return custom
