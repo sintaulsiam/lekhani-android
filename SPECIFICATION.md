@@ -198,6 +198,9 @@ The candidate strip employs a strict, contractually fixed track allocation layou
 * **Zero-Case Input**: Lowercase `a–z` covers all Bengali consonants and vowels without `Shift`; ambiguous letters surface interactive letter disambiguation chips (`ত/ট/ৎ`, `দ/ড`, `ন/ণ`, `চ/ছ`, `স/শ/ষ`).
 * **Keystroke Compression & Shorthand**: `c`/`ch` ➔ `চ/ছ`, `x` ➔ `ক্ষ/ক্স`, `q` ➔ `ক/জ্ঞ`, automatic nasal assimilation (`ghonta` ➔ `ঘণ্টা`, `chonchol` ➔ `চঞ্চল`), and consonant-skeleton shorthand (`kmn` ➔ `কেমন`, `tmi` ➔ `তুমি`, `bgl` ➔ `বাংলা`).
 * **Explicit Split & `o`-Separation**: `-` and `` ` `` lock Slot 0 to the uncombined split (`k-t` / ``k`t`` ➔ `কত`), and typo recovery never collapses `o`-separated consonants into a hasanta conjunct.
+* **Smart vs Classic Mode (`PhoneticEngineMode`)**:
+  - **Smart (Default)**: Full AI context reranking, orthographic recovery, typo rescue, generative morphology, and Anvaya agreement.
+  - **Classic (Zero AI)**: Deterministic `Avro` / `LPS` grammar + O(1) dictionary/shorthand/skeleton lookup (`< 200 us` p50), also available as optional standalone **Avro Classic** (`অভ্র ক্লাসিক`) and **Lekhani Classic** (`লেখনী ক্লাসিক`) layout slots, and enabled by default on `isLowRamDevice`.
 
 ### 6.3 Fixed Bengali Layouts
 * **জাতীয় (National / BBS Standard)**: Complete BBS keyboard standard with Shift and AltGr layers.

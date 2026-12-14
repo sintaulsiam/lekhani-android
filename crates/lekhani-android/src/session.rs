@@ -719,7 +719,9 @@ impl AndroidLekhaniSession {
             state.pending_touch_samples.push((key, touch_x, touch_y));
         }
 
-        if !state.spatial_model.is_empty() {
+        if !state.spatial_model.is_empty()
+            && state.phonetic_mode != PhoneticEngineMode::Classic
+        {
             let raw_buf = state.composing_buffer.clone();
             crate::spatial::evaluate_spatial_neighbors(
                 state.layout,

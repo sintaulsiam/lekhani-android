@@ -322,9 +322,13 @@ pub(crate) fn evaluate_spatial_neighbors(
         return;
     }
 
-    let mut avro_evals: usize = 0;
+    let mut evals: usize = 0;
     for pos in (0..tap_count).rev() {
-        if layout == crate::layout::LekhaniLayoutType::Avro && avro_evals >= 2 {
+        if matches!(
+            layout,
+            crate::layout::LekhaniLayoutType::Avro | crate::layout::LekhaniLayoutType::LpsPhonetic
+        ) && evals >= 2
+        {
             break;
         }
         let (ref tap_key, tx, ty) = pending_touch_samples[pos];
@@ -360,7 +364,7 @@ pub(crate) fn evaluate_spatial_neighbors(
                 }
             }
             crate::layout::LekhaniLayoutType::Avro => {
-                avro_evals += 1;
+                evals += 1;
                 let (_, alt_cands) = crate::avro::transliterate_avro(&alt_buf);
                 for cand in alt_cands {
                     if !result.candidates.contains(&cand) && result.candidates.len() < 7 {
