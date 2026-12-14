@@ -314,13 +314,13 @@ fun ThemeStudioSheet(
                             showSearchBar = !showSearchBar
                         },
                         modifier = Modifier.size(36.dp),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = CircleShape,
                         contentPadding = PaddingValues(0.dp),
                         colors = ButtonDefaults.filledTonalButtonColors(
                             containerColor = if (showSearchBar || searchQuery.isNotEmpty())
                                 MaterialTheme.colorScheme.primaryContainer
                             else
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                                MaterialTheme.colorScheme.surfaceContainerHigh
                         )
                     ) {
                         Icon(
@@ -336,13 +336,13 @@ fun ThemeStudioSheet(
                     FilledTonalButton(
                         onClick = { showWallpaperPanel = !showWallpaperPanel },
                         modifier = Modifier.height(36.dp),
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                         colors = ButtonDefaults.filledTonalButtonColors(
                             containerColor = if (showWallpaperPanel || wallpaperUri.isNotBlank())
                                 MaterialTheme.colorScheme.primaryContainer
                             else
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                                MaterialTheme.colorScheme.surfaceContainerHigh
                         )
                     ) {
                         Icon(
@@ -376,8 +376,8 @@ fun ThemeStudioSheet(
                             showEditorDialog = true
                         },
                         modifier = Modifier.height(36.dp),
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(modifier = Modifier.width(4.dp))
@@ -400,11 +400,10 @@ fun ThemeStudioSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 8.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                    ),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                    )
                 ) {
                     Column(
                         modifier = Modifier.padding(12.dp),
@@ -554,9 +553,9 @@ fun ThemeStudioSheet(
                     Surface(
                         modifier = Modifier
                             .weight(1f)
-                            .height(40.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                            .height(42.dp),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh
                     ) {
                         Row(
                             modifier = Modifier
@@ -616,15 +615,25 @@ fun ThemeStudioSheet(
                         1 to (if (isEnglish) "Dark" else "ডার্ক"),
                         2 to (if (isEnglish) "Light" else "লাইট"),
                     ).forEach { (toneId, label) ->
-                        FilterChip(
-                            selected = toneFilter == toneId,
-                            onClick = {
-                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                toneFilter = toneId
-                            },
-                            label = { Text(label, fontSize = 11.sp) },
-                            shape = RoundedCornerShape(8.dp)
-                        )
+                        val isToneSel = toneFilter == toneId
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isToneSel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable {
+                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                    toneFilter = toneId
+                                }
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 11.5.sp,
+                                fontWeight = if (isToneSel) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isToneSel) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -648,35 +657,45 @@ fun ThemeStudioSheet(
                 )
                 categories.forEach { cat ->
                     val isSelected = selectedCategory == cat
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = {
-                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                            selectedCategory = cat
-                        },
-                        leadingIcon = {
+                    val title = when (cat) {
+                        ThemeCategory.ALL -> if (isEnglish) "All" else "সব"
+                        ThemeCategory.RGB_CHROMA -> if (isEnglish) "Chroma" else "ক্রোমা"
+                        ThemeCategory.MATERIALS -> if (isEnglish) "Materials" else "ম্যাটেরিয়াল"
+                        ThemeCategory.NEON -> if (isEnglish) "Neon" else "নিওন"
+                        ThemeCategory.AESTHETIC -> if (isEnglish) "Aesthetic" else "এসথেটিক"
+                        ThemeCategory.CLASSIC -> if (isEnglish) "Classic" else "ক্লাসিক"
+                        ThemeCategory.CONTRAST_NATURE -> if (isEnglish) "Nature" else "প্রকৃতি"
+                        ThemeCategory.CUSTOM -> if (isEnglish) "Custom" else "কাস্টম"
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable {
+                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                selectedCategory = cat
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
                             Icon(
                                 imageVector = cat.getIcon(),
                                 contentDescription = null,
                                 modifier = Modifier.size(13.dp),
                                 tint = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                        },
-                        label = {
-                            val title = when (cat) {
-                                ThemeCategory.ALL -> if (isEnglish) "All" else "সব"
-                                ThemeCategory.RGB_CHROMA -> if (isEnglish) "Chroma" else "ক্রোমা"
-                                ThemeCategory.MATERIALS -> if (isEnglish) "Materials" else "ম্যাটেরিয়াল"
-                                ThemeCategory.NEON -> if (isEnglish) "Neon" else "নিওন"
-                                ThemeCategory.AESTHETIC -> if (isEnglish) "Aesthetic" else "এসথেটিক"
-                                ThemeCategory.CLASSIC -> if (isEnglish) "Classic" else "ক্লাসিক"
-                                ThemeCategory.CONTRAST_NATURE -> if (isEnglish) "Nature" else "প্রকৃতি"
-                                ThemeCategory.CUSTOM -> if (isEnglish) "Custom" else "কাস্টম"
-                            }
-                            Text(title, fontSize = 11.5.sp)
-                        },
-                        shape = RoundedCornerShape(8.dp)
-                    )
+                            Text(
+                                text = title,
+                                fontSize = 11.5.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
             }
 
@@ -689,12 +708,10 @@ fun ThemeStudioSheet(
             ) {
                 if (filteredThemes.isEmpty()) {
                     item {
-                        Card(
+                        Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-                            )
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow
                         ) {
                             Text(
                                 text = if (searchQuery.isNotBlank() || toneFilter != 0) {

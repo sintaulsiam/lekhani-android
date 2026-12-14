@@ -136,11 +136,13 @@ fun ToolbarCustomizationSheet(
 
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(
-                                alpha = if (isEnabled) 0.6f else 0.25f
-                            )
+                            containerColor = if (isEnabled) {
+                                MaterialTheme.colorScheme.surfaceContainerLow
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLowest
+                            }
                         )
                     ) {
                         Row(
