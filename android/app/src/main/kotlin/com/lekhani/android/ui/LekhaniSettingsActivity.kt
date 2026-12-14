@@ -1203,6 +1203,68 @@ private fun LayoutsTabContent(
                         }
                     }
                 }
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 8.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                )
+
+                val kbPrefs = remember { KeyboardPreferences.get(context) }
+                var avroClassicEnabled by remember { mutableStateOf(kbPrefs.avroClassicLayoutEnabled) }
+                var lpsClassicEnabled by remember { mutableStateOf(kbPrefs.lpsClassicLayoutEnabled) }
+
+                listOf(
+                    Triple(
+                        if (isEnglish) "Avro Classic" else "অভ্র ক্লাসিক",
+                        if (isEnglish) "Separate zero-AI deterministic Avro slot in layout switcher" else "লেআউট সুইচারে AI-মুক্ত ক্লাসিক অভ্র আলাদা অপশন হিসেবে যোগ করুন",
+                        avroClassicEnabled to { v: Boolean ->
+                            avroClassicEnabled = v
+                            kbPrefs.avroClassicLayoutEnabled = v
+                        }
+                    ),
+                    Triple(
+                        if (isEnglish) "Lekhani Classic" else "লেখনী ক্লাসিক",
+                        if (isEnglish) "Separate zero-AI deterministic Lekhani Phonetic slot in layout switcher" else "লেআউট সুইচারে AI-মুক্ত ক্লাসিক লেখনী আলাদা অপশন হিসেবে যোগ করুন",
+                        lpsClassicEnabled to { v: Boolean ->
+                            lpsClassicEnabled = v
+                            kbPrefs.lpsClassicLayoutEnabled = v
+                        }
+                    )
+                ).forEachIndexed { idx, (cTitle, cDesc, statePair) ->
+                    val (checked, onToggle) = statePair
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 6.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = cTitle,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (checked) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            )
+                            Text(
+                                text = cDesc,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            )
+                        }
+                        Switch(
+                            checked = checked,
+                            onCheckedChange = onToggle
+                        )
+                    }
+                    if (idx == 0) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 4.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+                        )
+                    }
+                }
             }
         }
 

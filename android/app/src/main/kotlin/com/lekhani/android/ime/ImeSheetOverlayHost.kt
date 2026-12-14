@@ -250,10 +250,10 @@ internal object ImeSheetOverlayHost {
         attachLifecycle: (View) -> Unit,
         showFlow: StateFlow<Boolean>,
         themeFlow: StateFlow<KeyboardTheme>,
-        getEnabledLayouts: () -> List<LekhaniLayoutType>,
-        getCurrentLayout: () -> LekhaniLayoutType,
+        getEnabledSlots: () -> List<com.lekhani.android.model.LayoutRegistry.LayoutSlot>,
+        getCurrentSlot: () -> com.lekhani.android.model.LayoutRegistry.LayoutSlot,
         isEnglish: Boolean,
-        onSelectLayout: (LekhaniLayoutType) -> Unit,
+        onSelectSlot: (com.lekhani.android.model.LayoutRegistry.LayoutSlot) -> Unit,
         onOpenTextEditor: () -> Unit,
         onDismiss: () -> Unit,
     ): ComposeView = ensureOverlayView(
@@ -265,15 +265,15 @@ internal object ImeSheetOverlayHost {
     ) {
         val isVisible by showFlow.collectAsState()
         val theme by themeFlow.collectAsState()
-        val enabledLayouts = remember(isVisible) { getEnabledLayouts() }
-        val currentLayout = getCurrentLayout()
+        val enabledSlots = remember(isVisible) { getEnabledSlots() }
+        val currentSlot = getCurrentSlot()
         QuickLayoutPickerSheet(
             visible = isVisible,
             theme = theme,
-            enabledLayouts = enabledLayouts,
-            currentLayout = currentLayout,
+            enabledSlots = enabledSlots,
+            currentSlot = currentSlot,
             isEnglish = isEnglish,
-            onSelectLayout = onSelectLayout,
+            onSelectSlot = onSelectSlot,
             onOpenTextEditor = onOpenTextEditor,
             onDismiss = onDismiss,
         )

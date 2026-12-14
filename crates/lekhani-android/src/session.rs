@@ -82,6 +82,8 @@ pub(crate) struct SessionState {
     pub(crate) last_consonant_tap: Option<(char, std::time::Instant)>,
     /// Whether pure classic Avro mode is enabled (bypassing AI reranking & Anvaya)
     pub(crate) pure_avro_mode: bool,
+    /// Shared phonetic engine mode (Smart vs Classic) for Avro & LPS
+    pub(crate) phonetic_mode: PhoneticEngineMode,
     /// Bayesian dampener for retro-corrections
     pub(crate) retro_dampener: RetroDampener,
 }
@@ -359,6 +361,7 @@ impl AndroidLekhaniSession {
                 hasanta_conjuncts_enabled: true,
                 last_consonant_tap: None,
                 pure_avro_mode: false,
+                phonetic_mode: PhoneticEngineMode::Smart,
                 retro_dampener: RetroDampener::default(),
             }),
         }
@@ -522,12 +525,33 @@ impl AndroidLekhaniSession {
     pub fn set_pure_avro_mode(&self, enabled: bool) {
         if let Ok(mut state) = self.state.lock() {
             state.pure_avro_mode = enabled;
+            state.phonetic_mode = if enabled {
+                PhoneticEngineMode::Classic
+            } else {
+                PhoneticEngineMode::Smart
+            };
         }
     }
 
     /// Returns whether Pure Classic Avro Mode is currently enabled.
     pub fn is_pure_avro_mode(&self) -> bool {
         self.state.lock().map(|s| s.pure_avro_mode).unwrap_or(false)
+    }
+
+    /// Set the phonetic engine mode (Smart AI vs Classic deterministic) for Avro & LPS.
+    pub fn set_phonetic_mode(&self, mode: PhoneticEngineMode) {
+        if let Ok(mut state) = self.state.lock() {
+            state.phonetic_mode = mode;
+            state.pure_avro_mode = mode == PhoneticEngineMode::Classic;
+        }
+    }
+
+    /// Returns the active phonetic engine mode (Smart or Classic).
+    pub fn get_phonetic_mode(&self) -> PhoneticEngineMode {
+        self.state
+            .lock()
+            .map(|s| s.phonetic_mode)
+            .unwrap_or(PhoneticEngineMode::Smart)
     }
 
     /// Enable or disable bilingual hyphen/unhyphenated clitic resolution (default: false).

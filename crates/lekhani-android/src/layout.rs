@@ -479,6 +479,7 @@ fn append_lps_prefix_completions(
 }
 
 pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<String> {
+    let is_classic = state.phonetic_mode == crate::session_types::PhoneticEngineMode::Classic;
     let has_explicit_operator = input.contains('-')
         || input.contains('`')
         || input.contains('\'')
@@ -590,7 +591,7 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
             }
         }
     }
-    if crate::avro::common_phonetic_override(&lower).is_none() {
+    if !is_classic && crate::avro::common_phonetic_override(&lower).is_none() {
         if !has_dict_hit || input.chars().count() <= 8 {
             recover_lps_orthographic_dict_hits(&db, &mut candidates);
         }
@@ -797,7 +798,7 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
     }
 
     // Contextual homophone rules + Bidirectional Pragyan AI / OOV neural scoring
-    if candidates.len() > 1 {
+    if !is_classic && candidates.len() > 1 {
         let mut words_buf = [""; 16];
         let count = if !state.surrounding_context.is_empty() {
             crate::session::get_context_words(&state.surrounding_context, &mut words_buf)
@@ -901,7 +902,12 @@ impl LayoutStrategy for LpsStrategy {
                 .unwrap_or_else(|| raw.to_string());
             let db = crate::session::get_core_database();
             let top_in_dict = db.is_exact_dictionary_word(&top) || db.trie.contains_exact(&top);
-            if !top_in_dict && raw.len() >= 4 && raw.is_ascii() && !raw.contains(['-', '`', '\'', '+', '^', '\\']) {
+            if state.phonetic_mode != crate::session_types::PhoneticEngineMode::Classic
+                && !top_in_dict
+                && raw.len() >= 4
+                && raw.is_ascii()
+                && !raw.contains(['-', '`', '\'', '+', '^', '\\'])
+            {
                 let mut words_buf = [""; 16];
                 let count = if !state.surrounding_context.is_empty() {
                     crate::session::get_context_words(&state.surrounding_context, &mut words_buf)

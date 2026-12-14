@@ -85,6 +85,31 @@ object LayoutRegistry {
         LekhaniLayoutType.ENGLISH      -> "English"
     }
 
+    data class LayoutSlot(
+        val baseType: LekhaniLayoutType,
+        val isClassicVariant: Boolean = false
+    )
+
+    fun getBengaliName(slot: LayoutSlot): String = if (slot.isClassicVariant) {
+        when (slot.baseType) {
+            LekhaniLayoutType.AVRO -> "অভ্র ক্লাসিক"
+            LekhaniLayoutType.LPS_PHONETIC -> "লেখনী ক্লাসিক"
+            else -> getBengaliName(slot.baseType)
+        }
+    } else {
+        getBengaliName(slot.baseType)
+    }
+
+    fun getEnglishName(slot: LayoutSlot): String = if (slot.isClassicVariant) {
+        when (slot.baseType) {
+            LekhaniLayoutType.AVRO -> "Avro Classic"
+            LekhaniLayoutType.LPS_PHONETIC -> "Lekhani Classic"
+            else -> getEnglishName(slot.baseType)
+        }
+    } else {
+        getEnglishName(slot.baseType)
+    }
+
     /**
      * Resolves spacebar display label based on layout name visibility preference.
      * When [showLayoutName] is true, displays the layout's native name (e.g. প্রবাহ, অভ্র, English).

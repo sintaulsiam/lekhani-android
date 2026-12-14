@@ -278,19 +278,22 @@ fn fuzz_all_layouts_keystroke_latency_budget() {
     session.reset();
 
     let layouts = [
-        ("Avro", LekhaniLayoutType::Avro),
-        ("LPS", LekhaniLayoutType::LpsPhonetic),
-        ("Probaho", LekhaniLayoutType::Probaho),
-        ("English", LekhaniLayoutType::English),
-        ("National", LekhaniLayoutType::National),
-        ("Probhat", LekhaniLayoutType::Probhat),
-        ("Gboard", LekhaniLayoutType::Gboard),
+        ("Avro (Smart)", LekhaniLayoutType::Avro, lekhani_android::PhoneticEngineMode::Smart),
+        ("Avro (Classic)", LekhaniLayoutType::Avro, lekhani_android::PhoneticEngineMode::Classic),
+        ("LPS (Smart)", LekhaniLayoutType::LpsPhonetic, lekhani_android::PhoneticEngineMode::Smart),
+        ("LPS (Classic)", LekhaniLayoutType::LpsPhonetic, lekhani_android::PhoneticEngineMode::Classic),
+        ("Probaho", LekhaniLayoutType::Probaho, lekhani_android::PhoneticEngineMode::Smart),
+        ("English", LekhaniLayoutType::English, lekhani_android::PhoneticEngineMode::Smart),
+        ("National", LekhaniLayoutType::National, lekhani_android::PhoneticEngineMode::Smart),
+        ("Probhat", LekhaniLayoutType::Probhat, lekhani_android::PhoneticEngineMode::Smart),
+        ("Gboard", LekhaniLayoutType::Gboard, lekhani_android::PhoneticEngineMode::Smart),
     ];
     let latin_tokens = ["a", "m", "i", "b", "a", "n", "g", "l", "a", "d", "e", "s", "h"];
     let bn_tokens = ["আ", "ম", "ি", "ব", "া", "ং", "ল", "া", "দ", "ে", "শ"];
 
-    for (name, layout) in layouts {
+    for (name, layout, mode) in layouts {
         session.reset();
+        session.set_phonetic_mode(mode);
         session.set_layout(layout);
         let tokens: &[&str] = match layout {
             LekhaniLayoutType::Avro | LekhaniLayoutType::LpsPhonetic | LekhaniLayoutType::English => &latin_tokens,

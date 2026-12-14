@@ -54,10 +54,10 @@ import com.lekhani.android.theme.KeyboardTheme
 fun QuickLayoutPickerSheet(
     visible: Boolean,
     theme: KeyboardTheme,
-    enabledLayouts: List<LekhaniLayoutType>,
-    currentLayout: LekhaniLayoutType,
+    enabledSlots: List<LayoutRegistry.LayoutSlot>,
+    currentSlot: LayoutRegistry.LayoutSlot,
     isEnglish: Boolean,
-    onSelectLayout: (LekhaniLayoutType) -> Unit,
+    onSelectSlot: (LayoutRegistry.LayoutSlot) -> Unit,
     onOpenTextEditor: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -149,10 +149,10 @@ fun QuickLayoutPickerSheet(
                                 .verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            enabledLayouts.forEach { layoutType ->
-                                val isSelected = (layoutType == currentLayout)
-                                val bengaliName = LayoutRegistry.getBengaliName(layoutType)
-                                val englishName = LayoutRegistry.getEnglishName(layoutType)
+                            enabledSlots.forEach { slot ->
+                                val isSelected = (slot == currentSlot)
+                                val bengaliName = LayoutRegistry.getBengaliName(slot)
+                                val englishName = LayoutRegistry.getEnglishName(slot)
 
                                 Row(
                                     modifier = Modifier
@@ -163,7 +163,7 @@ fun QuickLayoutPickerSheet(
                                             else Color(theme.keyNormalColor).copy(alpha = 0.4f)
                                         )
                                         .clickable {
-                                            onSelectLayout(layoutType)
+                                            onSelectSlot(slot)
                                             onDismiss()
                                         }
                                         .padding(horizontal = 14.dp, vertical = 12.dp),

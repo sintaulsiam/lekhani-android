@@ -18,7 +18,7 @@ pub use error::LekhaniError;
 pub use layout::LekhaniLayoutType;
 pub use session::{
     set_dictionary_directory, AndroidLekhaniSession, CandidateItem, CandidateKind,
-    LpsLetterChipItem, TypingResult,
+    LpsLetterChipItem, PhoneticEngineMode, TypingResult,
 };
 pub use spatial::{KeyGeometryConfig, SpatialKeyCandidate, SpatialTouchModel};
 

@@ -2105,3 +2105,43 @@ fn test_shared_phonetic_prestages_lps_digits_and_avro_overrides() {
         );
     }
 }
+
+#[test]
+fn test_classic_lps_and_phonetic_mode() {
+    let session = AndroidLekhaniSession::new();
+    assert_eq!(session.get_phonetic_mode(), PhoneticEngineMode::Smart);
+
+    session.set_phonetic_mode(PhoneticEngineMode::Classic);
+    assert_eq!(session.get_phonetic_mode(), PhoneticEngineMode::Classic);
+    assert!(session.is_pure_avro_mode());
+
+    // Classic LPS resolves deterministic rules, shorthands, and explicit operators accurately
+    session.set_layout(LekhaniLayoutType::LpsPhonetic);
+    for (input, expected) in [
+        ("ami", "আমি "),
+        ("tmi", "তুমি "),
+        ("kmn", "কেমন "),
+        ("bangladesh", "বাংলাদেশ "),
+        ("500tk", "৫০০ টাকা "),
+        ("k+", "ক্ "),
+    ] {
+        session.reset();
+        for ch in input.chars() {
+            let _ = session.process_key(ch.to_string()).unwrap();
+        }
+        assert_eq!(
+            session.handle_space().unwrap().commit_text.as_deref(),
+            Some(expected),
+            "Failed Classic LPS commit for {input}"
+        );
+    }
+
+    // Retro-correction and next-word AI predictions are disabled in Classic mode
+    session.set_context("আপনি কেমন আছো".into());
+    assert!(session.get_retro_correction().is_none());
+
+    // Switching back to Smart syncs pure_avro_mode off
+    session.set_phonetic_mode(PhoneticEngineMode::Smart);
+    assert_eq!(session.get_phonetic_mode(), PhoneticEngineMode::Smart);
+    assert!(!session.is_pure_avro_mode());
+}

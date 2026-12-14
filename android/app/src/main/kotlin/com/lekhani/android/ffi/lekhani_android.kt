@@ -864,6 +864,10 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -928,6 +932,8 @@ internal interface UniffiLib : Library {
     fun uniffi_lekhani_android_fn_method_androidlekhanisession_get_learned_words_count(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Int
     fun uniffi_lekhani_android_fn_method_androidlekhanisession_get_lps_letter_chips(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_lekhani_android_fn_method_androidlekhanisession_get_phonetic_mode(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_lekhani_android_fn_method_androidlekhanisession_get_retro_correction(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1004,6 +1010,8 @@ internal interface UniffiLib : Library {
     fun uniffi_lekhani_android_fn_method_androidlekhanisession_set_layout(`ptr`: Pointer,`layout`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_lekhani_android_fn_method_androidlekhanisession_set_learner_autosave_path(`ptr`: Pointer,`path`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_lekhani_android_fn_method_androidlekhanisession_set_phonetic_mode(`ptr`: Pointer,`mode`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_lekhani_android_fn_method_androidlekhanisession_set_private_field(`ptr`: Pointer,`isPrivate`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -1199,6 +1207,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_lekhani_android_checksum_method_androidlekhanisession_get_lps_letter_chips(
     ): Short
+    fun uniffi_lekhani_android_checksum_method_androidlekhanisession_get_phonetic_mode(
+    ): Short
     fun uniffi_lekhani_android_checksum_method_androidlekhanisession_get_retro_correction(
     ): Short
     fun uniffi_lekhani_android_checksum_method_androidlekhanisession_get_spatial_log_prob(
@@ -1274,6 +1284,8 @@ internal interface UniffiLib : Library {
     fun uniffi_lekhani_android_checksum_method_androidlekhanisession_set_layout(
     ): Short
     fun uniffi_lekhani_android_checksum_method_androidlekhanisession_set_learner_autosave_path(
+    ): Short
+    fun uniffi_lekhani_android_checksum_method_androidlekhanisession_set_phonetic_mode(
     ): Short
     fun uniffi_lekhani_android_checksum_method_androidlekhanisession_set_private_field(
     ): Short
@@ -1388,6 +1400,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_lekhani_android_checksum_method_androidlekhanisession_get_lps_letter_chips() != 8980.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_lekhani_android_checksum_method_androidlekhanisession_get_phonetic_mode() != 6684.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_lekhani_android_checksum_method_androidlekhanisession_get_retro_correction() != 31987.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1500,6 +1515,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_lekhani_android_checksum_method_androidlekhanisession_set_learner_autosave_path() != 10443.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_lekhani_android_checksum_method_androidlekhanisession_set_phonetic_mode() != 37862.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_lekhani_android_checksum_method_androidlekhanisession_set_private_field() != 19937.toShort()) {
@@ -2039,6 +2057,11 @@ public interface AndroidLekhaniSessionInterface {
     fun `getLpsLetterChips`(): List<LpsLetterChipItem>
     
     /**
+     * Returns the active phonetic engine mode (Smart or Classic).
+     */
+    fun `getPhoneticMode`(): PhoneticEngineMode
+    
+    /**
      * Evaluates the active clause for Project "পশ্চাৎ-শোধন" (Retro-Correction).
      */
     fun `getRetroCorrection`(): RetroCorrection?
@@ -2248,6 +2271,11 @@ public interface AndroidLekhaniSessionInterface {
      * Sets an explicit file path for auto-saving learner data on finish/destroy.
      */
     fun `setLearnerAutosavePath`(`path`: kotlin.String)
+    
+    /**
+     * Set the phonetic engine mode (Smart AI vs Classic deterministic) for Avro & LPS.
+     */
+    fun `setPhoneticMode`(`mode`: PhoneticEngineMode)
     
     /**
      * Called on every `onStartInput()`.
@@ -2704,6 +2732,21 @@ open class AndroidLekhaniSession: Disposable, AutoCloseable, AndroidLekhaniSessi
     callWithPointer {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_lekhani_android_fn_method_androidlekhanisession_get_lps_letter_chips(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Returns the active phonetic engine mode (Smart or Classic).
+     */override fun `getPhoneticMode`(): PhoneticEngineMode {
+            return FfiConverterTypePhoneticEngineMode.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_lekhani_android_fn_method_androidlekhanisession_get_phonetic_mode(
         it, _status)
 }
     }
@@ -3300,6 +3343,20 @@ open class AndroidLekhaniSession: Disposable, AutoCloseable, AndroidLekhaniSessi
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_lekhani_android_fn_method_androidlekhanisession_set_learner_autosave_path(
         it, FfiConverterString.lower(`path`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Set the phonetic engine mode (Smart AI vs Classic deterministic) for Avro & LPS.
+     */override fun `setPhoneticMode`(`mode`: PhoneticEngineMode)
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_lekhani_android_fn_method_androidlekhanisession_set_phonetic_mode(
+        it, FfiConverterTypePhoneticEngineMode.lower(`mode`),_status)
 }
     }
     
@@ -4026,7 +4083,7 @@ public object FfiConverterTypeLpsLetterChipItem: FfiConverterRustBuffer<LpsLette
 
 
 /**
- * Project "পশ্চাৎ-শোধন" (Retro-Correction) Suggestion
+ * Project "পশ্চাৎ-শোধন" (Retro-Correction) Suggestion.
  *
  * Surfaces a discrete, 1-tap contextual fix chip when a grammatical agreement
  * clash (e.g. আপনি + আছো -> আছেন) or homophone error (e.g. বই পরা -> পড়া)
@@ -4046,7 +4103,7 @@ data class RetroCorrection (
      */
     var `reason`: kotlin.String, 
     /**
-     * Formatted UI chip label (e.g. "🪄 আছেন")
+     * Formatted UI chip label
      */
     var `chipLabel`: kotlin.String, 
     /**
@@ -4192,6 +4249,9 @@ public object FfiConverterTypeTopicDisambiguationResult: FfiConverterRustBuffer<
 
 
 
+/**
+ * Result returned to Android `InputConnection` after processing a key event.
+ */
 data class TypingResult (
     /**
      * Composing text to set via `InputConnection.setComposingText()`
@@ -4473,6 +4533,45 @@ public object FfiConverterTypeLekhaniLayoutType: FfiConverterRustBuffer<LekhaniL
     override fun allocationSize(value: LekhaniLayoutType) = 4UL
 
     override fun write(value: LekhaniLayoutType, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * Phonetic engine execution mode for Avro & LPS layouts.
+ */
+
+enum class PhoneticEngineMode {
+    
+    /**
+     * Full AI context ranking, typo recovery, generative morphology, and Anvaya
+     */
+    SMART,
+    /**
+     * Deterministic rule-based transliteration + O(1) dictionary/shorthand lookup (< 100-250 us)
+     */
+    CLASSIC;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePhoneticEngineMode: FfiConverterRustBuffer<PhoneticEngineMode> {
+    override fun read(buf: ByteBuffer) = try {
+        PhoneticEngineMode.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: PhoneticEngineMode) = 4UL
+
+    override fun write(value: PhoneticEngineMode, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
     }
 }

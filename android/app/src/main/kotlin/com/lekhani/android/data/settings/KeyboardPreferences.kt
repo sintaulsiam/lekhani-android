@@ -1,5 +1,6 @@
 package com.lekhani.android.data.settings
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.SharedPreferences
 import com.lekhani.android.ffi.LekhaniLayoutType
@@ -23,6 +24,10 @@ class KeyboardPreferences private constructor(context: Context) {
         }
         safeContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
+
+    val isLowRamDevice: Boolean = runCatching {
+        (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
+    }.getOrDefault(false)
 
     init {
         // Auto-adapt bottom clearance for HyperOS/MIUI/OEM skins upon update
@@ -160,6 +165,32 @@ class KeyboardPreferences private constructor(context: Context) {
     var lpsSmartAutocorrect: Boolean
         get() = prefs.getBoolean(KEY_LPS_SMART_AUTOCORRECT, true)
         set(value) = prefs.edit().putBoolean(KEY_LPS_SMART_AUTOCORRECT, value).apply()
+
+    var lpsClassicMode: Boolean
+        get() = if (prefs.contains(KEY_LPS_CLASSIC_MODE)) {
+            prefs.getBoolean(KEY_LPS_CLASSIC_MODE, false)
+        } else {
+            isLowRamDevice
+        }
+        set(value) = prefs.edit().putBoolean(KEY_LPS_CLASSIC_MODE, value).apply()
+
+    var avroClassicLayoutEnabled: Boolean
+        get() = prefs.getBoolean(KEY_AVRO_CLASSIC_LAYOUT_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_AVRO_CLASSIC_LAYOUT_ENABLED, value).apply()
+
+    var lpsClassicLayoutEnabled: Boolean
+        get() = prefs.getBoolean(KEY_LPS_CLASSIC_LAYOUT_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_LPS_CLASSIC_LAYOUT_ENABLED, value).apply()
+
+    var activeClassicVariant: Boolean
+        get() = prefs.getBoolean(KEY_ACTIVE_CLASSIC_VARIANT, false)
+        set(value) = prefs.edit().putBoolean(KEY_ACTIVE_CLASSIC_VARIANT, value).apply()
+
+    fun isPhoneticClassicActive(layout: LekhaniLayoutType): Boolean = when (layout) {
+        LekhaniLayoutType.AVRO -> pureAvroMode || (avroClassicLayoutEnabled && activeClassicVariant)
+        LekhaniLayoutType.LPS_PHONETIC -> lpsClassicMode || (lpsClassicLayoutEnabled && activeClassicVariant)
+        else -> false
+    }
 
     // ── Probhat Layout Preferences (Legacy mappings) ─────────────────────────
     var probhatHasantaConjuncts: Boolean
@@ -341,7 +372,11 @@ class KeyboardPreferences private constructor(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_AVRO_PHONETIC_BACKSPACE_REOPENING, value).apply()
 
     var pureAvroMode: Boolean
-        get() = prefs.getBoolean(KEY_PURE_AVRO_MODE, false)
+        get() = if (prefs.contains(KEY_PURE_AVRO_MODE)) {
+            prefs.getBoolean(KEY_PURE_AVRO_MODE, false)
+        } else {
+            isLowRamDevice
+        }
         set(value) = prefs.edit().putBoolean(KEY_PURE_AVRO_MODE, value).apply()
 
     var smartPunctuationSpacing: Boolean
@@ -787,6 +822,10 @@ class KeyboardPreferences private constructor(context: Context) {
 
         const val KEY_LPS_DISAMBIGUATION_CHIPS = "lps_disambiguation_chips"
         const val KEY_LPS_SMART_AUTOCORRECT = "lps_smart_autocorrect"
+        const val KEY_LPS_CLASSIC_MODE = "lps_classic_mode"
+        const val KEY_AVRO_CLASSIC_LAYOUT_ENABLED = "avro_classic_layout_enabled"
+        const val KEY_LPS_CLASSIC_LAYOUT_ENABLED = "lps_classic_layout_enabled"
+        const val KEY_ACTIVE_CLASSIC_VARIANT = "active_classic_variant"
 
         const val KEY_PROBHAT_HASANTA_CONJUNCTS = "probhat_hasanta_conjuncts"
         const val KEY_PROBHAT_SMART_INITIAL_KAR = "probhat_smart_initial_kar"

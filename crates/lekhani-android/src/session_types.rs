@@ -1,3 +1,13 @@
+/// Phonetic engine execution mode for Avro & LPS layouts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, uniffi::Enum)]
+pub enum PhoneticEngineMode {
+    /// Full AI context ranking, typo recovery, generative morphology, and Anvaya
+    #[default]
+    Smart,
+    /// Deterministic rule-based transliteration + O(1) dictionary/shorthand lookup (< 100-250 us)
+    Classic,
+}
+
 /// Result returned to Android `InputConnection` after processing a key event.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct TypingResult {

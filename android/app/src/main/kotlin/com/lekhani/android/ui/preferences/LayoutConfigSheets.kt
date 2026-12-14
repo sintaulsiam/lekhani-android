@@ -567,7 +567,7 @@ fun AvroSettingsDialog(
 
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
 
-                            // Strict Avro First Mode
+                            // Classic Mode (Zero AI)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -575,12 +575,12 @@ fun AvroSettingsDialog(
                             ) {
                                 Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                     Text(
-                                        text = if (isEnglish) "Strict Avro First" else "কঠোর অভ্র মোড",
+                                        text = if (isEnglish) "Classic Mode (Zero AI)" else "ক্লাসিক মোড (AI ছাড়া)",
                                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
                                     )
                                     Text(
-                                        text = if (isEnglish) "Prioritize literal desktop Avro case rules (e.g. taka → তাকা, Taka → টাকা)"
-                                               else "কম্পিউটারের মতো হুবহু বড়-ছোট অক্ষরের নিয়ম প্রথমে রাখুন (যেমন: taka → তাকা, Taka → টাকা)",
+                                        text = if (isEnglish) "Deterministic desktop Avro rules (e.g. taka → তাকা, Taka → টাকা) with instant < 0.2 ms latency"
+                                               else "কম্পিউটারের মতো হুবহু অভ্র নিয়ম (যেমন: taka → তাকা, Taka → টাকা), কোনো AI ছাড়াই তাৎক্ষণিক রেসপন্স",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -746,6 +746,7 @@ fun LpsPhoneticSettingsDialog(
 ) {
     var disambiguationChips by remember { mutableStateOf(prefs.lpsDisambiguationChips) }
     var smartAutocorrect by remember { mutableStateOf(prefs.lpsSmartAutocorrect) }
+    var lpsClassicMode by remember { mutableStateOf(prefs.lpsClassicMode) }
     var showEnglishPreview by remember { mutableStateOf(prefs.avroShowEnglishPreview) }
 
     LayoutSettingsScaffold(
@@ -834,6 +835,37 @@ fun LpsPhoneticSettingsDialog(
                         onCheckedChange = {
                             smartAutocorrect = it
                             prefs.lpsSmartAutocorrect = it
+                        }
+                    )
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(
+                            text = if (isEnglish) "Classic Mode (Zero AI)" else "ক্লাসিক মোড (AI ছাড়া)",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                        )
+                        Text(
+                            text = if (isEnglish) {
+                                "Deterministic LPS rules and O(1) shorthands without AI reranking for ultra-fast typing"
+                            } else {
+                                "AI র‍্যাংকিং ছাড়া দ্রুততম নির্ভুল ধ্বনিভিত্তিক লেআউট ও শর্টহ্যান্ড"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = lpsClassicMode,
+                        onCheckedChange = {
+                            lpsClassicMode = it
+                            prefs.lpsClassicMode = it
                         }
                     )
                 }

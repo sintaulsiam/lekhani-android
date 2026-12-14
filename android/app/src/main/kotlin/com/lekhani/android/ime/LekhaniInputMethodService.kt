@@ -429,7 +429,13 @@ class LekhaniInputMethodService : InputMethodService() {
                 // Re-read getSavedLayout() here so any layout switch made before init completes is preserved
                 val saved = getSavedLayout()
                 session.setLayout(saved)
-                session.setPureAvroMode(keyboardPrefs.pureAvroMode)
+                session.setPhoneticMode(
+                    if (keyboardPrefs.isPhoneticClassicActive(saved)) {
+                        com.lekhani.android.ffi.PhoneticEngineMode.CLASSIC
+                    } else {
+                        com.lekhani.android.ffi.PhoneticEngineMode.SMART
+                    }
+                )
                 session.setAutoLearnEnabled(keyboardPrefs.autoLearnWordsEnabled)
                 session.setPrivateField(isCurrentFieldLearningFrozen)
                 session.setSmartInitialKarEnabled(keyboardPrefs.isSmartInitialKarActive(saved))
@@ -663,8 +669,15 @@ class LekhaniInputMethodService : InputMethodService() {
         keyboardView?.enabledLayoutsCount = getEnabledLayouts().size
         // Self-healing synchronization: Ensure keyboardView's layout matches session layout
         val curLayout = if (engineReady) {
-            session.setPureAvroMode(keyboardPrefs.pureAvroMode)
-            session.getLayout()
+            val l = session.getLayout()
+            session.setPhoneticMode(
+                if (keyboardPrefs.isPhoneticClassicActive(l)) {
+                    com.lekhani.android.ffi.PhoneticEngineMode.CLASSIC
+                } else {
+                    com.lekhani.android.ffi.PhoneticEngineMode.SMART
+                }
+            )
+            l
         } else {
             getSavedLayout()
         }
@@ -2062,16 +2075,45 @@ class LekhaniInputMethodService : InputMethodService() {
             ?: LayoutRegistry.DEFAULT_ACTIVE_LAYOUT
     }
 
+    fun getEnabledLayoutSlots(): List<LayoutRegistry.LayoutSlot> {
+        val base = getEnabledLayouts()
+        val slots = ArrayList<LayoutRegistry.LayoutSlot>(base.size + 2)
+        for (l in base) {
+            slots.add(LayoutRegistry.LayoutSlot(l, isClassicVariant = false))
+            if (l == LekhaniLayoutType.AVRO && keyboardPrefs.avroClassicLayoutEnabled) {
+                slots.add(LayoutRegistry.LayoutSlot(LekhaniLayoutType.AVRO, isClassicVariant = true))
+            } else if (l == LekhaniLayoutType.LPS_PHONETIC && keyboardPrefs.lpsClassicLayoutEnabled) {
+                slots.add(LayoutRegistry.LayoutSlot(LekhaniLayoutType.LPS_PHONETIC, isClassicVariant = true))
+            }
+        }
+        return slots
+    }
+
+    fun getCurrentLayoutSlot(): LayoutRegistry.LayoutSlot {
+        val cur = session.getLayout()
+        val isClassic = keyboardPrefs.activeClassicVariant && when (cur) {
+            LekhaniLayoutType.AVRO -> keyboardPrefs.avroClassicLayoutEnabled
+            LekhaniLayoutType.LPS_PHONETIC -> keyboardPrefs.lpsClassicLayoutEnabled
+            else -> false
+        }
+        return LayoutRegistry.LayoutSlot(cur, isClassicVariant = isClassic)
+    }
+
+    fun switchLayoutSlot(slot: LayoutRegistry.LayoutSlot, persist: Boolean = true) {
+        keyboardPrefs.activeClassicVariant = slot.isClassicVariant
+        switchLayoutInternal(slot.baseType, persist = persist, resetClassicVariant = false)
+    }
+
     private fun cycleLayout(direction: Int = 1) {
-        val current = session.getLayout()
-        val enabled = getEnabledLayouts()
+        val current = getCurrentLayoutSlot()
+        val enabled = getEnabledLayoutSlots()
         val currentIndex = enabled.indexOf(current)
         val nextIndex = if (currentIndex >= 0) {
             (currentIndex + direction + enabled.size) % enabled.size
         } else {
             0
         }
-        switchLayout(enabled[nextIndex])
+        switchLayoutSlot(enabled[nextIndex])
     }
 
     private fun showQuickLayoutPicker() {
@@ -2083,11 +2125,11 @@ class LekhaniInputMethodService : InputMethodService() {
             attachLifecycle = ::attachLifecycleOwner,
             showFlow = _showQuickLayoutPickerFlow,
             themeFlow = _themeFlow,
-            getEnabledLayouts = ::getEnabledLayouts,
-            getCurrentLayout = { session.getLayout() },
+            getEnabledSlots = ::getEnabledLayoutSlots,
+            getCurrentSlot = ::getCurrentLayoutSlot,
             isEnglish = (keyboardPrefs.uiLanguage == "en"),
-            onSelectLayout = { selected ->
-                switchLayout(selected)
+            onSelectSlot = { selected ->
+                switchLayoutSlot(selected)
                 _showQuickLayoutPickerFlow.value = false
                 quickLayoutPickerComposeView?.visibility = View.GONE
             },
@@ -3229,6 +3271,17 @@ class LekhaniInputMethodService : InputMethodService() {
      * Switches the active layout. Persists the choice to Device Protected Storage.
      */
     fun switchLayout(layout: LekhaniLayoutType, persist: Boolean = true) {
+        switchLayoutInternal(layout, persist = persist, resetClassicVariant = true)
+    }
+
+    private fun switchLayoutInternal(
+        layout: LekhaniLayoutType,
+        persist: Boolean,
+        resetClassicVariant: Boolean
+    ) {
+        if (resetClassicVariant) {
+            keyboardPrefs.activeClassicVariant = false
+        }
         // Finalize and commit any active composing text in the target editor before switching layouts
         // to prevent setComposingText in the new layout from wiping out the previously typed word!
         commitActiveComposingText()
@@ -3274,7 +3327,13 @@ class LekhaniInputMethodService : InputMethodService() {
                 keyboardPrefs.isHasantaConjunctsActive(layout)
             }
             session.setHasantaConjunctsEnabled(hasantaConjuncts)
-            session.setPureAvroMode(keyboardPrefs.pureAvroMode)
+            session.setPhoneticMode(
+                if (keyboardPrefs.isPhoneticClassicActive(layout)) {
+                    com.lekhani.android.ffi.PhoneticEngineMode.CLASSIC
+                } else {
+                    com.lekhani.android.ffi.PhoneticEngineMode.SMART
+                }
+            )
         }
         updateCandidatesVisibility()
     }
