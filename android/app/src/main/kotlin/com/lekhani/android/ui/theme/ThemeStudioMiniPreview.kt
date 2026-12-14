@@ -148,8 +148,11 @@ internal fun LiveKeyboardMiniPreview(
         } else null
     }
 
+    val keyCorner = previewKeyCorner(theme.surfaceStyle, 4.dp)
+    val keyShape = RoundedCornerShape(keyCorner)
+
     // Border calculator matching KeyboardCanvasView exactly
-    fun getKeyBorder(xRatio: Float, isSpaceOrEnter: Boolean): BorderStroke? {
+    fun getKeyBorder(xRatio: Float, isSpaceOrEnter: Boolean, isShiftOrAction: Boolean = false): BorderStroke? {
         return if (theme.isRgbChroma) {
             when (theme.chromaStyle) {
                 ChromaStyle.FULL_BORDER -> {
@@ -167,6 +170,8 @@ internal fun LiveKeyboardMiniPreview(
                     } else null
                 }
             }
+        } else if (theme.surfaceStyle != com.lekhani.android.theme.KeySurfaceStyle.STANDARD) {
+            previewKeyBorder(theme, isSpace = isSpaceOrEnter && xRatio < 0.8f, isAction = isShiftOrAction || (isSpaceOrEnter && xRatio >= 0.8f))
         } else if (prefs.showKeyBorders) {
             BorderStroke(0.8.dp, Color(theme.keyBorderColor).copy(alpha = 0.45f))
         } else null
@@ -205,6 +210,12 @@ internal fun LiveKeyboardMiniPreview(
                             .background(Color.Black.copy(alpha = prefs.wallpaperDim.coerceIn(0f, 0.85f)))
                     )
                 }
+            } else {
+                ThemeBackdropPreviewLayer(
+                    theme = theme,
+                    cornerRadius = 12.dp,
+                    modifier = Modifier.matchParentSize()
+                )
             }
 
             Column(
@@ -349,9 +360,9 @@ internal fun LiveKeyboardMiniPreview(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(24.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(Color(theme.keyNormalColor))
-                                .then(if (border != null) Modifier.border(border.width, border.brush, RoundedCornerShape(4.dp)) else Modifier)
+                                .clip(keyShape)
+                                .background(previewKeyBrush(theme, Color(theme.keyNormalColor)))
+                                .then(if (border != null) Modifier.border(border.width, border.brush, keyShape) else Modifier)
                                 .clickable {
                                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                     testInput += ch
@@ -382,9 +393,9 @@ internal fun LiveKeyboardMiniPreview(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(24.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(Color(theme.keyNormalColor))
-                                .then(if (border != null) Modifier.border(border.width, border.brush, RoundedCornerShape(4.dp)) else Modifier)
+                                .clip(keyShape)
+                                .background(previewKeyBrush(theme, Color(theme.keyNormalColor)))
+                                .then(if (border != null) Modifier.border(border.width, border.brush, keyShape) else Modifier)
                                 .clickable {
                                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                     testInput += ch
@@ -401,15 +412,15 @@ internal fun LiveKeyboardMiniPreview(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(2.5.dp)
                 ) {
-                    val shiftBorder = getKeyBorder(0f, false)
+                    val shiftBorder = getKeyBorder(0f, false, isShiftOrAction = true)
                     // Shift
                     Box(
                         modifier = Modifier
                             .weight(1.3f)
                             .height(24.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color(theme.keyShiftColor))
-                            .then(if (shiftBorder != null) Modifier.border(shiftBorder.width, shiftBorder.brush, RoundedCornerShape(4.dp)) else Modifier),
+                            .clip(keyShape)
+                            .background(previewKeyBrush(theme, Color(theme.keyShiftColor)))
+                            .then(if (shiftBorder != null) Modifier.border(shiftBorder.width, shiftBorder.brush, keyShape) else Modifier),
                         contentAlignment = Alignment.Center
                     ) {
                         Text("⇧", color = Color(theme.labelColor), fontSize = 11.sp, fontWeight = FontWeight.Medium)
@@ -427,9 +438,9 @@ internal fun LiveKeyboardMiniPreview(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(24.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(Color(theme.keyNormalColor))
-                                .then(if (border != null) Modifier.border(border.width, border.brush, RoundedCornerShape(4.dp)) else Modifier)
+                                .clip(keyShape)
+                                .background(previewKeyBrush(theme, Color(theme.keyNormalColor)))
+                                .then(if (border != null) Modifier.border(border.width, border.brush, keyShape) else Modifier)
                                 .clickable {
                                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                     testInput += ch
@@ -441,14 +452,14 @@ internal fun LiveKeyboardMiniPreview(
                     }
 
                     // Backspace — colored with keyShiftColor, NOT fake neon accent!
-                    val bsBorder = getKeyBorder(1f, false)
+                    val bsBorder = getKeyBorder(1f, false, isShiftOrAction = true)
                     Box(
                         modifier = Modifier
                             .weight(1.3f)
                             .height(24.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color(theme.keyShiftColor))
-                            .then(if (bsBorder != null) Modifier.border(bsBorder.width, bsBorder.brush, RoundedCornerShape(4.dp)) else Modifier)
+                            .clip(keyShape)
+                            .background(previewKeyBrush(theme, Color(theme.keyShiftColor)))
+                            .then(if (bsBorder != null) Modifier.border(bsBorder.width, bsBorder.brush, keyShape) else Modifier)
                             .clickable {
                                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                 if (testInput.isNotEmpty()) testInput = testInput.dropLast(1)
@@ -469,15 +480,15 @@ internal fun LiveKeyboardMiniPreview(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(2.5.dp)
                 ) {
-                    val symBorder = getKeyBorder(0f, false)
+                    val symBorder = getKeyBorder(0f, false, isShiftOrAction = true)
                     // Symbols switch
                     Box(
                         modifier = Modifier
                             .weight(1.3f)
                             .height(24.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color(theme.keyShiftColor))
-                            .then(if (symBorder != null) Modifier.border(symBorder.width, symBorder.brush, RoundedCornerShape(4.dp)) else Modifier),
+                            .clip(keyShape)
+                            .background(previewKeyBrush(theme, Color(theme.keyShiftColor)))
+                            .then(if (symBorder != null) Modifier.border(symBorder.width, symBorder.brush, keyShape) else Modifier),
                         contentAlignment = Alignment.Center
                     ) {
                         Text("!#1", color = Color(theme.labelColor).copy(alpha = 0.85f), fontSize = 9.sp)
@@ -512,9 +523,9 @@ internal fun LiveKeyboardMiniPreview(
                         modifier = Modifier
                             .weight(4.2f)
                             .height(24.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color(theme.keySpaceColor))
-                            .then(if (spaceBorder != null) Modifier.border(spaceBorder.width, spaceBorder.brush, RoundedCornerShape(4.dp)) else Modifier)
+                            .clip(keyShape)
+                            .background(previewKeyBrush(theme, Color(theme.keySpaceColor)))
+                            .then(if (spaceBorder != null) Modifier.border(spaceBorder.width, spaceBorder.brush, keyShape) else Modifier)
                             .clickable {
                                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                 testInput += " "
@@ -534,9 +545,9 @@ internal fun LiveKeyboardMiniPreview(
                         modifier = Modifier
                             .weight(1.4f)
                             .height(24.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color(theme.keyShiftColor))
-                            .then(if (enterBorder != null) Modifier.border(enterBorder.width, enterBorder.brush, RoundedCornerShape(4.dp)) else Modifier)
+                            .clip(keyShape)
+                            .background(previewKeyBrush(theme, Color(theme.keyShiftColor)))
+                            .then(if (enterBorder != null) Modifier.border(enterBorder.width, enterBorder.brush, keyShape) else Modifier)
                             .clickable {
                                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                 testInput += "\n"

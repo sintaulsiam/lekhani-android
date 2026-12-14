@@ -1,0 +1,18 @@
+# Lekhani Android ART Baseline Profile
+# Pre-compiles hot IME startup, canvas rendering, and Theme Studio paths.
+
+HSPLcom/lekhani/android/ime/LekhaniInputMethodService;->**(**)**
+HSPLcom/lekhani/android/canvas/KeyboardCanvasView;->**(**)**
+HSPLcom/lekhani/android/canvas/KeycapPaintPipeline;->**(**)**
+HSPLcom/lekhani/android/canvas/KeyboardPainter;->**(**)**
+HSPLcom/lekhani/android/canvas/KeyboardTouchTracker;->**(**)**
+HSPLcom/lekhani/android/theme/ThemeRegistry;->**(**)**
+HSPLcom/lekhani/android/theme/KeyboardTheme;->**(**)**
+HSPLcom/lekhani/android/theme/ThemeChromaUtils;->**(**)**
+HSPLcom/lekhani/android/ui/candidate/CandidateStripViewKt;->**(**)**
+HSPLcom/lekhani/android/ui/LekhaniSettingsActivity;->**(**)**
+HSPLcom/lekhani/android/ui/theme/ThemeStudioSheetKt;->**(**)**
+HSPLcom/lekhani/android/ui/theme/ThemeStudioCardsKt;->**(**)**
+HSPLcom/lekhani/android/ui/theme/ThemeStudioMiniPreviewKt;->**(**)**
+HSPLcom/lekhani/android/data/settings/KeyboardPreferences;->**(**)**
+HSPLcom/lekhani/android/data/emoji/EmojiData;->**(**)**

@@ -222,8 +222,8 @@ object NumberSymbolsLayout {
         rows = listOf(
             // Row 1: Tilde, grave, pipe, Rupee mark, square root, pi, div, mult, curly brackets
             listOf(
-                Ch("~"), Ch("`"), Ch("|"), Ch("৲"), Ch("√"),
-                Ch("π"), Ch("÷"), Ch("×"), Ch("{"), Ch("}"),
+                Ch("~"), Ch("`"), Ch("|"), Ch("৲"), Ch("√", shifted = "∑", hint = "∑"),
+                Ch("π", shifted = "∞", hint = "∞"), Ch("÷"), Ch("×", shifted = "±", hint = "±"), Ch("{"), Ch("}"),
             ),
             // Row 2: Tab, Pound, Dollar, Euro, caret, degree, underscore, equals, square brackets
             listOf(
@@ -233,7 +233,7 @@ object NumberSymbolsLayout {
                     widthWeight = 1.0f, contentDesc = "Tab",
                 ),
                 Ch("£"), Ch("$"), Ch("€"), Ch("^"),
-                Ch("°"), Ch("_"), Ch("="), Ch("["), Ch("]"),
+                Ch("°"), Ch("_"), Ch("=", shifted = "≠", hint = "≠"), Ch("["), Ch("]"),
             ),
             // Row 3: Back to numeric, cursor left, registered, copyright, trademark, backslash, angle brackets, backspace
             listOf(
@@ -253,7 +253,7 @@ object NumberSymbolsLayout {
                     widthWeight = 1.0f, contentDesc = "Cursor right",
                 ),
                 Ch("®"), Ch("©"), Ch("™"),
-                Ch("\\"), Ch("<"), Ch(">"),
+                Ch("\\"), Ch("<", shifted = "≤", hint = "≤"), Ch(">", shifted = "≥", hint = "≥"),
                 Key(
                     label = "⌫", shiftedLabel = "⌫",
                     action = KeyAction.Backspace, shiftedAction = KeyAction.Backspace,

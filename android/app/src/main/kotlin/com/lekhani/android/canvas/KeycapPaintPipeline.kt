@@ -260,6 +260,14 @@ class KeycapPaintPipeline(
         style = Paint.Style.FILL
         color = 0xFFD71921.toInt()
     }
+    private val rgbUnderglowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+    private var shockwaveX = -1f
+    private var shockwaveY = -1f
+    private var shockwaveTime = 0L
+    private var lastShockwavePressedIndex = -1
+    private val SHOCKWAVE_DURATION_MS = 320L
     // Pre-allocated Eastern Dragon Mon (Ryu-Mon) heraldic crest in 0..500 space (zero runtime alloc)
     private val dragonCrestBasePath = Path().apply {
         // Coiled serpentine body & tapered tail
@@ -610,6 +618,19 @@ class KeycapPaintPipeline(
         }
 
         val now = SystemClock.uptimeMillis()
+        if (host.pressedKeyIndex in host.resolvedKeys.indices && host.pressedKeyIndex != lastShockwavePressedIndex) {
+            val pressedBounds = host.resolvedKeys[host.pressedKeyIndex].bounds
+            shockwaveX = pressedBounds.centerX()
+            shockwaveY = pressedBounds.centerY()
+            shockwaveTime = now
+            lastShockwavePressedIndex = host.pressedKeyIndex
+        } else if (host.pressedKeyIndex < 0) {
+            lastShockwavePressedIndex = -1
+        }
+        val shockwaveElapsed = now - shockwaveTime
+        val isShockwaveActive = activeTheme.isRgbChroma && shockwaveX >= 0f && shockwaveElapsed in 0L until SHOCKWAVE_DURATION_MS
+        val shockwaveRadius = if (isShockwaveActive) (shockwaveElapsed.toFloat() / SHOCKWAVE_DURATION_MS) * (240f * density) else 0f
+        val shockwaveFade = if (isShockwaveActive) (1f - shockwaveElapsed.toFloat() / SHOCKWAVE_DURATION_MS) else 0f
         var centerChromaColor = 0
         if (activeTheme.isRgbChroma) {
             centerChromaColor = keyboardPainter.getChromaColor(activeTheme.chromaMode, now, 0.5f)
@@ -716,6 +737,31 @@ class KeycapPaintPipeline(
                 }
                 keyDrawRect.set(bounds.left, bounds.top, bounds.right, bounds.bottom - host.keyShadowLip)
                 keyDrawRect
+            }
+
+            var keyChromaColor = 0
+            var shockwaveBoost = 0f
+            if (activeTheme.isRgbChroma) {
+                val xRatio = if (host.width > 0f) (drawBounds.centerX() / host.width).coerceIn(0f, 1f) else 0.5f
+                val yRatio = if (host.height > 0f) (drawBounds.centerY() / host.height).coerceIn(0f, 1f) else 0.5f
+                val diagRatio = (xRatio * 0.72f + yRatio * 0.35f).coerceIn(0f, 1f)
+                keyChromaColor = keyboardPainter.getChromaColor(activeTheme.chromaMode, now, diagRatio)
+                if (isShockwaveActive) {
+                    val dist = kotlin.math.hypot(drawBounds.centerX() - shockwaveX, drawBounds.centerY() - shockwaveY)
+                    val band = 56f * density
+                    shockwaveBoost = ((1f - kotlin.math.abs(dist - shockwaveRadius) / band).coerceIn(0f, 1f)) * shockwaveFade
+                }
+                val showGlow = activeTheme.chromaStyle != ChromaStyle.CLEAN_MINIMAL ||
+                    key.action == KeyAction.Enter ||
+                    key.action == KeyAction.Space
+                if (showGlow) {
+                    val baseGlowAlpha = if (activeTheme.chromaStyle == ChromaStyle.AMBIENT_BREATHE) 0x1A else 0x26
+                    val glowAlpha = (baseGlowAlpha + (shockwaveBoost * 0x4E).toInt()).coerceIn(0, 0x80)
+                    val glowPad = (1.6f + shockwaveBoost * 1.2f) * density
+                    rgbUnderglowPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(keyChromaColor, glowAlpha)
+                    scratchRect.set(drawBounds.left - glowPad, drawBounds.top - glowPad, drawBounds.right + glowPad, drawBounds.bottom + glowPad)
+                    canvas.drawRoundRect(scratchRect, keyCorner + glowPad, keyCorner + glowPad, rgbUnderglowPaint)
+                }
             }
 
             canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, bgPaint)
@@ -938,12 +984,20 @@ class KeycapPaintPipeline(
 
             if (shouldDrawKeyBorder) {
                 if (activeTheme.isRgbChroma) {
-                    val xRatio = if (host.width > 0) (drawBounds.centerX() / host.width).coerceIn(0f, 1f) else 0.5f
-                    val chromaColor = keyboardPainter.getChromaColor(activeTheme.chromaMode, now, xRatio)
-                    if (activeTheme.chromaStyle == ChromaStyle.AMBIENT_BREATHE) {
-                        keyBorderPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(chromaColor, 0x99)
+                    val borderAlpha = if (activeTheme.chromaStyle == ChromaStyle.AMBIENT_BREATHE) {
+                        (0x99 + (shockwaveBoost * 0x66).toInt()).coerceIn(0, 255)
                     } else {
-                        keyBorderPaint.color = chromaColor
+                        255
+                    }
+                    keyBorderPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(keyChromaColor, borderAlpha)
+                    if (shockwaveBoost > 0.05f && activeTheme.chromaStyle != ChromaStyle.CLEAN_MINIMAL) {
+                        keyBorderPaint.strokeWidth = (1.6f + shockwaveBoost * 0.9f) * density
+                    } else {
+                        keyBorderPaint.strokeWidth = when (activeTheme.chromaStyle) {
+                            ChromaStyle.FULL_BORDER -> 1.6f * density
+                            ChromaStyle.AMBIENT_BREATHE -> 0.9f * density
+                            ChromaStyle.CLEAN_MINIMAL -> 1.0f * density
+                        }
                     }
                 } else {
                     if (activeTheme.surfaceStyle == KeySurfaceStyle.SYNTHWAVE_GRID) {

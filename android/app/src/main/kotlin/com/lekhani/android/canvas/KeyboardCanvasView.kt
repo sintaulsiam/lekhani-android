@@ -158,6 +158,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
     private var wallpaperBitmap: Bitmap? = null
     private var themeBackdropBitmap: Bitmap? = null
     private var loadedThemeBackdropId: String = ""
+    private var notoBengaliTypeface: Typeface? = null
     private var loadedWallpaperUri: String = ""
     private var wallpaperOpacity: Float = 0.35f
     private var wallpaperDim: Float = 0.25f
@@ -489,7 +490,14 @@ class KeyboardCanvasView @JvmOverloads constructor(
             KeyboardPreferences.FONT_SERIF -> Typeface.SERIF
             KeyboardPreferences.FONT_SANS_SERIF -> Typeface.SANS_SERIF
             KeyboardPreferences.FONT_MONOSPACE -> Typeface.MONOSPACE
-            else -> Typeface.DEFAULT
+            else -> {
+                if (notoBengaliTypeface == null) {
+                    notoBengaliTypeface = runCatching {
+                        androidx.core.content.res.ResourcesCompat.getFont(context, com.lekhani.android.R.font.noto_sans_bengali)
+                    }.getOrNull()
+                }
+                notoBengaliTypeface ?: Typeface.DEFAULT
+            }
         }
         keycapPaintPipeline.setTypeface(tf)
 

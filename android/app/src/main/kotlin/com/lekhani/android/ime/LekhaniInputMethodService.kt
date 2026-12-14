@@ -419,6 +419,8 @@ class LekhaniInputMethodService : InputMethodService() {
                     }
                 }
                 ensureEnglishDictionaryLoaded()
+                // Pre-warm emoji catalog off the main UI thread for instant emoji picker open
+                com.lekhani.android.data.emoji.EmojiData.categories.size
             } catch (e: Exception) {
                 Log.e(TAG, "Error installing offline assets: ${e.message}")
             }
