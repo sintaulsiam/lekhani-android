@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -152,7 +153,7 @@ fun DictionaryManagementSheet(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = MaterialTheme.colorScheme.background
                 ),
                 actions = {
                     if (selectedSubTab == 0) {
@@ -168,7 +169,7 @@ fun DictionaryManagementSheet(
                             Icon(
                                 imageVector = Icons.Filled.FileDownload,
                                 contentDescription = if (isEnglish) "Import words" else "শব্দ আমদানি করুন",
-                                tint = MaterialTheme.colorScheme.primary
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         IconButton(
@@ -185,7 +186,7 @@ fun DictionaryManagementSheet(
                             Icon(
                                 imageVector = Icons.Filled.FileUpload,
                                 contentDescription = if (isEnglish) "Export backup" else "ব্যাকআপ এক্সপোর্ট করুন",
-                                tint = MaterialTheme.colorScheme.primary
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         if (userWords.isNotEmpty()) {
@@ -193,7 +194,7 @@ fun DictionaryManagementSheet(
                                 Icon(
                                     imageVector = Icons.Filled.DeleteSweep,
                                     contentDescription = if (isEnglish) "Clear all words" else "সব মুছুন",
-                                    tint = MaterialTheme.colorScheme.error
+                                    tint = MaterialTheme.colorScheme.error.copy(alpha = 0.85f)
                                 )
                             }
                         }
@@ -212,7 +213,7 @@ fun DictionaryManagementSheet(
                             Icon(
                                 imageVector = Icons.Filled.FileUpload,
                                 contentDescription = if (isEnglish) "Export rules" else "নিয়ম এক্সপোর্ট করুন",
-                                tint = MaterialTheme.colorScheme.primary
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     } else if (selectedSubTab == 2) {
@@ -221,7 +222,7 @@ fun DictionaryManagementSheet(
                                 Icon(
                                     imageVector = Icons.Filled.DeleteSweep,
                                     contentDescription = if (isEnglish) "Reset learned memory" else "টাইপিং মেমোরি মুছুন",
-                                    tint = MaterialTheme.colorScheme.error
+                                    tint = MaterialTheme.colorScheme.error.copy(alpha = 0.85f)
                                 )
                             }
                         }
@@ -229,6 +230,7 @@ fun DictionaryManagementSheet(
                 }
             )
         },
+        containerColor = MaterialTheme.colorScheme.background,
         floatingActionButton = {
             if (selectedSubTab == 0 && userWords.isNotEmpty()) {
                 ExtendedFloatingActionButton(
@@ -252,32 +254,80 @@ fun DictionaryManagementSheet(
                 .imePadding()
                 .padding(horizontal = 16.dp)
         ) {
-            // ── Primary Category Tabs ──────────────────────────────────────────
-            SecondaryTabRow(
-                selectedTabIndex = selectedSubTab,
-                modifier = Modifier.fillMaxWidth()
+            // ── Primary Segmented Pill Tabs (matching ClipboardManagerSheet) ───
+            val primaryTabs = listOf(
+                Pair(if (isEnglish) "Words" else "শব্দ", userWords.size),
+                Pair(if (isEnglish) "Shortcuts" else "শর্টকাট", autocorrectRules.size),
+                Pair(if (isEnglish) "Learned" else "মেমোরি", learnedWordsCount)
+            )
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow
             ) {
-                Tab(
-                    selected = selectedSubTab == 0,
-                    onClick = { selectedSubTab = 0 },
-                    text = { Text(if (isEnglish) "Custom Words" else "কাস্টম শব্দ") },
-                    icon = { Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                )
-                Tab(
-                    selected = selectedSubTab == 1,
-                    onClick = { selectedSubTab = 1 },
-                    text = { Text(if (isEnglish) "Shortcuts" else "শর্টকাট নিয়ম") },
-                    icon = { Icon(Icons.Default.Transform, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                )
-                Tab(
-                    selected = selectedSubTab == 2,
-                    onClick = {
-                        learnedWordsCount = dictManager.getLearnedWordsCount()
-                        selectedSubTab = 2
-                    },
-                    text = { Text(if (isEnglish) "Learned" else "টাইপিং মেমোরি") },
-                    icon = { Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    primaryTabs.forEachIndexed { index, (label, count) ->
+                        val isSelected = selectedSubTab == index
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    if (index == 2) {
+                                        learnedWordsCount = dictManager.getLearnedWordsCount()
+                                    }
+                                    selectedSubTab = index
+                                },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerHighest
+                                    }
+                                ) {
+                                    Text(
+                                        text = count.toString(),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -285,100 +335,77 @@ fun DictionaryManagementSheet(
             when (selectedSubTab) {
                 // ── TAB 0: Custom Personal Words ────────────────────────────────
                 0 -> {
-                    // Search Bar with Clear Button
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text(if (isEnglish) "Search custom words..." else "কাস্টম শব্দ খুঁজুন...") },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                        trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(
-                                        imageVector = Icons.Default.Close,
-                                        contentDescription = if (isEnglish) "Clear search" else "অনুসন্ধান মুছুন"
-                                    )
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp)
+                    DictionarySearchPill(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        placeholder = if (isEnglish) "Search custom words..." else "কাস্টম শব্দ খুঁজুন...",
+                        clearDescription = if (isEnglish) "Clear search" else "অনুসন্ধান মুছুন"
                     )
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     // Word List
                     if (filteredWords.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            contentAlignment = Alignment.Center
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Card(
-                                shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-                                ),
-                                modifier = Modifier.fillMaxWidth()
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 24.dp, vertical = 28.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(24.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier.size(48.dp)
                                 ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        modifier = Modifier.size(48.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Filled.MenuBook,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                modifier = Modifier.size(24.dp)
-                                            )
-                                        }
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.MenuBook,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(24.dp)
+                                        )
                                     }
+                                }
 
-                                    Text(
-                                        text = if (searchQuery.isBlank()) {
-                                            if (isEnglish) "No Custom Words" else "ব্যক্তিগত শব্দভাণ্ডার খালি"
-                                        } else {
-                                            if (isEnglish) "No Words Found" else "শব্দ পাওয়া যায়নি"
-                                        },
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
+                                Text(
+                                    text = if (searchQuery.isBlank()) {
+                                        if (isEnglish) "No Custom Words" else "ব্যক্তিগত শব্দভাণ্ডার খালি"
+                                    } else {
+                                        if (isEnglish) "No Words Found" else "শব্দ পাওয়া যায়নি"
+                                    },
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
 
-                                    Text(
-                                        text = if (searchQuery.isBlank()) {
-                                            if (isEnglish) "Words you add or import will appear here and won't be autocorrected."
-                                            else "আপনার যুক্ত করা বা ইমপোর্ট করা শব্দগুলো এখানে থাকবে এবং স্বয়ংক্রিয় সংশোধন হবে না।"
-                                        } else {
-                                            if (isEnglish) "No words matching \"$searchQuery\"."
-                                            else "\"$searchQuery\" এর সাথে কোনো শব্দ মেলেনি।"
-                                        },
-                                        style = MaterialTheme.typography.bodySmall.copy(
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        ),
-                                        textAlign = TextAlign.Center
-                                    )
+                                Text(
+                                    text = if (searchQuery.isBlank()) {
+                                        if (isEnglish) "Words you add or import will appear here and won't be autocorrected."
+                                        else "আপনার যুক্ত করা বা ইমপোর্ট করা শব্দগুলো এখানে থাকবে এবং স্বয়ংক্রিয় সংশোধন হবে না।"
+                                    } else {
+                                        if (isEnglish) "No words matching \"$searchQuery\"."
+                                        else "\"$searchQuery\" এর সাথে কোনো শব্দ মেলেনি।"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    ),
+                                    textAlign = TextAlign.Center
+                                )
 
-                                    if (searchQuery.isBlank()) {
-                                        FilledTonalButton(
-                                            onClick = { showAddWordDialog = true },
-                                            modifier = Modifier.padding(top = 4.dp),
-                                            shape = RoundedCornerShape(10.dp)
-                                        ) {
-                                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(if (isEnglish) "Add Word" else "শব্দ যোগ করুন")
-                                        }
+                                if (searchQuery.isBlank()) {
+                                    FilledTonalButton(
+                                        onClick = { showAddWordDialog = true },
+                                        modifier = Modifier.padding(top = 4.dp),
+                                        shape = CircleShape
+                                    ) {
+                                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(if (isEnglish) "Add Word" else "শব্দ যোগ করুন")
                                     }
                                 }
                             }
@@ -391,10 +418,10 @@ fun DictionaryManagementSheet(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             items(filteredWords, key = { it }) { word ->
-                                Card(
+                                Surface(
                                     modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow
                                 ) {
                                     Row(
                                         modifier = Modifier
@@ -431,155 +458,125 @@ fun DictionaryManagementSheet(
 
                 // ── TAB 1: Text Replacements & Auto-Correct Rules ───────────────
                 1 -> {
-                    // Segmented Button Row: My Shortcuts vs Built-in Typo Rules
+                    // Segmented Pill Row: My Shortcuts vs Built-in Typo Rules
                     val subTabs = listOf(
                         Pair(0, if (isEnglish) "My Shortcuts (${autocorrectRules.size})" else "আমার শর্টকাট (${autocorrectRules.size})"),
                         Pair(1, if (isEnglish) "Built-in Rules (${systemRules.size})" else "বিল্ট-ইন সংশোধন (${systemRules.size})")
                     )
-                    Row(
+                    Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 10.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                            .border(
-                                width = 1.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                                shape = RoundedCornerShape(10.dp)
-                            )
-                            .padding(3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            .padding(bottom = 10.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow
                     ) {
-                        subTabs.forEach { (index, label) ->
-                            val isSel = shortcutSubTab == index
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(7.dp))
-                                    .background(
-                                        if (isSel) MaterialTheme.colorScheme.primaryContainer
-                                        else Color.Transparent
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            subTabs.forEach { (index, label) ->
+                                val isSel = shortcutSubTab == index
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .clickable { shortcutSubTab = index },
+                                    shape = RoundedCornerShape(9.dp),
+                                    color = if (isSel) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                                            fontSize = 12.sp
+                                        ),
+                                        color = if (isSel) MaterialTheme.colorScheme.onSurface
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(vertical = 7.dp, horizontal = 6.dp)
                                     )
-                                    .clickable { shortcutSubTab = index }
-                                    .padding(vertical = 7.dp, horizontal = 4.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
-                                        fontSize = 12.sp
-                                    ),
-                                    color = if (isSel) MaterialTheme.colorScheme.onPrimaryContainer
-                                           else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Center
-                                )
+                                }
                             }
                         }
                     }
 
-                    // Search Bar with integrated Add action for shortcuts
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = {
-                            Text(
-                                if (shortcutSubTab == 0) {
-                                    if (isEnglish) "Search shortcuts..." else "শর্টকাট খুঁজুন..."
-                                } else {
-                                    if (isEnglish) "Search built-in rules..." else "সংশোধন খুঁজুন..."
-                                }
-                            )
+                    DictionarySearchPill(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        placeholder = if (shortcutSubTab == 0) {
+                            if (isEnglish) "Search shortcuts..." else "শর্টকাট খুঁজুন..."
+                        } else {
+                            if (isEnglish) "Search built-in rules..." else "সংশোধন খুঁজুন..."
                         },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                        trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(
-                                        imageVector = Icons.Default.Close,
-                                        contentDescription = if (isEnglish) "Clear search" else "অনুসন্ধান মুছুন"
-                                    )
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp)
+                        clearDescription = if (isEnglish) "Clear search" else "অনুসন্ধান মুছুন"
                     )
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     if (shortcutSubTab == 0) {
                         // User's custom shortcuts
                         if (filteredRules.isEmpty()) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f),
-                                contentAlignment = Alignment.Center
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Card(
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-                                    ),
-                                    modifier = Modifier.fillMaxWidth()
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 24.dp, vertical = 28.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(24.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        modifier = Modifier.size(48.dp)
                                     ) {
-                                        Surface(
-                                            shape = RoundedCornerShape(12.dp),
-                                            color = MaterialTheme.colorScheme.primaryContainer,
-                                            modifier = Modifier.size(48.dp)
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Transform,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                    modifier = Modifier.size(24.dp)
-                                                )
-                                            }
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Default.Transform,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                modifier = Modifier.size(24.dp)
+                                            )
                                         }
-                                        Text(
-                                            text = if (searchQuery.isBlank()) {
-                                                if (isEnglish) "No Custom Shortcuts" else "কোনো শর্টকাট নেই"
-                                            } else {
-                                                if (isEnglish) "No Shortcuts Found" else "শর্টকাট পাওয়া যায়নি"
-                                            },
-                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = if (searchQuery.isBlank()) {
-                                                if (isEnglish)
-                                                    "Create shortcuts like 'omw' → 'On my way!' or 'dh' → 'ধন্যবাদ'."
-                                                else
-                                                    "স্বয়ংক্রিয় প্রতিস্থাপনের জন্য শর্টকাট তৈরি করুন (যেমন: 'dh' → 'ধন্যবাদ')।"
-                                            } else {
-                                                if (isEnglish) "No shortcuts matching \"$searchQuery\"."
-                                                else "\"$searchQuery\" এর সাথে কোনো শর্টকাট মেলেনি।"
-                                            },
-                                            style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
-                                            textAlign = TextAlign.Center
-                                        )
-                                        if (searchQuery.isBlank()) {
-                                            FilledTonalButton(
-                                                onClick = { showAddRuleDialog = true },
-                                                modifier = Modifier.padding(top = 4.dp),
-                                                shape = RoundedCornerShape(10.dp)
-                                            ) {
-                                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text(if (isEnglish) "Add Shortcut" else "শর্টকাট যোগ করুন")
-                                            }
+                                    }
+                                    Text(
+                                        text = if (searchQuery.isBlank()) {
+                                            if (isEnglish) "No Custom Shortcuts" else "কোনো শর্টকাট নেই"
+                                        } else {
+                                            if (isEnglish) "No Shortcuts Found" else "শর্টকাট পাওয়া যায়নি"
+                                        },
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = if (searchQuery.isBlank()) {
+                                            if (isEnglish)
+                                                "Create shortcuts like 'omw' → 'On my way!' or 'dh' → 'ধন্যবাদ'."
+                                            else
+                                                "স্বয়ংক্রিয় প্রতিস্থাপনের জন্য শর্টকাট তৈরি করুন (যেমন: 'dh' → 'ধন্যবাদ')।"
+                                        } else {
+                                            if (isEnglish) "No shortcuts matching \"$searchQuery\"."
+                                            else "\"$searchQuery\" এর সাথে কোনো শর্টকাট মেলেনি।"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
+                                        textAlign = TextAlign.Center
+                                    )
+                                    if (searchQuery.isBlank()) {
+                                        FilledTonalButton(
+                                            onClick = { showAddRuleDialog = true },
+                                            modifier = Modifier.padding(top = 4.dp),
+                                            shape = CircleShape
+                                        ) {
+                                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(if (isEnglish) "Add Shortcut" else "শর্টকাট যোগ করুন")
                                         }
                                     }
                                 }
@@ -592,10 +589,10 @@ fun DictionaryManagementSheet(
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 items(filteredRules, key = { it.first }) { (trigger, replacement) ->
-                                    Card(
+                                    Surface(
                                         modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(10.dp),
-                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow
                                     ) {
                                         Row(
                                             modifier = Modifier
@@ -738,25 +735,33 @@ fun DictionaryManagementSheet(
 
                 // ── TAB 2: Learned Typing Memory ────────────────────────────────
                 2 -> {
-                    Card(
+                    Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                .padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Default.Speed,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Default.Speed,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
                                 Column {
                                     Text(
                                         text = if (isEnglish) "Autonomous Typing Memory" else "অন-ডিভাইস টাইপিং মেমোরি",
@@ -769,7 +774,10 @@ fun DictionaryManagementSheet(
                                 }
                             }
 
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                            HorizontalDivider(
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                            )
 
                             Text(
                                 text = if (isEnglish)
@@ -780,11 +788,14 @@ fun DictionaryManagementSheet(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
 
-                            Button(
+                            FilledTonalButton(
                                 onClick = { showClearLearnedConfirm = true },
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                                shape = CircleShape,
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                                    contentColor = MaterialTheme.colorScheme.onErrorContainer
+                                )
                             ) {
                                 Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -1072,5 +1083,71 @@ fun DictionaryManagementSheet(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun DictionarySearchPill(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    placeholder: String,
+    clearDescription: String
+) {
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(44.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Default.Search,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (query.isEmpty()) {
+                    Text(
+                        text = placeholder,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    )
+                }
+                androidx.compose.foundation.text.BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                        color = MaterialTheme.colorScheme.onSurface
+                    ),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (query.isNotEmpty()) {
+                IconButton(
+                    onClick = { onQueryChange("") },
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = clearDescription,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
     }
 }

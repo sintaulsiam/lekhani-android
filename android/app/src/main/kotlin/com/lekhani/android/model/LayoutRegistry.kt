@@ -53,7 +53,7 @@ object LayoutRegistry {
         when (type) {
             LekhaniLayoutType.PROBAHO      -> "Ergonomic two-thumb layout"
             LekhaniLayoutType.AVRO         -> "Phonetic transliteration (ami → আমি)"
-            LekhaniLayoutType.LPS_PHONETIC -> "LPS v2 zero-case phonetic with letter chips"
+            LekhaniLayoutType.LPS_PHONETIC -> "Zero-case phonetic with letter chips"
             LekhaniLayoutType.NATIONAL     -> "Official BBS National standard"
             LekhaniLayoutType.PROBHAT      -> "Popular fixed phonetic layout"
             LekhaniLayoutType.GBOARD       -> "Familiar Android Bengali layout"

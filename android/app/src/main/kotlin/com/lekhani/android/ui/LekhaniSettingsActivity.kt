@@ -1632,38 +1632,45 @@ private fun LayoutsTabContent(
                                                 if (type == LekhaniLayoutType.AVRO) kbP.pureAvroMode else kbP.lpsClassicMode
                                             )
                                         }
-                                        Spacer(modifier = Modifier.height(6.dp))
-                                        Row(
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            modifier = Modifier.graphicsLayer { alpha = if (isChecked) 1f else 0.42f }
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            modifier = Modifier.graphicsLayer { alpha = if (isChecked) 1f else 0.45f }
                                         ) {
-                                            listOf(
-                                                false to (if (isEnglish) "Smart" else "স্মার্ট"),
-                                                true to (if (isEnglish) "Classic" else "ক্লাসিক")
-                                            ).forEach { (classicFlag, label) ->
-                                                val active = isClassic == classicFlag
-                                                Surface(
-                                                    shape = CircleShape,
-                                                    color = if (active) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f) else Color.Transparent,
-                                                    modifier = Modifier
-                                                        .clip(CircleShape)
-                                                        .clickable {
-                                                            isClassic = classicFlag
-                                                            if (type == LekhaniLayoutType.AVRO) {
-                                                                kbP.pureAvroMode = classicFlag
-                                                            } else {
-                                                                kbP.lpsClassicMode = classicFlag
+                                            Row(
+                                                modifier = Modifier.padding(3.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                listOf(
+                                                    false to (if (isEnglish) "Smart" else "স্মার্ট"),
+                                                    true to (if (isEnglish) "Classic" else "ক্লাসিক")
+                                                ).forEach { (classicFlag, label) ->
+                                                    val active = isClassic == classicFlag
+                                                    Surface(
+                                                        shape = CircleShape,
+                                                        color = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                                        modifier = Modifier
+                                                            .clip(CircleShape)
+                                                            .clickable {
+                                                                isClassic = classicFlag
+                                                                if (type == LekhaniLayoutType.AVRO) {
+                                                                    kbP.pureAvroMode = classicFlag
+                                                                } else {
+                                                                    kbP.lpsClassicMode = classicFlag
+                                                                }
                                                             }
-                                                        }
-                                                ) {
-                                                    Text(
-                                                        text = label,
-                                                        style = MaterialTheme.typography.labelSmall.copy(
-                                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                                            color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                                                        ),
-                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                                    )
+                                                    ) {
+                                                        Text(
+                                                            text = label,
+                                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                                                color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                                            ),
+                                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -1679,9 +1686,9 @@ private fun LayoutsTabContent(
                                             imageVector = Icons.Filled.Settings,
                                             contentDescription = if (isEnglish) "Settings for $title" else "$title সেটিংস",
                                             tint = if (isChecked) {
-                                                MaterialTheme.colorScheme.primary
+                                                MaterialTheme.colorScheme.onSurfaceVariant
                                             } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.40f)
+                                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
                                             },
                                             modifier = Modifier.size(19.dp)
                                         )
