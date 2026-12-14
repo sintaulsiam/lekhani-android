@@ -2857,7 +2857,11 @@ class LekhaniInputMethodService : InputMethodService() {
         // 0. Double-tap space shortcut: insert Bengali Dāṛi ("। ") or English period (". ")
         val wasComposing = session.isComposing()
         val now = android.os.SystemClock.uptimeMillis()
-        val textBefore = try { ic.getTextBeforeCursor(6, 0)?.toString() } catch (_: Exception) { null }
+        val textBefore = if (!wasComposing && (now - lastSpaceTapTime) in 1L..600L) {
+            try { ic.getTextBeforeCursor(6, 0)?.toString() } catch (_: Exception) { null }
+        } else {
+            null
+        }
         val doubleSpaceShortcut = SmartPunctuationCoordinator.resolveDoubleSpaceShortcut(
             textBefore = textBefore,
             isEnglish = (session.getLayout() == LekhaniLayoutType.ENGLISH),

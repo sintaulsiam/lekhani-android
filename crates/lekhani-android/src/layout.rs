@@ -265,7 +265,7 @@ fn recover_lps_orthographic_dict_hits(
     let mut hits: Vec<(String, u32)> = Vec::with_capacity(4);
     let mut one_flip_seeds: Vec<Vec<char>> = Vec::with_capacity(24);
 
-    for base in candidates.iter().take(4) {
+    for base in candidates.iter().take(2) {
         if base.is_ascii() {
             continue;
         }
@@ -368,9 +368,9 @@ fn recover_lps_orthographic_dict_hits(
     // Bounded 2-flip pass when 1-flip found nothing (e.g. অংশগ্রহণ + কারী, অখণ্ডমণ্ডল).
     if hits.is_empty() {
         let max_seeds = if candidates.first().is_some_and(|c| c.chars().count() > 8) {
-            12
+            6
         } else {
-            16
+            8
         };
         for seed in one_flip_seeds.iter().take(max_seeds) {
             for (idx, &ch) in seed.iter().enumerate().rev().take(12) {
@@ -574,10 +574,22 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
         }
     }
 
-    // Zero-context dictionary & corpus frequency ranking (so "bari" -> "বাড়ি", "shomoy" -> "সময়")
-    let has_dict_hit = candidates
+    // O(1) Phonetic Skeleton Dictionary Lookup (from lekhani-core PhoneticDatabase)
+    let mut has_dict_hit = candidates
         .iter()
         .any(|c| db.is_exact_dictionary_word(c) || db.trie.contains_exact(c));
+    if !has_dict_hit && input.len() >= 4 && input.is_ascii() {
+        if let Some(primary) = candidates.first().cloned() {
+            let primary_g = unicode_segmentation::UnicodeSegmentation::graphemes(primary.as_str(), true).count();
+            let max_ed = if primary_g >= 5 { 2 } else { 1 };
+            for skel_w in db.lookup_skeleton(input).iter().take(6) {
+                if lekhani_core::phonetic::ranking::grapheme_edit_distance(&primary, skel_w) <= max_ed {
+                    push_unique_nfc(&mut candidates, skel_w);
+                    has_dict_hit = true;
+                }
+            }
+        }
+    }
     if crate::avro::common_phonetic_override(&lower).is_none() {
         if !has_dict_hit || input.chars().count() <= 8 {
             recover_lps_orthographic_dict_hits(&db, &mut candidates);
