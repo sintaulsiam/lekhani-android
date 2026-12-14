@@ -653,6 +653,9 @@ impl AndroidLekhaniSession {
         touch_y: f32,
     ) -> Result<TypingResult, LekhaniError> {
         let mut result = self.process_key(key.clone())?;
+        if !touch_x.is_finite() || !touch_y.is_finite() {
+            return Ok(result);
+        }
 
         let mut state = self
             .state
@@ -668,14 +671,16 @@ impl AndroidLekhaniSession {
             state.pending_touch_samples.push((key, touch_x, touch_y));
         }
 
-        let raw_buf = state.composing_buffer.clone();
-        crate::spatial::evaluate_spatial_neighbors(
-            state.layout,
-            &state.spatial_model,
-            &state.pending_touch_samples,
-            &raw_buf,
-            &mut result,
-        );
+        if !state.spatial_model.is_empty() {
+            let raw_buf = state.composing_buffer.clone();
+            crate::spatial::evaluate_spatial_neighbors(
+                state.layout,
+                &state.spatial_model,
+                &state.pending_touch_samples,
+                &raw_buf,
+                &mut result,
+            );
+        }
 
         Ok(result)
     }
@@ -1579,21 +1584,27 @@ impl AndroidLekhaniSession {
     /// Asynchronous next-word prediction helper for background coroutine dispatch.
     /// Reads surrounding context without blocking UI typing loop.
     pub fn predict_next_words(&self, max_results: u32) -> Vec<String> {
-        let state = match self.state.lock() {
-            Ok(s) => s,
-            Err(_) => return Vec::new(),
-        };
-
-        if state.is_private_field || state.surrounding_context.is_empty() {
-            return Vec::new();
-        }
+        let (layout, ctx, right_ctx) = {
+            let state = match self.state.lock() {
+                Ok(s) => s,
+                Err(_) => return Vec::new(),
+            };
+            if state.is_private_field || state.surrounding_context.is_empty() {
+                return Vec::new();
+            }
+            (
+                state.layout,
+                state.surrounding_context.clone(),
+                state.right_context.clone(),
+            )
+        }; // Lock released BEFORE running N-gram / GRU neural inference
 
         let limit = (max_results as usize).clamp(1, 10);
-        if state.layout == LekhaniLayoutType::English {
-            let words: Vec<&str> = state.surrounding_context.split_whitespace().collect();
+        if layout == LekhaniLayoutType::English {
+            let words: Vec<&str> = ctx.split_whitespace().collect();
             crate::english::get_english_next_words(&words, limit)
         } else {
-            get_bengali_next_words(&state.surrounding_context, Some(&state.right_context))
+            get_bengali_next_words(&ctx, Some(&right_ctx))
                 .into_iter()
                 .take(limit)
                 .collect()

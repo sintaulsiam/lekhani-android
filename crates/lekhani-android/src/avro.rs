@@ -93,7 +93,7 @@ fn stage_user_autocorrect(
             if def != primary {
                 candidates.push(def);
             }
-            append_prefix_matches(input, &primary, &mut candidates);
+            append_prefix_matches(lower, &primary, &mut candidates);
             return Some((primary, candidates));
         }
     }
@@ -208,7 +208,7 @@ fn stage_explicit_avro_intent(
                     }
                 }
             }
-            append_prefix_matches(input, &def, &mut candidates);
+            append_prefix_matches(lower, &def, &mut candidates);
             if !candidates.iter().any(|c| c.eq_ignore_ascii_case(input)) {
                 candidates.push(input.to_string());
             }
@@ -399,8 +399,11 @@ fn stage_phonetic_engine(ctx: &AvroRequestContext<'_>) -> (String, Vec<String>) 
     }
 
     // 1. Muscle-memory invariant: literal Avro conversion is ALWAYS retained
-    let def_pure = get_avro_parser().convert(ctx.input);
-    let def_norm = crate::probaho::nfc_normalize(&def_pure);
+    let def_norm = if ctx.def.contains('\u{09BC}') {
+        crate::probaho::nfc_normalize(ctx.def)
+    } else {
+        ctx.def.to_string()
+    };
     if !def_norm.is_empty() {
         let db = crate::session::get_core_database();
         let top_is_in_dict = raw_candidates
@@ -523,13 +526,21 @@ fn stage_phonetic_engine(ctx: &AvroRequestContext<'_>) -> (String, Vec<String>) 
     }
 
     let primary = raw_candidates.first().cloned().unwrap_or_default();
-    let primary_nfc = crate::probaho::nfc_normalize(&primary);
+    let primary_nfc = if primary.contains('\u{09BC}') {
+        crate::probaho::nfc_normalize(&primary)
+    } else {
+        primary
+    };
 
-    append_prefix_matches(ctx.input, &primary_nfc, &mut raw_candidates);
+    append_prefix_matches(ctx.lower, &primary_nfc, &mut raw_candidates);
 
     let mut normalized_candidates = Vec::with_capacity(raw_candidates.len());
     for c in raw_candidates {
-        let norm = crate::probaho::nfc_normalize(&c);
+        let norm = if c.contains('\u{09BC}') {
+            crate::probaho::nfc_normalize(&c)
+        } else {
+            c
+        };
         if !normalized_candidates.contains(&norm) {
             normalized_candidates.push(norm);
         }
@@ -612,7 +623,30 @@ fn transliterate_avro_with_context_inner(
     };
     let input = effective_input;
 
-    let lower = input.to_lowercase();
+    // Guard against pure-escape / pure-symbol inputs (e.g. "'''", "```", "^^") that have no
+    // alphanumeric or Bengali characters and can yield empty candidate lists in lekhani-core.
+    if !input
+        .chars()
+        .any(|c| c.is_alphanumeric() || ('\u{0980}'..='\u{09FF}').contains(&c))
+    {
+        let conv = get_avro_parser().convert(input);
+        let norm = if conv.contains('\u{09BC}') {
+            crate::probaho::nfc_normalize(&conv)
+        } else {
+            conv
+        };
+        return if norm.is_empty() {
+            (String::new(), vec![input.to_string()])
+        } else {
+            (norm.clone(), vec![norm, input.to_string()])
+        };
+    }
+
+    let lower = if input.is_ascii() {
+        input.to_ascii_lowercase()
+    } else {
+        input.to_lowercase()
+    };
     let db = crate::session::get_core_database();
 
     // Stages 1..4.5: Shared Phonetic Pre-Stages (user autocorrect, mentions, digits/units, clitics, repeated vowels)
@@ -721,7 +755,7 @@ fn get_sorted_autocorrect_index(
         .as_slice()
 }
 
-fn append_prefix_matches(input: &str, primary: &str, candidates: &mut Vec<String>) {
+fn append_prefix_matches(lower: &str, primary: &str, candidates: &mut Vec<String>) {
     if primary.chars().count() < 2 {
         return;
     }
@@ -775,12 +809,11 @@ fn append_prefix_matches(input: &str, primary: &str, candidates: &mut Vec<String
     }
 
     // 3. Autocorrect prefix lookahead for long compound words (>= 4 Latin characters)
-    let lower = input.to_lowercase();
     if lower.len() >= 4 {
         let sorted = get_sorted_autocorrect_index(&db);
-        let start = sorted.partition_point(|(k, _)| k.as_str() < lower.as_str());
+        let start = sorted.partition_point(|(k, _)| k.as_str() < lower);
         for (k, v) in &sorted[start..] {
-            if !k.starts_with(&lower) || candidates.len() >= 8 {
+            if !k.starts_with(lower) || candidates.len() >= 8 {
                 break;
             }
             if !candidates.contains(v) {
@@ -975,18 +1008,23 @@ pub(crate) fn resolve_avro_candidates(
     right_word: Option<&str>,
 ) -> (String, Vec<String>) {
     let (preedit, mut candidates) = transliterate_avro_with_context(raw, context_words);
-    let has_candidate_memory = {
-        if raw.chars().count() <= 2 {
-            false
-        } else {
-            let db = crate::session::get_core_database();
-            db.learner.read().ok().is_some_and(|l| {
-                l.lookup_input_error(raw).is_some()
-                    || l.candidate_memory.contains_key(raw)
-                    || l.candidate_memory.contains_key(&raw.to_lowercase())
-            })
-        }
+    let lower = if raw.is_ascii() {
+        raw.to_ascii_lowercase()
+    } else {
+        raw.to_lowercase()
     };
+    let remembered_choice: Option<String> = if raw.chars().count() <= 2 {
+        None
+    } else {
+        let db = crate::session::get_core_database();
+        db.learner.read().ok().and_then(|l| {
+            l.lookup_input_error(raw)
+                .map(str::to_string)
+                .or_else(|| l.candidate_memory.get(raw).cloned())
+                .or_else(|| l.candidate_memory.get(&lower).cloned())
+        })
+    };
+    let has_candidate_memory = remembered_choice.is_some();
 
     if !is_avro_special_fastpath(raw) && candidates.len() > 1 {
         if !context_words.is_empty() && right_word.is_some() {
@@ -1013,7 +1051,7 @@ pub(crate) fn resolve_avro_candidates(
                 top_is_in_dict,
             );
         let has_override_inflected = db.lookup_override_inflected(raw).is_some()
-            || db.lookup_override_inflected(&raw.to_lowercase()).is_some();
+            || db.lookup_override_inflected(&lower).is_some();
         let is_oov_gibberish = !preedit_is_in_dict
             && !top_is_in_dict
             && !has_override_word(raw)
@@ -1054,25 +1092,11 @@ pub(crate) fn resolve_avro_candidates(
                     candidates.insert(0, cand);
                 }
             }
-        } else if has_candidate_memory {
-            let db = crate::session::get_core_database();
-            if let Ok(learner) = db.learner.read() {
-                let preferred = learner
-                    .lookup_input_error(raw)
-                    .or_else(|| learner.candidate_memory.get(raw).map(|s| s.as_str()))
-                    .or_else(|| {
-                        learner
-                            .candidate_memory
-                            .get(&raw.to_lowercase())
-                            .map(|s| s.as_str())
-                    });
-                if let Some(pref) = preferred {
-                    if let Some(pos) = candidates.iter().position(|c| c == pref) {
-                        let cand = candidates.remove(pos);
-                        candidates.insert(0, cand);
-                    }
-                }
-            };
+        } else if let Some(ref pref) = remembered_choice {
+            if let Some(pos) = candidates.iter().position(|c| c == pref) {
+                let cand = candidates.remove(pos);
+                candidates.insert(0, cand);
+            }
         } else if !is_contextual_rule_winner {
             prioritize_common_or_override_candidate_with_context(
                 raw,
@@ -1081,26 +1105,31 @@ pub(crate) fn resolve_avro_candidates(
             );
         }
 
-        let lower = raw.to_lowercase();
         let is_acronym_or_tech = is_common_tech_acronym(raw) || raw == "NaN" || raw == "Infinity";
-        let def_nfc_raw = crate::probaho::nfc_normalize(&get_avro_parser().convert(raw));
-        let def_raw_in_dict =
-            db.is_exact_dictionary_word(&def_nfc_raw) || db.trie.contains_exact(&def_nfc_raw);
         let is_english_oov_codeswitch = !is_acronym_or_tech
             && !is_contextual_rule_winner
+            && raw.len() >= 4
+            && raw.is_ascii()
+            && raw.bytes().all(|b| b.is_ascii_alphabetic())
             && !has_explicit_avro_intent(raw)
             && !has_override_word(raw)
             && !has_override_word(&lower)
-            && db.lookup_override_inflected(raw).is_none()
-            && db.lookup_override_inflected(&lower).is_none()
-            && !def_raw_in_dict
-            && db.trie.find_prefix_entries(&def_nfc_raw, 1).is_empty()
-            && (!top_is_in_dict || candidates.first().is_some_and(|t| t != &def_nfc_raw))
+            && !has_override_inflected
             && lekhani_core::phonetic::PhoneticDatabase::get_bilingual_loanword(&lower).is_none()
-            && raw.len() >= 4
-            && raw.is_ascii()
-            && raw.chars().all(|c| c.is_ascii_alphabetic())
-            && crate::english::is_recognized_english_word(raw);
+            && crate::english::is_recognized_english_word(raw)
+            && {
+                let def_raw = get_avro_parser().convert(raw);
+                let def_nfc_raw = if def_raw.contains('\u{09BC}') {
+                    crate::probaho::nfc_normalize(&def_raw)
+                } else {
+                    def_raw
+                };
+                let def_raw_in_dict =
+                    db.is_exact_dictionary_word(&def_nfc_raw) || db.trie.contains_exact(&def_nfc_raw);
+                !def_raw_in_dict
+                    && db.trie.find_prefix_entries(&def_nfc_raw, 1).is_empty()
+                    && (!top_is_in_dict || candidates.first().is_some_and(|t| t != &def_nfc_raw))
+            };
         if is_acronym_or_tech || is_english_oov_codeswitch {
             if let Some(pos) = candidates.iter().position(|c| c.eq_ignore_ascii_case(raw)) {
                 let cand = candidates.remove(pos);

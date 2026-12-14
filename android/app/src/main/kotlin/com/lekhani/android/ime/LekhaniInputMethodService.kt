@@ -2427,6 +2427,7 @@ class LekhaniInputMethodService : InputMethodService() {
         // typing a new consonant key seamlessly absorbs the orphan kar and fuses them (e.g. 'p' + 'া' -> 'পা' + 'ন' = 'পান').
         // Gate Binder IPC behind composing/layout check so active typing does zero synchronous IPC.
         if (!session.isComposing() && preeditShadow.isEmpty() &&
+            activeInspectedWord != null &&
             session.getLayout() == LekhaniLayoutType.AVRO &&
             !isCurrentFieldPrivate && isAvroPhoneticKey(keyToken)
         ) {
