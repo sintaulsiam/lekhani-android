@@ -46,6 +46,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Backspace
@@ -167,6 +172,7 @@ fun ThemeStudioSheet(
     var wallpaperDim by remember { mutableFloatStateOf(prefs.wallpaperDim) }
     var showWallpaperPanel by remember { mutableStateOf(wallpaperUri.isNotBlank()) }
     var showSearchBar by remember { mutableStateOf(false) }
+    val searchFocusRequester = remember { FocusRequester() }
     val coroutineScope = rememberCoroutineScope()
 
     val wallpaperThumb = remember(wallpaperUri) {
@@ -307,7 +313,7 @@ fun ThemeStudioSheet(
                             }
                             showSearchBar = !showSearchBar
                         },
-                        modifier = Modifier.size(34.dp),
+                        modifier = Modifier.size(36.dp),
                         shape = RoundedCornerShape(10.dp),
                         contentPadding = PaddingValues(0.dp),
                         colors = ButtonDefaults.filledTonalButtonColors(
@@ -329,6 +335,7 @@ fun ThemeStudioSheet(
                     }
                     FilledTonalButton(
                         onClick = { showWallpaperPanel = !showWallpaperPanel },
+                        modifier = Modifier.height(36.dp),
                         shape = RoundedCornerShape(10.dp),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                         colors = ButtonDefaults.filledTonalButtonColors(
@@ -368,6 +375,7 @@ fun ThemeStudioSheet(
                             )
                             showEditorDialog = true
                         },
+                        modifier = Modifier.height(36.dp),
                         shape = RoundedCornerShape(10.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                     ) {
@@ -531,6 +539,11 @@ fun ThemeStudioSheet(
                 enter = expandVertically() + fadeIn(),
                 exit = shrinkVertically() + fadeOut()
             ) {
+                androidx.compose.runtime.LaunchedEffect(showSearchBar) {
+                    if (showSearchBar) {
+                        searchFocusRequester.requestFocus()
+                    }
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -538,40 +551,66 @@ fun ThemeStudioSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                        placeholder = {
-                            Text(
-                                text = if (isEnglish) "Search themes..." else "থিম খুঁজুন...",
-                                fontSize = 12.sp
-                            )
-                        },
-                        leadingIcon = {
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(40.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             Icon(
                                 imageVector = Icons.Filled.Search,
                                 contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(16.dp)
                             )
-                        },
-                        trailingIcon = {
+                            Box(
+                                modifier = Modifier.weight(1f),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                if (searchQuery.isEmpty()) {
+                                    Text(
+                                        text = if (isEnglish) "Search themes..." else "থিম খুঁজুন...",
+                                        fontSize = 13.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                    )
+                                }
+                                BasicTextField(
+                                    value = searchQuery,
+                                    onValueChange = { searchQuery = it },
+                                    singleLine = true,
+                                    textStyle = TextStyle(
+                                        fontSize = 13.sp,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    ),
+                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .focusRequester(searchFocusRequester)
+                                )
+                            }
                             if (searchQuery.isNotEmpty()) {
                                 IconButton(
                                     onClick = { searchQuery = "" },
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(22.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Filled.Close,
                                         contentDescription = if (isEnglish) "Clear search" else "মুছুন",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(14.dp)
                                     )
                                 }
                             }
-                        },
-                        shape = RoundedCornerShape(10.dp)
-                    )
+                        }
+                    }
                     listOf(
                         0 to (if (isEnglish) "All" else "সব"),
                         1 to (if (isEnglish) "Dark" else "ডার্ক"),

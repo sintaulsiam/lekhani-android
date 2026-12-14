@@ -71,7 +71,12 @@ enum class KeySurfaceStyle(val titleBengali: String, val titleEnglish: String) {
     CLAYMORPHIC("ক্লেমরফিক", "Claymorphic"),
     TYPEWRITER("টাইপরাইটার", "Typewriter"),
     ART_DECO("আর্ট ডেকো", "Art Deco"),
-    DRAGON_SCALE("ড্রাগন স্কেল", "Dragon Scale");
+    DRAGON_SCALE("ড্রাগন স্কেল", "Dragon Scale"),
+    DOT_MATRIX("ডট-ম্যাট্রিক্স", "Dot Matrix"),
+    BRUSHED_METAL("ব্রাশড মেটাল", "Brushed Metal"),
+    LIQUID_CHROME("লিকুইড ক্রোম", "Liquid Chrome"),
+    ORIGAMI("অরিগামি", "Origami Paper"),
+    SYNTHWAVE_GRID("সিন্থওয়েভ গ্রিড", "Synthwave Grid");
 }
 
 /**
@@ -260,6 +265,11 @@ object ThemeRegistry {
     const val ID_FIRE_DRAGON = "fire_dragon"
     const val ID_PEARL_DRAGON = "pearl_dragon"
     const val ID_BLACK_DRAGON = "black_dragon"
+    const val ID_NOTHING_DOT = "nothing_dot"
+    const val ID_BRUSHED_TITANIUM = "brushed_titanium"
+    const val ID_LIQUID_CHROME = "liquid_chrome"
+    const val ID_ORIGAMI_PAPER = "origami_paper"
+    const val ID_SYNTHWAVE_GRID = "synthwave_grid"
 
     // Legacy Aliases
     const val ID_SAKURA_DUSK = ID_SAKURA_BLOSSOM
@@ -1517,6 +1527,111 @@ object ThemeRegistry {
         category = ThemeCategory.MATERIALS,
         surfaceStyle = KeySurfaceStyle.DRAGON_SCALE,
     )
+
+    val THEME_NOTHING_DOT = KeyboardTheme(
+        id = ID_NOTHING_DOT,
+        nameBengali = "নাথিং ডট-ম্যাট্রিক্স",
+        nameEnglish = "Nothing Dot",
+        backgroundColor = 0xFF111113.toInt(),
+        keyNormalColor = 0xFF1B1B1E.toInt(),
+        keyShiftColor = 0xFF262629.toInt(),
+        keySpaceColor = 0xFF1B1B1E.toInt(),
+        keyHasantaColor = 0xFFD71921.toInt(),
+        keyBorderColor = 0xFF3A3A40.toInt(),
+        labelColor = 0xFFFFFFFF.toInt(),
+        labelDimColor = 0xFFA1A1AA.toInt(),
+        accentColor = 0xFFD71921.toInt(),
+        rippleColor = 0x45D71921.toInt(),
+        glideStrokeColor = 0xFFD71921.toInt(),
+        glideGlowColor = 0x40FFFFFF.toInt(),
+        isDark = true,
+        category = ThemeCategory.MATERIALS,
+        surfaceStyle = KeySurfaceStyle.DOT_MATRIX,
+    )
+
+    val THEME_BRUSHED_TITANIUM = KeyboardTheme(
+        id = ID_BRUSHED_TITANIUM,
+        nameBengali = "ব্রাশড টাইটানিয়াম",
+        nameEnglish = "Brushed Titanium",
+        backgroundColor = 0xFF2A2E35.toInt(),
+        keyNormalColor = 0xFF181B20.toInt(),
+        keyShiftColor = 0xFF20242B.toInt(),
+        keySpaceColor = 0xFF181B20.toInt(),
+        keyHasantaColor = 0xFF2B59C3.toInt(),
+        keyBorderColor = 0xFF4B525E.toInt(),
+        labelColor = 0xFFE5E7EB.toInt(),
+        labelDimColor = 0xFF9CA3AF.toInt(),
+        accentColor = 0xFF3B82F6.toInt(),
+        rippleColor = 0x453B82F6.toInt(),
+        glideStrokeColor = 0xFF60A5FA.toInt(),
+        glideGlowColor = 0x403B82F6.toInt(),
+        isDark = true,
+        category = ThemeCategory.MATERIALS,
+        surfaceStyle = KeySurfaceStyle.BRUSHED_METAL,
+    )
+
+    val THEME_LIQUID_CHROME = KeyboardTheme(
+        id = ID_LIQUID_CHROME,
+        nameBengali = "৩ডি লিকুইড ক্রোম",
+        nameEnglish = "3D Liquid Chrome",
+        backgroundColor = 0xFF0C0F14.toInt(),
+        keyNormalColor = 0xFF1E2530.toInt(),
+        keyShiftColor = 0xFF161B24.toInt(),
+        keySpaceColor = 0xFF1E2530.toInt(),
+        keyHasantaColor = 0xFF2563EB.toInt(),
+        keyBorderColor = 0xFF475569.toInt(),
+        labelColor = 0xFFF8FAFC.toInt(),
+        labelDimColor = 0xFF94A3B8.toInt(),
+        accentColor = 0xFF3B82F6.toInt(),
+        rippleColor = 0x4560A5FA.toInt(),
+        glideStrokeColor = 0xFF60A5FA.toInt(),
+        glideGlowColor = 0x453B82F6.toInt(),
+        isDark = true,
+        category = ThemeCategory.MATERIALS,
+        surfaceStyle = KeySurfaceStyle.LIQUID_CHROME,
+    )
+
+    val THEME_ORIGAMI_PAPER = KeyboardTheme(
+        id = ID_ORIGAMI_PAPER,
+        nameBengali = "অরিগামি পেপার",
+        nameEnglish = "Origami Paper",
+        backgroundColor = 0xFFEDE6D8.toInt(),
+        keyNormalColor = 0xFFFCF9F2.toInt(),
+        keyShiftColor = 0xFFEFE8DA.toInt(),
+        keySpaceColor = 0xFFFCF9F2.toInt(),
+        keyHasantaColor = 0xFFC85A32.toInt(),
+        keyBorderColor = 0xFFD6CCB8.toInt(),
+        labelColor = 0xFF2B2620.toInt(),
+        labelDimColor = 0xFF786E5E.toInt(),
+        accentColor = 0xFFC85A32.toInt(),
+        rippleColor = 0x35C85A32.toInt(),
+        glideStrokeColor = 0xFFC85A32.toInt(),
+        glideGlowColor = 0x35C85A32.toInt(),
+        isDark = false,
+        category = ThemeCategory.MATERIALS,
+        surfaceStyle = KeySurfaceStyle.ORIGAMI,
+    )
+
+    val THEME_SYNTHWAVE_GRID = KeyboardTheme(
+        id = ID_SYNTHWAVE_GRID,
+        nameBengali = "সিন্থওয়েভ গ্রিড",
+        nameEnglish = "Synthwave Grid",
+        backgroundColor = 0xFF0D0620.toInt(),
+        keyNormalColor = 0xA016092B.toInt(),
+        keyShiftColor = 0xB8210B3D.toInt(),
+        keySpaceColor = 0xA016092B.toInt(),
+        keyHasantaColor = 0xFFFF2A85.toInt(),
+        keyBorderColor = 0xFFA855F7.toInt(),
+        labelColor = 0xFFE0F2FE.toInt(),
+        labelDimColor = 0xFFF472B6.toInt(),
+        accentColor = 0xFFFF2A85.toInt(),
+        rippleColor = 0x5000F0FF.toInt(),
+        glideStrokeColor = 0xFF00F0FF.toInt(),
+        glideGlowColor = 0x55FF2A85.toInt(),
+        isDark = true,
+        category = ThemeCategory.NEON,
+        surfaceStyle = KeySurfaceStyle.SYNTHWAVE_GRID,
+    )
     val PRESET_THEMES: List<KeyboardTheme> = listOf(
         // Classic & Modern  (dark→light order)
         THEME_FLOW_TEAL,
@@ -1548,6 +1663,7 @@ object ThemeRegistry {
         THEME_SOLAR_FLARE,
         THEME_CRIMSON_VOID,
         THEME_MIDNIGHT_RUNE,
+        THEME_SYNTHWAVE_GRID,
 
         // RGB Chroma & Dynamic  (most accessible first, most intense last)
         THEME_RGB_CHROMA_FLOW,
@@ -1584,6 +1700,10 @@ object ThemeRegistry {
         THEME_FIRE_DRAGON,
         THEME_PEARL_DRAGON,
         THEME_BLACK_DRAGON,
+        THEME_NOTHING_DOT,
+        THEME_BRUSHED_TITANIUM,
+        THEME_LIQUID_CHROME,
+        THEME_ORIGAMI_PAPER,
 
         // Contrast & Nature
         THEME_HIGH_CONTRAST,

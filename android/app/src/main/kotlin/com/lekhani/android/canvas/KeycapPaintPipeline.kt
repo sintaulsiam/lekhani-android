@@ -207,6 +207,59 @@ class KeycapPaintPipeline(
         style = Paint.Style.FILL
         shader = frostedSheenShader
     }
+    private val dotMatrixBitmap: Bitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888).apply {
+        setPixel(4, 4, 0x1AFFFFFF)
+        setPixel(5, 4, 0x12FFFFFF)
+        setPixel(4, 5, 0x12FFFFFF)
+    }
+    private val dotMatrixPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        shader = BitmapShader(dotMatrixBitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+    }
+    private val brushedMetalBitmap: Bitmap = Bitmap.createBitmap(64, 8, Bitmap.Config.ARGB_8888).apply {
+        var seed = 0x517CC1B7
+        for (y in 0 until 8) {
+            seed = seed * 1664525 + 1013904223
+            val lineAlpha = ((seed ushr 24) and 0x0F) + 4
+            val col = Color.argb(lineAlpha, 255, 255, 255)
+            for (x in 0 until 64) {
+                setPixel(x, y, col)
+            }
+        }
+    }
+    private val brushedMetalPaint = Paint(Paint.DITHER_FLAG).apply {
+        style = Paint.Style.FILL
+        shader = BitmapShader(brushedMetalBitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+    }
+    private val keyWellPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = 0xFF0A0C0F.toInt()
+    }
+    private val liquidChromeMatrix = Matrix()
+    private val liquidChromeShader = LinearGradient(
+        0f, 0f, 0f, 120f,
+        intArrayOf(0x36FFFFFF, 0x0AFFFFFF, 0x22000000, 0x24FFFFFF),
+        floatArrayOf(0f, 0.42f, 0.85f, 1f),
+        Shader.TileMode.CLAMP,
+    )
+    private val liquidChromePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
+        style = Paint.Style.FILL
+        shader = liquidChromeShader
+    }
+    private val origamiBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = 0x0E000000
+    }
+    private val origamiBgPath = Path()
+    private val origamiFoldPath = Path()
+    private val synthGridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = 0x45FF2A85
+    }
+    private val dotIndicatorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = 0xFFD71921.toInt()
+    }
     // Pre-allocated Eastern Dragon Mon (Ryu-Mon) heraldic crest in 0..500 space (zero runtime alloc)
     private val dragonCrestBasePath = Path().apply {
         // Coiled serpentine body & tapered tail
@@ -520,6 +573,40 @@ class KeycapPaintPipeline(
             )
             canvas.drawCircle(cx - 8f * crestScale, cy - 2f * crestScale, 18f * crestScale, dragonCrestFillPaint)
             canvas.drawCircle(cx - 8f * crestScale, cy - 2f * crestScale, 18f * crestScale, dragonCrestStrokePaint)
+        } else if (host.wallpaperBitmap == null && host.width > 0f && host.height > 0f) {
+            when (activeTheme.surfaceStyle) {
+                KeySurfaceStyle.DOT_MATRIX -> {
+                    canvas.drawRect(0f, 0f, host.width, host.height, dotMatrixPaint)
+                }
+                KeySurfaceStyle.BRUSHED_METAL -> {
+                    canvas.drawRect(0f, 0f, host.width, host.height, brushedMetalPaint)
+                }
+                KeySurfaceStyle.ORIGAMI -> {
+                    origamiBgPath.reset()
+                    origamiBgPath.moveTo(host.width * 0.62f, 0f)
+                    origamiBgPath.lineTo(host.width, 0f)
+                    origamiBgPath.lineTo(host.width, host.height)
+                    origamiBgPath.lineTo(host.width * 0.30f, host.height)
+                    origamiBgPath.close()
+                    canvas.drawPath(origamiBgPath, origamiBgPaint)
+                }
+                KeySurfaceStyle.SYNTHWAVE_GRID -> {
+                    synthGridPaint.strokeWidth = 1.0f * density
+                    val w = host.width
+                    val h = host.height
+                    // Horizon & perspective lines
+                    canvas.drawLine(0f, h * 0.27f, w, h * 0.27f, synthGridPaint)
+                    canvas.drawLine(0f, h * 0.50f, w, h * 0.50f, synthGridPaint)
+                    canvas.drawLine(0f, h * 0.74f, w, h * 0.74f, synthGridPaint)
+                    val vx = w * 0.5f
+                    canvas.drawLine(vx, 0f, vx, h, synthGridPaint)
+                    canvas.drawLine(vx, 0f, w * 0.18f, h, synthGridPaint)
+                    canvas.drawLine(vx, 0f, w * 0.82f, h, synthGridPaint)
+                    canvas.drawLine(vx, 0f, -w * 0.08f, h, synthGridPaint)
+                    canvas.drawLine(vx, 0f, w * 1.08f, h, synthGridPaint)
+                }
+                else -> Unit
+            }
         }
 
         val now = SystemClock.uptimeMillis()
@@ -590,7 +677,16 @@ class KeycapPaintPipeline(
             val keyCorner = when (activeTheme.surfaceStyle) {
                 KeySurfaceStyle.RETRO_PIXEL, KeySurfaceStyle.BRUTALIST -> 2f * density
                 KeySurfaceStyle.ART_DECO -> 3f * density
+                KeySurfaceStyle.ORIGAMI -> 4f * density
+                KeySurfaceStyle.BRUSHED_METAL -> 6f * density
                 KeySurfaceStyle.CLAYMORPHIC -> (host.keyCornerRadius * 1.45f).coerceAtMost(bounds.height() * 0.42f)
+                KeySurfaceStyle.DOT_MATRIX -> {
+                    if (key.action == KeyAction.Space || key.action == KeyAction.Enter || key.action == KeyAction.Shift) {
+                        (bounds.height() * 0.42f).coerceAtLeast(host.keyCornerRadius)
+                    } else {
+                        12f * density
+                    }
+                }
                 KeySurfaceStyle.TYPEWRITER -> (bounds.height() * 0.46f).coerceAtLeast(host.keyCornerRadius)
                 else -> host.keyCornerRadius
             }
@@ -607,6 +703,13 @@ class KeycapPaintPipeline(
                     val off = 2.2f * density
                     scratchRect.set(bounds.left + off, bounds.top + off, bounds.right + off, bounds.bottom - host.keyShadowLip + off)
                     canvas.drawRoundRect(scratchRect, keyCorner, keyCorner, brutalistShadowPaint)
+                } else if (activeTheme.surfaceStyle == KeySurfaceStyle.ORIGAMI) {
+                    val off = 1.8f * density
+                    scratchRect.set(bounds.left + off, bounds.top + host.keyShadowLip + 0.5f * density, bounds.right + off, bounds.bottom + 0.5f * density)
+                    canvas.drawRoundRect(scratchRect, keyCorner, keyCorner, keyShadowPaint)
+                } else if (activeTheme.surfaceStyle == KeySurfaceStyle.BRUSHED_METAL) {
+                    scratchRect.set(bounds.left - 1f * density, bounds.top - 1f * density, bounds.right + 1f * density, bounds.bottom + 1f * density)
+                    canvas.drawRoundRect(scratchRect, keyCorner + 1f * density, keyCorner + 1f * density, keyWellPaint)
                 } else {
                     scratchRect.set(bounds.left, bounds.top + host.keyShadowLip, bounds.right, bounds.bottom)
                     canvas.drawRoundRect(scratchRect, keyCorner, keyCorner, keyShadowPaint)
@@ -673,6 +776,16 @@ class KeycapPaintPipeline(
                     if (scratchRect.width() > 4f && scratchRect.height() > 4f) {
                         canvas.drawRoundRect(scratchRect, (keyCorner - 1.5f).coerceAtLeast(2f), (keyCorner - 1.5f).coerceAtLeast(2f), mechanicalDishPaint)
                     }
+                    specularEdgePaint.color = 0x2EFFFFFF
+                    specularEdgePaint.strokeWidth = 1.0f * density
+                    canvas.drawLine(
+                        drawBounds.left + keyCorner,
+                        drawBounds.top + 0.9f * density,
+                        drawBounds.right - keyCorner,
+                        drawBounds.top + 0.9f * density,
+                        specularEdgePaint,
+                    )
+                    specularEdgePaint.color = 0x55FFFFFF
                 }
                 KeySurfaceStyle.E_INK_PAPER -> {
                     surfaceGrainPaint.alpha = 135
@@ -680,16 +793,82 @@ class KeycapPaintPipeline(
                 }
                 KeySurfaceStyle.BRUTALIST -> Unit
                 KeySurfaceStyle.CLAYMORPHIC -> {
-                    specularEdgePaint.color = 0x60FFFFFF
-                    specularEdgePaint.strokeWidth = 1.6f * density
+                    specularEdgePaint.color = 0x70FFFFFF
+                    specularEdgePaint.strokeWidth = 1.8f * density
                     canvas.drawLine(
-                        drawBounds.left + keyCorner * 0.7f,
-                        drawBounds.top + 1.2f * density,
-                        drawBounds.right - keyCorner * 0.7f,
-                        drawBounds.top + 1.2f * density,
+                        drawBounds.left + keyCorner * 0.65f,
+                        drawBounds.top + 1.3f * density,
+                        drawBounds.right - keyCorner * 0.65f,
+                        drawBounds.top + 1.3f * density,
                         specularEdgePaint,
                     )
+                    specularEdgePaint.color = 0x22000000
+                    specularEdgePaint.strokeWidth = 1.6f * density
+                    canvas.drawLine(
+                        drawBounds.left + keyCorner * 0.65f,
+                        drawBounds.bottom - 1.3f * density,
+                        drawBounds.right - keyCorner * 0.65f,
+                        drawBounds.bottom - 1.3f * density,
+                        specularEdgePaint,
+                    )
+                    specularEdgePaint.color = 0x55FFFFFF
                 }
+                KeySurfaceStyle.DOT_MATRIX -> {
+                    if (key.action == KeyAction.Space) {
+                        canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, dotMatrixPaint)
+                    }
+                    if (key.action == KeyAction.Shift) {
+                        dotIndicatorPaint.color = if (host.isShiftActive) activeTheme.accentColor else 0x55A1A1AA
+                        canvas.drawCircle(
+                            drawBounds.right - 7f * density,
+                            drawBounds.top + 7f * density,
+                            2.2f * density,
+                            dotIndicatorPaint,
+                        )
+                    }
+                }
+                KeySurfaceStyle.BRUSHED_METAL -> {
+                    canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, brushedMetalPaint)
+                    specularEdgePaint.color = 0x42FFFFFF
+                    specularEdgePaint.strokeWidth = 0.9f * density
+                    canvas.drawLine(
+                        drawBounds.left + keyCorner,
+                        drawBounds.top + 0.8f * density,
+                        drawBounds.right - keyCorner,
+                        drawBounds.top + 0.8f * density,
+                        specularEdgePaint,
+                    )
+                    specularEdgePaint.color = 0x55FFFFFF
+                }
+                KeySurfaceStyle.LIQUID_CHROME -> {
+                    val hScale = (drawBounds.height() / 120f).coerceAtLeast(0.1f)
+                    liquidChromeMatrix.setScale(1f, hScale)
+                    liquidChromeMatrix.postTranslate(0f, drawBounds.top)
+                    liquidChromeShader.setLocalMatrix(liquidChromeMatrix)
+                    canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, liquidChromePaint)
+                    specularEdgePaint.color = 0x45FFFFFF
+                    specularEdgePaint.strokeWidth = 1.0f * density
+                    scratchRect.set(
+                        drawBounds.left + 1.0f * density,
+                        drawBounds.top + 1.0f * density,
+                        drawBounds.right - 1.0f * density,
+                        drawBounds.bottom - 1.0f * density,
+                    )
+                    canvas.drawRoundRect(scratchRect, (keyCorner - 1f * density).coerceAtLeast(2f), (keyCorner - 1f * density).coerceAtLeast(2f), specularEdgePaint)
+                    specularEdgePaint.color = 0x55FFFFFF
+                }
+                KeySurfaceStyle.ORIGAMI -> {
+                    if (key.action == KeyAction.Space || key.action == KeyAction.Enter) {
+                        val fold = 9f * density
+                        origamiFoldPath.reset()
+                        origamiFoldPath.moveTo(drawBounds.right - fold, drawBounds.top)
+                        origamiFoldPath.lineTo(drawBounds.right, drawBounds.top)
+                        origamiFoldPath.lineTo(drawBounds.right, drawBounds.top + fold)
+                        origamiFoldPath.close()
+                        canvas.drawPath(origamiFoldPath, origamiBgPaint)
+                    }
+                }
+                KeySurfaceStyle.SYNTHWAVE_GRID -> Unit
                 KeySurfaceStyle.TYPEWRITER -> {
                     specularEdgePaint.color = 0xAAA39E93.toInt()
                     specularEdgePaint.strokeWidth = 2.0f * density
@@ -767,6 +946,13 @@ class KeycapPaintPipeline(
                         keyBorderPaint.color = chromaColor
                     }
                 } else {
+                    if (activeTheme.surfaceStyle == KeySurfaceStyle.SYNTHWAVE_GRID) {
+                        keyBorderPaint.color = when (key.action) {
+                            KeyAction.Space -> 0xFF00F0FF.toInt()
+                            KeyAction.Shift, KeyAction.Enter -> 0xFFFF2A85.toInt()
+                            else -> activeTheme.keyBorderColor
+                        }
+                    }
                     keyBorderPaint.strokeWidth = if (activeTheme.surfaceStyle == KeySurfaceStyle.BRUTALIST) {
                         2.0f * density
                     } else {
