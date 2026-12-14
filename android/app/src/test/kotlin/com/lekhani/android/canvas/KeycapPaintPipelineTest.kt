@@ -45,6 +45,7 @@ class KeycapPaintPipelineTest {
         override var sideDockButtons: Array<SideDockButton> = emptyArray()
         override var resolvedKeys: List<ResolvedKey> = emptyList()
         override var wallpaperBitmap: Bitmap? = null
+        override var themeBackdropBitmap: Bitmap? = null
         override var wallpaperOpacity: Float = 0.25f
         override var wallpaperDim: Float = 0.25f
 

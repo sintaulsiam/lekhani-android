@@ -507,6 +507,20 @@ class LekhaniInputMethodService : InputMethodService() {
                 (key != null && key.startsWith("override_")) -> {
                     applyLayoutSpecificPreferences(session.getLayout())
                 }
+                key == KeyboardPreferences.KEY_THEME_ID ||
+                key == KeyboardPreferences.KEY_CUSTOM_WALLPAPER_URI ||
+                key == KeyboardPreferences.KEY_WALLPAPER_OPACITY ||
+                key == KeyboardPreferences.KEY_WALLPAPER_DIM -> {
+                    val activeTheme = ThemeRegistry.resolveTheme(this@LekhaniInputMethodService, keyboardPrefs.themeId)
+                    _themeFlow.value = activeTheme
+                    keyboardView?.applyTheme(activeTheme)
+                    keyboardView?.loadWallpaper(
+                        keyboardPrefs.customWallpaperUri,
+                        keyboardPrefs.wallpaperOpacity,
+                        keyboardPrefs.wallpaperDim,
+                    )
+                    applyFloatingCardLayout(keyboardPrefs.formFactor)
+                }
             }
         }
         layoutPrefListener = prefListener
@@ -3686,7 +3700,12 @@ class LekhaniInputMethodService : InputMethodService() {
         } else {
             floatingHeaderComposeView?.visibility = View.GONE
             floatingFooterComposeView?.visibility = View.GONE
-            root.setBackgroundColor(activeTheme.backgroundColor)
+            val rootBg = if (activeTheme.surfaceStyle == com.lekhani.android.theme.KeySurfaceStyle.FROSTED_GLASS) {
+                android.graphics.Color.TRANSPARENT
+            } else {
+                activeTheme.backgroundColor
+            }
+            root.setBackgroundColor(rootBg)
             candidateStripComposeView?.setBackgroundColor(activeTheme.backgroundColor)
 
             card.layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT).apply {
@@ -3702,6 +3721,7 @@ class LekhaniInputMethodService : InputMethodService() {
         }
         applyNavBarPadding()
         updateWindowSystemBars(theme = activeTheme)
+        applyFrostedBlurIfNeeded(activeTheme)
         card.requestLayout()
         root.requestLayout()
         requestInsetsRecalculation()
@@ -3737,6 +3757,32 @@ class LekhaniInputMethodService : InputMethodService() {
         } else {
             applyNavBarPadding()
         }
+    }
+
+    private fun applyFrostedBlurIfNeeded(theme: KeyboardTheme) {
+        val targetWin = window?.window ?: return
+        val isFrosted = theme.surfaceStyle == com.lekhani.android.theme.KeySurfaceStyle.FROSTED_GLASS
+        try {
+            if (isFrosted) {
+                targetWin.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    val blurPx = (44f * resources.displayMetrics.density).toInt().coerceIn(24, 100)
+                    targetWin.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                    targetWin.setBackgroundBlurRadius(blurPx)
+                    targetWin.attributes = targetWin.attributes.apply {
+                        blurBehindRadius = (blurPx * 0.75f).toInt().coerceIn(18, 80)
+                    }
+                }
+            } else {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    targetWin.clearFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                    targetWin.setBackgroundBlurRadius(0)
+                    targetWin.attributes = targetWin.attributes.apply {
+                        blurBehindRadius = 0
+                    }
+                }
+            }
+        } catch (_: Exception) {}
     }
 
     @Suppress("DEPRECATION")

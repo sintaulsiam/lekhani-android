@@ -59,7 +59,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Forest
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Wallpaper
@@ -73,12 +75,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -115,6 +119,7 @@ import com.lekhani.android.theme.ThemeRegistry
 fun ThemeCategory.getIcon(): ImageVector = when (this) {
     ThemeCategory.ALL -> Icons.Filled.AutoAwesome
     ThemeCategory.RGB_CHROMA -> Icons.Filled.Gradient
+    ThemeCategory.MATERIALS -> Icons.Filled.Layers
     ThemeCategory.NEON -> Icons.Filled.Bolt
     ThemeCategory.AESTHETIC -> Icons.Filled.Palette
     ThemeCategory.CLASSIC -> Icons.Filled.Star
@@ -155,6 +160,8 @@ fun ThemeStudioSheet(
 
     var selectedThemeId by remember { mutableStateOf(prefs.themeId) }
     var selectedCategory by remember { mutableStateOf(ThemeCategory.ALL) }
+    var searchQuery by remember { mutableStateOf("") }
+    var toneFilter by remember { mutableIntStateOf(0) } // 0 = All, 1 = Dark, 2 = Light
     var wallpaperUri by remember { mutableStateOf(prefs.customWallpaperUri) }
     var wallpaperOpacity by remember { mutableFloatStateOf(prefs.wallpaperOpacity) }
     var wallpaperDim by remember { mutableFloatStateOf(prefs.wallpaperDim) }
@@ -191,18 +198,33 @@ fun ThemeStudioSheet(
     }
 
     val allPresetThemes = remember(context) {
-        ThemeRegistry.PRESET_THEMES + listOf(ThemeRegistry.createMaterialYouTheme(context))
+        val matYou = ThemeRegistry.createMaterialYouTheme(context)
+        listOf(matYou) + ThemeRegistry.PRESET_THEMES.filter { it.id != matYou.id }
     }
 
-    val filteredThemes = remember(selectedCategory, customThemes, allPresetThemes) {
-        when (selectedCategory) {
-            ThemeCategory.ALL -> customThemes + allPresetThemes
-            ThemeCategory.CUSTOM -> customThemes
+    val filteredThemes = remember(selectedCategory, customThemes, allPresetThemes, searchQuery, toneFilter) {
+        val query = searchQuery.trim().lowercase()
+        val base = when {
+            query.isNotEmpty() -> customThemes + allPresetThemes
+            selectedCategory == ThemeCategory.ALL -> customThemes + allPresetThemes
+            selectedCategory == ThemeCategory.CUSTOM -> customThemes
             else -> {
                 val presetsInCat = allPresetThemes.filter { it.category == selectedCategory }
                 val customsInCat = customThemes.filter { it.category == selectedCategory }
                 customsInCat + presetsInCat
             }
+        }
+        base.filter { t ->
+            val toneOk = when (toneFilter) {
+                1 -> t.isDark
+                2 -> !t.isDark
+                else -> true
+            }
+            val queryOk = query.isEmpty() ||
+                t.nameEnglish.lowercase().contains(query) ||
+                t.nameBengali.lowercase().contains(query) ||
+                t.surfaceStyle.titleEnglish.lowercase().contains(query)
+            toneOk && queryOk
         }
     }
 
@@ -217,8 +239,24 @@ fun ThemeStudioSheet(
         }
     }
 
-    val chunkedThemes = remember(filteredThemes) {
-        filteredThemes.chunked(2)
+    val groupedSections = remember(selectedCategory, filteredThemes, searchQuery) {
+        if (selectedCategory != ThemeCategory.ALL && searchQuery.isBlank()) {
+            listOf(null to filteredThemes.chunked(2))
+        } else {
+            val sectionOrder = listOf(
+                ThemeCategory.CUSTOM,
+                ThemeCategory.CLASSIC,
+                ThemeCategory.MATERIALS,
+                ThemeCategory.RGB_CHROMA,
+                ThemeCategory.NEON,
+                ThemeCategory.AESTHETIC,
+                ThemeCategory.CONTRAST_NATURE,
+            )
+            sectionOrder.mapNotNull { cat ->
+                val list = filteredThemes.filter { it.category == cat }
+                if (list.isEmpty()) null else cat to list.chunked(2)
+            }
+        }
     }
 
     Surface(
@@ -459,6 +497,65 @@ fun ThemeStudioSheet(
 
             // (Preview bar is now anchored at the bottom — see Box overlay below)
 
+            // ── Search & Dark/Light Quick Filter ───────────────────────────
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    placeholder = {
+                        Text(
+                            text = if (isEnglish) "Search themes..." else "থিম খুঁজুন...",
+                            fontSize = 12.sp
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.Search,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(
+                                onClick = { searchQuery = "" },
+                                modifier = Modifier.size(20.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = if (isEnglish) "Clear search" else "মুছুন",
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(10.dp)
+                )
+                listOf(
+                    0 to (if (isEnglish) "All" else "সব"),
+                    1 to (if (isEnglish) "Dark" else "ডার্ক"),
+                    2 to (if (isEnglish) "Light" else "লাইট"),
+                ).forEach { (toneId, label) ->
+                    FilterChip(
+                        selected = toneFilter == toneId,
+                        onClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            toneFilter = toneId
+                        },
+                        label = { Text(label, fontSize = 11.sp) },
+                        shape = RoundedCornerShape(8.dp)
+                    )
+                }
+            }
+
             // ── Category Filter Chips ─────────────────────────────────────
             Row(
                 modifier = Modifier
@@ -469,6 +566,7 @@ fun ThemeStudioSheet(
                 val categories = listOf(
                     ThemeCategory.ALL,
                     ThemeCategory.RGB_CHROMA,
+                    ThemeCategory.MATERIALS,
                     ThemeCategory.NEON,
                     ThemeCategory.AESTHETIC,
                     ThemeCategory.CLASSIC,
@@ -495,6 +593,7 @@ fun ThemeStudioSheet(
                             val title = when (cat) {
                                 ThemeCategory.ALL -> if (isEnglish) "All" else "সব"
                                 ThemeCategory.RGB_CHROMA -> if (isEnglish) "Chroma" else "ক্রোমা"
+                                ThemeCategory.MATERIALS -> if (isEnglish) "Materials" else "ম্যাটেরিয়াল"
                                 ThemeCategory.NEON -> if (isEnglish) "Neon" else "নিওন"
                                 ThemeCategory.AESTHETIC -> if (isEnglish) "Aesthetic" else "এসথেটিক"
                                 ThemeCategory.CLASSIC -> if (isEnglish) "Classic" else "ক্লাসিক"
@@ -525,7 +624,11 @@ fun ThemeStudioSheet(
                             )
                         ) {
                             Text(
-                                text = if (isEnglish) "No custom themes created yet." else "কোনো কাস্টম থিম তৈরি করা হয়নি।",
+                                text = if (searchQuery.isNotBlank() || toneFilter != 0) {
+                                    if (isEnglish) "No themes match your filter." else "আপনার ফিল্টারের সাথে কোনো থিম মেলেনি।"
+                                } else {
+                                    if (isEnglish) "No custom themes created yet." else "কোনো কাস্টম থিম তৈরি করা হয়নি।"
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(14.dp)
@@ -533,125 +636,89 @@ fun ThemeStudioSheet(
                         }
                     }
                 } else {
-                    items(chunkedThemes.size) { rowIdx ->
-                        val pair = chunkedThemes[rowIdx]
-                        if (pair.size == 1) {
-                            // Orphaned single card: full-width
-                            val theme1 = pair[0]
-                            ThemeGridThumbnailCard(
-                                theme = theme1,
-                                isSelected = selectedThemeId == theme1.id,
-                                isPreviewing = previewThemeId == theme1.id,
-                                isEnglish = isEnglish,
-                                onSelect = {
-                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                    // Toggle preview: tap same card = dismiss, different card = open
-                                    previewThemeId = if (previewThemeId == theme1.id) null else theme1.id
-                                },
-                                onApply = {
-                                    selectedThemeId = theme1.id
-                                    prefs.themeId = theme1.id
-                                    onThemeChanged?.invoke(theme1.id)
-                                    previewThemeId = null
-                                },
-                                onEdit = if (theme1.isCustom) {
-                                    {
-                                        themeToEdit = theme1
-                                        showEditorDialog = true
+                    groupedSections.forEach { (sectionCat, rows) ->
+                        if (sectionCat != null) {
+                            item(key = "header_${sectionCat.name}") {
+                                val count = rows.sumOf { it.size }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 6.dp, bottom = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = sectionCat.getIcon(),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(14.dp),
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = if (isEnglish) sectionCat.titleEnglish else sectionCat.titleBengali,
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
                                     }
-                                } else null,
-                                onDelete = if (theme1.isCustom) {
-                                    {
-                                        customThemeManager.deleteCustomTheme(theme1.id)
-                                        customThemes = customThemeManager.getAllCustomThemes()
-                                        if (selectedThemeId == theme1.id) {
-                                            val fallback = ThemeRegistry.THEME_FLOW_TEAL.id
-                                            selectedThemeId = fallback
-                                            prefs.themeId = fallback
-                                            onThemeChanged?.invoke(fallback)
-                                        }
-                                    }
-                                } else null
-                            )
-                        } else {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Box(modifier = Modifier.weight(1f)) {
-                                    val theme1 = pair[0]
-                                    ThemeGridThumbnailCard(
-                                        theme = theme1,
-                                        isSelected = selectedThemeId == theme1.id,
-                                        isPreviewing = previewThemeId == theme1.id,
-                                        isEnglish = isEnglish,
-                                        onSelect = {
-                                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                            previewThemeId = if (previewThemeId == theme1.id) null else theme1.id
-                                        },
-                                        onApply = {
-                                            selectedThemeId = theme1.id
-                                            prefs.themeId = theme1.id
-                                            onThemeChanged?.invoke(theme1.id)
-                                            previewThemeId = null
-                                        },
-                                        onEdit = if (theme1.isCustom) {
-                                            {
-                                                themeToEdit = theme1
-                                                showEditorDialog = true
-                                            }
-                                        } else null,
-                                        onDelete = if (theme1.isCustom) {
-                                            {
-                                                customThemeManager.deleteCustomTheme(theme1.id)
-                                                customThemes = customThemeManager.getAllCustomThemes()
-                                                if (selectedThemeId == theme1.id) {
-                                                    val fallback = ThemeRegistry.THEME_FLOW_TEAL.id
-                                                    selectedThemeId = fallback
-                                                    prefs.themeId = fallback
-                                                    onThemeChanged?.invoke(fallback)
-                                                }
-                                            }
-                                        } else null
+                                    Text(
+                                        text = "$count",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-
-                                Box(modifier = Modifier.weight(1f)) {
-                                    val theme2 = pair[1]
-                                    ThemeGridThumbnailCard(
-                                        theme = theme2,
-                                        isSelected = selectedThemeId == theme2.id,
-                                        isPreviewing = previewThemeId == theme2.id,
-                                        isEnglish = isEnglish,
-                                        onSelect = {
-                                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                            previewThemeId = if (previewThemeId == theme2.id) null else theme2.id
-                                        },
-                                        onApply = {
-                                            selectedThemeId = theme2.id
-                                            prefs.themeId = theme2.id
-                                            onThemeChanged?.invoke(theme2.id)
-                                            previewThemeId = null
-                                        },
-                                        onEdit = if (theme2.isCustom) {
-                                            {
-                                                themeToEdit = theme2
-                                                showEditorDialog = true
+                            }
+                        }
+                        items(
+                            count = rows.size,
+                            key = { idx -> "${sectionCat?.name ?: selectedCategory.name}_row_${rows[idx].first().id}" }
+                        ) { rowIdx ->
+                            val pair = rows[rowIdx]
+                            val renderCard: @Composable (KeyboardTheme) -> Unit = { themeItem ->
+                                ThemeGridThumbnailCard(
+                                    theme = themeItem,
+                                    isSelected = selectedThemeId == themeItem.id,
+                                    isPreviewing = previewThemeId == themeItem.id,
+                                    isEnglish = isEnglish,
+                                    onSelect = {
+                                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                        previewThemeId = if (previewThemeId == themeItem.id) null else themeItem.id
+                                    },
+                                    onApply = {
+                                        selectedThemeId = themeItem.id
+                                        prefs.themeId = themeItem.id
+                                        onThemeChanged?.invoke(themeItem.id)
+                                        previewThemeId = null
+                                    },
+                                    onEdit = if (themeItem.isCustom) {
+                                        {
+                                            themeToEdit = themeItem
+                                            showEditorDialog = true
+                                        }
+                                    } else null,
+                                    onDelete = if (themeItem.isCustom) {
+                                        {
+                                            customThemeManager.deleteCustomTheme(themeItem.id)
+                                            customThemes = customThemeManager.getAllCustomThemes()
+                                            if (selectedThemeId == themeItem.id) {
+                                                val fallback = ThemeRegistry.THEME_FLOW_TEAL.id
+                                                selectedThemeId = fallback
+                                                prefs.themeId = fallback
+                                                onThemeChanged?.invoke(fallback)
                                             }
-                                        } else null,
-                                        onDelete = if (theme2.isCustom) {
-                                            {
-                                                customThemeManager.deleteCustomTheme(theme2.id)
-                                                customThemes = customThemeManager.getAllCustomThemes()
-                                                if (selectedThemeId == theme2.id) {
-                                                    val fallback = ThemeRegistry.THEME_FLOW_TEAL.id
-                                                    selectedThemeId = fallback
-                                                    prefs.themeId = fallback
-                                                    onThemeChanged?.invoke(fallback)
-                                                }
-                                            }
-                                        } else null
-                                    )
+                                        }
+                                    } else null
+                                )
+                            }
+                            if (pair.size == 1) {
+                                renderCard(pair[0])
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Box(modifier = Modifier.weight(1f)) { renderCard(pair[0]) }
+                                    Box(modifier = Modifier.weight(1f)) { renderCard(pair[1]) }
                                 }
                             }
                         }

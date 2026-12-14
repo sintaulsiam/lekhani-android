@@ -156,6 +156,8 @@ class KeyboardCanvasView @JvmOverloads constructor(
     private val alternatePopup = AlternatePopupWindow(context)
 
     private var wallpaperBitmap: Bitmap? = null
+    private var themeBackdropBitmap: Bitmap? = null
+    private var loadedThemeBackdropId: String = ""
     private var loadedWallpaperUri: String = ""
     private var wallpaperOpacity: Float = 0.35f
     private var wallpaperDim: Float = 0.25f
@@ -221,6 +223,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
         override val sideDockButtons: Array<SideDockButton> get() = this@KeyboardCanvasView.sideDockButtons
         override val resolvedKeys: List<ResolvedKey> get() = this@KeyboardCanvasView.resolvedKeys
         override val wallpaperBitmap: Bitmap? get() = this@KeyboardCanvasView.wallpaperBitmap
+        override val themeBackdropBitmap: Bitmap? get() = this@KeyboardCanvasView.themeBackdropBitmap
         override val wallpaperOpacity: Float get() = this@KeyboardCanvasView.wallpaperOpacity
         override val wallpaperDim: Float get() = this@KeyboardCanvasView.wallpaperDim
 
@@ -534,6 +537,27 @@ class KeyboardCanvasView @JvmOverloads constructor(
     fun applyTheme(theme: KeyboardTheme) {
         activeTheme = theme
         isThemeApplied = true
+        if (theme.surfaceStyle == com.lekhani.android.theme.KeySurfaceStyle.DRAGON_SCALE) {
+            val targetKey = when {
+                theme.id == ThemeRegistry.ID_BLACK_DRAGON -> "black_dragon"
+                theme.isDark -> "fire_dragon"
+                else -> "pearl_dragon"
+            }
+            if (loadedThemeBackdropId != targetKey || themeBackdropBitmap?.isRecycled != false) {
+                themeBackdropBitmap?.recycle()
+                val resId = when {
+                    theme.id == ThemeRegistry.ID_BLACK_DRAGON -> com.lekhani.android.R.drawable.bg_black_dragon
+                    theme.isDark -> com.lekhani.android.R.drawable.bg_fire_dragon
+                    else -> com.lekhani.android.R.drawable.bg_pearl_dragon
+                }
+                themeBackdropBitmap = android.graphics.BitmapFactory.decodeResource(resources, resId)
+                loadedThemeBackdropId = targetKey
+            }
+        } else if (themeBackdropBitmap != null) {
+            themeBackdropBitmap?.recycle()
+            themeBackdropBitmap = null
+            loadedThemeBackdropId = ""
+        }
         keycapPaintPipeline.applyTheme(theme)
         keyPreviewPopup.applyTheme(theme)
         alternatePopup.applyTheme(theme)

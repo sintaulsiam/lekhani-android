@@ -12,7 +12,34 @@ class ThemeRegistryTest {
     fun testPresetThemesIntegrity() {
         val presets = ThemeRegistry.PRESET_THEMES
         assertTrue(presets.isNotEmpty())
-        assertEquals(42, presets.size)
+        assertEquals(59, presets.size)
+
+        val materials = presets.filter { it.category == ThemeCategory.MATERIALS }
+        assertEquals(14, materials.size)
+        for (mat in materials) {
+            val roundTrip = KeyboardTheme.fromJson(mat.toJson())
+            assertEquals(mat.surfaceStyle, roundTrip.surfaceStyle)
+        }
+
+        val newThemeIds = listOf(
+            ThemeRegistry.ID_BRUTALIST,
+            ThemeRegistry.ID_CLAY_PUFF,
+            ThemeRegistry.ID_GUMDROP,
+            ThemeRegistry.ID_TYPEWRITER,
+            ThemeRegistry.ID_ART_DECO,
+            ThemeRegistry.ID_OLYMPUS,
+            ThemeRegistry.ID_PHARAOH,
+            ThemeRegistry.ID_MIDNIGHT_RUNE,
+            ThemeRegistry.ID_FIRE_DRAGON,
+            ThemeRegistry.ID_PEARL_DRAGON,
+            ThemeRegistry.ID_BLACK_DRAGON,
+        )
+        for (id in newThemeIds) {
+            val theme = presets.find { it.id == id }
+            assertNotNull("Missing preset theme $id", theme)
+            val roundTrip = KeyboardTheme.fromJson(theme!!.toJson())
+            assertEquals(theme.surfaceStyle, roundTrip.surfaceStyle)
+        }
 
         val flowTeal = presets.find { it.id == ThemeRegistry.ID_FLOW_TEAL }
         assertNotNull(flowTeal)

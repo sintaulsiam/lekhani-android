@@ -2075,6 +2075,10 @@ fn test_shared_phonetic_prestages_lps_digits_and_avro_overrides() {
         ("onyanybhabe", "অন্যান্যভাবে "),
         ("gonymany", "গণ্যমান্য "),
         ("okolyanokarini", "অকল্যাণকারিণী "),
+        ("k+", "ক্ "),
+        ("t+", "ত্ "),
+        ("jhot'+", "ঝট্ "),
+        ("r+k", "র্ক "),
     ] {
         session.reset();
         for ch in input.chars() {

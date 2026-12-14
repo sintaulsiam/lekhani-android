@@ -1,12 +1,16 @@
 package com.lekhani.android.canvas
 
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.os.SystemClock
 import com.lekhani.android.data.settings.KeyboardPreferences
@@ -15,6 +19,7 @@ import com.lekhani.android.ime.EnterKeyResolver
 import com.lekhani.android.model.Key
 import com.lekhani.android.model.KeyAction
 import com.lekhani.android.theme.ChromaStyle
+import com.lekhani.android.theme.KeySurfaceStyle
 import com.lekhani.android.theme.KeyboardTheme
 import com.lekhani.android.theme.ThemeRegistry
 
@@ -63,6 +68,7 @@ class KeycapPaintPipeline(
         val sideDockButtons: Array<SideDockButton>
         val resolvedKeys: List<ResolvedKey>
         val wallpaperBitmap: Bitmap?
+        val themeBackdropBitmap: Bitmap?
         val wallpaperOpacity: Float
         val wallpaperDim: Float
 
@@ -106,6 +112,145 @@ class KeycapPaintPipeline(
         style = Paint.Style.STROKE
         strokeWidth = 1.2f
         color = 0x26FFFFFF
+    }
+    private val grainBitmap: Bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply {
+        var seed = 0x9E3779B9.toInt()
+        for (y in 0 until 64) {
+            for (x in 0 until 64) {
+                seed = seed * 1664525 + 1013904223
+                val lum = (seed ushr 24) and 0xFF
+                val alpha = if ((lum and 1) == 0) 26 else 8
+                val gray = if (lum > 128) 255 else 0
+                setPixel(x, y, Color.argb(alpha, gray, gray, gray))
+            }
+        }
+    }
+    private val surfaceGrainPaint = Paint(Paint.DITHER_FLAG).apply {
+        style = Paint.Style.FILL
+        shader = BitmapShader(grainBitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+    }
+    private val liquidCrystalMatrix = Matrix()
+    private val liquidCrystalShader = LinearGradient(
+        0f, 0f, 320f, 160f,
+        intArrayOf(0x0022D3EE, 0x2838BDF8.toInt(), 0x34A855F7.toInt(), 0x282DD4BF.toInt(), 0x0022D3EE),
+        null,
+        Shader.TileMode.MIRROR,
+    )
+    private val liquidCrystalPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
+        style = Paint.Style.FILL
+        shader = liquidCrystalShader
+    }
+    private val specularEdgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.2f
+        color = 0x55FFFFFF
+    }
+    private val mechanicalDishPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = 0x16FFFFFF
+    }
+    private val crayonSecondStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.3f
+        color = 0x55475569
+    }
+    private val dragonScaleBitmap: Bitmap = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888).apply {
+        val c = Canvas(this)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.4f
+        }
+        val oval = RectF()
+        // Draw two staggered rows of subtle etched scale arcs
+        for (row in 0..2) {
+            val yBase = row * 24f
+            val xShift = if (row % 2 == 1) 12f else 0f
+            for (col in -1..2) {
+                val cx = col * 24f + xShift
+                oval.set(cx - 12f, yBase - 14f, cx + 12f, yBase + 10f)
+                p.color = 0x1EFFFFFF
+                c.drawArc(oval, 15f, 150f, false, p)
+                oval.offset(0f, 1.5f)
+                p.color = 0x14000000
+                c.drawArc(oval, 20f, 140f, false, p)
+            }
+        }
+    }
+    private val dragonScalePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
+        style = Paint.Style.FILL
+        shader = BitmapShader(dragonScaleBitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+    }
+    private val brutalistShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = 0xFF000000.toInt()
+    }
+    private val artDecoAccentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.2f
+        color = 0xFFD4AF37.toInt()
+    }
+    private val keyEnterBgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+    private val enterVectorStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    private val frostedSheenShader = LinearGradient(
+        0f, 0f, 180f, 120f,
+        intArrayOf(0x24FFFFFF, 0x08FFFFFF, 0x1AFFFFFF),
+        null,
+        Shader.TileMode.MIRROR,
+    )
+    private val frostedSheenPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
+        style = Paint.Style.FILL
+        shader = frostedSheenShader
+    }
+    // Pre-allocated Eastern Dragon Mon (Ryu-Mon) heraldic crest in 0..500 space (zero runtime alloc)
+    private val dragonCrestBasePath = Path().apply {
+        // Coiled serpentine body & tapered tail
+        moveTo(250f, 110f)
+        cubicTo(290f, 110f, 330f, 130f, 360f, 160f)
+        cubicTo(390f, 190f, 405f, 230f, 400f, 270f)
+        cubicTo(395f, 320f, 360f, 370f, 310f, 390f)
+        cubicTo(260f, 410f, 200f, 400f, 160f, 360f)
+        cubicTo(130f, 330f, 115f, 290f, 120f, 250f)
+        cubicTo(122f, 230f, 130f, 210f, 142f, 195f)
+        cubicTo(130f, 210f, 124f, 235f, 128f, 260f)
+        cubicTo(135f, 310f, 170f, 350f, 215f, 370f)
+        cubicTo(270f, 395f, 335f, 360f, 360f, 305f)
+        cubicTo(380f, 260f, 370f, 200f, 335f, 165f)
+        cubicTo(305f, 135f, 270f, 125f, 250f, 110f)
+        close()
+        // Stylized eastern dragon head & swept antlers
+        moveTo(250f, 110f)
+        cubicTo(235f, 95f, 210f, 75f, 190f, 60f)
+        cubicTo(215f, 75f, 225f, 90f, 230f, 105f)
+        cubicTo(215f, 100f, 190f, 95f, 170f, 95f)
+        cubicTo(195f, 110f, 215f, 120f, 240f, 135f)
+        cubicTo(220f, 140f, 195f, 150f, 180f, 165f)
+        cubicTo(205f, 155f, 230f, 145f, 250f, 140f)
+        cubicTo(260f, 140f, 275f, 135f, 285f, 125f)
+        cubicTo(270f, 120f, 255f, 115f, 250f, 110f)
+        close()
+        // Flowing whisker accent
+        moveTo(180f, 165f)
+        cubicTo(150f, 175f, 130f, 160f, 115f, 140f)
+        cubicTo(130f, 165f, 155f, 185f, 185f, 180f)
+        close()
+    }
+    private val dragonCrestDrawPath = Path()
+    private val dragonCrestMatrix = Matrix()
+    private val dragonCrestFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+    private val dragonCrestStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeJoin = Paint.Join.MITER
+    }
+    private val dragonCrestGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
     }
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.DITHER_FLAG).apply {
         color = 0xFFFFFFFF.toInt()
@@ -238,6 +383,16 @@ class KeycapPaintPipeline(
         spaceSlideThumbPaint.color = theme.accentColor
         vectorIconStrokePaint.color = theme.labelColor
         vectorIconFillPaint.color = theme.labelColor
+        keyEnterBgPaint.color = if (theme.surfaceStyle == KeySurfaceStyle.FROSTED_GLASS) {
+            androidx.core.graphics.ColorUtils.setAlphaComponent(theme.accentColor, 0x88)
+        } else {
+            theme.accentColor
+        }
+        enterVectorStrokePaint.color = if (androidx.core.graphics.ColorUtils.calculateLuminance(theme.accentColor) > 0.42) {
+            0xFF0F172A.toInt()
+        } else {
+            0xFFFFFFFF.toInt()
+        }
         hintPaint.color = theme.labelDimColor
         vowelAuraPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.accentColor, 18)
     }
@@ -250,6 +405,7 @@ class KeycapPaintPipeline(
         sideDockTextPaint.textSize = 20f * density
         backspaceBadgeTextPaint.textSize = 12f * density
         vectorIconStrokePaint.strokeWidth = 2.2f * density
+        enterVectorStrokePaint.strokeWidth = 2.2f * density
     }
 
     fun updateTextSizes(labelSize: Float, labelSizeSmall: Float) {
@@ -276,28 +432,71 @@ class KeycapPaintPipeline(
         // ── Keyboard Canvas Background ─────────────────────────────────────
         canvas.drawColor(activeTheme.backgroundColor)
         host.wallpaperBitmap?.let { bmp ->
-            if (!bmp.isRecycled && host.width > 0f && host.height > 0f) {
-                val bmpW = bmp.width.toFloat()
-                val bmpH = bmp.height.toFloat()
-                val viewAspect = host.width / host.height
-                val bmpAspect = bmpW / bmpH
-                if (bmpAspect > viewAspect) {
-                    val cropW = (bmpH * viewAspect).toInt().coerceIn(1, bmp.width)
-                    val left = ((bmp.width - cropW) / 2).coerceAtLeast(0)
-                    wallpaperSrcRect.set(left, 0, left + cropW, bmp.height)
-                } else {
-                    val cropH = (bmpW / viewAspect).toInt().coerceIn(1, bmp.height)
-                    val top = ((bmp.height - cropH) / 2).coerceAtLeast(0)
-                    wallpaperSrcRect.set(0, top, bmp.width, top + cropH)
-                }
-                wallpaperDstRect.set(0f, 0f, host.width, host.height)
-                wallpaperPaint.alpha = (host.wallpaperOpacity * 255).toInt().coerceIn(0, 255)
-                canvas.drawBitmap(bmp, wallpaperSrcRect, wallpaperDstRect, wallpaperPaint)
-                if (host.wallpaperDim > 0.01f) {
-                    wallpaperDimPaint.alpha = (host.wallpaperDim * 255).toInt().coerceIn(0, 220)
-                    canvas.drawRect(wallpaperDstRect, wallpaperDimPaint)
-                }
+            drawCoverBitmap(canvas, bmp, (host.wallpaperOpacity * 255).toInt().coerceIn(0, 255), host)
+            if (!bmp.isRecycled && host.wallpaperDim > 0.01f) {
+                wallpaperDimPaint.alpha = (host.wallpaperDim * 255).toInt().coerceIn(0, 220)
+                canvas.drawRect(wallpaperDstRect, wallpaperDimPaint)
             }
+        } ?: host.themeBackdropBitmap?.let { bmp ->
+            drawCoverBitmap(canvas, bmp, 255, host)
+        }
+
+        if (activeTheme.surfaceStyle == KeySurfaceStyle.DRAGON_SCALE &&
+            host.wallpaperBitmap == null &&
+            host.themeBackdropBitmap == null &&
+            host.width > 0f &&
+            host.height > 0f
+        ) {
+            val cx = host.width * 0.5f
+            val cy = host.height * 0.5f
+            val crestScale = (minOf(host.width, host.height) * 0.92f) / 500f
+            dragonCrestMatrix.setTranslate(-250f, -250f)
+            dragonCrestMatrix.postScale(crestScale, crestScale)
+            dragonCrestMatrix.postTranslate(cx, cy)
+            dragonCrestBasePath.transform(dragonCrestMatrix, dragonCrestDrawPath)
+
+            // Soft concentric aura behind the Ryu-Mon crest (zero-alloc)
+            val glowAlpha1 = if (activeTheme.isDark) 0x22 else 0x14
+            val glowAlpha2 = if (activeTheme.isDark) 0x12 else 0x0A
+            dragonCrestGlowPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(activeTheme.accentColor, glowAlpha2)
+            canvas.drawCircle(cx, cy, 225f * crestScale, dragonCrestGlowPaint)
+            dragonCrestGlowPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(activeTheme.accentColor, glowAlpha1)
+            canvas.drawCircle(cx, cy, 145f * crestScale, dragonCrestGlowPaint)
+
+            // Outer & inner Mon rings
+            dragonCrestStrokePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                activeTheme.accentColor,
+                if (activeTheme.isDark) 0x6B else 0x52,
+            )
+            dragonCrestStrokePaint.strokeWidth = 2.2f * density
+            canvas.drawCircle(cx, cy, 212f * crestScale, dragonCrestStrokePaint)
+            dragonCrestStrokePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                activeTheme.labelColor,
+                if (activeTheme.isDark) 0x45 else 0x38,
+            )
+            dragonCrestStrokePaint.strokeWidth = 1.0f * density
+            canvas.drawCircle(cx, cy, 196f * crestScale, dragonCrestStrokePaint)
+
+            // Coiled Eastern Dragon silhouette
+            dragonCrestFillPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                activeTheme.accentColor,
+                if (activeTheme.isDark) 0x85 else 0x58,
+            )
+            dragonCrestStrokePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                activeTheme.labelColor,
+                if (activeTheme.isDark) 0xA6 else 0x7A,
+            )
+            dragonCrestStrokePaint.strokeWidth = 1.1f * density
+            canvas.drawPath(dragonCrestDrawPath, dragonCrestFillPaint)
+            canvas.drawPath(dragonCrestDrawPath, dragonCrestStrokePaint)
+
+            // Central dragon pearl orb
+            dragonCrestFillPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                activeTheme.labelColor,
+                if (activeTheme.isDark) 0x59 else 0x40,
+            )
+            canvas.drawCircle(cx - 8f * crestScale, cy - 2f * crestScale, 18f * crestScale, dragonCrestFillPaint)
+            canvas.drawCircle(cx - 8f * crestScale, cy - 2f * crestScale, 18f * crestScale, dragonCrestStrokePaint)
         }
 
         val now = SystemClock.uptimeMillis()
@@ -315,6 +514,11 @@ class KeycapPaintPipeline(
             spaceSlideThumbPaint.color = centerChromaColor
             glideStrokePaint.color = centerChromaColor
             glideDotPaint.color = centerChromaColor
+            host.postInvalidateOnAnimation()
+        } else if (activeTheme.surfaceStyle == KeySurfaceStyle.LIQUID_CRYSTAL) {
+            val shift = ((now % 3600L) / 3600f) * 320f
+            liquidCrystalMatrix.setTranslate(shift, shift * 0.35f)
+            liquidCrystalShader.setLocalMatrix(liquidCrystalMatrix)
             host.postInvalidateOnAnimation()
         }
 
@@ -343,29 +547,170 @@ class KeycapPaintPipeline(
                 key.action == KeyAction.Backspace || key.action == KeyAction.Shift ||
                 key.action == KeyAction.SwitchNumeric || key.action == KeyAction.SwitchMoreSymbols ||
                 key.action == KeyAction.SwitchAlpha || key.action == KeyAction.SwitchNumpad || key.action == KeyAction.ToggleBengaliDigits ||
-                key.action == KeyAction.SwitchLayout || key.action == KeyAction.Enter ||
+                key.action == KeyAction.SwitchLayout ||
                 key.action == KeyAction.SwitchEmoji || key.action == KeyAction.SwitchClipboard ||
                 key.action == KeyAction.CursorLeft || key.action == KeyAction.CursorRight ||
                 key.action == KeyAction.Tab -> keyShiftBgPaint
+                key.action == KeyAction.Enter -> {
+                    if (activeTheme.surfaceStyle != KeySurfaceStyle.STANDARD) keyEnterBgPaint else keyShiftBgPaint
+                }
                 key.action == KeyAction.Space -> keySpaceBgPaint
                 else -> keyBgPaint
+            }
+
+            val keyCorner = when (activeTheme.surfaceStyle) {
+                KeySurfaceStyle.RETRO_PIXEL, KeySurfaceStyle.BRUTALIST -> 2f * density
+                KeySurfaceStyle.ART_DECO -> 3f * density
+                KeySurfaceStyle.CLAYMORPHIC -> (host.keyCornerRadius * 1.45f).coerceAtMost(bounds.height() * 0.42f)
+                KeySurfaceStyle.TYPEWRITER -> (bounds.height() * 0.46f).coerceAtLeast(host.keyCornerRadius)
+                else -> host.keyCornerRadius
             }
 
             val drawBounds = if (i == host.pressedKeyIndex) {
                 keyDrawRect.set(bounds.left, bounds.top + host.keyShadowLip, bounds.right, bounds.bottom)
                 if (host.keyGlowRippleEnabled) {
                     scratchRect.set(keyDrawRect.left - 2.5f, keyDrawRect.top - 2.5f, keyDrawRect.right + 2.5f, keyDrawRect.bottom + 2.5f)
-                    canvas.drawRoundRect(scratchRect, host.keyCornerRadius + 2.5f, host.keyCornerRadius + 2.5f, keyGlowPaint)
+                    canvas.drawRoundRect(scratchRect, keyCorner + 2.5f, keyCorner + 2.5f, keyGlowPaint)
                 }
                 keyDrawRect
             } else {
-                scratchRect.set(bounds.left, bounds.top + host.keyShadowLip, bounds.right, bounds.bottom)
-                canvas.drawRoundRect(scratchRect, host.keyCornerRadius, host.keyCornerRadius, keyShadowPaint)
+                if (activeTheme.surfaceStyle == KeySurfaceStyle.BRUTALIST) {
+                    val off = 2.2f * density
+                    scratchRect.set(bounds.left + off, bounds.top + off, bounds.right + off, bounds.bottom - host.keyShadowLip + off)
+                    canvas.drawRoundRect(scratchRect, keyCorner, keyCorner, brutalistShadowPaint)
+                } else {
+                    scratchRect.set(bounds.left, bounds.top + host.keyShadowLip, bounds.right, bounds.bottom)
+                    canvas.drawRoundRect(scratchRect, keyCorner, keyCorner, keyShadowPaint)
+                }
                 keyDrawRect.set(bounds.left, bounds.top, bounds.right, bounds.bottom - host.keyShadowLip)
                 keyDrawRect
             }
 
-            canvas.drawRoundRect(drawBounds, host.keyCornerRadius, host.keyCornerRadius, bgPaint)
+            canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, bgPaint)
+
+            when (activeTheme.surfaceStyle) {
+                KeySurfaceStyle.FROSTED_GLASS -> {
+                    canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, frostedSheenPaint)
+                    surfaceGrainPaint.alpha = 42
+                    canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, surfaceGrainPaint)
+                    specularEdgePaint.color = 0x70FFFFFF
+                    specularEdgePaint.strokeWidth = 1.0f * density
+                    canvas.drawLine(
+                        drawBounds.left + keyCorner,
+                        drawBounds.top + 0.8f * density,
+                        drawBounds.right - keyCorner,
+                        drawBounds.top + 0.8f * density,
+                        specularEdgePaint,
+                    )
+                    specularEdgePaint.color = 0x38FFFFFF
+                    canvas.drawLine(
+                        drawBounds.left + 0.8f * density,
+                        drawBounds.top + keyCorner,
+                        drawBounds.left + 0.8f * density,
+                        drawBounds.bottom - keyCorner,
+                        specularEdgePaint,
+                    )
+                    specularEdgePaint.color = 0x55FFFFFF
+                }
+                KeySurfaceStyle.LIQUID_CRYSTAL -> {
+                    canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, liquidCrystalPaint)
+                    specularEdgePaint.strokeWidth = 1.0f * density
+                    canvas.drawLine(
+                        drawBounds.left + keyCorner,
+                        drawBounds.top + 0.8f * density,
+                        drawBounds.right - keyCorner,
+                        drawBounds.top + 0.8f * density,
+                        specularEdgePaint,
+                    )
+                }
+                KeySurfaceStyle.CRAYON_SKETCH -> {
+                    surfaceGrainPaint.alpha = 180
+                    canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, surfaceGrainPaint)
+                    scratchRect.set(
+                        drawBounds.left + 1.2f * density,
+                        drawBounds.top + 1.2f * density,
+                        drawBounds.right - 0.8f * density,
+                        drawBounds.bottom - 0.8f * density,
+                    )
+                    canvas.drawRoundRect(scratchRect, keyCorner, keyCorner, crayonSecondStrokePaint)
+                }
+                KeySurfaceStyle.MECHANICAL_KEYCAP -> {
+                    scratchRect.set(
+                        drawBounds.left + 3.2f * density,
+                        drawBounds.top + 2.0f * density,
+                        drawBounds.right - 3.2f * density,
+                        drawBounds.bottom - 4.2f * density,
+                    )
+                    if (scratchRect.width() > 4f && scratchRect.height() > 4f) {
+                        canvas.drawRoundRect(scratchRect, (keyCorner - 1.5f).coerceAtLeast(2f), (keyCorner - 1.5f).coerceAtLeast(2f), mechanicalDishPaint)
+                    }
+                }
+                KeySurfaceStyle.E_INK_PAPER -> {
+                    surfaceGrainPaint.alpha = 135
+                    canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, surfaceGrainPaint)
+                }
+                KeySurfaceStyle.BRUTALIST -> Unit
+                KeySurfaceStyle.CLAYMORPHIC -> {
+                    specularEdgePaint.color = 0x60FFFFFF
+                    specularEdgePaint.strokeWidth = 1.6f * density
+                    canvas.drawLine(
+                        drawBounds.left + keyCorner * 0.7f,
+                        drawBounds.top + 1.2f * density,
+                        drawBounds.right - keyCorner * 0.7f,
+                        drawBounds.top + 1.2f * density,
+                        specularEdgePaint,
+                    )
+                }
+                KeySurfaceStyle.TYPEWRITER -> {
+                    specularEdgePaint.color = 0xAAA39E93.toInt()
+                    specularEdgePaint.strokeWidth = 2.0f * density
+                    scratchRect.set(
+                        drawBounds.left + 1.2f * density,
+                        drawBounds.top + 1.2f * density,
+                        drawBounds.right - 1.2f * density,
+                        drawBounds.bottom - 1.2f * density,
+                    )
+                    canvas.drawRoundRect(scratchRect, (keyCorner - 1.2f * density).coerceAtLeast(2f), (keyCorner - 1.2f * density).coerceAtLeast(2f), specularEdgePaint)
+                    specularEdgePaint.color = 0x55FFFFFF
+                }
+                KeySurfaceStyle.ART_DECO -> {
+                    artDecoAccentPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(activeTheme.accentColor, 0xAA)
+                    artDecoAccentPaint.strokeWidth = 1.1f * density
+                    val tick = 4.5f * density
+                    val inset = 2.6f * density
+                    // Top-left geometric corner tick
+                    canvas.drawLine(drawBounds.left + inset, drawBounds.top + inset + tick, drawBounds.left + inset, drawBounds.top + inset, artDecoAccentPaint)
+                    canvas.drawLine(drawBounds.left + inset, drawBounds.top + inset, drawBounds.left + inset + tick, drawBounds.top + inset, artDecoAccentPaint)
+                    // Bottom-right geometric corner tick
+                    canvas.drawLine(drawBounds.right - inset - tick, drawBounds.bottom - inset, drawBounds.right - inset, drawBounds.bottom - inset, artDecoAccentPaint)
+                    canvas.drawLine(drawBounds.right - inset, drawBounds.bottom - inset - tick, drawBounds.right - inset, drawBounds.bottom - inset, artDecoAccentPaint)
+                }
+                KeySurfaceStyle.DRAGON_SCALE -> {
+                    if (host.themeBackdropBitmap == null) {
+                        dragonScalePaint.alpha = if (activeTheme.isDark) 170 else 130
+                        canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, dragonScalePaint)
+                    }
+                    artDecoAccentPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(activeTheme.accentColor, if (activeTheme.isDark) 0xAA else 0x77)
+                    artDecoAccentPaint.strokeWidth = 1.0f * density
+                    val tick = 3.5f * density
+                    val inset = 2.2f * density
+                    canvas.drawLine(drawBounds.left + inset, drawBounds.top + inset + tick, drawBounds.left + inset, drawBounds.top + inset, artDecoAccentPaint)
+                    canvas.drawLine(drawBounds.left + inset, drawBounds.top + inset, drawBounds.left + inset + tick, drawBounds.top + inset, artDecoAccentPaint)
+                    canvas.drawLine(drawBounds.right - inset - tick, drawBounds.bottom - inset, drawBounds.right - inset, drawBounds.bottom - inset, artDecoAccentPaint)
+                    canvas.drawLine(drawBounds.right - inset, drawBounds.bottom - inset - tick, drawBounds.right - inset, drawBounds.bottom - inset, artDecoAccentPaint)
+                    specularEdgePaint.color = if (activeTheme.isDark) 0x38FFD76A else 0x55FFFFFF
+                    specularEdgePaint.strokeWidth = 1.0f * density
+                    canvas.drawLine(
+                        drawBounds.left + keyCorner,
+                        drawBounds.top + 0.8f * density,
+                        drawBounds.right - keyCorner,
+                        drawBounds.top + 0.8f * density,
+                        specularEdgePaint,
+                    )
+                    specularEdgePaint.color = 0x55FFFFFF
+                }
+                KeySurfaceStyle.RETRO_PIXEL, KeySurfaceStyle.STANDARD -> Unit
+            }
 
             if (host.showBilateralAura &&
                 host.layoutType == LekhaniLayoutType.PROBAHO &&
@@ -373,7 +718,7 @@ class KeycapPaintPipeline(
                 key.action is KeyAction.Character &&
                 !activeTheme.isRgbChroma
             ) {
-                canvas.drawRoundRect(drawBounds, host.keyCornerRadius, host.keyCornerRadius, vowelAuraPaint)
+                canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, vowelAuraPaint)
             }
 
             val shouldDrawKeyBorder = when {
@@ -384,6 +729,7 @@ class KeycapPaintPipeline(
                         ChromaStyle.CLEAN_MINIMAL -> key.action == KeyAction.Enter || key.action == KeyAction.Space
                     }
                 }
+                activeTheme.surfaceStyle != KeySurfaceStyle.STANDARD -> true
                 else -> host.showKeyBorders
             }
 
@@ -396,15 +742,21 @@ class KeycapPaintPipeline(
                     } else {
                         keyBorderPaint.color = chromaColor
                     }
+                } else {
+                    keyBorderPaint.strokeWidth = if (activeTheme.surfaceStyle == KeySurfaceStyle.BRUTALIST) {
+                        2.0f * density
+                    } else {
+                        1.0f * density
+                    }
                 }
-                canvas.drawRoundRect(drawBounds, host.keyCornerRadius, host.keyCornerRadius, keyBorderPaint)
+                canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, keyBorderPaint)
             }
 
             if (host.showHomeRowAccents && key.isHomeRow) {
                 scratchRect.set(
-                    drawBounds.left + host.keyCornerRadius,
+                    drawBounds.left + keyCorner,
                     drawBounds.bottom - host.homeRowAccentHeight,
-                    drawBounds.right - host.keyCornerRadius,
+                    drawBounds.right - keyCorner,
                     drawBounds.bottom,
                 )
                 canvas.drawRect(scratchRect, homeRowAccentPaint)
@@ -422,7 +774,7 @@ class KeycapPaintPipeline(
                     ripplePaint.alpha = rippleAlpha
                 }
                 rippleRect.set(drawBounds)
-                canvas.drawRoundRect(rippleRect, host.keyCornerRadius, host.keyCornerRadius, ripplePaint)
+                canvas.drawRoundRect(rippleRect, keyCorner, keyCorner, ripplePaint)
                 if (fraction < 1f) host.invalidate()
             }
 
@@ -450,17 +802,22 @@ class KeycapPaintPipeline(
                 }
                 KeyAction.Enter -> {
                     val iconSize = (drawBounds.height() * 0.42f).coerceAtLeast(16f * density)
-                    if (activeTheme.isRgbChroma) {
-                        vectorIconStrokePaint.color = keyBorderPaint.color
+                    val enterPaint = when {
+                        activeTheme.isRgbChroma -> {
+                            vectorIconStrokePaint.color = keyBorderPaint.color
+                            vectorIconStrokePaint
+                        }
+                        activeTheme.surfaceStyle != KeySurfaceStyle.STANDARD -> enterVectorStrokePaint
+                        else -> vectorIconStrokePaint
                     }
                     val resolvedIcon = if (host.isShiftActive) EnterKeyResolver.ActionIcon.NEWLINE else host.enterActionIcon
                     when (resolvedIcon) {
-                        EnterKeyResolver.ActionIcon.SEARCH -> keyboardPainter.drawVectorSearch(canvas, cx, drawBounds.centerY(), iconSize, vectorIconStrokePaint)
-                        EnterKeyResolver.ActionIcon.SEND -> keyboardPainter.drawVectorSend(canvas, cx, drawBounds.centerY(), iconSize, vectorIconStrokePaint)
-                        EnterKeyResolver.ActionIcon.GO -> keyboardPainter.drawVectorGo(canvas, cx, drawBounds.centerY(), iconSize, vectorIconStrokePaint)
-                        EnterKeyResolver.ActionIcon.NEXT -> keyboardPainter.drawVectorNext(canvas, cx, drawBounds.centerY(), iconSize, vectorIconStrokePaint)
-                        EnterKeyResolver.ActionIcon.DONE -> keyboardPainter.drawVectorDone(canvas, cx, drawBounds.centerY(), iconSize, vectorIconStrokePaint)
-                        EnterKeyResolver.ActionIcon.NEWLINE -> keyboardPainter.drawVectorEnter(canvas, cx, drawBounds.centerY(), iconSize, vectorIconStrokePaint)
+                        EnterKeyResolver.ActionIcon.SEARCH -> keyboardPainter.drawVectorSearch(canvas, cx, drawBounds.centerY(), iconSize, enterPaint)
+                        EnterKeyResolver.ActionIcon.SEND -> keyboardPainter.drawVectorSend(canvas, cx, drawBounds.centerY(), iconSize, enterPaint)
+                        EnterKeyResolver.ActionIcon.GO -> keyboardPainter.drawVectorGo(canvas, cx, drawBounds.centerY(), iconSize, enterPaint)
+                        EnterKeyResolver.ActionIcon.NEXT -> keyboardPainter.drawVectorNext(canvas, cx, drawBounds.centerY(), iconSize, enterPaint)
+                        EnterKeyResolver.ActionIcon.DONE -> keyboardPainter.drawVectorDone(canvas, cx, drawBounds.centerY(), iconSize, enterPaint)
+                        EnterKeyResolver.ActionIcon.NEWLINE -> keyboardPainter.drawVectorEnter(canvas, cx, drawBounds.centerY(), iconSize, enterPaint)
                     }
                     if (activeTheme.isRgbChroma) {
                         vectorIconStrokePaint.color = activeTheme.labelColor
@@ -592,5 +949,25 @@ class KeycapPaintPipeline(
             scratchRect.set(pad, pad, host.width - pad, host.height - pad)
             canvas.drawRoundRect(scratchRect, 10f * density, 10f * density, resizeGuidePaint)
         }
+    }
+
+    private fun drawCoverBitmap(canvas: Canvas, bmp: Bitmap, alpha: Int, host: Host) {
+        if (bmp.isRecycled || host.width <= 0f || host.height <= 0f) return
+        val bmpW = bmp.width.toFloat()
+        val bmpH = bmp.height.toFloat()
+        val viewAspect = host.width / host.height
+        val bmpAspect = bmpW / bmpH
+        if (bmpAspect > viewAspect) {
+            val cropW = (bmpH * viewAspect).toInt().coerceIn(1, bmp.width)
+            val left = ((bmp.width - cropW) / 2).coerceAtLeast(0)
+            wallpaperSrcRect.set(left, 0, left + cropW, bmp.height)
+        } else {
+            val cropH = (bmpW / viewAspect).toInt().coerceIn(1, bmp.height)
+            val top = ((bmp.height - cropH) / 2).coerceAtLeast(0)
+            wallpaperSrcRect.set(0, top, bmp.width, top + cropH)
+        }
+        wallpaperDstRect.set(0f, 0f, host.width, host.height)
+        wallpaperPaint.alpha = alpha
+        canvas.drawBitmap(bmp, wallpaperSrcRect, wallpaperDstRect, wallpaperPaint)
     }
 }

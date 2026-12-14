@@ -42,6 +42,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Switch
 import com.lekhani.android.theme.ChromaMode
 import com.lekhani.android.theme.ChromaStyle
+import com.lekhani.android.theme.KeySurfaceStyle
 import com.lekhani.android.theme.ThemeCategory
 import com.lekhani.android.theme.ThemeChromaUtils
 import androidx.compose.material3.Icon
@@ -89,6 +90,7 @@ fun ThemeEditorDialog(
     var isRgbChroma by remember { mutableStateOf(initialTheme.isRgbChroma) }
     var chromaMode by remember { mutableStateOf(if (initialTheme.chromaMode != ChromaMode.NONE) initialTheme.chromaMode else ChromaMode.RAINBOW_FLOW) }
     var chromaStyle by remember { mutableStateOf(initialTheme.chromaStyle) }
+    var surfaceStyle by remember { mutableStateOf(initialTheme.surfaceStyle) }
 
     // Dynamic Chroma continuous phase animation for preview
     val infiniteTransition = rememberInfiniteTransition(label = "DialogChroma")
@@ -505,6 +507,37 @@ fun ThemeEditorDialog(
                     }
                 }
 
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Surface Material Selector
+                Text(
+                    text = if (isEnglish) "Surface Material" else "সারফেস ম্যাটেরিয়াল",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    KeySurfaceStyle.values().forEach { sStyle ->
+                        FilterChip(
+                            selected = surfaceStyle == sStyle,
+                            onClick = { surfaceStyle = sStyle },
+                            label = {
+                                Text(if (isEnglish) sStyle.titleEnglish else sStyle.titleBengali)
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            ),
+                            shape = RoundedCornerShape(8.dp)
+                        )
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // Color Target Selector Tabs
@@ -671,6 +704,7 @@ fun ThemeEditorDialog(
                                 isRgbChroma = isRgbChroma,
                                 chromaMode = if (isRgbChroma) chromaMode else ChromaMode.NONE,
                                 chromaStyle = if (isRgbChroma) chromaStyle else ChromaStyle.FULL_BORDER,
+                                surfaceStyle = surfaceStyle,
                                 category = if (isRgbChroma) ThemeCategory.RGB_CHROMA else ThemeCategory.CUSTOM,
                             )
                             onSave(finalTheme)

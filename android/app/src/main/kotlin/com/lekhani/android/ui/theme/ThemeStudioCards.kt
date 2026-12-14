@@ -85,6 +85,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -98,11 +99,24 @@ import com.lekhani.android.data.settings.KeyboardPreferences
 import com.lekhani.android.theme.ChromaMode
 import com.lekhani.android.theme.ChromaStyle
 import com.lekhani.android.theme.CustomThemeManager
+import com.lekhani.android.theme.KeySurfaceStyle
 import com.lekhani.android.theme.KeyboardTheme
 import com.lekhani.android.theme.ThemeCategory
 import com.lekhani.android.theme.ThemeChromaUtils
 import com.lekhani.android.theme.ThemeRegistry
 
+
+@Composable
+private fun ensureCardContrast(foreground: Color, backgroundArgb: Int): Color {
+    val fgArgb = foreground.toArgb()
+    return if (androidx.core.graphics.ColorUtils.calculateContrast(fgArgb, backgroundArgb) >= 4.2) {
+        foreground
+    } else if (androidx.core.graphics.ColorUtils.calculateLuminance(backgroundArgb) < 0.35) {
+        Color(0xFFF8FAFC)
+    } else {
+        Color(0xFF0F172A)
+    }
+}
 
 @Composable
 internal fun ThemeGridThumbnailCard(
@@ -323,7 +337,7 @@ internal fun ThemeGridThumbnailCard(
                     Text(
                         text = if (isEnglish) theme.nameEnglish else theme.nameBengali,
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = Color(theme.labelColor),
+                        color = ensureCardContrast(Color(theme.labelColor), theme.backgroundColor),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -339,14 +353,21 @@ internal fun ThemeGridThumbnailCard(
                             Text(
                                 text = if (isEnglish) "Chroma" else "ক্রোমা",
                                 fontSize = 9.sp,
-                                color = liveChromaColor,
+                                color = ensureCardContrast(liveChromaColor, theme.backgroundColor),
+                                fontWeight = FontWeight.Medium
+                            )
+                        } else if (theme.surfaceStyle != KeySurfaceStyle.STANDARD) {
+                            Text(
+                                text = if (isEnglish) theme.surfaceStyle.titleEnglish else theme.surfaceStyle.titleBengali,
+                                fontSize = 9.sp,
+                                color = ensureCardContrast(Color(theme.accentColor), theme.backgroundColor),
                                 fontWeight = FontWeight.Medium
                             )
                         } else {
                             Text(
                                 text = if (theme.isDark) "Dark" else "Light",
                                 fontSize = 9.sp,
-                                color = Color(theme.labelDimColor)
+                                color = ensureCardContrast(Color(theme.labelDimColor), theme.backgroundColor)
                             )
                         }
                     }
@@ -395,6 +416,7 @@ internal fun ThemePreviewBottomBar(
     onApply: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    var previewInEnglish by remember(isEnglish) { mutableStateOf(isEnglish) }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
@@ -440,8 +462,21 @@ internal fun ThemePreviewBottomBar(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    FilledTonalButton(
+                        onClick = { previewInEnglish = !previewInEnglish },
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                        modifier = Modifier.height(28.dp)
+                    ) {
+                        Text(
+                            text = if (previewInEnglish) "EN" else "বাংলা",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                     if (isApplied) {
-                        Surface(
+                        var previewInEnglish by remember(isEnglish) { mutableStateOf(isEnglish) }
+    Surface(
                             shape = RoundedCornerShape(6.dp),
                             color = MaterialTheme.colorScheme.primaryContainer
                         ) {
@@ -489,7 +524,7 @@ internal fun ThemePreviewBottomBar(
             }
 
             // Live interactive mini keyboard preview (authentic 4-row layout)
-            LiveKeyboardMiniPreview(theme = theme, isEnglish = isEnglish, prefs = prefs)
+            LiveKeyboardMiniPreview(theme = theme, isEnglish = previewInEnglish, prefs = prefs)
 
             Spacer(modifier = Modifier.height(2.dp))
         }
