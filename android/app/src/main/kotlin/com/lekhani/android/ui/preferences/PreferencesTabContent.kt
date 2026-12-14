@@ -109,9 +109,9 @@ private enum class PrefCategory(val titleEn: String, val titleBn: String) {
     TYPING("Typing", "টাইপিং"),
     GESTURES("Gestures", "জেশ্চার"),
     DISPLAY("Display", "ডিসপ্লে"),
-    SOUND("Sound & Haptics", "সাউন্ড ও কম্পন"),
-    FORM_FACTOR("Modes", "কীবোর্ড মোড"),
-    TOOLS("Tools & Privacy", "টুলস ও নিরাপত্তা")
+    SOUND("Sound", "সাউন্ড"),
+    FORM_FACTOR("Modes", "মোড"),
+    TOOLS("Privacy", "টুলস")
 }
 
 /**
@@ -262,14 +262,13 @@ fun PreferencesTabContent(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // ── Compact Search Pill ───────────────────────────────────────────────
+        // ── Compact Borderless Search Pill (matches Home & Vocabulary) ────────
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(42.dp),
+                .height(44.dp),
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
         ) {
             Row(
                 modifier = Modifier
@@ -324,43 +323,44 @@ fun PreferencesTabContent(
             }
         }
 
-        // ── Category Filter Pills ─────────────────────────────────────────────
+        // ── Borderless Tonal Category Pills ───────────────────────────────────
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             PrefCategory.values().forEach { cat ->
                 val isSelected = (selectedCategory == cat && searchQuery.isEmpty())
-                FilterChip(
-                    selected = isSelected,
-                    onClick = {
-                        selectedCategory = cat
-                        searchQuery = ""
-                    },
-                    label = {
-                        Text(
-                            text = if (isEnglish) cat.titleEn else cat.titleBn,
-                            fontSize = 12.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                        )
-                    },
-                    shape = CircleShape
-                )
+                Surface(
+                    shape = CircleShape,
+                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable {
+                            selectedCategory = cat
+                            searchQuery = ""
+                        }
+                ) {
+                    Text(
+                        text = if (isEnglish) cat.titleEn else cat.titleBn,
+                        fontSize = 12.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                    )
+                }
             }
         }
 
         // ── Empty Search State ────────────────────────────────────────────────
         if (!anyCardShown) {
-            Card(
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 20.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-                )
+                    .padding(vertical = 12.dp),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow
             ) {
                 Column(
                     modifier = Modifier
@@ -391,15 +391,13 @@ fun PreferencesTabContent(
         // ── Quick Access: Personal Dictionary & Shortcuts ───────────────────
         // Show Personal Dictionary quick card only when searching (since Home already has Personal Dictionary)
         if (searchQuery.isNotEmpty() && showDictionaryQuickCard) {
-            Card(
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
                     .clickable { onOpenDictionaryManager() },
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-                )
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow
             ) {
                 Row(
                     modifier = Modifier
@@ -453,42 +451,10 @@ fun PreferencesTabContent(
 
         // ── 0. App Appearance Card ──────────────────────────────────────────
         if (showAppearance) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                )
+            SettingsSectionCard(
+                title = if (isEnglish) "App Appearance" else "অ্যাপ অ্যাপিয়ারেন্স",
+                icon = Icons.Filled.Palette
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Palette,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = if (isEnglish) "App Appearance" else "অ্যাপ অ্যাপিয়ারেন্স",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                            )
-                        }
-                    }
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 2.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                    )
 
                     val modes = listOf(
                         Triple(KeyboardPreferences.AppThemeMode.SYSTEM, Icons.Filled.BrightnessAuto, if (isEnglish) "System" else "সিস্টেম"),
@@ -515,10 +481,6 @@ fun PreferencesTabContent(
                                             },
                                         shape = CircleShape,
                                         color = if (isSel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        border = BorderStroke(
-                                            width = if (isSel) 1.5.dp else 1.dp,
-                                            color = if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                                        ),
                                     ) {
                                         Row(
                                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
@@ -546,453 +508,176 @@ fun PreferencesTabContent(
                             }
                         }
                     }
-                }
             }
         }
 
-        // ── 1. Typing & Autocomplete Card ──────────────────────────────────
+        // ── 1. Suggestions & Correction Card ────────────────────────────────
         if (showTyping) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                )
+            SettingsSectionCard(
+                title = if (isEnglish) "Suggestions & Correction" else "সাজেশন ও সংশোধন",
+                icon = Icons.Filled.Tune
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Tune,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = if (isEnglish) "Typing & Autocomplete" else "টাইপিং ও সাজেশন",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                            )
-                        }
+                SettingsSwitchRow(
+                    title = if (isEnglish) "Candidate & Suggestion Strip" else "সাজেশন ও ক্যান্ডিডেট বার",
+                    checked = candidateStripEnabled,
+                    onCheckedChange = {
+                        candidateStripEnabled = it
+                        prefs.candidateStripEnabled = it
                     }
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 2.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                    )
-
-                    // Candidate & Suggestion Strip (Global Master)
-                    SettingsSwitchRow(
-                        title = if (isEnglish) "Candidate & Suggestion Strip" else "সাজেশন ও ক্যান্ডিডেট বার",
-                        checked = candidateStripEnabled,
-                        onCheckedChange = {
-                            candidateStripEnabled = it
-                            prefs.candidateStripEnabled = it
-                        }
-                    )
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-
-                    // Auto-Correction (Global Master)
-                    SettingsSwitchRow(
-                        title = if (isEnglish) "Auto-Correction" else "স্বয়ংক্রিয় বানান সংশোধন",
-                        checked = autocorrectEnabled,
-                        onCheckedChange = {
-                            autocorrectEnabled = it
-                            prefs.autocorrectEnabled = it
-                        }
-                    )
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-
-                    // Next-Word Prediction (Global Master)
-                    SettingsSwitchRow(
-                        title = if (isEnglish) "Next-Word Prediction" else "পরবর্তী শব্দের অনুমান",
-                        checked = nextWordPredictionEnabled,
-                        onCheckedChange = {
-                            nextWordPredictionEnabled = it
-                            prefs.nextWordPredictionEnabled = it
-                        }
-                    )
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-
-                    // Dedicated Number Row Toggle
-                    SettingsSwitchRow(
-                        title = if (isEnglish) "Dedicated Number Row" else "স্বতন্ত্র সংখ্যা সারি",
-                        checked = showDedicatedNumberRow,
-                        onCheckedChange = {
-                            showDedicatedNumberRow = it
-                            prefs.showDedicatedNumberRow = it
-                        }
-                    )
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-
-                    // Auto Switch Numpad
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(
-                                text = if (isEnglish) "Auto-Switch to Numeric Pad" else "স্বয়ংক্রিয় নম্বর প্যাড",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
-                            )
-                            Text(
-                                text = if (isEnglish) "Show numeric pad for phone and PIN fields" else "ফোন নম্বর বা পিন ফিল্ডে নম্বর প্যাড দেখাবে",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        LekhaniSwitch(
-                            checked = autoSwitchNumpad,
-                            onCheckedChange = {
-                                autoSwitchNumpad = it
-                                prefs.autoSwitchNumpad = it
-                            }
-                        )
+                )
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                SettingsSwitchRow(
+                    title = if (isEnglish) "Auto-Correction" else "স্বয়ংক্রিয় বানান সংশোধন",
+                    checked = autocorrectEnabled,
+                    onCheckedChange = {
+                        autocorrectEnabled = it
+                        prefs.autocorrectEnabled = it
                     }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-
-                    // Smart Punctuation Spacing
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(
-                                text = if (isEnglish) "Smart Punctuation Spacing" else "যতিচিহ্নে স্বয়ংক্রিয় স্পেস",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
-                            )
-                            Text(
-                                text = if (isEnglish) "Add space after punctuation" else "যতিচিহ্নের পর স্পেস যুক্ত করবে",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        LekhaniSwitch(
-                            checked = smartPunctuationSpacing,
-                            onCheckedChange = {
-                                smartPunctuationSpacing = it
-                                prefs.smartPunctuationSpacing = it
-                            }
-                        )
+                )
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                SettingsSwitchRow(
+                    title = if (isEnglish) "Next-Word Prediction" else "পরবর্তী শব্দের অনুমান",
+                    checked = nextWordPredictionEnabled,
+                    onCheckedChange = {
+                        nextWordPredictionEnabled = it
+                        prefs.nextWordPredictionEnabled = it
                     }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-
-                    // Double Space Dari
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(
-                                text = if (isEnglish) "Double Space Dari\u00A0(।)" else "ডাবল স্পেসে দাঁড়ি\u00A0(।)",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
-                            )
-                            Text(
-                                text = if (isEnglish) "Double-tap space to insert Dari\u00A0(।)" else "টানা দুইবার স্পেস চাপলে দাঁড়ি\u00A0(।) বসবে",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        LekhaniSwitch(
-                            checked = doubleSpaceDari,
-                            onCheckedChange = {
-                                doubleSpaceDari = it
-                                prefs.doubleSpaceDariEnabled = it
-                            }
-                        )
+                )
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                SettingsSwitchRow(
+                    title = if (isEnglish) "Spacebar Autocomplete" else "স্পেসবারে স্বয়ংক্রিয় শব্দ নির্বাচন",
+                    subtitle = if (isEnglish) "Spacebar inserts top suggestion" else "স্পেসবার চাপলে প্রথম সাজেশন নির্বাচন হবে",
+                    checked = spacebarAutocomplete,
+                    onCheckedChange = {
+                        spacebarAutocomplete = it
+                        prefs.spacebarAutocompleteEnabled = it
                     }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-
-                    // Spacebar Autocomplete
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(
-                                text = if (isEnglish) "Spacebar Autocomplete" else "স্পেসবারে স্বয়ংক্রিয় শব্দ নির্বাচন",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
-                            )
-                            Text(
-                                text = if (isEnglish) "Spacebar inserts top suggestion" else "স্পেসবার চাপলে প্রথম সাজেশন নির্বাচন হবে",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        LekhaniSwitch(
-                            checked = spacebarAutocomplete,
-                            onCheckedChange = {
-                                spacebarAutocomplete = it
-                                prefs.spacebarAutocompleteEnabled = it
-                            }
-                        )
+                )
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                SettingsSwitchRow(
+                    title = if (isEnglish) "Auto-Learn Words" else "নতুন শব্দ শেখা",
+                    subtitle = if (isEnglish) "Remember frequently typed words locally" else "ঘনঘন টাইপ করা শব্দগুলো মনে রাখবে",
+                    checked = autoLearnWords,
+                    onCheckedChange = {
+                        autoLearnWords = it
+                        prefs.autoLearnWordsEnabled = it
                     }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-
-                    // Auto-learn Words
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(
-                                text = if (isEnglish) "Auto-Learn Words" else "নতুন শব্দ শেখা",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
-                            )
-                            Text(
-                                text = if (isEnglish) "Remember frequently typed words locally" else "ঘনঘন টাইপ করা শব্দগুলো মনে রাখবে",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        LekhaniSwitch(
-                            checked = autoLearnWords,
-                            onCheckedChange = {
-                                autoLearnWords = it
-                                prefs.autoLearnWordsEnabled = it
-                            }
-                        )
+                )
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                SettingsSwitchRow(
+                    title = if (isEnglish) "Code Shield" else "কোড শিল্ড",
+                    subtitle = if (isEnglish) "Pause suggestions in code, URLs, and passwords" else "কোড, ইউআরএল ও পাসওয়ার্ডে সাজেশন বন্ধ রাখবে",
+                    checked = codeShield,
+                    onCheckedChange = {
+                        codeShield = it
+                        prefs.codeShieldEnabled = it
                     }
+                )
+            }
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-
-                    // Glide Typing
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(
-                                text = if (isEnglish) "Glide Typing" else "গ্লাইড টাইপিং",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
-                            )
-                            Text(
-                                text = if (isEnglish) "Slide finger across letters to type (English)" else "আঙুল টেনে ইংরেজি শব্দ লিখুন",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        LekhaniSwitch(
-                            checked = glideTyping,
-                            onCheckedChange = {
-                                glideTyping = it
-                                prefs.glideTypingEnabled = it
-                            }
-                        )
+            SettingsSectionCard(
+                title = if (isEnglish) "Numbers, Punctuation & Glide" else "সংখ্যা, যতিচিহ্ন ও গ্লাইড",
+                icon = Icons.Filled.Keyboard
+            ) {
+                SettingsSwitchRow(
+                    title = if (isEnglish) "Dedicated Number Row" else "স্বতন্ত্র সংখ্যা সারি",
+                    checked = showDedicatedNumberRow,
+                    onCheckedChange = {
+                        showDedicatedNumberRow = it
+                        prefs.showDedicatedNumberRow = it
                     }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-
-                    // Code Shield
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(
-                                text = if (isEnglish) "Code Shield" else "কোড শিল্ড",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
-                            )
-                            Text(
-                                text = if (isEnglish) "Pause suggestions in code, URLs, and passwords" else "কোড, ইউআরএল ও পাসওয়ার্ডে সাজেশন বন্ধ রাখবে",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        LekhaniSwitch(
-                            checked = codeShield,
-                            onCheckedChange = {
-                                codeShield = it
-                                prefs.codeShieldEnabled = it
-                            }
-                        )
+                )
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                SettingsSwitchRow(
+                    title = if (isEnglish) "Auto-Switch to Numeric Pad" else "স্বয়ংক্রিয় নম্বর প্যাড",
+                    subtitle = if (isEnglish) "Show numeric pad for phone and PIN fields" else "ফোন নম্বর বা পিন ফিল্ডে নম্বর প্যাড দেখাবে",
+                    checked = autoSwitchNumpad,
+                    onCheckedChange = {
+                        autoSwitchNumpad = it
+                        prefs.autoSwitchNumpad = it
                     }
-                }
+                )
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                SettingsSwitchRow(
+                    title = if (isEnglish) "Smart Punctuation Spacing" else "যতিচিহ্নে স্বয়ংক্রিয় স্পেস",
+                    checked = smartPunctuationSpacing,
+                    onCheckedChange = {
+                        smartPunctuationSpacing = it
+                        prefs.smartPunctuationSpacing = it
+                    }
+                )
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                SettingsSwitchRow(
+                    title = if (isEnglish) "Double Space Dari\u00A0(।)" else "ডাবল স্পেসে দাঁড়ি\u00A0(।)",
+                    subtitle = if (isEnglish) "Double-tap space to insert Dari\u00A0(।)" else "টানা দুইবার স্পেস চাপলে দাঁড়ি\u00A0(।) বসবে",
+                    checked = doubleSpaceDari,
+                    onCheckedChange = {
+                        doubleSpaceDari = it
+                        prefs.doubleSpaceDariEnabled = it
+                    }
+                )
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                SettingsSwitchRow(
+                    title = if (isEnglish) "Glide Typing" else "গ্লাইড টাইপিং",
+                    subtitle = if (isEnglish) "Slide finger across letters to type (English)" else "আঙুল টেনে ইংরেজি শব্দ লিখুন",
+                    checked = glideTyping,
+                    onCheckedChange = {
+                        glideTyping = it
+                        prefs.glideTypingEnabled = it
+                    }
+                )
             }
         }
 
         // ── 2b. Bengali Smart Input (Global Defaults) ───────────────────────
         if (showTyping) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                )
+            SettingsSectionCard(
+                title = if (isEnglish) "Bengali Smart Input" else "বাংলা স্মার্ট ইনপুট",
+                icon = Icons.Filled.Keyboard
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Keyboard,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = if (isEnglish) "Bengali Smart Input" else "বাংলা স্মার্ট ইনপুট",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                            )
-                            Text(
-                                text = if (isEnglish) "Typing behavior for fixed layouts (National, Probhat, Gboard)"
-                                       else "ফিক্সড লেআউটের জন্য টাইপিং আচরণ",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                SettingsSwitchRow(
+                    title = if (isEnglish) "Auto-Fix Initial Vowels" else "শব্দের শুরুতে কার রূপান্তর",
+                    subtitle = if (isEnglish) "Convert standalone vowel signs at word starts\u00A0(া → আ)"
+                    else "শব্দের শুরুতে কার চিহ্ন চাপলে পূর্ণ স্বরবর্ণে রূপান্তর করবে\u00A0(যেমন: া → আ)",
+                    checked = smartInitialKarEnabled,
+                    onCheckedChange = {
+                        smartInitialKarEnabled = it
+                        prefs.smartInitialKarEnabled = it
                     }
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 2.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                    )
-
-                    // 1. Smart Initial Kar to Vowel
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(
-                                text = if (isEnglish) "Auto-Fix Initial Vowels" else "শব্দের শুরুতে কার রূপান্তর",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
-                            )
-                            Text(
-                                text = if (isEnglish) "Convert standalone vowel signs at word starts\u00A0(া → আ)"
-                                       else "শব্দের শুরুতে কার চিহ্ন চাপলে পূর্ণ স্বরবর্ণে রূপান্তর করবে\u00A0(যেমন: া → আ)",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        LekhaniSwitch(
-                            checked = smartInitialKarEnabled,
-                            onCheckedChange = {
-                                smartInitialKarEnabled = it
-                                prefs.smartInitialKarEnabled = it
-                            }
-                        )
+                )
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                SettingsSwitchRow(
+                    title = if (isEnglish) "Conjunct Suggestions on Hasanta" else "হসন্ত চাপলে যুক্তবর্ণ সাজেশন",
+                    subtitle = if (isEnglish) "Show valid conjuncts when pressing Hasanta\u00A0(্)"
+                    else "ব্যঞ্জনবর্ণের পর হসন্ত\u00A0(্) চাপলে সম্ভাব্য সকল যুক্তবর্ণ দেখাবে",
+                    checked = hasantaConjunctsEnabled,
+                    onCheckedChange = {
+                        hasantaConjunctsEnabled = it
+                        prefs.hasantaConjunctsEnabled = it
                     }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-
-                    // 2. Conjunct Suggestions on Hasanta
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(
-                                text = if (isEnglish) "Conjunct Suggestions on Hasanta" else "হসন্ত চাপলে যুক্তবর্ণ সাজেশন",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
-                            )
-                            Text(
-                                text = if (isEnglish) "Show valid conjuncts when pressing Hasanta\u00A0(্)"
-                                       else "ব্যঞ্জনবর্ণের পর হসন্ত\u00A0(্) চাপলে সম্ভাব্য সকল যুক্তবর্ণ দেখাবে",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        LekhaniSwitch(
-                            checked = hasantaConjunctsEnabled,
-                            onCheckedChange = {
-                                hasantaConjunctsEnabled = it
-                                prefs.hasantaConjunctsEnabled = it
-                            }
-                        )
+                )
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                SettingsSwitchRow(
+                    title = if (isEnglish) "Double-Tap for Conjuncts" else "ডাবল ট্যাপে দ্বিত্ব যুক্তবর্ণ",
+                    subtitle = if (isEnglish) "Quickly double-tap consonant to form conjunct\u00A0(ত x 2 → ত্ত)"
+                    else "একই বর্ণ পরপর দুইবার চাপলে দ্বিত্ব যুক্তবর্ণ তৈরি করবে\u00A0(যেমন: ত x ২ → ত্ত)",
+                    checked = geminateDoubleTapEnabled,
+                    onCheckedChange = {
+                        geminateDoubleTapEnabled = it
+                        prefs.geminateDoubleTapEnabled = it
                     }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-
-                    // 3. Double-Tap for Geminate Conjuncts
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(
-                                text = if (isEnglish) "Double-Tap for Conjuncts" else "ডাবল ট্যাপে দ্বিত্ব যুক্তবর্ণ",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
-                            )
-                            Text(
-                                text = if (isEnglish) "Quickly double-tap consonant to form conjunct\u00A0(ত x 2 → ত্ত)"
-                                       else "একই বর্ণ পরপর দুইবার চাপলে দ্বিত্ব যুক্তবর্ণ তৈরি করবে\u00A0(যেমন: ত x ২ → ত্ত)",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        LekhaniSwitch(
-                            checked = geminateDoubleTapEnabled,
-                            onCheckedChange = {
-                                geminateDoubleTapEnabled = it
-                                prefs.geminateDoubleTapEnabled = it
-                            }
-                        )
+                )
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                SettingsSwitchRow(
+                    title = if (isEnglish) "Hasanta Vibration Feedback" else "হসন্ত চাপলে হ্যাপটিক ভাইব্রেশন",
+                    subtitle = if (isEnglish) "Distinct tactile tick feedback when pressing Hasanta\u00A0(্)"
+                    else "হসন্ত\u00A0(্) চাপলে আলাদা সূক্ষ্ম স্পর্শ অনুভূতি প্রদান করবে",
+                    checked = hasantaHapticEnabled,
+                    onCheckedChange = {
+                        hasantaHapticEnabled = it
+                        prefs.hasantaHapticEnabled = it
                     }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-
-                    // 4. Hasanta Key Vibration Feedback
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(
-                                text = if (isEnglish) "Hasanta Vibration Feedback" else "হসন্ত চাপলে হ্যাপটিক ভাইব্রেশন",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
-                            )
-                            Text(
-                                text = if (isEnglish) "Distinct tactile tick feedback when pressing Hasanta\u00A0(্)"
-                                       else "হসন্ত\u00A0(্) চাপলে আলাদা সূক্ষ্ম স্পর্শ অনুভূতি প্রদান করবে",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        LekhaniSwitch(
-                            checked = hasantaHapticEnabled,
-                            onCheckedChange = {
-                                hasantaHapticEnabled = it
-                                prefs.hasantaHapticEnabled = it
-                            }
-                        )
-                    }
-                }
+                )
             }
         }
 

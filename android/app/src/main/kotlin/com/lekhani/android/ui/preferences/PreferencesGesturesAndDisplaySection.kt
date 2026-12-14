@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -118,39 +119,10 @@ internal fun PreferencesGesturesAndDisplaySection(
 
         // ── 2. Gestures & Navigation Card ──────────────────────────────────
         if (showGestures) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                )
+            SettingsSectionCard(
+                title = if (isEnglish) "Gestures & Navigation" else "জেশ্চার ও নেভিগেশন",
+                icon = Icons.Filled.Swipe
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Swipe,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = if (isEnglish) "Gestures & Navigation" else "জেশ্চার ও নেভিগেশন",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                            )
-                        }
-                    }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
                     // Spacebar Swipe Action
                     Text(
@@ -321,45 +293,15 @@ internal fun PreferencesGesturesAndDisplaySection(
                             }
                         }
                     }
-                }
             }
         }
 
         // ── 3. Display & Keys Card ─────────────────────────────────────────
         if (showDisplay) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                )
+            SettingsSectionCard(
+                title = if (isEnglish) "Display & Keys" else "ডিসপ্লে ও কী বিন্যাস",
+                icon = Icons.Filled.Palette
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Palette,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = if (isEnglish) "Display & Keys" else "ডিসপ্লে ও কী বিন্যাস",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                            )
-                        }
-                    }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
                     // Font Style
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -373,25 +315,23 @@ internal fun PreferencesGesturesAndDisplaySection(
                             Pair(KeyboardPreferences.FONT_SERIF, "Serif"),
                             Pair(KeyboardPreferences.FONT_MONOSPACE, "Mono")
                         )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                                .border(
-                                    width = 1.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                                    shape = RoundedCornerShape(10.dp)
-                                )
-                                .padding(3.dp),
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
                         ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
                             fonts.forEach { (style, label) ->
                                 val isSel = fontStyle == style
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(7.dp))
+                                        .clip(CircleShape)
                                         .background(
                                             if (isSel) MaterialTheme.colorScheme.primaryContainer
                                             else Color.Transparent
@@ -416,6 +356,7 @@ internal fun PreferencesGesturesAndDisplaySection(
                                         textAlign = TextAlign.Center
                                     )
                                 }
+                            }
                             }
                         }
                     }
@@ -684,7 +625,6 @@ internal fun PreferencesGesturesAndDisplaySection(
                             }
                         )
                     }
-                }
             }
         }
 }

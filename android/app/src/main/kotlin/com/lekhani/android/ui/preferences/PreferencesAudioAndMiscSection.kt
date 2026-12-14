@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -136,39 +137,10 @@ internal fun PreferencesAudioAndMiscSection(
 
         // ── 4. Sound & Haptics Card ─────────────────────────────────────────
         if (showSound) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                )
+            SettingsSectionCard(
+                title = if (isEnglish) "Sound & Haptics" else "সাউন্ড ও কম্পন",
+                icon = Icons.Filled.Vibration
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Vibration,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = if (isEnglish) "Sound & Haptics" else "সাউন্ড ও কম্পন",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                            )
-                        }
-                    }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
                     // Vibration Toggle
                     Row(
@@ -229,33 +201,47 @@ internal fun PreferencesAudioAndMiscSection(
                             },
                             valueRange = 5f..60f
                         )
-                        Row(
+                        Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
                         ) {
-                            listOf(
-                                10 to (if (isEnglish) "Light 10ms" else "হালকা ১০ms"),
-                                25 to (if (isEnglish) "Med 25ms" else "মাঝারি ২৫ms"),
-                                45 to (if (isEnglish) "Strong 45ms" else "জোরালো ৪৫ms")
-                            ).forEach { (ms, label) ->
-                                val isSelected = hapticDuration.toInt() == ms
-                                FilterChip(
-                                    selected = isSelected,
-                                    onClick = {
-                                        hapticDuration = ms.toFloat()
-                                        prefs.hapticDurationMs = ms
-                                        feedbackManager.onKeyFeedback(view)
-                                    },
-                                    label = {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                listOf(
+                                    10 to (if (isEnglish) "Light 10ms" else "হালকা ১০ms"),
+                                    25 to (if (isEnglish) "Med 25ms" else "মাঝারি ২৫ms"),
+                                    45 to (if (isEnglish) "Strong 45ms" else "জোরালো ৪৫ms")
+                                ).forEach { (ms, label) ->
+                                    val isSelected = hapticDuration.toInt() == ms
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(CircleShape)
+                                            .clickable {
+                                                hapticDuration = ms.toFloat()
+                                                prefs.hapticDurationMs = ms
+                                                feedbackManager.onKeyFeedback(view)
+                                            }
+                                    ) {
                                         Text(
                                             text = label,
-                                            fontSize = 10.5.sp,
+                                            fontSize = 11.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,
                                             softWrap = false,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier.padding(vertical = 7.dp, horizontal = 4.dp)
                                         )
-                                    },
-                                    modifier = Modifier.weight(1f)
-                                )
+                                    }
+                                }
                             }
                         }
                     }
@@ -299,25 +285,23 @@ internal fun PreferencesAudioAndMiscSection(
                             Pair(KeyboardPreferences.SOUND_BUBBLE, if (isEnglish) "Bubble" else "বাবল"),
                             Pair(KeyboardPreferences.SOUND_MECHANICAL, if (isEnglish) "Mechanical" else "মেকানিক্যাল")
                         )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                                .border(
-                                    width = 1.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                                    shape = RoundedCornerShape(10.dp)
-                                )
-                                .padding(3.dp),
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
                         ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
                             packs.forEach { (pack, label) ->
                                 val isSel = activeSoundPack == pack
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(7.dp))
+                                        .clip(CircleShape)
                                         .background(
                                             if (isSel) MaterialTheme.colorScheme.primaryContainer
                                             else Color.Transparent
@@ -346,6 +330,7 @@ internal fun PreferencesAudioAndMiscSection(
                                 }
                             }
                         }
+                        }
 
                         // Sound Volume Slider
                         Text(
@@ -367,45 +352,15 @@ internal fun PreferencesAudioAndMiscSection(
                             steps = 8
                         )
                     }
-                }
             }
         }
 
         // ── 5. Form Factor Card ────────────────────────────────────────────
         if (showFormFactor) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                )
+            SettingsSectionCard(
+                title = if (isEnglish) "Form Factor & Modes" else "কীবোর্ড মোড",
+                icon = Icons.Filled.Smartphone
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Smartphone,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = if (isEnglish) "Form Factor & Modes" else "কীবোর্ড মোড",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                            )
-                        }
-                    }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
                     FormFactorPrefOption(
                         title = if (isEnglish) "Standard" else "সাধারণ",
@@ -447,45 +402,15 @@ internal fun PreferencesAudioAndMiscSection(
                             prefs.formFactor = KeyboardPreferences.FormFactor.SPLIT
                         }
                     )
-                }
             }
         }
 
         // ── 6. Tools & Vocabulary Card ─────────────────────────────────────
         if (showTools) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                )
+            SettingsSectionCard(
+                title = if (isEnglish) "Tools & Vocabulary" else "টুলস ও শব্দকোষ",
+                icon = Icons.Filled.Book
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Book,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = if (isEnglish) "Tools & Vocabulary" else "টুলস ও শব্দকোষ",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                            )
-                        }
-                    }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
                     // Toolbar customizer button
                     SettingsActionRow(
@@ -526,13 +451,12 @@ internal fun PreferencesAudioAndMiscSection(
                             }
                             FilledTonalButton(
                                 onClick = onOpenBackupRestore,
-                                shape = RoundedCornerShape(8.dp)
+                                shape = CircleShape
                             ) {
                                 Text(if (isEnglish) "Backup" else "ব্যাকআপ")
                             }
                         }
                     }
-                }
             }
         }
 
@@ -590,7 +514,7 @@ internal fun FormFactorPrefOption(
                     .clip(RoundedCornerShape(8.dp))
                     .background(
                         if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                        else MaterialTheme.colorScheme.surfaceContainerHigh
                     ),
                 contentAlignment = Alignment.Center
             ) {
