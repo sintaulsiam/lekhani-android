@@ -138,12 +138,15 @@ fun PreferencesTabContent(
     onOpenLayoutsTab: (() -> Unit)? = null,
     onAppThemeModeChanged: ((KeyboardPreferences.AppThemeMode) -> Unit)? = null,
     initialSearchQuery: String = "",
+    initialCategoryIndex: Int = 1,
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
 
     var searchQuery by remember(initialSearchQuery) { mutableStateOf(initialSearchQuery) }
-    var selectedCategory by remember { mutableStateOf(PrefCategory.ALL) }
+    var selectedCategory by remember(initialCategoryIndex) {
+        mutableStateOf(PrefCategory.values().getOrElse(initialCategoryIndex) { PrefCategory.TYPING })
+    }
 
     var appThemeMode by remember { mutableStateOf(prefs.appThemeMode) }
     var formFactor by remember { mutableStateOf(prefs.formFactor) }

@@ -164,7 +164,7 @@ fun ThemeStudioSheet(
     var showEditorDialog by remember { mutableStateOf(false) }
 
     var selectedThemeId by remember { mutableStateOf(prefs.themeId) }
-    var selectedCategory by remember { mutableStateOf(ThemeCategory.ALL) }
+    var selectedCategory by remember { mutableStateOf(ThemeCategory.CLASSIC) }
     var searchQuery by remember { mutableStateOf("") }
     var toneFilter by remember { mutableIntStateOf(0) } // 0 = All, 1 = Dark, 2 = Light
     var wallpaperUri by remember { mutableStateOf(prefs.customWallpaperUri) }
