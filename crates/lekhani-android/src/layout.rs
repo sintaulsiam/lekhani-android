@@ -492,6 +492,19 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
             candidates.insert(0, alias_norm);
         }
     }
+    let autocorrect_hit = db
+        .autocorrect
+        .get(input)
+        .or_else(|| db.autocorrect.get(&lower))
+        .map(|s| crate::probaho::nfc_normalize(s));
+    if let Some(ref ac) = autocorrect_hit {
+        if !ac.is_empty() {
+            if let Some(pos) = candidates.iter().position(|c| c == ac) {
+                candidates.remove(pos);
+            }
+            candidates.insert(0, ac.clone());
+        }
+    }
     if let Some(ov) = db
         .lookup_override_inflected(input)
         .or_else(|| db.lookup_override_inflected(&lower))
@@ -563,19 +576,39 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
         let shorthand_top = lps_skeleton_shorthand(&lower)
             .and_then(|s| s.first().copied())
             .map(crate::probaho::nfc_normalize);
+        let prefers_trailing_bo = lower.len() >= 4 && lower.ends_with("bo") && !lower.ends_with("boo");
+        let has_geminate_pair = lower
+            .as_bytes()
+            .windows(2)
+            .any(|w| w[0] == w[1] && matches!(w[0], b'k' | b'g' | b'c' | b'j' | b't' | b'd' | b'n' | b'p' | b'b' | b'm' | b'r' | b'l' | b's'));
+        let has_split_geminate_o = |cand: &str| -> bool {
+            if !has_geminate_pair {
+                return false;
+            }
+            let chars: Vec<char> = cand.chars().collect();
+            chars.windows(3).any(|w| w[1] == 'ো' && w[0] == w[2])
+        };
         candidates.sort_by(|a, b| {
-            let a_alias =
-                alias_match == Some(a.as_str()) || shorthand_top.as_deref() == Some(a.as_str());
-            let b_alias =
-                alias_match == Some(b.as_str()) || shorthand_top.as_deref() == Some(b.as_str());
+            let a_alias = alias_match == Some(a.as_str())
+                || autocorrect_hit.as_deref() == Some(a.as_str())
+                || shorthand_top.as_deref() == Some(a.as_str());
+            let b_alias = alias_match == Some(b.as_str())
+                || autocorrect_hit.as_deref() == Some(b.as_str())
+                || shorthand_top.as_deref() == Some(b.as_str());
             let a_dict = db.is_exact_dictionary_word(a) || db.trie.contains_exact(a);
             let b_dict = db.is_exact_dictionary_word(b) || db.trie.contains_exact(b);
+            let a_bo = prefers_trailing_bo && a_dict && a.ends_with("বো");
+            let b_bo = prefers_trailing_bo && b_dict && b.ends_with("বো");
             let a_freq = db.get_frequency(a);
             let b_freq = db.get_frequency(b);
+            let a_spurious_o = !a_dict && has_split_geminate_o(a);
+            let b_spurious_o = !b_dict && has_split_geminate_o(b);
             b_alias
                 .cmp(&a_alias)
+                .then_with(|| b_bo.cmp(&a_bo))
                 .then_with(|| b_dict.cmp(&a_dict))
                 .then_with(|| b_freq.cmp(&a_freq))
+                .then_with(|| a_spurious_o.cmp(&b_spurious_o))
         });
     }
 

@@ -279,6 +279,7 @@ fn fuzz_all_layouts_keystroke_latency_budget() {
 
     let layouts = [
         ("Avro", LekhaniLayoutType::Avro),
+        ("LPS", LekhaniLayoutType::LpsPhonetic),
         ("Probaho", LekhaniLayoutType::Probaho),
         ("English", LekhaniLayoutType::English),
         ("National", LekhaniLayoutType::National),
@@ -292,7 +293,7 @@ fn fuzz_all_layouts_keystroke_latency_budget() {
         session.reset();
         session.set_layout(layout);
         let tokens: &[&str] = match layout {
-            LekhaniLayoutType::Avro | LekhaniLayoutType::English => &latin_tokens,
+            LekhaniLayoutType::Avro | LekhaniLayoutType::LpsPhonetic | LekhaniLayoutType::English => &latin_tokens,
             _ => &bn_tokens,
         };
         let mut lats = Vec::with_capacity(200);
@@ -318,5 +319,102 @@ fn fuzz_all_layouts_keystroke_latency_budget() {
             percentile_us(&lats, 0.95),
             lats.last().copied().unwrap_or(0)
         );
+    }
+}
+
+#[test]
+fn compare_avro_vs_lps_natural_words() {
+    let words = [
+        ("ami", "আমি"),
+        ("tumi", "তুমি"),
+        ("kothay", "কোথায়"),
+        ("bhalobashi", "ভালোবাসি"),
+        ("bangladesh", "বাংলাদেশ"),
+        ("korcho", "করছো"),
+        ("tomake", "তোমাকে"),
+        ("amader", "আমাদের"),
+        ("sundor", "সুন্দর"),
+        ("proshno", "প্রশ্ন"),
+        ("shomoy", "সময়"),
+        ("kintu", "কিন্তু"),
+        ("ekhon", "এখন"),
+        ("onek", "অনেক"),
+        ("lagche", "লাগছে"),
+        ("bhabchi", "ভাবছি"),
+        ("jabo", "যাবো"),
+        ("ashbo", "আসবো"),
+        ("khabo", "খাবো"),
+        ("dekhi", "দেখি"),
+        ("bollam", "বললাম"),
+        ("hocche", "হচ্ছে"),
+        ("parchi", "পারছি"),
+        ("sintaul", "সিন্তাউল"),
+        ("boishishto", "বৈশিষ্ট্য"),
+        ("swadhinota", "স্বাধীনতা"),
+        ("dukkho", "দুঃখ"),
+        ("bishoy", "বিষয়"),
+        ("proyojon", "প্রয়োজন"),
+        ("shikkha", "শিক্ষা"),
+        ("biggan", "বিজ্ঞান"),
+        ("bhasha", "ভাষা"),
+        ("kotha", "কথা"),
+        ("manush", "মানুষ"),
+        ("priyo", "প্রিয়"),
+        ("obostha", "অবস্থা"),
+        ("karon", "কারণ"),
+        ("ekta", "একটা"),
+        ("shobai", "সবাই"),
+        ("moner", "মনের"),
+    ];
+
+    let avro = AndroidLekhaniSession::new();
+    avro.set_layout(LekhaniLayoutType::Avro);
+    let lps = AndroidLekhaniSession::new();
+    lps.set_layout(LekhaniLayoutType::LpsPhonetic);
+
+    let mut avro_hits = 0usize;
+    let mut lps_hits = 0usize;
+    let mut diffs = Vec::new();
+
+    for (raw, expected) in words {
+        avro.reset();
+        lps.reset();
+        let mut a_pre = String::new();
+        let mut a_cands = Vec::new();
+        let mut l_pre = String::new();
+        let mut l_cands = Vec::new();
+        for ch in raw.chars() {
+            let r = avro.process_key(ch.to_string()).unwrap();
+            a_pre = r.preedit;
+            a_cands = r.candidates;
+            let rl = lps.process_key(ch.to_string()).unwrap();
+            l_pre = rl.preedit;
+            l_cands = rl.candidates;
+        }
+        if a_pre == expected {
+            avro_hits += 1;
+        }
+        if l_pre == expected {
+            lps_hits += 1;
+        }
+        if a_pre != l_pre || l_pre != expected {
+            diffs.push(format!(
+                "'{raw}' (exp '{expected}'): Avro='{a_pre}' {:?} | LPS='{l_pre}' {:?}",
+                &a_cands[..a_cands.len().min(3)],
+                &l_cands[..l_cands.len().min(3)]
+            ));
+        }
+    }
+
+    println!(
+        "[Avro vs LPS] total={} Avro_Slot0={}/{} LPS_Slot0={}/{}",
+        words.len(),
+        avro_hits,
+        words.len(),
+        lps_hits,
+        words.len()
+    );
+    for d in diffs {
+        println!("  DIFF: {d}");
     }
 }
