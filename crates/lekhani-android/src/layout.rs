@@ -592,7 +592,7 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
         }
     }
     if !is_classic && crate::avro::common_phonetic_override(&lower).is_none() {
-        if !has_dict_hit || input.chars().count() <= 8 {
+        if !has_dict_hit || input.chars().count() <= 4 {
             recover_lps_orthographic_dict_hits(&db, &mut candidates);
         }
         let has_ortho_hit = candidates

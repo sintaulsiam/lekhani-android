@@ -2447,8 +2447,9 @@ class LekhaniInputMethodService : InputMethodService() {
         if (keyboardPrefs.smartPunctuationSpacing && keyToken.length == 1 && keyToken[0] in SMART_PUNCTUATION_CHARS) {
             val now = android.os.SystemClock.uptimeMillis()
             if (now - lastCommitWithTrailingSpaceTime <= 2500) {
-                val before = try { ic.getTextBeforeCursor(2, 0)?.toString() } catch (_: Exception) { null }
-                if (before != null && before.endsWith(" ")) {
+                val endsWithSpace = cachedSurroundingContext.endsWith(" ") ||
+                    (try { ic.getTextBeforeCursor(2, 0)?.toString()?.endsWith(" ") == true } catch (_: Exception) { false })
+                if (endsWithSpace) {
                     ic.beginBatchEdit()
                     try {
                         ic.deleteSurroundingText(1, 0)
@@ -2784,7 +2785,9 @@ class LekhaniInputMethodService : InputMethodService() {
                 val rawToReopen = reopenPlan.rawToReopen
                 if (rawToReopen.isNotEmpty()) {
                     rawInputBuffer.append(rawToReopen)
-                    val immediateBefore = try { ic.getTextBeforeCursor(CONTEXT_CHAR_LIMIT, 0)?.toString() } catch (_: Exception) { null }
+                    val immediateBefore = cachedSurroundingContext.ifEmpty {
+                        try { ic.getTextBeforeCursor(CONTEXT_CHAR_LIMIT, 0)?.toString() } catch (_: Exception) { null }
+                    }
                     if (!immediateBefore.isNullOrEmpty()) {
                         session.setContext(immediateBefore)
                     }
@@ -3438,19 +3441,23 @@ class LekhaniInputMethodService : InputMethodService() {
             avroStripOrder = keyboardPrefs.avroStripOrder,
             isBlacklisted = { blacklist.isBlacklisted(it) },
             verbParadigmChecker = { word ->
-                verbParadigmCache[word] ?: run {
-                    val hasParadigm = try {
-                        session.getVerbHonorificParadigm(word).size > 1
-                    } catch (_: Exception) {
-                        false
+                if (keyboardPrefs.isPhoneticClassicActive(session.getLayout())) {
+                    false
+                } else {
+                    verbParadigmCache[word] ?: run {
+                        val hasParadigm = try {
+                            session.getVerbHonorificParadigm(word).size > 1
+                        } catch (_: Exception) {
+                            false
+                        }
+                        verbParadigmCache[word] = hasParadigm
+                        hasParadigm
                     }
-                    verbParadigmCache[word] = hasParadigm
-                    hasParadigm
                 }
             },
             lpsChips = lpsChips,
             topicAnnotator = { candidates ->
-                if (cachedSurroundingContext.isBlank()) {
+                if (keyboardPrefs.isPhoneticClassicActive(session.getLayout()) || cachedSurroundingContext.isBlank()) {
                     emptyList()
                 } else {
                     try {

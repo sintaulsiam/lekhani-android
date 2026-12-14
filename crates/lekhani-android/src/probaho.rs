@@ -10,6 +10,13 @@
 /// This implementation does an in-place scan and only allocates a new `String`
 /// when the input is not already NFC — the common case during normal typing
 /// produces zero allocations.
+pub fn nfc_normalize_cow(text: &str) -> std::borrow::Cow<'_, str> {
+    if !text.contains('\u{09BC}') {
+        return std::borrow::Cow::Borrowed(text);
+    }
+    std::borrow::Cow::Owned(nfc_normalize(text))
+}
+
 pub fn nfc_normalize(text: &str) -> String {
     if !text.contains('\u{09BC}') {
         return text.to_string();

@@ -468,7 +468,7 @@ dependencies = [
  "hashbrown",
  "lekhani-ai",
  "lekhani-core",
- "lekhani-neural",
+ "lekhani-neural 1.2.4 (git+https://github.com/sintaulsiam/lekhani-engine?branch=main)",
  "lekhani-parser",
  "serde",
  "serde_json",
@@ -488,7 +488,7 @@ dependencies = [
  "edit-distance",
  "hashbrown",
  "lekhani-ai",
- "lekhani-neural",
+ "lekhani-neural 1.2.4",
  "lekhani-parser",
  "rayon",
  "serde",
@@ -501,6 +501,18 @@ dependencies = [
 [[package]]
 name = "lekhani-neural"
 version = "1.2.4"
+dependencies = [
+ "bincode",
+ "hashbrown",
+ "serde",
+ "serde_json",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "lekhani-neural"
+version = "1.2.4"
+source = "git+https://github.com/sintaulsiam/lekhani-engine?branch=main#eae0033a372247eabe8b00d209a4d6cffd0acd74"
 dependencies = [
  "bincode",
  "hashbrown",
