@@ -400,9 +400,18 @@ fn build_lps_chips_for_input(input: &str, ranked: &[String]) -> Vec<LpsLetterChi
         }
     }
 
+    let has_latin_o = input.bytes().any(|b| b == b'o' || b == b'O');
     for (idx, &ch) in base_chars.iter().enumerate() {
         let ortho = crate::layout::lps_ortho_alts(ch);
-        if ortho.is_empty() {
+        let next_is_bare_or_end = !matches!(
+            base_chars.get(idx + 1).copied(),
+            Some('া' | 'ি' | 'ী' | 'ু' | 'ূ' | 'ৃ' | 'ে' | 'ৈ' | 'ো' | 'ৌ' | '্')
+        );
+        let can_add_okar = has_latin_o
+            && next_is_bare_or_end
+            && (('\u{0995}'..='\u{09B9}').contains(&ch) || ('\u{09DC}'..='\u{09DF}').contains(&ch));
+
+        if ortho.is_empty() && !can_add_okar {
             continue;
         }
         if let Some((_, _, existing_sibs)) = raw_positions.iter_mut().find(|(i, _, _)| *i == idx) {
@@ -412,11 +421,23 @@ fn build_lps_chips_for_input(input: &str, ranked: &[String]) -> Vec<LpsLetterChi
                     existing_sibs.push(s);
                 }
             }
+            if can_add_okar {
+                let okar_form = format!("{ch}ো");
+                if !existing_sibs.contains(&okar_form) {
+                    existing_sibs.push(okar_form);
+                }
+            }
         } else {
-            let mut sibs = Vec::with_capacity(ortho.len() + 1);
+            let mut sibs = Vec::with_capacity(ortho.len() + 2);
             sibs.push(ch.to_string());
             for &alt in ortho {
                 sibs.push(alt.to_string());
+            }
+            if can_add_okar {
+                let okar_form = format!("{ch}ো");
+                if !sibs.contains(&okar_form) {
+                    sibs.push(okar_form);
+                }
             }
             raw_positions.push((idx, ch.to_string(), sibs));
         }

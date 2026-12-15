@@ -481,6 +481,43 @@ fn append_lps_prefix_completions(
     }
 }
 
+/// Surfaces a `ো`-kar alternative in Slots 1..5 when the user typed `o` in LPS
+/// (e.g. `koro` -> `কর` at Slot 0 + `করো` in Slots 1..5), preserving `o = অ` at Slot 0.
+fn append_lps_okar_fallback(input: &str, candidates: &mut Vec<String>) {
+    if !input.bytes().any(|b| b == b'o' || b == b'O') {
+        return;
+    }
+    let Some(primary) = candidates.first().cloned() else {
+        return;
+    };
+    if primary.is_empty() || primary.is_ascii() {
+        return;
+    }
+    let chars: Vec<char> = primary.chars().collect();
+    if input.ends_with('o') || input.ends_with('O') {
+        if let Some(&last) = chars.last() {
+            if is_bengali_consonant(last) {
+                push_unique_nfc(candidates, &format!("{primary}ো"));
+            }
+        }
+    } else if !candidates.iter().any(|c| c.contains('ো')) {
+        for (idx, &ch) in chars.iter().enumerate() {
+            let next_is_bare = idx + 1 < chars.len() && is_bengali_consonant(chars[idx + 1]);
+            if is_bengali_consonant(ch) && next_is_bare {
+                let mut out = String::with_capacity(primary.len() + 4);
+                for (i, &c) in chars.iter().enumerate() {
+                    out.push(c);
+                    if i == idx {
+                        out.push('ো');
+                    }
+                }
+                push_unique_nfc(candidates, &out);
+                break;
+            }
+        }
+    }
+}
+
 pub(crate) fn expand_lps_shift_shortcuts(input: &str) -> std::borrow::Cow<'_, str> {
     let has_shortcut = input.bytes().any(|b| {
         matches!(
@@ -930,6 +967,7 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
 
     // Prefix completions append after exact-length parses & homophones.
     if !state.is_private_field {
+        append_lps_okar_fallback(input, &mut candidates);
         append_lps_prefix_completions(input, &db, &mut candidates, is_classic);
     }
 

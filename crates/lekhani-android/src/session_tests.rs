@@ -2385,3 +2385,38 @@ fn test_classic_lps_and_phonetic_mode() {
     assert_eq!(session.get_phonetic_mode(), PhoneticEngineMode::Smart);
     assert!(!session.is_pure_avro_mode());
 }
+
+#[test]
+fn test_lps_okar_chip_and_fallback_preserve_inherent_o() {
+    let session = AndroidLekhaniSession::new();
+    session.set_layout(LekhaniLayoutType::LpsPhonetic);
+    session.set_phonetic_mode(PhoneticEngineMode::Classic);
+
+    let mut res = None;
+    for ch in "zomo".chars() {
+        res = Some(session.process_key(ch.to_string()).unwrap());
+    }
+    let res = res.unwrap();
+    assert_eq!(res.preedit, "জম");
+    assert_eq!(res.candidates.first().map(String::as_str), Some("জম"));
+    assert!(
+        res.candidates.iter().any(|c| c == "জমো"),
+        "Expected 'জমো' fallback in Slots 1..5 for 'zomo', got {:?}",
+        res.candidates
+    );
+
+    // Dictionary-backed 'o' -> 'ো' chip (e.g. 'koto' -> 'কত' + 'তো' chip -> 'কতো')
+    session.reset();
+    for ch in "koto".chars() {
+        let _ = session.process_key(ch.to_string()).unwrap();
+    }
+    let chips = session.get_lps_letter_chips();
+    let to_chip = chips
+        .iter()
+        .find(|c| c.siblings.iter().any(|s| s == "তো"))
+        .expect("Expected 'তো' chip sibling for 'koto'");
+    let applied = session
+        .apply_lps_letter_chip(to_chip.char_index, "তো".into())
+        .unwrap();
+    assert_eq!(applied.preedit, "কতো");
+}
