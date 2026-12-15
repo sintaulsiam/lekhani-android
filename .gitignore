@@ -1,9 +1,9 @@
 # ─── Rust / Cargo ─────────────────────────────────────────────────────────────
 /target/
 **/target/
-Cargo.lock          # Lock file is tracked for binary crates, excluded here
-                    # because lekhani-android is a library crate whose consumers
-                    # (the Android Gradle build) manage their own lock files.
+# Lock file is excluded here because lekhani-android is a library crate whose
+# consumers (the Android Gradle build) manage their own lock files.
+Cargo.lock
 **/*.rs.bk
 
 # ─── Android / Gradle ─────────────────────────────────────────────────────────
