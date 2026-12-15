@@ -403,15 +403,16 @@ fn build_lps_chips_for_input(input: &str, ranked: &[String]) -> Vec<LpsLetterChi
     let has_latin_o = input.bytes().any(|b| b == b'o' || b == b'O');
     for (idx, &ch) in base_chars.iter().enumerate() {
         let ortho = crate::layout::lps_ortho_alts(ch);
+        let is_cons = ('\u{0995}'..='\u{09B9}').contains(&ch) || ('\u{09DC}'..='\u{09DF}').contains(&ch);
+        let next_ch = base_chars.get(idx + 1).copied();
         let next_is_bare_or_end = !matches!(
-            base_chars.get(idx + 1).copied(),
+            next_ch,
             Some('া' | 'ি' | 'ী' | 'ু' | 'ূ' | 'ৃ' | 'ে' | 'ৈ' | 'ো' | 'ৌ' | '্')
         );
-        let can_add_okar = has_latin_o
-            && next_is_bare_or_end
-            && (('\u{0995}'..='\u{09B9}').contains(&ch) || ('\u{09DC}'..='\u{09DF}').contains(&ch));
+        let can_add_okar = has_latin_o && is_cons && next_is_bare_or_end;
+        let can_add_yaphola = is_cons && matches!(next_ch, Some('া' | 'ে'));
 
-        if ortho.is_empty() && !can_add_okar {
+        if ortho.is_empty() && !can_add_okar && !can_add_yaphola {
             continue;
         }
         if let Some((_, _, existing_sibs)) = raw_positions.iter_mut().find(|(i, _, _)| *i == idx) {
@@ -427,8 +428,14 @@ fn build_lps_chips_for_input(input: &str, ranked: &[String]) -> Vec<LpsLetterChi
                     existing_sibs.push(okar_form);
                 }
             }
+            if can_add_yaphola {
+                let ya_form = format!("{ch}্য");
+                if !existing_sibs.contains(&ya_form) {
+                    existing_sibs.push(ya_form);
+                }
+            }
         } else {
-            let mut sibs = Vec::with_capacity(ortho.len() + 2);
+            let mut sibs = Vec::with_capacity(ortho.len() + 3);
             sibs.push(ch.to_string());
             for &alt in ortho {
                 sibs.push(alt.to_string());
@@ -437,6 +444,12 @@ fn build_lps_chips_for_input(input: &str, ranked: &[String]) -> Vec<LpsLetterChi
                 let okar_form = format!("{ch}ো");
                 if !sibs.contains(&okar_form) {
                     sibs.push(okar_form);
+                }
+            }
+            if can_add_yaphola {
+                let ya_form = format!("{ch}্য");
+                if !sibs.contains(&ya_form) {
+                    sibs.push(ya_form);
                 }
             }
             raw_positions.push((idx, ch.to_string(), sibs));
@@ -668,6 +681,8 @@ impl AndroidLekhaniSession {
 
         let db = get_core_database();
         if !state.is_private_field
+            && state.auto_learn_enabled
+            && !state.is_classic_mode()
             && !state.composing_buffer.contains(['-', '`', '\'', '+', '^', '\\'])
             && updated.chars().count() >= 2
             && (db.is_exact_dictionary_word(&updated) || db.trie.contains_exact(&updated))

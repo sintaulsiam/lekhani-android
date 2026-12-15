@@ -2420,3 +2420,46 @@ fn test_lps_okar_chip_and_fallback_preserve_inherent_o() {
         .unwrap();
     assert_eq!(applied.preedit, "কতো");
 }
+
+#[test]
+fn test_lps_yaphola_recovery_and_nasal_chips() {
+    let session = AndroidLekhaniSession::new();
+    session.set_layout(LekhaniLayoutType::LpsPhonetic);
+    session.set_phonetic_mode(PhoneticEngineMode::Smart);
+
+    let mut smart_res = None;
+    for ch in "bapar".chars() {
+        smart_res = Some(session.process_key(ch.to_string()).unwrap());
+    }
+    let smart_res = smart_res.unwrap();
+    assert!(
+        smart_res.candidates.iter().any(|c| c == "ব্যাপার"),
+        "Expected 'ব্যাপার' recovery for 'bapar' in LPS Smart, got {:?}",
+        smart_res.candidates
+    );
+
+    // Classic keeps Slot 0 deterministic ("বাপার") while surfacing "ব্যাপার" in Slots 1..5 and "ব্য" chip
+    session.set_phonetic_mode(PhoneticEngineMode::Classic);
+    session.reset();
+    let mut classic_res = None;
+    for ch in "bapar".chars() {
+        classic_res = Some(session.process_key(ch.to_string()).unwrap());
+    }
+    let classic_res = classic_res.unwrap();
+    assert_eq!(classic_res.preedit, "বাপার");
+    assert!(
+        classic_res.candidates.iter().any(|c| c == "ব্যাপার"),
+        "Expected 'ব্যাপার' in Classic Slots 1..5 for 'bapar', got {:?}",
+        classic_res.candidates
+    );
+
+    let chips = session.get_lps_letter_chips();
+    let ya_chip = chips
+        .iter()
+        .find(|c| c.siblings.iter().any(|s| s == "ব্য"))
+        .expect("Expected 'ব্য' chip sibling for 'bapar'");
+    let applied = session
+        .apply_lps_letter_chip(ya_chip.char_index, "ব্য".into())
+        .unwrap();
+    assert_eq!(applied.preedit, "ব্যাপার");
+}

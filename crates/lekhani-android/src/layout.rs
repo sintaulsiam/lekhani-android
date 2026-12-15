@@ -227,6 +227,8 @@ pub(crate) fn lps_ortho_alts(ch: char) -> &'static [char] {
         'স' => &['শ', 'ষ'],
         'জ' => &['য'],
         'য' => &['জ'],
+        'ং' => &['ঙ'],
+        'ঙ' => &['ং'],
         _ => &[],
     }
 }
@@ -354,6 +356,24 @@ fn recover_lps_orthographic_dict_hits(
                 let mut probe = Vec::with_capacity(chars.len() + 1);
                 probe.extend_from_slice(&chars[..=idx]);
                 probe.push('ো');
+                probe.extend_from_slice(&chars[idx + 1..]);
+                record_ortho_probe(
+                    probe.iter().collect(),
+                    db,
+                    candidates,
+                    &mut hits,
+                    Some(&mut one_flip_seeds),
+                );
+            }
+            // Probe inserting য-ফলা ('্য') after a consonant (e.g. বাপার -> ব্যাপার, ববহার -> ব্যবহার).
+            if is_bengali_consonant(ch)
+                && idx + 1 < chars.len()
+                && (matches!(chars[idx + 1], 'া' | 'ে') || is_bengali_consonant(chars[idx + 1]))
+            {
+                let mut probe = Vec::with_capacity(chars.len() + 2);
+                probe.extend_from_slice(&chars[..=idx]);
+                probe.push('্');
+                probe.push('য');
                 probe.extend_from_slice(&chars[idx + 1..]);
                 record_ortho_probe(
                     probe.iter().collect(),
