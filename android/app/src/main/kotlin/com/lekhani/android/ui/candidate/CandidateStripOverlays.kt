@@ -279,13 +279,8 @@ internal fun ToolbarContent(
     isToolsMenuOpen: Boolean = false,
 ) {
     val scrollState = rememberScrollState()
-    val accentColor = Color(theme.accentColor)
     val iconTint = stripForegroundColor(theme).copy(alpha = 0.85f)
-    val gridTint = if (Color(theme.backgroundColor).luminance() > 0.45f && accentColor.luminance() > 0.4f) {
-        stripForegroundColor(theme)
-    } else {
-        accentColor
-    }
+    val gridTint = stripAccentColor(theme)
 
     Row(
         modifier = Modifier
@@ -309,7 +304,7 @@ internal fun ToolbarContent(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(CircleShape)
-                    .background(accentColor.copy(alpha = if (isToolsMenuOpen) 0.25f else 0.14f)),
+                    .background(gridTint.copy(alpha = if (isToolsMenuOpen) 0.25f else 0.14f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -378,4 +373,16 @@ internal fun stripForegroundColor(theme: KeyboardTheme): Color {
         return if (keyColor.luminance() < 0.35f) keyColor else Color(0xFF1F2937)
     }
     return labelColor
+}
+
+/**
+ * Ensures accent-tinted strip icons (e.g. tools grid, back arrow) maintain >= 3:1 contrast
+ * against [KeyboardTheme.backgroundColor].
+ */
+internal fun stripAccentColor(theme: KeyboardTheme): Color {
+    val bgLum = Color(theme.backgroundColor).luminance()
+    val accent = Color(theme.accentColor)
+    val accLum = accent.luminance()
+    val ratio = (maxOf(bgLum, accLum) + 0.05f) / (minOf(bgLum, accLum) + 0.05f)
+    return if (ratio >= 3.0f) accent else stripForegroundColor(theme)
 }

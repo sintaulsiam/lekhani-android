@@ -383,7 +383,7 @@ fun CandidateStripView(
                                 Icon(
                                     imageVector = currentMode.notice.icon,
                                     contentDescription = null,
-                                    tint = Color(theme.accentColor),
+                                    tint = stripAccentColor(theme),
                                     modifier = Modifier
                                         .size(18.dp)
                                         .padding(end = 8.dp)
@@ -460,7 +460,7 @@ fun CandidateStripView(
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                     contentDescription = if (isEnglish) "Show Candidates" else "পরামর্শ প্রদর্শন",
-                                    tint = Color(theme.accentColor),
+                                    tint = stripAccentColor(theme),
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
