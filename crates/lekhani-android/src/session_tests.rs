@@ -1851,6 +1851,32 @@ fn test_lps_inverse_chips_and_vowel_sign_chips() {
 }
 
 #[test]
+fn test_lps_raw_latin_slot1_and_acronym_slot0_parity() {
+    let session = AndroidLekhaniSession::new();
+    session.set_layout(LekhaniLayoutType::LpsPhonetic);
+
+    // 1. Normal Bengali typing ("hotta") -> Slot 0 is Bengali, Slot 1 is raw Latin "hotta"
+    let mut last = None;
+    for ch in "hotta".chars() {
+        last = Some(session.process_key(ch.to_string()).unwrap());
+    }
+    let res = last.unwrap();
+    assert_eq!(res.candidates.get(1).map(String::as_str), Some("hotta"));
+
+    // 2. Acronym ("PDF") -> promoted to Slot 0
+    session.reset();
+    session.set_layout(LekhaniLayoutType::LpsPhonetic);
+    let mut pdf_res = None;
+    for ch in "PDF".chars() {
+        pdf_res = Some(session.process_key(ch.to_string()).unwrap());
+    }
+    assert_eq!(
+        pdf_res.unwrap().candidates.first().map(String::as_str),
+        Some("PDF")
+    );
+}
+
+#[test]
 fn test_lps_chips_scoped_strictly_to_lps_layout() {
     let session = AndroidLekhaniSession::new();
 

@@ -801,13 +801,9 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
         });
     }
 
-    // Prefix completion runs after primary sorting so Slot 0 keeps exact-length parses
-    // (e.g. "akram" -> "আকরাম") while completions appear in Slots 1..3.
-    if !state.is_private_field {
-        append_lps_prefix_completions(input, &db, &mut candidates, is_classic);
-    }
-
     // Contextual homophone rules + Bidirectional Pragyan AI / OOV neural scoring
+    // Run on exact-length candidates BEFORE prefix completions so longer completions
+    // never outrank shorter exact-length homophones (e.g. ভাসা vs ভাষাবিদ).
     if !is_classic && candidates.len() > 1 {
         let mut words_buf = [""; 16];
         let count = state.fill_context_words(&mut words_buf);
@@ -840,6 +836,11 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
         }
     }
 
+    // Prefix completions append after exact-length parses & homophones.
+    if !state.is_private_field {
+        append_lps_prefix_completions(input, &db, &mut candidates, is_classic);
+    }
+
     // Apply user learner memory (unless private/incognito field)
     if !state.is_private_field {
         if let Ok(learner) = db.learner.read() {
@@ -860,14 +861,34 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
         }
     }
 
-    // Cap Bengali candidates to top 6 and place verbatim Latin input at Slot 1 (matching Avro)
-    // right after Slot 0 so typists always see what they typed without clipping on long words.
+    // Cap Bengali candidates to top 6 and place verbatim Latin input at Slot 0 for acronyms /
+    // OOV recognized English words (matching Avro), or Slot 1 otherwise.
     if candidates.len() > 6 {
         candidates.truncate(6);
     }
-    if !state.is_private_field && !candidates.iter().any(|c| c == input) {
-        let insert_idx = candidates.len().min(1);
-        candidates.insert(insert_idx, input.to_string());
+    if !state.is_private_field {
+        let is_acronym = input.len() >= 2
+            && input.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+            && input.chars().any(|c| c.is_ascii_uppercase());
+        let top_is_dict = candidates
+            .first()
+            .is_some_and(|t| db.is_exact_dictionary_word(t) || db.trie.contains_exact(t));
+        let is_english_oov_codeswitch = !is_classic
+            && input.len() >= 4
+            && input.is_ascii()
+            && input.bytes().all(|b| b.is_ascii_alphabetic())
+            && override_top.is_none()
+            && !top_is_dict
+            && lekhani_core::phonetic::PhoneticDatabase::get_bilingual_loanword(&lower).is_none()
+            && crate::english::is_recognized_english_word(input);
+
+        if is_acronym || is_english_oov_codeswitch {
+            candidates.retain(|c| c != input);
+            candidates.insert(0, input.to_string());
+        } else if !candidates.iter().any(|c| c == input) {
+            let insert_idx = candidates.len().min(1);
+            candidates.insert(insert_idx, input.to_string());
+        }
     }
     candidates
 }
