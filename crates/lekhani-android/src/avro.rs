@@ -1342,7 +1342,7 @@ impl crate::layout::LayoutStrategy for AvroStrategy {
 /// Deterministic Avro Classic candidate builder:
 /// keeps the literal Avro parse locked at Slot 0 (zero AI / zero autocorrect)
 /// while populating Slots 1..5 with static dictionary alternatives & completions.
-fn resolve_classic_avro_candidates(raw: &str) -> (String, Vec<String>) {
+pub(crate) fn resolve_classic_avro_candidates(raw: &str) -> (String, Vec<String>) {
     let parser = get_avro_parser();
     let preedit = crate::probaho::nfc_normalize(&parser.convert(raw));
     let mut candidates = Vec::with_capacity(6);
@@ -1365,6 +1365,9 @@ fn resolve_classic_avro_candidates(raw: &str) -> (String, Vec<String>) {
         }
     };
 
+    if let Some(alias) = common_phonetic_override(&lower) {
+        push_extra(alias);
+    }
     if let Some(ov) = db.lookup_override(raw).or_else(|| db.lookup_override(&lower)) {
         for (w, _) in ov.iter() {
             push_extra(w);

@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.PanTool
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.SentimentSatisfied
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VerticalSplit
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.lekhani.android.data.settings.KeyboardPreferences.ToolbarTool
@@ -29,5 +30,6 @@ val ToolbarTool.iconVector: ImageVector
         ToolbarTool.ONE_HANDED -> Icons.Filled.PanTool
         ToolbarTool.FLOATING -> Icons.Filled.PictureInPictureAlt
         ToolbarTool.SPLIT -> Icons.Filled.VerticalSplit
+        ToolbarTool.PHONETIC_MODE -> Icons.Filled.Tune
         ToolbarTool.SETTINGS -> Icons.Filled.Settings
     }

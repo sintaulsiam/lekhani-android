@@ -91,6 +91,10 @@ pub(crate) struct SessionState {
 }
 
 impl SessionState {
+    pub(crate) fn is_classic_mode(&self) -> bool {
+        self.pure_avro_mode || self.phonetic_mode == PhoneticEngineMode::Classic
+    }
+
     pub(crate) fn append_to_context(&mut self, text: &str) {
         if !self.surrounding_context.is_empty() {
             self.surrounding_context.push(' ');
@@ -1019,6 +1023,7 @@ impl AndroidLekhaniSession {
             if !word.is_empty()
                 && !state.is_private_field
                 && state.auto_learn_enabled
+                && !state.is_classic_mode()
                 && state.layout != LekhaniLayoutType::English
             {
                 let prev_word = state
@@ -1460,10 +1465,9 @@ impl AndroidLekhaniSession {
                         cursor_position: 0,
                     })
                 } else if state.pure_avro_mode {
-                    let parser = crate::avro::get_avro_parser();
-                    let preedit = parser.convert(&state.composing_buffer);
+                    let (preedit, candidates) =
+                        crate::avro::resolve_classic_avro_candidates(&state.composing_buffer);
                     let len = preedit.graphemes(true).count() as u32;
-                    let candidates = vec![preedit.clone()];
                     Ok(TypingResult {
                         preedit,
                         commit_text: None,
@@ -1638,7 +1642,7 @@ impl AndroidLekhaniSession {
             // the composing buffer shrinking to zero capacity after `take`.
             state.composing_buffer = String::with_capacity(64);
             let pending_taps = std::mem::take(&mut state.pending_touch_samples);
-            if chosen_candidate.is_none() && !state.is_private_field {
+            if chosen_candidate.is_none() && !state.is_private_field && !state.is_classic_mode() {
                 for (tap_key, tx, ty) in pending_taps {
                     state.spatial_model.record_touch_sample(&tap_key, tx, ty);
                 }
@@ -1656,6 +1660,7 @@ impl AndroidLekhaniSession {
 
             if !state.is_private_field
                 && state.auto_learn_enabled
+                && !state.is_classic_mode()
                 && state.layout != LekhaniLayoutType::English
             {
                 let db = get_core_database();
@@ -1779,6 +1784,7 @@ impl AndroidLekhaniSession {
 
         if !state.is_private_field
             && state.auto_learn_enabled
+            && !state.is_classic_mode()
             && state.layout != LekhaniLayoutType::English
         {
             let sugg_mutex = get_phonetic_suggestion();

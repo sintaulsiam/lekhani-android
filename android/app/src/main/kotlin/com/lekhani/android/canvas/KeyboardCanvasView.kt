@@ -168,6 +168,13 @@ class KeyboardCanvasView @JvmOverloads constructor(
     private var layout: KeyboardLayout? = null
     private var layoutType: com.lekhani.android.ffi.LekhaniLayoutType = com.lekhani.android.ffi.LekhaniLayoutType.PROBAHO
     private var isClassicVariant: Boolean = false
+
+    fun setClassicVariant(classic: Boolean) {
+        if (isClassicVariant != classic) {
+            isClassicVariant = classic
+            invalidate()
+        }
+    }
     private var isShifted: Boolean = false
     private var isCapsLock: Boolean = false
     private var lastShiftTapTime: Long = 0L

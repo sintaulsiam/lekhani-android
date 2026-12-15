@@ -684,6 +684,7 @@ class KeyboardPreferences private constructor(context: Context) {
         ONE_HANDED("একহাতে", "One-Handed"),
         FLOATING("ভাসমান", "Floating"),
         SPLIT("বিভক্ত", "Split"),
+        PHONETIC_MODE("ক্লাসিক/স্মার্ট", "Classic/Smart"),
         SETTINGS("সেটিংস", "Settings"),
     }
 
@@ -893,6 +894,7 @@ class KeyboardPreferences private constructor(context: Context) {
             ToolbarTool.ONE_HANDED,
             ToolbarTool.FLOATING,
             ToolbarTool.SPLIT,
+            ToolbarTool.PHONETIC_MODE,
         )
 
         val DEFAULT_VAULT = DEFAULT_VAULT_LIST.joinToString(",") { it.name }

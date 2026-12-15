@@ -637,7 +637,11 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
         .or_else(|| db.autocorrect.get(&lower))
         .map(|s| crate::probaho::nfc_normalize(s));
     if let Some(ref ac) = autocorrect_hit {
-        promote_unique_nfc(&mut candidates, ac);
+        if is_classic {
+            push_unique_nfc(&mut candidates, ac);
+        } else {
+            promote_unique_nfc(&mut candidates, ac);
+        }
     }
     let mut override_top: Option<String> = None;
     let mut record_ov = |w: &str| {
@@ -948,7 +952,11 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
                         .cloned()
                 });
             if let Some(choice) = remembered {
-                promote_unique_nfc(&mut candidates, &choice);
+                if is_classic {
+                    push_unique_nfc(&mut candidates, &choice);
+                } else {
+                    promote_unique_nfc(&mut candidates, &choice);
+                }
             }
         }
     }

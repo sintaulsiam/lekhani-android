@@ -276,17 +276,26 @@ class AvroInspectionCoordinator(
             hasTrailingSpace = false
         )
 
-        // Query candidate suggestions from the Avro engine via wordInspectionSession with surrounding context
+        // Query candidate suggestions from the Avro/LPS engine via wordInspectionSession
+        val currentLayout = mainSession.getLayout()
+        val isClassic = keyboardPrefs.isPhoneticClassicActive(currentLayout)
         val candidatesList = mutableListOf<String>()
         try {
+            wordInspectionSession.setLayout(currentLayout)
+            wordInspectionSession.setPhoneticMode(
+                if (isClassic) com.lekhani.android.ffi.PhoneticEngineMode.CLASSIC
+                else com.lekhani.android.ffi.PhoneticEngineMode.SMART
+            )
             wordInspectionSession.reset()
-            val sentenceBefore = before.substring(0, (before.length - beforeWordCount).coerceAtLeast(0)).trim()
-            if (sentenceBefore.isNotEmpty()) {
-                wordInspectionSession.setContext(sentenceBefore.takeLast(CONTEXT_CHAR_LIMIT))
-            }
-            val sentenceAfter = after.substring(afterWordCount.coerceAtMost(after.length)).trim()
-            if (sentenceAfter.isNotEmpty()) {
-                wordInspectionSession.setRightContext(sentenceAfter.take(64))
+            if (!isClassic) {
+                val sentenceBefore = before.substring(0, (before.length - beforeWordCount).coerceAtLeast(0)).trim()
+                if (sentenceBefore.isNotEmpty()) {
+                    wordInspectionSession.setContext(sentenceBefore.takeLast(CONTEXT_CHAR_LIMIT))
+                }
+                val sentenceAfter = after.substring(afterWordCount.coerceAtMost(after.length)).trim()
+                if (sentenceAfter.isNotEmpty()) {
+                    wordInspectionSession.setRightContext(sentenceAfter.take(64))
+                }
             }
             var lastRes: com.lekhani.android.ffi.TypingResult? = null
             for (ch in rawEnglish) {
@@ -326,11 +335,17 @@ class AvroInspectionCoordinator(
         val primaryIdx = if (!keyboardPrefs.avroShowEnglishPreview || isBengaliFirst) 0 else 1
         val verbatimIdx = if (!keyboardPrefs.avroShowEnglishPreview) -1 else if (isBengaliFirst) 1 else 0
 
-        val annotated = HomophoneAnnotator.annotate(
-            displayCandidates,
-            primaryIdx = primaryIdx,
-            verbatimIdx = verbatimIdx
-        )
+        val annotated = if (isClassic) {
+            displayCandidates.mapIndexed { idx, w ->
+                CandidateItem(text = w, isPrimary = idx == primaryIdx)
+            }
+        } else {
+            HomophoneAnnotator.annotate(
+                displayCandidates,
+                primaryIdx = primaryIdx,
+                verbatimIdx = verbatimIdx
+            )
+        }
 
         if (currentCandidateItems != annotated) {
             return AvroInspectionResult.Update(annotated)

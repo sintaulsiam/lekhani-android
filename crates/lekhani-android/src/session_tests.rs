@@ -1563,6 +1563,28 @@ fn test_pure_avro_mode() {
     let space_res = session.handle_space().unwrap();
     assert_eq!(space_res.commit_text, Some("কাজ ".into()));
     assert!(space_res.candidates.is_empty());
+
+    // Avro Classic Backspace retains dictionary completions in Slots 1..5
+    session.reset();
+    for ch in "kaja".chars() {
+        let _ = session.process_key(ch.to_string()).unwrap();
+    }
+    let bs_res = session.handle_backspace().unwrap();
+    assert_eq!(bs_res.preedit, "কাজ");
+    assert_eq!(bs_res.candidates.first().map(String::as_str), Some("কাজ"));
+    assert!(
+        bs_res.candidates.len() > 1,
+        "Expected dictionary completions after Backspace in Avro Classic, got {:?}",
+        bs_res.candidates
+    );
+
+    // Classic mode freezes spatial touch calibration
+    session.reset();
+    let _ = session.process_key_with_touch("k".into(), 100.0, 200.0).unwrap();
+    let _ = session.process_key_with_touch("a".into(), 120.0, 200.0).unwrap();
+    let _ = session.process_key_with_touch("j".into(), 220.0, 200.0).unwrap();
+    let _ = session.handle_space().unwrap();
+    assert_eq!(session.export_spatial_calibration(), "{}");
 }
 
 #[test]

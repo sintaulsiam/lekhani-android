@@ -3690,6 +3690,39 @@ class LekhaniInputMethodService : InputMethodService() {
                 }
                 startActivity(intent)
             }
+            KeyboardPreferences.ToolbarTool.PHONETIC_MODE -> {
+                val curLayout = session.getLayout()
+                when (curLayout) {
+                    LekhaniLayoutType.LPS_PHONETIC -> {
+                        keyboardPrefs.lpsClassicMode = !keyboardPrefs.lpsClassicMode
+                    }
+                    LekhaniLayoutType.AVRO -> {
+                        keyboardPrefs.pureAvroMode = !keyboardPrefs.pureAvroMode
+                    }
+                    else -> {
+                        val msg = if (keyboardPrefs.isEnglishUi) {
+                            "Classic/Smart mode applies to Avro & Lekhani Phonetic"
+                        } else {
+                            "ক্লাসিক/স্মার্ট মোড অভ্র ও লেখনী ফোনেটিকে প্রযোজ্য"
+                        }
+                        android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).show()
+                        return
+                    }
+                }
+                val nowClassic = keyboardPrefs.isPhoneticClassicActive(curLayout)
+                session.setPhoneticMode(
+                    if (nowClassic) com.lekhani.android.ffi.PhoneticEngineMode.CLASSIC
+                    else com.lekhani.android.ffi.PhoneticEngineMode.SMART
+                )
+                keyboardView?.setClassicVariant(nowClassic)
+                updateCandidatesVisibility()
+                val label = if (keyboardPrefs.isEnglishUi) {
+                    if (nowClassic) "Classic Mode" else "Smart Mode"
+                } else {
+                    if (nowClassic) "ক্লাসিক মোড" else "স্মার্ট মোড"
+                }
+                android.widget.Toast.makeText(this, label, android.widget.Toast.LENGTH_SHORT).show()
+            }
             KeyboardPreferences.ToolbarTool.SETTINGS -> {
                 val intent = Intent(this, LekhaniSettingsActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK
