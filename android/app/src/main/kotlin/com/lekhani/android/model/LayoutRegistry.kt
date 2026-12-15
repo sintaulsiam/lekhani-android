@@ -75,10 +75,10 @@ object LayoutRegistry {
      * Native script name of layout for display on spacebar
      * (Bengali layouts show in Bengali, English shows in English).
      */
-    fun getSpacebarNativeName(type: LekhaniLayoutType): String = when (type) {
+    fun getSpacebarNativeName(type: LekhaniLayoutType, isClassicVariant: Boolean = false): String = when (type) {
         LekhaniLayoutType.PROBAHO      -> "প্রবাহ"
-        LekhaniLayoutType.AVRO         -> "অভ্র"
-        LekhaniLayoutType.LPS_PHONETIC -> "লেখনী"
+        LekhaniLayoutType.AVRO         -> if (isClassicVariant) "অভ্র ক্লাসিক" else "অভ্র"
+        LekhaniLayoutType.LPS_PHONETIC -> if (isClassicVariant) "লেখনী ক্লাসিক" else "লেখনী"
         LekhaniLayoutType.NATIONAL     -> "জাতীয়"
         LekhaniLayoutType.PROBHAT      -> "প্রভাত"
         LekhaniLayoutType.GBOARD       -> "বাংলা"
@@ -119,9 +119,10 @@ object LayoutRegistry {
         type: LekhaniLayoutType,
         showLayoutName: Boolean = true,
         isEnglishUi: Boolean = false,
+        isClassicVariant: Boolean = false,
     ): String {
         return if (showLayoutName) {
-            getSpacebarNativeName(type)
+            getSpacebarNativeName(type, isClassicVariant)
         } else {
             if (type == LekhaniLayoutType.ENGLISH || isEnglishUi) "Space" else "স্পেস"
         }

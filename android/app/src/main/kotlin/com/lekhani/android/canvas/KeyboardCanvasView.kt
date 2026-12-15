@@ -167,6 +167,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
 
     private var layout: KeyboardLayout? = null
     private var layoutType: com.lekhani.android.ffi.LekhaniLayoutType = com.lekhani.android.ffi.LekhaniLayoutType.PROBAHO
+    private var isClassicVariant: Boolean = false
     private var isShifted: Boolean = false
     private var isCapsLock: Boolean = false
     private var lastShiftTapTime: Long = 0L
@@ -206,6 +207,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
         override val isShiftActive: Boolean get() = this@KeyboardCanvasView.isShiftActive
         override val isBottomRowKeyEmoji: Boolean get() = this@KeyboardCanvasView.isBottomRowKeyEmoji
         override val layoutType: com.lekhani.android.ffi.LekhaniLayoutType get() = this@KeyboardCanvasView.layoutType
+        override val isClassicVariant: Boolean get() = this@KeyboardCanvasView.isClassicVariant
         override val spacebarSwipeMode: KeyboardPreferences.SpacebarSwipeMode get() = this@KeyboardCanvasView.spacebarSwipeMode
         override val enabledLayoutsCount: Int get() = this@KeyboardCanvasView.enabledLayoutsCount
         override val showKeyBorders: Boolean get() = this@KeyboardCanvasView.showKeyBorders
@@ -651,6 +653,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
         layout = newLayout
         layoutType = newLayoutType
         val prefs = KeyboardPreferences.get(context)
+        this.isClassicVariant = prefs.isPhoneticClassicActive(newLayoutType)
         this.showDedicatedNumberRow = prefs.isNumberRowActive(newLayoutType)
         this.swipeUpFlickEnabled = prefs.isSwipeUpFlickActive(newLayoutType)
         isShifted = shifted

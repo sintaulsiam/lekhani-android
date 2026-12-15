@@ -51,6 +51,7 @@ class KeycapPaintPipeline(
         val isShiftActive: Boolean
         val isBottomRowKeyEmoji: Boolean
         val layoutType: LekhaniLayoutType
+        val isClassicVariant: Boolean
         val spacebarSwipeMode: KeyboardPreferences.SpacebarSwipeMode
         val enabledLayoutsCount: Int
         val showKeyBorders: Boolean
@@ -1291,7 +1292,8 @@ class KeycapPaintPipeline(
                 com.lekhani.android.model.LayoutRegistry.getSpacebarDisplayLabel(
                     host.layoutType,
                     host.showLayoutNameOnSpacebar,
-                    host.isUiLanguageEnglish
+                    host.isUiLanguageEnglish,
+                    host.isClassicVariant
                 )
             } else {
                 com.lekhani.android.model.BengaliDiacriticsFormatter.formatForDisplay(key.displayLabel(host.isShifted))
