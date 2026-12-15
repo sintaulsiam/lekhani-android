@@ -860,12 +860,14 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
         }
     }
 
-    // Cap combinatorial noise to top 7 Bengali candidates + optional verbatim input
-    if candidates.len() > 7 {
-        candidates.truncate(7);
+    // Cap Bengali candidates to top 6 and place verbatim Latin input within the visible strip
+    // (Slot 3 / index 3 when 3+ Bengali candidates exist) so typists always see what they typed.
+    if candidates.len() > 6 {
+        candidates.truncate(6);
     }
     if !state.is_private_field && !candidates.iter().any(|c| c == input) {
-        candidates.push(input.to_string());
+        let insert_idx = candidates.len().min(3);
+        candidates.insert(insert_idx, input.to_string());
     }
     candidates
 }
