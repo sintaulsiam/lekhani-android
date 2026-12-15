@@ -444,7 +444,7 @@ class KeyboardPreferences private constructor(context: Context) {
         return when (getAutocorrectOverride(layout)) {
             SettingOverride.ALWAYS_ON -> true
             SettingOverride.ALWAYS_OFF -> false
-            SettingOverride.FOLLOW_GLOBAL -> autocorrectEnabled
+            SettingOverride.FOLLOW_GLOBAL -> !isPhoneticClassicActive(layout) && autocorrectEnabled
         }
     }
 
@@ -480,7 +480,7 @@ class KeyboardPreferences private constructor(context: Context) {
         return when (getNextWordOverride(layout)) {
             SettingOverride.ALWAYS_ON -> true
             SettingOverride.ALWAYS_OFF -> false
-            SettingOverride.FOLLOW_GLOBAL -> nextWordPredictionEnabled
+            SettingOverride.FOLLOW_GLOBAL -> !isPhoneticClassicActive(layout) && nextWordPredictionEnabled
         }
     }
 
