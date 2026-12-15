@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -279,6 +280,12 @@ internal fun ToolbarContent(
 ) {
     val scrollState = rememberScrollState()
     val accentColor = Color(theme.accentColor)
+    val iconTint = stripForegroundColor(theme).copy(alpha = 0.85f)
+    val gridTint = if (Color(theme.backgroundColor).luminance() > 0.45f && accentColor.luminance() > 0.4f) {
+        stripForegroundColor(theme)
+    } else {
+        accentColor
+    }
 
     Row(
         modifier = Modifier
@@ -313,7 +320,7 @@ internal fun ToolbarContent(
                         if (isEnglish) "More tools" else "আরও টুলস"
                     },
                     modifier = Modifier.size(19.dp),
-                    tint = accentColor
+                    tint = gridTint
                 )
             }
         }
@@ -349,11 +356,26 @@ internal fun ToolbarContent(
                             imageVector = tool.iconVector,
                             contentDescription = if (isEnglish) tool.titleEnglish else tool.titleBengali,
                             modifier = Modifier.size(20.dp),
-                            tint = Color(theme.labelColor).copy(alpha = 0.85f)
+                            tint = iconTint
                         )
                     }
                 }
             }
         }
     }
+}
+
+/**
+ * Computes a legible foreground color for icons/text drawn directly on [KeyboardTheme.backgroundColor].
+ * Prevents invisible icons on mixed themes (e.g. Typewriter) that pair a light board background
+ * with dark keys and light key labels.
+ */
+internal fun stripForegroundColor(theme: KeyboardTheme): Color {
+    val bgLum = Color(theme.backgroundColor).luminance()
+    val labelColor = Color(theme.labelColor)
+    if (bgLum > 0.45f && labelColor.luminance() > 0.45f) {
+        val keyColor = Color(theme.keyNormalColor)
+        return if (keyColor.luminance() < 0.35f) keyColor else Color(0xFF1F2937)
+    }
+    return labelColor
 }

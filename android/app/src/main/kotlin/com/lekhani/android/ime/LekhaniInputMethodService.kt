@@ -3700,7 +3700,7 @@ class LekhaniInputMethodService : InputMethodService() {
                         keyboardPrefs.pureAvroMode = !keyboardPrefs.pureAvroMode
                     }
                     else -> {
-                        val msg = if (keyboardPrefs.isEnglishUi) {
+                        val msg = if (keyboardPrefs.uiLanguage == "en") {
                             "Classic/Smart mode applies to Avro & Lekhani Phonetic"
                         } else {
                             "ক্লাসিক/স্মার্ট মোড অভ্র ও লেখনী ফোনেটিকে প্রযোজ্য"
@@ -3716,7 +3716,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 )
                 keyboardView?.setClassicVariant(nowClassic)
                 updateCandidatesVisibility()
-                val label = if (keyboardPrefs.isEnglishUi) {
+                val label = if (keyboardPrefs.uiLanguage == "en") {
                     if (nowClassic) "Classic Mode" else "Smart Mode"
                 } else {
                     if (nowClassic) "ক্লাসিক মোড" else "স্মার্ট মোড"

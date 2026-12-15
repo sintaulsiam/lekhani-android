@@ -246,7 +246,7 @@ fun CandidateStripView(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                                 contentDescription = if (isEnglish) "Show Toolbar" else "টুলবার প্রদর্শন",
-                                tint = Color(theme.labelColor).copy(alpha = 0.7f),
+                                tint = stripForegroundColor(theme).copy(alpha = 0.7f),
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -340,7 +340,7 @@ fun CandidateStripView(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                                 contentDescription = if (isEnglish) "Show Toolbar" else "টুলবার প্রদর্শন",
-                                tint = Color(theme.labelColor).copy(alpha = 0.7f),
+                                tint = stripForegroundColor(theme).copy(alpha = 0.7f),
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -430,7 +430,7 @@ fun CandidateStripView(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                                 contentDescription = if (isEnglish) "Show Toolbar" else "টুলবার প্রদর্শন",
-                                tint = Color(theme.labelColor).copy(alpha = 0.7f),
+                                tint = stripForegroundColor(theme).copy(alpha = 0.7f),
                                 modifier = Modifier.size(18.dp)
                             )
                         }

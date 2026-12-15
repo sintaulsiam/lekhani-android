@@ -1376,7 +1376,7 @@ object ThemeRegistry {
         keyNormalColor = 0xFF1C1C1C.toInt(),
         keyShiftColor = 0xFF7A1F1F.toInt(),
         keySpaceColor = 0xFF1C1C1C.toInt(),
-        keyHasantaColor = 0xFFC79A2B.toInt(),
+        keyHasantaColor = 0xFF8C640B.toInt(),
         keyBorderColor = 0xFF8A8372.toInt(),
         labelColor = 0xFFF1EBDD.toInt(),
         labelDimColor = 0xFFD0C6B0.toInt(),
