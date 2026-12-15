@@ -128,14 +128,18 @@ object LpsPhoneticLayout {
     val layout: KeyboardLayout = EnglishQwertyLayout.layout.copy(
         name = "Lekhani Phonetic",
         spacebarRow = EnglishQwertyLayout.layout.spacebarRow.map { key ->
-            if (key.label == ".") {
-                key.copy(
+            when (key.label) {
+                "." -> key.copy(
                     hintLabel = "'",
                     longPressAction = KeyAction.Character("'"),
                     contentDesc = "Period, long press for LPS lock (') or chandrabindu (^)",
                 )
-            } else {
-                key
+                "," -> key.copy(
+                    hintLabel = "-",
+                    longPressAction = KeyAction.Character("-"),
+                    contentDesc = "Comma, long press for LPS vowel separator (-)",
+                )
+                else -> key
             }
         },
     )

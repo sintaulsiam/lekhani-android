@@ -2463,3 +2463,28 @@ fn test_lps_yaphola_recovery_and_nasal_chips() {
         .unwrap();
     assert_eq!(applied.preedit, "ব্যাপার");
 }
+
+#[test]
+fn test_lps_inflected_stem_and_conjunct_recovery() {
+    let session = AndroidLekhaniSession::new();
+    session.set_layout(LekhaniLayoutType::LpsPhonetic);
+    session.set_phonetic_mode(PhoneticEngineMode::Smart);
+
+    for (input, expected) in [
+        ("korom", "কর্ম"),
+        ("koromta", "কর্মটা"),
+        ("porthom", "প্রথম"),
+    ] {
+        session.reset();
+        let mut res = None;
+        for ch in input.chars() {
+            res = Some(session.process_key(ch.to_string()).unwrap());
+        }
+        let res = res.unwrap();
+        assert!(
+            res.candidates.iter().any(|c| c == expected),
+            "Expected '{expected}' for '{input}' in LPS Smart, got {:?}",
+            res.candidates
+        );
+    }
+}

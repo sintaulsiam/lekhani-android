@@ -264,11 +264,13 @@ fn recover_lps_orthographic_dict_hits(
     db: &lekhani_core::PhoneticDatabase,
     candidates: &mut Vec<String>,
     allow_two_flip: bool,
-) {
+    is_classic: bool,
+) -> Vec<String> {
     let mut hits: Vec<(String, u32)> = Vec::with_capacity(4);
+    let mut inflected_hits: Vec<(String, u32)> = Vec::with_capacity(2);
     let mut one_flip_seeds: Vec<Vec<char>> = Vec::with_capacity(24);
 
-    for base in candidates.iter().take(2) {
+    for base in candidates.iter().take(4) {
         if base.is_ascii() {
             continue;
         }
@@ -320,6 +322,24 @@ fn recover_lps_orthographic_dict_hits(
                     );
                 }
             }
+        }
+        if base.contains('খ') {
+            record_ortho_probe(
+                base.replacen('খ', "ক্ষ", 1),
+                db,
+                candidates,
+                &mut hits,
+                Some(&mut one_flip_seeds),
+            );
+        }
+        if base.contains("ক্ষ") {
+            record_ortho_probe(
+                base.replacen("ক্ষ", "খ", 1),
+                db,
+                candidates,
+                &mut hits,
+                Some(&mut one_flip_seeds),
+            );
         }
         let chars: Vec<char> = base.chars().collect();
         for (idx, &ch) in chars.iter().enumerate() {
@@ -382,6 +402,126 @@ fn recover_lps_orthographic_dict_hits(
                     &mut hits,
                     Some(&mut one_flip_seeds),
                 );
+                // Also probe replacing 'া' with '্য' (e.g. বাবহার -> ব্যবহার).
+                if chars[idx + 1] == 'া' {
+                    let mut probe_drop_aa = Vec::with_capacity(chars.len() + 1);
+                    probe_drop_aa.extend_from_slice(&chars[..=idx]);
+                    probe_drop_aa.push('্');
+                    probe_drop_aa.push('য');
+                    probe_drop_aa.extend_from_slice(&chars[idx + 2..]);
+                    record_ortho_probe(
+                        probe_drop_aa.iter().collect(),
+                        db,
+                        candidates,
+                        &mut hits,
+                        Some(&mut one_flip_seeds),
+                    );
+                }
+            }
+            // Probe রেফ ('র্') when 'র' precedes a bare consonant (e.g. করম -> কর্ম).
+            if ch == 'র' && idx + 1 < chars.len() && is_bengali_consonant(chars[idx + 1]) {
+                let mut probe = Vec::with_capacity(chars.len() + 1);
+                probe.extend_from_slice(&chars[..=idx]);
+                probe.push('্');
+                probe.extend_from_slice(&chars[idx + 1..]);
+                record_ortho_probe(
+                    probe.iter().collect(),
+                    db,
+                    candidates,
+                    &mut hits,
+                    Some(&mut one_flip_seeds),
+                );
+            }
+            // Probe র-ফলা ('্র') when a consonant precedes 'র' (e.g. পরথম -> প্রথম).
+            if is_bengali_consonant(ch)
+                && ch != 'র'
+                && idx + 1 < chars.len()
+                && chars[idx + 1] == 'র'
+            {
+                let mut probe = Vec::with_capacity(chars.len() + 1);
+                probe.extend_from_slice(&chars[..=idx]);
+                probe.push('্');
+                probe.extend_from_slice(&chars[idx + 1..]);
+                record_ortho_probe(
+                    probe.iter().collect(),
+                    db,
+                    candidates,
+                    &mut hits,
+                    Some(&mut one_flip_seeds),
+                );
+            }
+        }
+    }
+
+    // Inflected-word stem recovery when Slot 0 is not already a dictionary match (e.g. বাপারটা -> ব্যাপারটা).
+    let top_is_dict_now = candidates
+        .first()
+        .is_some_and(|c| !c.is_ascii() && (db.is_exact_dictionary_word(c) || db.trie.contains_exact(c)));
+    if !top_is_dict_now {
+        const SUFFIXES: &[&str] = &[
+            "গুলো", "গুলা", "দের", "টার", "টির", "টায়", "টিতে", "তে", "কে", "ের", "টা", "টি", "রা", "য়", "ে",
+        ];
+        let bases: Vec<String> = candidates
+            .iter()
+            .filter(|b| !b.is_ascii())
+            .take(8)
+            .cloned()
+            .collect();
+        for base in bases {
+            for &suf in SUFFIXES {
+                if let Some(stem) = base.strip_suffix(suf) {
+                    if stem.chars().count() < 3 {
+                        continue;
+                    }
+                    let stem_chars: Vec<char> = stem.chars().collect();
+                    let mut check_stem = |probe_stem: String| {
+                        if db.is_exact_dictionary_word(&probe_stem)
+                            || db.trie.contains_exact(&probe_stem)
+                        {
+                            let inflected = format!("{probe_stem}{suf}");
+                            if !candidates.contains(&inflected)
+                                && !inflected_hits.iter().any(|(w, _)| w == &inflected)
+                            {
+                                inflected_hits.push((inflected, db.get_frequency(&probe_stem)));
+                            }
+                        }
+                    };
+                    if stem.contains('খ') {
+                        check_stem(stem.replacen('খ', "ক্ষ", 1));
+                    }
+                    for (idx, &ch) in stem_chars.iter().enumerate() {
+                        for &alt in lps_ortho_alts(ch) {
+                            let mut probe = stem_chars.clone();
+                            probe[idx] = alt;
+                            check_stem(probe.iter().collect());
+                        }
+                        if is_bengali_consonant(ch)
+                            && idx + 1 < stem_chars.len()
+                            && (matches!(stem_chars[idx + 1], 'া' | 'ে')
+                                || is_bengali_consonant(stem_chars[idx + 1]))
+                        {
+                            let mut probe = Vec::with_capacity(stem_chars.len() + 2);
+                            probe.extend_from_slice(&stem_chars[..=idx]);
+                            probe.push('্');
+                            probe.push('য');
+                            probe.extend_from_slice(&stem_chars[idx + 1..]);
+                            check_stem(probe.iter().collect());
+                        }
+                        if is_bengali_consonant(ch)
+                            && idx + 1 < stem_chars.len()
+                            && is_bengali_consonant(stem_chars[idx + 1])
+                        {
+                            let mut probe = Vec::with_capacity(stem_chars.len() + 1);
+                            probe.extend_from_slice(&stem_chars[..=idx]);
+                            probe.push('ো');
+                            probe.extend_from_slice(&stem_chars[idx + 1..]);
+                            check_stem(probe.iter().collect());
+                        }
+                    }
+                    if !inflected_hits.is_empty() {
+                        break;
+                    }
+                }
             }
         }
     }
@@ -408,6 +548,23 @@ fn recover_lps_orthographic_dict_hits(
     for (w, _) in hits.into_iter().take(3) {
         candidates.push(w);
     }
+    let mut recovered_inflected: Vec<String> = Vec::with_capacity(2);
+    if !inflected_hits.is_empty() {
+        inflected_hits.sort_by_key(|a| std::cmp::Reverse(a.1));
+        let top_is_dict = candidates
+            .first()
+            .is_some_and(|c| db.is_exact_dictionary_word(c) || db.trie.contains_exact(c));
+        let insert_idx = if !is_classic && !top_is_dict {
+            0
+        } else {
+            candidates.len().min(1)
+        };
+        for (offset, (w, _)) in inflected_hits.into_iter().take(2).enumerate() {
+            recovered_inflected.push(w.clone());
+            candidates.insert((insert_idx + offset).min(candidates.len()), w);
+        }
+    }
+    recovered_inflected
 }
 
 fn recover_lps_typo_candidates(
@@ -742,10 +899,16 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
             }
         }
     }
+    let mut recovered_inflected: Vec<String> = Vec::new();
     if crate::avro::common_phonetic_override(&lower).is_none() {
         let char_len = input.chars().count();
         if !has_dict_hit || char_len <= 10 {
-            recover_lps_orthographic_dict_hits(&db, &mut candidates, !is_classic && !has_dict_hit);
+            recovered_inflected = recover_lps_orthographic_dict_hits(
+                &db,
+                &mut candidates,
+                !is_classic && !has_dict_hit,
+                is_classic,
+            );
         }
         if !is_classic {
             let has_ortho_hit = candidates
@@ -928,8 +1091,12 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
                 || override_top.as_deref() == Some(b.as_str())
                 || colloquial_ch_verb.as_deref() == Some(b.as_str())
                 || shorthand_top.as_deref() == Some(b.as_str());
-            let a_dict = db.is_exact_dictionary_word(a) || db.trie.contains_exact(a);
-            let b_dict = db.is_exact_dictionary_word(b) || db.trie.contains_exact(b);
+            let a_dict = db.is_exact_dictionary_word(a)
+                || db.trie.contains_exact(a)
+                || recovered_inflected.iter().any(|r| r == a);
+            let b_dict = db.is_exact_dictionary_word(b)
+                || db.trie.contains_exact(b)
+                || recovered_inflected.iter().any(|r| r == b);
             let a_bo = prefers_trailing_bo
                 && a.ends_with("বো")
                 && (a_dict
