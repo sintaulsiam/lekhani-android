@@ -860,13 +860,13 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
         }
     }
 
-    // Cap Bengali candidates to top 6 and place verbatim Latin input within the visible strip
-    // (Slot 3 / index 3 when 3+ Bengali candidates exist) so typists always see what they typed.
+    // Cap Bengali candidates to top 6 and place verbatim Latin input at Slot 1 (matching Avro)
+    // right after Slot 0 so typists always see what they typed without clipping on long words.
     if candidates.len() > 6 {
         candidates.truncate(6);
     }
     if !state.is_private_field && !candidates.iter().any(|c| c == input) {
-        let insert_idx = candidates.len().min(3);
+        let insert_idx = candidates.len().min(1);
         candidates.insert(insert_idx, input.to_string());
     }
     candidates
