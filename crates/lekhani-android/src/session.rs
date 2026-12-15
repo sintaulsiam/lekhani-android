@@ -356,7 +356,8 @@ fn build_lps_chips_for_input(input: &str, ranked: &[String]) -> Vec<LpsLetterChi
         .filter(|s| !s.is_empty() && !s.is_ascii())
         .unwrap_or("");
     let engine = crate::layout::get_lps_engine();
-    let (cands, _) = engine.parse(input);
+    let expanded = crate::layout::expand_lps_shift_shortcuts(input);
+    let (cands, _) = engine.parse(expanded.as_ref());
     let db = get_core_database();
     let selected = cands
         .iter()

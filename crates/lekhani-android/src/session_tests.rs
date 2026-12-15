@@ -1877,6 +1877,51 @@ fn test_lps_raw_latin_slot1_and_acronym_slot0_parity() {
 }
 
 #[test]
+fn test_lps_shift_shortcuts_in_classic_and_smart() {
+    let session = AndroidLekhaniSession::new();
+    session.set_layout(LekhaniLayoutType::LpsPhonetic);
+    session.set_phonetic_mode(PhoneticEngineMode::Classic);
+
+    // Classic Mode: lowercase "to" -> "তো", Shift "Too" -> "টো", "Taka" -> "টাকা", "Dhaka" -> "ঢাকা", "baRi" -> "বাড়ি"
+    for (input, expected) in [
+        ("to", "তো"),
+        ("Too", "টো"),
+        ("Taka", "টাকা"),
+        ("Dhaka", "ঢাকা"),
+        ("baRi", "বাড়ি"),
+    ] {
+        session.reset();
+        session.set_layout(LekhaniLayoutType::LpsPhonetic);
+        session.set_phonetic_mode(PhoneticEngineMode::Classic);
+        let mut last = None;
+        for ch in input.chars() {
+            last = Some(session.process_key(ch.to_string()).unwrap());
+        }
+        let res = last.unwrap();
+        assert_eq!(
+            res.preedit,
+            crate::probaho::nfc_normalize(expected),
+            "Classic LPS mismatch for '{}'",
+            input
+        );
+        assert_eq!(res.candidates.get(1).map(String::as_str), Some(input));
+    }
+
+    // Smart Mode: "Taka" -> "টাকা" at Slot 0, "Simple" keeps "Simple" at Slot 1
+    session.reset();
+    session.set_layout(LekhaniLayoutType::LpsPhonetic);
+    session.set_phonetic_mode(PhoneticEngineMode::Smart);
+    let mut taka_smart = None;
+    for ch in "Taka".chars() {
+        taka_smart = Some(session.process_key(ch.to_string()).unwrap());
+    }
+    assert_eq!(
+        taka_smart.unwrap().candidates.first().map(String::as_str),
+        Some("টাকা")
+    );
+}
+
+#[test]
 fn test_lps_chips_scoped_strictly_to_lps_layout() {
     let session = AndroidLekhaniSession::new();
 

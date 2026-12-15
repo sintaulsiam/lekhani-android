@@ -488,6 +488,93 @@ fn append_lps_prefix_completions(
     }
 }
 
+pub(crate) fn expand_lps_shift_shortcuts(input: &str) -> std::borrow::Cow<'_, str> {
+    let has_shortcut = input.bytes().any(|b| {
+        matches!(
+            b,
+            b'T' | b'D' | b'N' | b'S' | b'R' | b'J' | b'Y' | b'I' | b'U'
+        )
+    });
+    if !has_shortcut
+        || (input.len() >= 2
+            && input
+                .bytes()
+                .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit()))
+    {
+        return std::borrow::Cow::Borrowed(input);
+    }
+
+    let bytes = input.as_bytes();
+    let mut out = String::with_capacity(input.len() + 4);
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        let next = bytes.get(i + 1).copied();
+        match b {
+            b'T' if matches!(next, Some(b'h' | b'H')) => {
+                out.push_str("th'");
+                i += 2;
+            }
+            b'D' if matches!(next, Some(b'h' | b'H')) => {
+                out.push_str("dh'");
+                i += 2;
+            }
+            b'T' => {
+                out.push_str("t'");
+                i += 1;
+            }
+            b'D' => {
+                out.push_str("d'");
+                i += 1;
+            }
+            b'N' => {
+                out.push_str("n'");
+                i += 1;
+            }
+            b'S' => {
+                out.push_str("s'");
+                i += 1;
+            }
+            b'R' => {
+                out.push_str("r'");
+                i += 1;
+            }
+            b'J' => {
+                out.push_str("j'");
+                i += 1;
+            }
+            b'Y' => {
+                out.push_str("y'");
+                i += 1;
+            }
+            b'I' => {
+                out.push_str("ii");
+                i += 1;
+            }
+            b'U' => {
+                out.push_str("uu");
+                i += 1;
+            }
+            _ => {
+                // Non-ASCII UTF-8 bytes are copied intact via char iteration if encountered
+                if b.is_ascii() {
+                    out.push(b as char);
+                    i += 1;
+                } else {
+                    let rest = &input[i..];
+                    if let Some(ch) = rest.chars().next() {
+                        out.push(ch);
+                        i += ch.len_utf8();
+                    } else {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    std::borrow::Cow::Owned(out)
+}
+
 pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<String> {
     let is_classic = state.phonetic_mode == crate::session_types::PhoneticEngineMode::Classic;
     let has_explicit_operator = input.contains('-')
@@ -520,8 +607,11 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
         }
     }
 
+    let expanded_input = expand_lps_shift_shortcuts(input);
+    let parse_input = expanded_input.as_ref();
+    let has_shift_shortcut = matches!(expanded_input, std::borrow::Cow::Owned(_));
     let engine = get_lps_engine();
-    let (lps_cands, _) = engine.parse(input);
+    let (lps_cands, _) = engine.parse(parse_input);
     let mut candidates: Vec<String> = Vec::with_capacity(lps_cands.len().min(24) + 4);
     let mut rule_costs: Vec<(String, u32)> = Vec::with_capacity(lps_cands.len().min(24));
     for c in lps_cands {
@@ -532,14 +622,15 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
         }
     }
 
-    // Honor explicit LPS operators ('-', '`', '\'', '+', '^', '\\'): lock Slot 0 to the
-    // deterministic parse so dictionary/fuzzy/orthographic/learner stages never override it.
-    if has_explicit_operator {
-        if candidates.len() > 7 {
-            candidates.truncate(7);
+    // Honor explicit LPS operators ('-', '`', '\'', '+', '^', '\\') or Classic Shift shortcuts:
+    // lock Slot 0 to the deterministic parse so dictionary/fuzzy stages never override it.
+    if has_explicit_operator || (is_classic && has_shift_shortcut) {
+        if candidates.len() > 6 {
+            candidates.truncate(6);
         }
         if !state.is_private_field && !candidates.iter().any(|c| c == input) {
-            candidates.push(input.to_string());
+            let insert_idx = candidates.len().min(1);
+            candidates.insert(insert_idx, input.to_string());
         }
         return candidates;
     }
