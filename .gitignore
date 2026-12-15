@@ -12,6 +12,7 @@ Cargo.lock          # Lock file is tracked for binary crates, excluded here
 *.ap_
 *.dex
 *.class
+*.salive
 local.properties
 keystore.properties
 *.jks
