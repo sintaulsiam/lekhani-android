@@ -1719,6 +1719,138 @@ fn test_lps_phonetic_session_and_letter_chips() {
 }
 
 #[test]
+fn test_apply_lps_letter_chip_keeps_composing_without_space() {
+    let session = AndroidLekhaniSession::new();
+    session.set_layout(LekhaniLayoutType::LpsPhonetic);
+
+    // Type "t" -> preedit "ত", chip offers "ট" at index 0
+    let first = session.process_key("t".to_string()).unwrap();
+    assert_eq!(first.commit_text, None);
+    let chips = session.get_lps_letter_chips();
+    assert!(!chips.is_empty(), "Expected LPS letter chips for 't'");
+    let chip = chips.last().unwrap();
+
+    // Tap alternative letter chip "ট"
+    let disambig = session
+        .apply_lps_letter_chip(chip.char_index, "ট".to_string())
+        .unwrap();
+    assert_eq!(
+        disambig.commit_text, None,
+        "Tapping LPS letter chip must NOT commit or insert a space"
+    );
+    assert_eq!(disambig.preedit, "ট");
+    assert_eq!(disambig.cursor_position, 1);
+    assert!(session.is_composing());
+
+    // Continue typing "a" -> should compose "টা" seamlessly
+    let cont = session.process_key("a".to_string()).unwrap();
+    assert_eq!(cont.commit_text, None);
+    assert_eq!(cont.preedit, "টা");
+    assert_eq!(cont.cursor_position, 1);
+
+    // Backspace from "টা" -> should leave "ট" (not revert to "ত")
+    let bs1 = session.handle_backspace().unwrap();
+    assert_eq!(bs1.preedit, "ট");
+    assert_eq!(bs1.commit_text, None);
+
+    // Backspace from "ট" -> should delete "ট" in 1 tap (empty buffer, not revert to "ত")
+    let bs2 = session.handle_backspace().unwrap();
+    assert_eq!(bs2.preedit, "");
+    assert!(!session.is_composing());
+}
+
+#[test]
+fn test_lps_surfaces_disambiguating_homophones_for_longer_words() {
+    let session = AndroidLekhaniSession::new();
+    session.set_layout(LekhaniLayoutType::LpsPhonetic);
+
+    for (input, expected_a, expected_b) in [
+        ("bhasha", "ভাষা", "ভাসা"),
+        ("kada", "কাদা", "কাঁদা"),
+        ("shona", "শোনা", "সোনা"),
+    ] {
+        session.reset();
+        session.set_layout(LekhaniLayoutType::LpsPhonetic);
+        let mut last = None;
+        for ch in input.chars() {
+            last = Some(session.process_key(ch.to_string()).unwrap());
+        }
+        let res = last.unwrap();
+        let norm_a = crate::probaho::nfc_normalize(expected_a);
+        let norm_b = crate::probaho::nfc_normalize(expected_b);
+        assert!(
+            res.candidates.contains(&norm_a) && res.candidates.contains(&norm_b),
+            "Expected both '{}' and '{}' for '{}', got: {:?}",
+            norm_a,
+            norm_b,
+            input,
+            res.candidates
+        );
+    }
+}
+
+#[test]
+fn test_lps_vowel_separation_with_hyphen_and_committed_word_chips() {
+    let session = AndroidLekhaniSession::new();
+    session.set_layout(LekhaniLayoutType::LpsPhonetic);
+
+    // "t-a" -> "তআ", "t-oo" -> "তও"
+    for (input, expected) in [("t-a", "তআ"), ("t-oo", "তও")] {
+        session.reset();
+        session.set_layout(LekhaniLayoutType::LpsPhonetic);
+        let mut last = None;
+        for ch in input.chars() {
+            last = Some(session.process_key(ch.to_string()).unwrap());
+        }
+        assert_eq!(last.unwrap().preedit, expected);
+    }
+
+    // Committed word chips: "তারা" -> chips should surface "ট" for 'ত' or "ড়" for 'র'
+    let chips = session.get_lps_letter_chips_for_word("তারা".to_string());
+    assert!(
+        !chips.is_empty(),
+        "Expected LPS letter chips for already-committed word 'তারা'"
+    );
+}
+
+#[test]
+fn test_lps_inverse_chips_and_vowel_sign_chips() {
+    let session = AndroidLekhaniSession::new();
+    session.set_layout(LekhaniLayoutType::LpsPhonetic);
+
+    // 1. Inverse chip after exact operator: "t" -> tap "ট" -> chips must still offer "ত"
+    session.process_key("t".to_string()).unwrap();
+    let chips_before = session.get_lps_letter_chips();
+    let target = chips_before.last().unwrap();
+    session
+        .apply_lps_letter_chip(target.char_index, "ট".to_string())
+        .unwrap();
+    let inverse_chips = session.get_lps_letter_chips();
+    assert!(
+        inverse_chips
+            .iter()
+            .any(|c| c.active == "ট" && c.siblings.iter().any(|s| s == "ত")),
+        "Expected inverse chip 'ত' when active is 'ট', got: {:?}",
+        inverse_chips
+    );
+
+    // 2. Vowel-sign chip: "din" ("দিন") should surface "ী" for "দীন"
+    session.reset();
+    session.set_layout(LekhaniLayoutType::LpsPhonetic);
+    for ch in "din".chars() {
+        session.process_key(ch.to_string()).unwrap();
+    }
+    let din_chips = session.get_lps_letter_chips();
+    assert!(
+        din_chips
+            .iter()
+            .any(|c| c.active == "ি" && c.siblings.iter().any(|s| s == "ী")),
+        "Expected vowel-sign chip 'ী' for 'দিন', got: {:?}",
+        din_chips
+    );
+}
+
+#[test]
 fn test_lps_chips_scoped_strictly_to_lps_layout() {
     let session = AndroidLekhaniSession::new();
 

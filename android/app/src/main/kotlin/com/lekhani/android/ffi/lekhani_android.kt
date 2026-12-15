@@ -868,6 +868,12 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -899,6 +905,8 @@ internal interface UniffiLib : Library {
     ): Byte
     fun uniffi_lekhani_android_fn_method_androidlekhanisession_annotate_candidate_topics(`ptr`: Pointer,`candidates`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_lekhani_android_fn_method_androidlekhanisession_apply_lps_letter_chip(`ptr`: Pointer,`charIndex`: Int,`replacement`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_lekhani_android_fn_method_androidlekhanisession_apply_retro_correction(`ptr`: Pointer,`correction`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_lekhani_android_fn_method_androidlekhanisession_classify_candidates(`ptr`: Pointer,`input`: RustBuffer.ByValue,`candidates`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -927,11 +935,15 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_lekhani_android_fn_method_androidlekhanisession_get_candidate_items(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_lekhani_android_fn_method_androidlekhanisession_get_composing_buffer(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_lekhani_android_fn_method_androidlekhanisession_get_layout(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_lekhani_android_fn_method_androidlekhanisession_get_learned_words_count(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Int
     fun uniffi_lekhani_android_fn_method_androidlekhanisession_get_lps_letter_chips(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_lekhani_android_fn_method_androidlekhanisession_get_lps_letter_chips_for_word(`ptr`: Pointer,`word`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_lekhani_android_fn_method_androidlekhanisession_get_phonetic_mode(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1173,6 +1185,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_lekhani_android_checksum_method_androidlekhanisession_annotate_candidate_topics(
     ): Short
+    fun uniffi_lekhani_android_checksum_method_androidlekhanisession_apply_lps_letter_chip(
+    ): Short
     fun uniffi_lekhani_android_checksum_method_androidlekhanisession_apply_retro_correction(
     ): Short
     fun uniffi_lekhani_android_checksum_method_androidlekhanisession_classify_candidates(
@@ -1201,11 +1215,15 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_lekhani_android_checksum_method_androidlekhanisession_get_candidate_items(
     ): Short
+    fun uniffi_lekhani_android_checksum_method_androidlekhanisession_get_composing_buffer(
+    ): Short
     fun uniffi_lekhani_android_checksum_method_androidlekhanisession_get_layout(
     ): Short
     fun uniffi_lekhani_android_checksum_method_androidlekhanisession_get_learned_words_count(
     ): Short
     fun uniffi_lekhani_android_checksum_method_androidlekhanisession_get_lps_letter_chips(
+    ): Short
+    fun uniffi_lekhani_android_checksum_method_androidlekhanisession_get_lps_letter_chips_for_word(
     ): Short
     fun uniffi_lekhani_android_checksum_method_androidlekhanisession_get_phonetic_mode(
     ): Short
@@ -1349,6 +1367,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_lekhani_android_checksum_method_androidlekhanisession_annotate_candidate_topics() != 14455.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_lekhani_android_checksum_method_androidlekhanisession_apply_lps_letter_chip() != 26257.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_lekhani_android_checksum_method_androidlekhanisession_apply_retro_correction() != 46802.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1391,6 +1412,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_lekhani_android_checksum_method_androidlekhanisession_get_candidate_items() != 31651.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_lekhani_android_checksum_method_androidlekhanisession_get_composing_buffer() != 60397.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_lekhani_android_checksum_method_androidlekhanisession_get_layout() != 51391.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1398,6 +1422,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_lekhani_android_checksum_method_androidlekhanisession_get_lps_letter_chips() != 8980.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_lekhani_android_checksum_method_androidlekhanisession_get_lps_letter_chips_for_word() != 44085.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_lekhani_android_checksum_method_androidlekhanisession_get_phonetic_mode() != 6684.toShort()) {
@@ -1969,6 +1996,12 @@ public interface AndroidLekhaniSessionInterface {
     fun `annotateCandidateTopics`(`candidates`: List<kotlin.String>): List<CandidateTopicAnnotation>
     
     /**
+     * Applies an in-flight LPS letter disambiguation chip at `char_index` without committing
+     * or inserting a trailing space, keeping composition active for subsequent keystrokes.
+     */
+    fun `applyLpsLetterChip`(`charIndex`: kotlin.UInt, `replacement`: kotlin.String): TypingResult
+    
+    /**
      * Atomically applies a retro-correction to the active editor.
      */
     fun `applyRetroCorrection`(`correction`: RetroCorrection): TypingResult
@@ -2042,6 +2075,11 @@ public interface AndroidLekhaniSessionInterface {
     fun `getCandidateItems`(): List<CandidateItem>
     
     /**
+     * Returns the current raw composing buffer.
+     */
+    fun `getComposingBuffer`(): kotlin.String
+    
+    /**
      * Return the currently active layout.
      */
     fun `getLayout`(): LekhaniLayoutType
@@ -2055,6 +2093,12 @@ public interface AndroidLekhaniSessionInterface {
      * Returns the letter-level disambiguation chips for the active LPS composing buffer.
      */
     fun `getLpsLetterChips`(): List<LpsLetterChipItem>
+    
+    /**
+     * Generates context- and frequency-ranked LPS letter disambiguation chips for an
+     * already-committed Bengali word (used when tapping back into a word in the editor).
+     */
+    fun `getLpsLetterChipsForWord`(`word`: kotlin.String): List<LpsLetterChipItem>
     
     /**
      * Returns the active phonetic engine mode (Smart or Classic).
@@ -2472,6 +2516,23 @@ open class AndroidLekhaniSession: Disposable, AutoCloseable, AndroidLekhaniSessi
 
     
     /**
+     * Applies an in-flight LPS letter disambiguation chip at `char_index` without committing
+     * or inserting a trailing space, keeping composition active for subsequent keystrokes.
+     */
+    @Throws(LekhaniException::class)override fun `applyLpsLetterChip`(`charIndex`: kotlin.UInt, `replacement`: kotlin.String): TypingResult {
+            return FfiConverterTypeTypingResult.lift(
+    callWithPointer {
+    uniffiRustCallWithError(LekhaniException) { _status ->
+    UniffiLib.INSTANCE.uniffi_lekhani_android_fn_method_androidlekhanisession_apply_lps_letter_chip(
+        it, FfiConverterUInt.lower(`charIndex`),FfiConverterString.lower(`replacement`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * Atomically applies a retro-correction to the active editor.
      */
     @Throws(LekhaniException::class)override fun `applyRetroCorrection`(`correction`: RetroCorrection): TypingResult {
@@ -2695,6 +2756,21 @@ open class AndroidLekhaniSession: Disposable, AutoCloseable, AndroidLekhaniSessi
 
     
     /**
+     * Returns the current raw composing buffer.
+     */override fun `getComposingBuffer`(): kotlin.String {
+            return FfiConverterString.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_lekhani_android_fn_method_androidlekhanisession_get_composing_buffer(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * Return the currently active layout.
      */override fun `getLayout`(): LekhaniLayoutType {
             return FfiConverterTypeLekhaniLayoutType.lift(
@@ -2733,6 +2809,22 @@ open class AndroidLekhaniSession: Disposable, AutoCloseable, AndroidLekhaniSessi
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_lekhani_android_fn_method_androidlekhanisession_get_lps_letter_chips(
         it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Generates context- and frequency-ranked LPS letter disambiguation chips for an
+     * already-committed Bengali word (used when tapping back into a word in the editor).
+     */override fun `getLpsLetterChipsForWord`(`word`: kotlin.String): List<LpsLetterChipItem> {
+            return FfiConverterSequenceTypeLpsLetterChipItem.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_lekhani_android_fn_method_androidlekhanisession_get_lps_letter_chips_for_word(
+        it, FfiConverterString.lower(`word`),_status)
 }
     }
     )

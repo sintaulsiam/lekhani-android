@@ -2,6 +2,7 @@ package com.lekhani.android.ui.theme
 
 import com.lekhani.android.ui.components.LekhaniSwitch
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -116,9 +120,9 @@ fun HapticsSoundSheet(
                 item {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                         )
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
@@ -182,26 +186,46 @@ fun HapticsSoundSheet(
                                     },
                                     valueRange = 5f..60f
                                 )
-                                Row(
+                                Surface(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    shape = androidx.compose.foundation.shape.CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh
                                 ) {
-                                    listOf(
-                                        10 to (if (isEnglish) "Light (10 ms)" else "হালকা (১০ ms)"),
-                                        25 to (if (isEnglish) "Medium (25 ms)" else "মাঝারি (২৫ ms)"),
-                                        45 to (if (isEnglish) "Strong (45 ms)" else "জোরালো (৪৫ ms)")
-                                    ).forEach { (ms, label) ->
-                                        val isSelected = hapticDuration == ms
-                                        FilterChip(
-                                            selected = isSelected,
-                                            onClick = {
-                                                hapticDuration = ms
-                                                prefs.hapticDurationMs = ms
-                                                feedbackManager.onKeyFeedback(view)
-                                            },
-                                            label = { Text(label, fontSize = 11.sp, maxLines = 1) },
-                                            modifier = Modifier.weight(1f)
-                                        )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(3.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        listOf(
+                                            10 to (if (isEnglish) "Light (10 ms)" else "হালকা (১০ ms)"),
+                                            25 to (if (isEnglish) "Medium (25 ms)" else "মাঝারি (২৫ ms)"),
+                                            45 to (if (isEnglish) "Strong (45 ms)" else "জোরালো (৪৫ ms)")
+                                        ).forEach { (ms, label) ->
+                                            val isSelected = hapticDuration == ms
+                                            Surface(
+                                                shape = androidx.compose.foundation.shape.CircleShape,
+                                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                                    .clickable {
+                                                        hapticDuration = ms
+                                                        prefs.hapticDurationMs = ms
+                                                        feedbackManager.onKeyFeedback(view)
+                                                    }
+                                            ) {
+                                                Text(
+                                                    text = label,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    textAlign = TextAlign.Center,
+                                                    modifier = Modifier.padding(vertical = 7.dp, horizontal = 4.dp)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -213,9 +237,9 @@ fun HapticsSoundSheet(
                 item {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                         )
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {

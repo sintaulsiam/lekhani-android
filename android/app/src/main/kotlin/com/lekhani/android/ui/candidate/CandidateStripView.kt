@@ -164,6 +164,7 @@ fun CandidateStripView(
     onEmojiSearchExitToKeyboard: (() -> Unit)? = null,
     onUndoClick: ((UndoInfo) -> Unit)? = null,
     onGetVerbParadigm: ((String) -> List<String>)? = null,
+    onLpsChipClick: ((Int, String) -> Unit)? = null,
 ) {
     val state by stateFlow.collectAsState()
     val hasItems = state is CandidateStripState.Candidates && !isToolsMenuOpen
@@ -294,6 +295,7 @@ fun CandidateStripView(
                                 chips = currentMode.candidates.lpsChips,
                                 candidates = currentMode.candidates.items,
                                 onCandidateClick = onCandidateClick,
+                                onLpsChipClick = onLpsChipClick,
                                 theme = theme,
                             )
                         }
@@ -1012,6 +1014,7 @@ private fun LpsChipsGroup(
     chips: List<com.lekhani.android.ffi.LpsLetterChipItem>,
     candidates: List<CandidateItem>,
     onCandidateClick: (String) -> Unit,
+    onLpsChipClick: ((Int, String) -> Unit)? = null,
     theme: KeyboardTheme,
     modifier: Modifier = Modifier,
 ) {
@@ -1020,27 +1023,29 @@ private fun LpsChipsGroup(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        for (chip in chips.takeLast(1)) {
-            val otherSiblings = chip.siblings.filter { it != chip.active }
+        val targetChip = chips.lastOrNull { c -> c.siblings.any { it != c.active } }
+        if (targetChip != null) {
+            val otherSiblings = targetChip.siblings.filter { it != targetChip.active }
             for (sib in otherSiblings.take(2)) {
                 val match = candidates.firstOrNull { it.text.contains(sib) }
                 Surface(
                     onClick = {
-                        if (match != null) {
+                        if (onLpsChipClick != null) {
+                            onLpsChipClick(targetChip.charIndex.toInt(), sib)
+                        } else if (match != null) {
                             onCandidateClick(match.text)
                         } else {
                             val top = candidates.firstOrNull()?.text
-                            if (top != null && chip.charIndex.toInt() < top.length) {
-                                val replaced = top.substring(0, chip.charIndex.toInt()) +
+                            if (top != null && targetChip.charIndex.toInt() < top.length) {
+                                val replaced = top.substring(0, targetChip.charIndex.toInt()) +
                                         sib +
-                                        top.substring((chip.charIndex.toInt() + 1).coerceAtMost(top.length))
+                                        top.substring((targetChip.charIndex.toInt() + 1).coerceAtMost(top.length))
                                 onCandidateClick(replaced)
                             }
                         }
                     },
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(theme.accentColor).copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, Color(theme.accentColor).copy(alpha = 0.35f)),
+                    shape = CircleShape,
+                    color = Color(theme.accentColor).copy(alpha = 0.16f),
                     modifier = Modifier.height(26.dp),
                 ) {
                     Row(

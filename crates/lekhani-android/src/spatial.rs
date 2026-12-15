@@ -375,20 +375,26 @@ pub(crate) fn evaluate_spatial_neighbors(
             crate::layout::LekhaniLayoutType::LpsPhonetic => {
                 let engine = crate::layout::get_lps_engine();
                 let (alt_cands, _) = engine.parse(&alt_buf);
+                let mut best_dict: Option<(String, u32)> = None;
                 for cand in alt_cands {
                     let norm = crate::probaho::nfc_normalize(&cand.text);
-                    if (db.is_exact_dictionary_word(&norm) || db.trie.contains_exact(&norm))
-                        && !result.candidates.contains(&norm)
-                    {
-                        if result.candidates.len() < 7 {
-                            result.candidates.insert(0, norm.clone());
+                    let is_dict =
+                        db.is_exact_dictionary_word(&norm) || db.trie.contains_exact(&norm);
+                    if is_dict {
+                        let freq = db.get_frequency(&norm);
+                        if best_dict.as_ref().is_none_or(|(_, bf)| freq > *bf) {
+                            best_dict = Some((norm.clone(), freq));
                         }
-                        result.preedit = norm;
-                        return;
                     }
                     if !result.candidates.contains(&norm) && result.candidates.len() < 7 {
                         result.candidates.push(norm);
                     }
+                }
+                if let Some((best_word, _)) = best_dict {
+                    result.candidates.retain(|c| c != &best_word);
+                    result.candidates.insert(0, best_word.clone());
+                    result.preedit = best_word;
+                    return;
                 }
             }
             crate::layout::LekhaniLayoutType::Probaho
@@ -576,9 +582,42 @@ mod tests {
 
         let p1 = model.log_prob_for_key("space", 315.0, 508.0);
         let p2 = fresh_model.log_prob_for_key("space", 315.0, 508.0);
+        assert!((p1 - p2).abs() < 1e-6);
+    }
+
+    #[test]
+    fn test_lps_spatial_recovery_prefers_highest_freq_dict_word() {
+        let mut model = SpatialTouchModel::new();
+        model.update_geometry(vec![
+            KeyGeometryConfig { label: "t".into(), center_x: 100.0, center_y: 100.0, width: 80.0, height: 80.0 },
+            KeyGeometryConfig { label: "u".into(), center_x: 200.0, center_y: 100.0, width: 80.0, height: 80.0 },
+            KeyGeometryConfig { label: "m".into(), center_x: 300.0, center_y: 100.0, width: 80.0, height: 80.0 },
+            KeyGeometryConfig { label: "o".into(), center_x: 400.0, center_y: 100.0, width: 80.0, height: 80.0 },
+            KeyGeometryConfig { label: "i".into(), center_x: 440.0, center_y: 100.0, width: 80.0, height: 80.0 },
+        ]);
+        let samples = vec![
+            ("t".to_string(), 100.0_f32, 100.0_f32),
+            ("u".to_string(), 200.0_f32, 100.0_f32),
+            ("m".to_string(), 300.0_f32, 100.0_f32),
+            ("o".to_string(), 435.0_f32, 100.0_f32), // closer to 'i' -> "tumi" ("তুমি")
+        ];
+        let mut result = crate::session::TypingResult {
+            preedit: "তুমো".into(),
+            commit_text: None,
+            candidates: vec!["তুমো".into()],
+            cursor_position: 2,
+        };
+        evaluate_spatial_neighbors(
+            crate::layout::LekhaniLayoutType::LpsPhonetic,
+            &model,
+            &samples,
+            "tumo",
+            &mut result,
+        );
         assert!(
-            (p1 - p2).abs() < 1e-4,
-            "Imported calibration must match exported calibration"
+            result.candidates.iter().any(|c| c == "তুমি"),
+            "LPS spatial recovery should recover 'তুমি' from 'tumo', got: {:?}",
+            result.candidates
         );
     }
 }

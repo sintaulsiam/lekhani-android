@@ -203,7 +203,7 @@ fn recover_lps_skeleton_candidates(
     }
 }
 
-fn lps_ortho_alts(ch: char) -> &'static [char] {
+pub(crate) fn lps_ortho_alts(ch: char) -> &'static [char] {
     match ch {
         'ি' => &['ী'],
         'ী' => &['ি'],
@@ -261,6 +261,7 @@ fn is_bengali_consonant(ch: char) -> bool {
 fn recover_lps_orthographic_dict_hits(
     db: &lekhani_core::PhoneticDatabase,
     candidates: &mut Vec<String>,
+    allow_two_flip: bool,
 ) {
     let mut hits: Vec<(String, u32)> = Vec::with_capacity(4);
     let mut one_flip_seeds: Vec<Vec<char>> = Vec::with_capacity(24);
@@ -366,7 +367,7 @@ fn recover_lps_orthographic_dict_hits(
     }
 
     // Bounded 2-flip pass when 1-flip found nothing (e.g. অংশগ্রহণ + কারী, অখণ্ডমণ্ডল).
-    if hits.is_empty() {
+    if allow_two_flip && hits.is_empty() {
         let max_seeds = if candidates.first().is_some_and(|c| c.chars().count() > 8) {
             6
         } else {
@@ -601,8 +602,9 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
         }
     }
     if !is_classic && crate::avro::common_phonetic_override(&lower).is_none() {
-        if !has_dict_hit || input.chars().count() <= 4 {
-            recover_lps_orthographic_dict_hits(&db, &mut candidates);
+        let char_len = input.chars().count();
+        if !has_dict_hit || char_len <= 10 {
+            recover_lps_orthographic_dict_hits(&db, &mut candidates, !has_dict_hit);
         }
         let has_ortho_hit = candidates
             .iter()

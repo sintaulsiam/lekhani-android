@@ -778,8 +778,8 @@ class LekhaniInputMethodService : InputMethodService() {
                 activeInspectedWord = null
                 clearUndo()
                 refreshSurroundingContext()
-                val isAvro = session.getLayout() == LekhaniLayoutType.AVRO && !isCurrentFieldPrivate
-                if (!isAvro) {
+                val isPhoneticInspectable = (session.getLayout() == LekhaniLayoutType.AVRO || session.getLayout() == LekhaniLayoutType.LPS_PHONETIC) && !isCurrentFieldPrivate
+                if (!isPhoneticInspectable) {
                     clearCandidates()
                 } else {
                     currentInputConnection?.let { updateAvroStripForWordAtCursor(it) }
@@ -991,6 +991,10 @@ class LekhaniInputMethodService : InputMethodService() {
                         onCandidateClick = { text ->
                             candidateStripComposeView?.let { feedbackManager.onKeyFeedback(it) }
                             onCandidateSelected(text)
+                        },
+                        onLpsChipClick = { charIndex, replacement ->
+                            candidateStripComposeView?.let { feedbackManager.onKeyFeedback(it) }
+                            onLpsChipSelected(charIndex, replacement)
                         },
                         onBlacklist = { text ->
                             blacklist.add(text)
@@ -2205,6 +2209,19 @@ class LekhaniInputMethodService : InputMethodService() {
             return super.onKeyDown(keyCode, event)
         }
         if (event.isAltPressed) {
+            if (!event.isCtrlPressed &&
+                session.getLayout() == LekhaniLayoutType.LPS_PHONETIC &&
+                (keyCode == KeyEvent.KEYCODE_1 || keyCode == KeyEvent.KEYCODE_2)
+            ) {
+                val cur = _candidateState.value as? CandidateStripState.Candidates
+                val targetChip = cur?.lpsChips?.lastOrNull { c -> c.siblings.any { it != c.active } }
+                val altIdx = if (keyCode == KeyEvent.KEYCODE_1) 0 else 1
+                val sib = targetChip?.siblings?.filter { it != targetChip.active }?.getOrNull(altIdx)
+                if (targetChip != null && sib != null) {
+                    onLpsChipSelected(targetChip.charIndex.toInt(), sib)
+                    return true
+                }
+            }
             return super.onKeyDown(keyCode, event)
         }
 
@@ -2832,14 +2849,14 @@ class LekhaniInputMethodService : InputMethodService() {
                 val before = try { ic.getTextBeforeCursor(2, 0)?.toString() } catch (_: Exception) { null }
                 updateGboardDynamicRowOnBackspace(before)
             }
-            val isAvro = session.getLayout() == LekhaniLayoutType.AVRO && !isCurrentFieldPrivate
-            if (!isAvro) {
+            val isPhoneticInspectable = (session.getLayout() == LekhaniLayoutType.AVRO || session.getLayout() == LekhaniLayoutType.LPS_PHONETIC) && !isCurrentFieldPrivate
+            if (!isPhoneticInspectable) {
                 clearCandidates()
             }
             updateAutoCaps()
 
-            // Update candidate strip with English preview & alternatives for word at cursor in Avro mode
-            if (isAvro) {
+            // Update candidate strip with English preview & alternatives for word at cursor in Avro/LPS mode
+            if (isPhoneticInspectable) {
                 updateAvroStripForWordAtCursor(ic)
             }
         }
@@ -3234,6 +3251,46 @@ class LekhaniInputMethodService : InputMethodService() {
 
         refreshSurroundingContext()
         updateAutoCaps()
+    }
+
+    /**
+     * Disambiguates an in-flight LPS letter chip without committing or inserting a trailing space.
+     * Keeps composition active with the cursor at the end of the composing word.
+     */
+    fun onLpsChipSelected(charIndex: Int, replacement: String) {
+        clearUndo()
+        val ic = currentInputConnection ?: return
+        if (!session.isComposing()) {
+            val inspected = avroInspectionCoordinator.activeInspectedWord
+            if (inspected != null && charIndex in inspected.word.indices) {
+                val updated = inspected.word.substring(0, charIndex) +
+                    replacement +
+                    inspected.word.substring((charIndex + 1).coerceAtMost(inspected.word.length))
+                val commitRes = avroInspectionCoordinator.commitCandidateForInspectedWord(updated, ic)
+                if (commitRes != null) {
+                    preeditShadow = ""
+                    refreshSurroundingContext()
+                    updateAutoCaps()
+                    updateAvroStripForWordAtCursor(ic)
+                    return
+                }
+            }
+        }
+        val result = try {
+            session.applyLpsLetterChip(charIndex.toUInt(), replacement)
+        } catch (e: LekhaniException) {
+            Log.e(TAG, "applyLpsLetterChip error: $e")
+            return
+        }
+
+        setComposingTextSafe(ic, result.preedit)
+        rawInputBuffer.clear()
+        rawInputBuffer.append(session.getComposingBuffer())
+        if (result.candidates.isNotEmpty()) {
+            publishCandidates(result.candidates)
+        } else {
+            clearCandidates()
+        }
     }
 
     /**
@@ -4326,7 +4383,8 @@ class LekhaniInputMethodService : InputMethodService() {
 
     private fun updateAvroStripForWordAtCursor(ic: InputConnection) {
         if (currentMode != InputViewMode.KEYBOARD) return
-        if (session.getLayout() != LekhaniLayoutType.AVRO) return
+        val layout = session.getLayout()
+        if (layout != LekhaniLayoutType.AVRO && layout != LekhaniLayoutType.LPS_PHONETIC) return
         if (isCurrentFieldPrivate) return
         if (session.isComposing() || preeditShadow.isNotEmpty()) return
 
@@ -4345,8 +4403,9 @@ class LekhaniInputMethodService : InputMethodService() {
         avroStripJob?.cancel()
         avroStripJob = serviceScope.launch {
             kotlinx.coroutines.delay(80L)
+            val initialLayout = session.getLayout()
             if (currentMode != InputViewMode.KEYBOARD ||
-                session.getLayout() != LekhaniLayoutType.AVRO ||
+                (initialLayout != LekhaniLayoutType.AVRO && initialLayout != LekhaniLayoutType.LPS_PHONETIC) ||
                 isCurrentFieldPrivate ||
                 session.isComposing() ||
                 preeditShadow.isNotEmpty()
@@ -4379,8 +4438,9 @@ class LekhaniInputMethodService : InputMethodService() {
                 )
             }
 
+            val latestLayout = session.getLayout()
             if (currentMode != InputViewMode.KEYBOARD ||
-                session.getLayout() != LekhaniLayoutType.AVRO ||
+                (latestLayout != LekhaniLayoutType.AVRO && latestLayout != LekhaniLayoutType.LPS_PHONETIC) ||
                 isCurrentFieldPrivate ||
                 session.isComposing() ||
                 preeditShadow.isNotEmpty() ||
@@ -4396,7 +4456,20 @@ class LekhaniInputMethodService : InputMethodService() {
                 }
                 is AvroInspectionResult.Update -> {
                     res.newPredictedContext?.let { lastPredictedContext = it }
-                    _candidateState.value = CandidateStripState.Candidates(res.items)
+                    val chips: List<com.lekhani.android.ffi.LpsLetterChipItem> = if (latestLayout == LekhaniLayoutType.LPS_PHONETIC &&
+                        keyboardPrefs.lpsDisambiguationChips
+                    ) {
+                        avroInspectionCoordinator.activeInspectedWord?.word?.let {
+                            try {
+                                session.getLpsLetterChipsForWord(it)
+                            } catch (_: Exception) {
+                                emptyList()
+                            }
+                        } ?: emptyList()
+                    } else {
+                        emptyList()
+                    }
+                    _candidateState.value = CandidateStripState.Candidates(res.items, lpsChips = chips)
                     updateCandidatesVisibility()
                 }
             }

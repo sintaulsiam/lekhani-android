@@ -349,6 +349,146 @@ impl Default for AndroidLekhaniSession {
     }
 }
 
+fn build_lps_chips_for_input(input: &str, ranked: &[String]) -> Vec<LpsLetterChipItem> {
+    let top_text = ranked
+        .first()
+        .map(String::as_str)
+        .filter(|s| !s.is_empty() && !s.is_ascii())
+        .unwrap_or("");
+    let engine = crate::layout::get_lps_engine();
+    let (cands, _) = engine.parse(input);
+    let db = get_core_database();
+    let selected = cands
+        .iter()
+        .find(|c| nfc_normalize(&c.text) == top_text && !c.chips.is_empty())
+        .or_else(|| cands.iter().find(|c| !c.chips.is_empty()));
+
+    // Prefer top_text when non-empty so char_index always aligns with Slot 0 (including after
+    // dictionary overrides or exact chip taps); fall back to selected candidate text otherwise.
+    let reference_text = if !top_text.is_empty() {
+        nfc_normalize(top_text)
+    } else if let Some(cand) = selected {
+        nfc_normalize(&cand.text)
+    } else {
+        return Vec::new();
+    };
+    let base_chars: Vec<char> = reference_text.chars().collect();
+    if base_chars.is_empty() {
+        return Vec::new();
+    }
+
+    // Collect raw chip positions: Stage 2 chips (if aligned with reference_text) + symmetric
+    // orthographic / vowel-sign alternatives (including inverse chips after exact operators).
+    let mut raw_positions: Vec<(usize, String, Vec<String>)> = Vec::new();
+    if let Some(cand) = selected {
+        if nfc_normalize(&cand.text).chars().count() == base_chars.len() {
+            for c in &cand.chips {
+                if c.siblings.len() > 1 && c.char_index < base_chars.len() {
+                    let active_ch = base_chars[c.char_index].to_string();
+                    let mut sibs = c.siblings.clone();
+                    if !sibs.contains(&active_ch) {
+                        sibs.insert(0, active_ch.clone());
+                    }
+                    raw_positions.push((c.char_index, active_ch, sibs));
+                }
+            }
+        }
+    }
+
+    for (idx, &ch) in base_chars.iter().enumerate() {
+        let ortho = crate::layout::lps_ortho_alts(ch);
+        if ortho.is_empty() {
+            continue;
+        }
+        if let Some((_, _, existing_sibs)) = raw_positions.iter_mut().find(|(i, _, _)| *i == idx) {
+            for &alt in ortho {
+                let s = alt.to_string();
+                if !existing_sibs.contains(&s) {
+                    existing_sibs.push(s);
+                }
+            }
+        } else {
+            let mut sibs = Vec::with_capacity(ortho.len() + 1);
+            sibs.push(ch.to_string());
+            for &alt in ortho {
+                sibs.push(alt.to_string());
+            }
+            raw_positions.push((idx, ch.to_string(), sibs));
+        }
+    }
+
+    let score_variant = |idx: usize, sib: &str| -> (usize, i64) {
+        let mut out = String::with_capacity(reference_text.len() + sib.len());
+        for (i, ch) in base_chars.iter().enumerate() {
+            if i == idx {
+                out.push_str(sib);
+            } else {
+                out.push(*ch);
+            }
+        }
+        let variant_nfc = nfc_normalize(&out);
+        let rank_pos = ranked
+            .iter()
+            .position(|r| r == &variant_nfc)
+            .unwrap_or(usize::MAX);
+        let exact_freq = db.get_frequency(&variant_nfc) as i64;
+        let prefix_freq = db
+            .trie
+            .find_prefix_entries(&variant_nfc, 3)
+            .into_iter()
+            .map(|(_, f)| f as i64)
+            .max()
+            .unwrap_or(0);
+        let freq_score = (exact_freq * 2) + prefix_freq;
+        (rank_pos, freq_score)
+    };
+
+    let mut scored_items: Vec<(i64, bool, usize, LpsLetterChipItem)> = raw_positions
+        .into_iter()
+        .filter_map(|(idx, active, mut siblings)| {
+            if siblings.len() <= 1 || idx >= base_chars.len() {
+                return None;
+            }
+            siblings.sort_by(|a, b| {
+                let a_act = *a == active;
+                let b_act = *b == active;
+                let (a_rank, a_freq) = score_variant(idx, a);
+                let (b_rank, b_freq) = score_variant(idx, b);
+                b_act
+                    .cmp(&a_act)
+                    .then_with(|| a_rank.cmp(&b_rank))
+                    .then_with(|| b_freq.cmp(&a_freq))
+            });
+            let best_alt_freq = siblings
+                .iter()
+                .filter(|s| **s != active)
+                .map(|s| score_variant(idx, s).1)
+                .max()
+                .unwrap_or(0);
+            let has_valid = best_alt_freq > 0;
+            Some((
+                best_alt_freq,
+                has_valid,
+                idx,
+                LpsLetterChipItem {
+                    char_index: idx as u32,
+                    active,
+                    siblings,
+                },
+            ))
+        })
+        .collect();
+
+    if scored_items.iter().any(|(_, valid, _, _)| *valid) {
+        scored_items.retain(|(_, valid, _, _)| *valid);
+    }
+
+    // Order ascending by (best_alt_freq, char_index) so the highest-impact chip sits last,
+    // which LpsChipsGroup selects cleanly via lastOrNull.
+    scored_items.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.2.cmp(&b.2)));
+    scored_items.into_iter().map(|(_, _, _, item)| item).collect()
+}
+
 #[uniffi::export]
 impl AndroidLekhaniSession {
     // ── Constructor ──────────────────────────────────────────────────────────
@@ -417,52 +557,27 @@ impl AndroidLekhaniSession {
             if state.layout == LekhaniLayoutType::LpsPhonetic && !state.composing_buffer.is_empty()
             {
                 let ranked = crate::layout::resolve_lps_candidates(&state, &state.composing_buffer);
-                let top_text = ranked.first().map(String::as_str).unwrap_or("");
-                let engine = crate::layout::get_lps_engine();
-                let (cands, _) = engine.parse(&state.composing_buffer);
-                let db = get_core_database();
-                let selected = cands
-                    .iter()
-                    .find(|c| {
-                        crate::probaho::nfc_normalize(&c.text) == top_text && !c.chips.is_empty()
-                    })
-                    .or_else(|| cands.iter().find(|c| !c.chips.is_empty()));
-                if let Some(cand) = selected {
-                    let base_chars: Vec<char> = cand.text.chars().collect();
-                    return cand
-                        .chips
-                        .iter()
-                        .map(|c| {
-                            let mut siblings = c.siblings.clone();
-                            if siblings.len() > 1 && c.char_index < base_chars.len() {
-                                siblings.sort_by(|a, b| {
-                                    let a_active = *a == c.active;
-                                    let b_active = *b == c.active;
-                                    let mut a_chars = base_chars.clone();
-                                    let mut b_chars = base_chars.clone();
-                                    if let Some(ch) = a.chars().next() {
-                                        a_chars[c.char_index] = ch;
-                                    }
-                                    if let Some(ch) = b.chars().next() {
-                                        b_chars[c.char_index] = ch;
-                                    }
-                                    let a_str: String = a_chars.into_iter().collect();
-                                    let b_str: String = b_chars.into_iter().collect();
-                                    let a_valid =
-                                        !db.trie.find_prefix_entries(&a_str, 1).is_empty();
-                                    let b_valid =
-                                        !db.trie.find_prefix_entries(&b_str, 1).is_empty();
-                                    b_active.cmp(&a_active).then_with(|| b_valid.cmp(&a_valid))
-                                });
-                            }
-                            LpsLetterChipItem {
-                                char_index: c.char_index as u32,
-                                active: c.active.clone(),
-                                siblings,
-                            }
-                        })
-                        .collect();
+                return build_lps_chips_for_input(&state.composing_buffer, &ranked);
+            }
+        }
+        Vec::new()
+    }
+
+    /// Generates context- and frequency-ranked LPS letter disambiguation chips for an
+    /// already-committed Bengali word (used when tapping back into a word in the editor).
+    pub fn get_lps_letter_chips_for_word(&self, word: String) -> Vec<LpsLetterChipItem> {
+        if word.is_empty() {
+            return Vec::new();
+        }
+        if let Ok(state) = self.state.lock() {
+            if state.layout == LekhaniLayoutType::LpsPhonetic {
+                let norm = nfc_normalize(&word);
+                let exact_latin = lekhani_parser::lps::exact(&norm);
+                if exact_latin.is_empty() {
+                    return Vec::new();
                 }
+                let ranked = vec![norm];
+                return build_lps_chips_for_input(&exact_latin, &ranked);
             }
         }
         Vec::new()
@@ -471,6 +586,93 @@ impl AndroidLekhaniSession {
     /// Generates canonical exact LPS Latin form for given Bengali text.
     pub fn exact_form(&self, text: String) -> String {
         lekhani_parser::lps::exact(&text)
+    }
+
+    /// Returns the current raw composing buffer.
+    pub fn get_composing_buffer(&self) -> String {
+        self.state
+            .lock()
+            .map(|s| s.composing_buffer.clone())
+            .unwrap_or_default()
+    }
+
+    /// Applies an in-flight LPS letter disambiguation chip at `char_index` without committing
+    /// or inserting a trailing space, keeping composition active for subsequent keystrokes.
+    pub fn apply_lps_letter_chip(
+        &self,
+        char_index: u32,
+        replacement: String,
+    ) -> Result<TypingResult, LekhaniError> {
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|e| LekhaniError::SessionError(e.to_string()))?;
+
+        if state.layout != LekhaniLayoutType::LpsPhonetic || state.composing_buffer.is_empty() {
+            let preedit = state.composing_buffer.clone();
+            return Ok(TypingResult {
+                cursor_position: preedit.chars().count() as u32,
+                preedit,
+                commit_text: None,
+                candidates: Vec::new(),
+            });
+        }
+
+        let current_ranked = crate::layout::resolve_lps_candidates(&state, &state.composing_buffer);
+        let base_text = current_ranked
+            .first()
+            .cloned()
+            .unwrap_or_else(|| state.composing_buffer.clone());
+        let base_chars: Vec<char> = base_text.chars().collect();
+        let idx = char_index as usize;
+
+        let updated = if idx < base_chars.len() && !replacement.is_empty() {
+            let mut out = String::with_capacity(base_text.len() + replacement.len());
+            for (i, ch) in base_chars.iter().enumerate() {
+                if i == idx {
+                    out.push_str(&replacement);
+                } else {
+                    out.push(*ch);
+                }
+            }
+            nfc_normalize(&out)
+        } else {
+            nfc_normalize(&base_text)
+        };
+
+        let db = get_core_database();
+        if !state.is_private_field
+            && !state.composing_buffer.contains(['-', '`', '\'', '+', '^', '\\'])
+            && updated.chars().count() >= 2
+            && (db.is_exact_dictionary_word(&updated) || db.trie.contains_exact(&updated))
+        {
+            if let Ok(mut learner) = db.learner.write() {
+                learner.record_candidate_selection_direct(&state.composing_buffer, &updated);
+                learner.record_input_error_direct(&state.composing_buffer, &updated);
+            }
+        }
+
+        let exact_latin = lekhani_parser::lps::exact(&updated);
+        if !exact_latin.is_empty() {
+            state.composing_buffer = exact_latin;
+        }
+
+        let mut candidates = crate::layout::resolve_lps_candidates(&state, &state.composing_buffer);
+        if let Some(pos) = candidates.iter().position(|c| c == &updated) {
+            if pos != 0 {
+                candidates.remove(pos);
+                candidates.insert(0, updated.clone());
+            }
+        } else {
+            candidates.insert(0, updated.clone());
+        }
+
+        Ok(TypingResult {
+            cursor_position: updated.graphemes(true).count() as u32,
+            preedit: updated,
+            commit_text: None,
+            candidates,
+        })
     }
 
     /// Transliterates the given raw Latin string into pure, rule-based deterministic Avro (NFC),
@@ -1310,7 +1512,22 @@ impl AndroidLekhaniSession {
                     })
                 }
             } else if state.layout == LekhaniLayoutType::LpsPhonetic {
-                state.composing_buffer.pop();
+                if state.composing_buffer.ends_with(['\'', '+', '-', '^']) {
+                    let cur_cands =
+                        crate::layout::resolve_lps_candidates(&state, &state.composing_buffer);
+                    let mut cur_bengali = cur_cands
+                        .first()
+                        .cloned()
+                        .unwrap_or_else(|| state.composing_buffer.clone());
+                    cur_bengali.pop();
+                    if cur_bengali.is_empty() {
+                        state.composing_buffer.clear();
+                    } else {
+                        state.composing_buffer = lekhani_parser::lps::exact(&cur_bengali);
+                    }
+                } else {
+                    state.composing_buffer.pop();
+                }
                 if state.composing_buffer.is_empty() {
                     Ok(TypingResult {
                         preedit: String::new(),
