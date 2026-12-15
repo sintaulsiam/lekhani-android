@@ -1767,7 +1767,7 @@ private fun LayoutsTabContent(
                         listOf(
                             Triple(
                                 if (isEnglish) "Avro Classic" else "অভ্র ক্লাসিক",
-                                if (isEnglish) "Separate zero-AI deterministic Avro slot" else "AI-মুক্ত ক্লাসিক অভ্র আলাদা অপশন",
+                                if (isEnglish) "Separate classic Avro slot in switcher" else "সুইচারে আলাদা ক্লাসিক অভ্র",
                                 avroClassicEnabled to { v: Boolean ->
                                     avroClassicEnabled = v
                                     kbPrefs.avroClassicLayoutEnabled = v
@@ -1775,7 +1775,7 @@ private fun LayoutsTabContent(
                             ),
                             Triple(
                                 if (isEnglish) "Lekhani Classic" else "লেখনী ক্লাসিক",
-                                if (isEnglish) "Separate zero-AI deterministic LPS slot" else "AI-মুক্ত ক্লাসিক লেখনী আলাদা অপশন",
+                                if (isEnglish) "Separate classic LPS slot in switcher" else "সুইচারে আলাদা ক্লাসিক লেখনী",
                                 lpsClassicEnabled to { v: Boolean ->
                                     lpsClassicEnabled = v
                                     kbPrefs.lpsClassicLayoutEnabled = v

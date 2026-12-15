@@ -574,12 +574,12 @@ fun AvroSettingsDialog(
                             ) {
                                 Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                     Text(
-                                        text = if (isEnglish) "Classic Mode (Zero AI)" else "ক্লাসিক মোড (AI ছাড়া)",
+                                        text = if (isEnglish) "Classic Mode" else "ক্লাসিক মোড",
                                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
                                     )
                                     Text(
-                                        text = if (isEnglish) "Deterministic desktop Avro rules (e.g. taka → তাকা, Taka → টাকা) with instant < 0.2 ms latency"
-                                               else "কম্পিউটারের মতো হুবহু অভ্র নিয়ম (যেমন: taka → তাকা, Taka → টাকা), কোনো AI ছাড়াই তাৎক্ষণিক রেসপন্স",
+                                        text = if (isEnglish) "Strict desktop Avro rules without AI ranking"
+                                               else "AI ছাড়া স্ট্যান্ডার্ড অভ্র নিয়ম",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -790,9 +790,9 @@ fun LpsPhoneticSettingsDialog(
                         )
                         Text(
                             text = if (isEnglish) {
-                                "Show quick character chips (e.g. ত/ট, দ/ড) while typing"
+                                "Quick alternate letters (ত/ট, দ/ড) while typing"
                             } else {
-                                "টাইপ করার সময় দ্রুত অক্ষর বাছাই চিপ (যেমন ত/ট, দ/ড) দেখাবে"
+                                "টাইপিংয়ে দ্রুত বিকল্প বর্ণ (ত/ট, দ/ড)"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -821,9 +821,9 @@ fun LpsPhoneticSettingsDialog(
                         )
                         Text(
                             text = if (isEnglish) {
-                                "Dictionary frequency ranking, typo recovery, bilingual clitics, and on-device learning"
+                                "Typo recovery, smart ranking, and word learning"
                             } else {
-                                "অভিধানভিত্তিক র‍্যাংকিং, টাইপো সংশোধন, বাংলা-ইংরেজি ক্লিটিক্স ও ডিভাইসেই শব্দ শেখা"
+                                "বানান সংশোধন, স্মার্ট র‍্যাংকিং ও শব্দ শেখা"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -847,14 +847,14 @@ fun LpsPhoneticSettingsDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(
-                            text = if (isEnglish) "Classic Mode (Zero AI)" else "ক্লাসিক মোড (AI ছাড়া)",
+                            text = if (isEnglish) "Classic Mode" else "ক্লাসিক মোড",
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
                         )
                         Text(
                             text = if (isEnglish) {
-                                "Deterministic LPS rules and O(1) shorthands without AI reranking for ultra-fast typing"
+                                "Strict phonetic rules without AI ranking"
                             } else {
-                                "AI র‍্যাংকিং ছাড়া দ্রুততম নির্ভুল ধ্বনিভিত্তিক লেআউট ও শর্টহ্যান্ড"
+                                "AI ছাড়া স্ট্যান্ডার্ড ফোনেটিক নিয়ম"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
