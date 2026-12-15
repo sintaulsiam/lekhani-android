@@ -384,6 +384,7 @@ class LekhaniInputMethodService : InputMethodService() {
     private val curLeftUp    by lazy { android.view.KeyEvent(android.view.KeyEvent.ACTION_UP,   android.view.KeyEvent.KEYCODE_DPAD_LEFT) }
     private val curRightDown by lazy { android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_DPAD_RIGHT) }
     private val curRightUp   by lazy { android.view.KeyEvent(android.view.KeyEvent.ACTION_UP,   android.view.KeyEvent.KEYCODE_DPAD_RIGHT) }
+    private var lastConsumedHardwareKeyCode: Int = KeyEvent.KEYCODE_UNKNOWN
 
     // ── Preferences (Device Protected Storage) ─────────────────────────────────
 
@@ -2319,23 +2320,37 @@ class LekhaniInputMethodService : InputMethodService() {
             return super.onKeyDown(keyCode, event)
         }
 
+        // Do not intercept hardware keys when no editable InputConnection is active,
+        // in TYPE_NULL views (terminals/games), or when Meta (Win/Cmd) shortcuts are pressed.
+        val editorType = currentInputEditorInfo?.inputType ?: android.text.InputType.TYPE_NULL
+        if (currentInputConnection == null ||
+            editorType == android.text.InputType.TYPE_NULL ||
+            event.isMetaPressed
+        ) {
+            return super.onKeyDown(keyCode, event)
+        }
+
         // Layout cycle shortcut: Shift + Space
         if (keyCode == KeyEvent.KEYCODE_SPACE && event.isShiftPressed) {
             cycleLayout(1)
+            lastConsumedHardwareKeyCode = keyCode
             return true
         }
 
         when (keyCode) {
             KeyEvent.KEYCODE_DEL -> {
                 onBackspace()
+                lastConsumedHardwareKeyCode = keyCode
                 return true
             }
             KeyEvent.KEYCODE_SPACE -> {
                 onSpace()
+                lastConsumedHardwareKeyCode = keyCode
                 return true
             }
-            KeyEvent.KEYCODE_ENTER -> {
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
                 commitEnter(forceNewline = event.isShiftPressed)
+                lastConsumedHardwareKeyCode = keyCode
                 return true
             }
         }
@@ -2345,6 +2360,7 @@ class LekhaniInputMethodService : InputMethodService() {
         if (unicode > 0 && !Character.isISOControl(unicode)) {
             val charStr = unicode.toChar().toString()
             onKey(charStr)
+            lastConsumedHardwareKeyCode = keyCode
             return true
         }
 
@@ -2357,6 +2373,10 @@ class LekhaniInputMethodService : InputMethodService() {
                 consumedBackOnKeyDown = false
                 return true
             }
+        }
+        if (keyCode != KeyEvent.KEYCODE_UNKNOWN && keyCode == lastConsumedHardwareKeyCode) {
+            lastConsumedHardwareKeyCode = KeyEvent.KEYCODE_UNKNOWN
+            return true
         }
         if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT) {
             keyboardView?.setShifted(false)

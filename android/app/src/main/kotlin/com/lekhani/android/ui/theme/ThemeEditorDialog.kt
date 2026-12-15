@@ -396,9 +396,8 @@ fun ThemeEditorDialog(
                 // ── Dynamic RGB Chroma Settings ───────────────────────────────
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Row(
@@ -453,26 +452,32 @@ fun ThemeEditorDialog(
                                 ChromaMode.values().filter { it != ChromaMode.NONE }.forEach { mode ->
                                     val isSelected = chromaMode == mode
                                     val modePreviewColor = Color(ThemeChromaUtils.getColorAtPhase(mode, phase, 0.5f))
-                                    FilterChip(
-                                        selected = isSelected,
-                                        onClick = { chromaMode = mode },
-                                        leadingIcon = {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .clickable { chromaMode = mode }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
                                             Box(
                                                 modifier = Modifier
                                                     .size(10.dp)
                                                     .clip(CircleShape)
                                                     .background(modePreviewColor)
                                             )
-                                        },
-                                        label = {
-                                            Text(if (isEnglish) mode.titleEnglish else mode.titleBengali)
-                                        },
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                        ),
-                                        shape = RoundedCornerShape(8.dp)
-                                    )
+                                            Text(
+                                                text = if (isEnglish) mode.titleEnglish else mode.titleBengali,
+                                                fontSize = 12.sp,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
                                 }
                             }
 
@@ -491,18 +496,21 @@ fun ThemeEditorDialog(
                             ) {
                                 ChromaStyle.values().forEach { style ->
                                     val isSelected = chromaStyle == style
-                                    FilterChip(
-                                        selected = isSelected,
-                                        onClick = { chromaStyle = style },
-                                        label = {
-                                            Text(if (isEnglish) style.titleEnglish else style.titleBengali)
-                                        },
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                        ),
-                                        shape = RoundedCornerShape(8.dp)
-                                    )
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .clickable { chromaStyle = style }
+                                    ) {
+                                        Text(
+                                            text = if (isEnglish) style.titleEnglish else style.titleBengali,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -525,18 +533,22 @@ fun ThemeEditorDialog(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     KeySurfaceStyle.values().forEach { sStyle ->
-                        FilterChip(
-                            selected = surfaceStyle == sStyle,
-                            onClick = { surfaceStyle = sStyle },
-                            label = {
-                                Text(if (isEnglish) sStyle.titleEnglish else sStyle.titleBengali)
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            ),
-                            shape = RoundedCornerShape(8.dp)
-                        )
+                        val isSelected = surfaceStyle == sStyle
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable { surfaceStyle = sStyle }
+                        ) {
+                            Text(
+                                text = if (isEnglish) sStyle.titleEnglish else sStyle.titleBengali,
+                                fontSize = 12.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            )
+                        }
                     }
                 }
 
