@@ -3248,7 +3248,7 @@ class LekhaniInputMethodService : InputMethodService() {
                     emptyList()
                 }
                 if (nextWords.isNotEmpty()) {
-                    publishCandidates(nextWords)
+                    publishCandidates(nextWords, annotateHomophones = false)
                 } else {
                     clearCandidates()
                 }
@@ -3499,7 +3499,11 @@ class LekhaniInputMethodService : InputMethodService() {
      * Filters out user-blacklisted words, injects smart code tokens, math answers,
      * dynamic date/time, and inline contextual emojis.
      */
-    private fun publishCandidates(raw: List<String>, undo: UndoInfo? = null) {
+    private fun publishCandidates(
+        raw: List<String>,
+        undo: UndoInfo? = null,
+        annotateHomophones: Boolean = true,
+    ) {
         if (currentMode == InputViewMode.EMOJI_SEARCH || isCurrentFieldPrivate) return
         if (undo != null) {
             undoController.setUndo(undo)
@@ -3555,6 +3559,7 @@ class LekhaniInputMethodService : InputMethodService() {
                     }
                 }
             },
+            annotateHomophones = annotateHomophones,
         )
 
         val newState = CandidateStripCoordinator.resolveStripState(params)
@@ -4361,7 +4366,7 @@ class LekhaniInputMethodService : InputMethodService() {
                                         // or if predictions were already published for this context, avoid redundant recomposition churn
                                         if (trimmedCtx != lastPredictedContext && (curCandidates.isNullOrEmpty() || curCandidates.firstOrNull()?.text != nextWords.firstOrNull())) {
                                             lastPredictedContext = trimmedCtx
-                                            publishCandidates(nextWords)
+                                            publishCandidates(nextWords, annotateHomophones = false)
                                         }
                                     }
                                 }

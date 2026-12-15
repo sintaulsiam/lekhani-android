@@ -448,14 +448,7 @@ fn append_lps_prefix_completions(
     if input.chars().count() < 4 || candidates.is_empty() {
         return;
     }
-    if is_classic
-        && candidates
-            .first()
-            .is_some_and(|c| db.is_exact_dictionary_word(c) || db.trie.contains_exact(c))
-    {
-        return;
-    }
-    let (stem_limit, entry_limit) = if is_classic { (1, 5) } else { (10, 10) };
+    let (stem_limit, entry_limit) = if is_classic { (2, 5) } else { (10, 10) };
     let mut completions: Vec<(String, u32)> = Vec::with_capacity(6);
     for stem in candidates.iter().take(stem_limit) {
         if stem.is_ascii() {
@@ -692,22 +685,23 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
             }
         }
     }
-    if !is_classic && crate::avro::common_phonetic_override(&lower).is_none() {
+    if crate::avro::common_phonetic_override(&lower).is_none() {
         let char_len = input.chars().count();
         if !has_dict_hit || char_len <= 10 {
-            recover_lps_orthographic_dict_hits(&db, &mut candidates, !has_dict_hit);
+            recover_lps_orthographic_dict_hits(&db, &mut candidates, !is_classic && !has_dict_hit);
         }
-        let has_ortho_hit = candidates
-            .iter()
-            .any(|c| db.is_exact_dictionary_word(c) || db.trie.contains_exact(c));
-        if !has_dict_hit && !has_ortho_hit {
-            let char_len = input.chars().count();
-            let has_prefix = char_len >= 4
-                && candidates
-                    .iter()
-                    .take(4)
-                    .any(|s| !s.is_ascii() && !db.trie.find_prefix_entries(s, 1).is_empty());
-            if !has_prefix {
+        if !is_classic {
+            let has_ortho_hit = candidates
+                .iter()
+                .any(|c| db.is_exact_dictionary_word(c) || db.trie.contains_exact(c));
+            if !has_dict_hit && !has_ortho_hit {
+                let char_len = input.chars().count();
+                let has_prefix = char_len >= 4
+                    && candidates
+                        .iter()
+                        .take(4)
+                        .any(|s| !s.is_ascii() && !db.trie.find_prefix_entries(s, 1).is_empty());
+                if !has_prefix {
                 if (5..=11).contains(&char_len) {
                     let primary_has_hasanta = candidates.first().is_some_and(|c| c.contains('্'));
                     if let Some((_morph_top, morph_cands)) =
@@ -748,6 +742,7 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
                     }
                 }
             }
+        }
         }
     }
 
@@ -859,7 +854,13 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
             let base = if is_dict { 10_000 + freq } else { 0 };
             base - cost_pen
         };
-        candidates.sort_by(|a, b| {
+        // In Classic mode, keep Slot 0 strictly deterministic and sort only Slots 1..N.
+        let sort_slice = if is_classic {
+            &mut candidates[1..]
+        } else {
+            &mut candidates[..]
+        };
+        sort_slice.sort_by(|a, b| {
             let a_alias = alias_match == Some(a.as_str())
                 || autocorrect_hit.as_deref() == Some(a.as_str())
                 || override_top.as_deref() == Some(a.as_str())

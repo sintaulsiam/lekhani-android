@@ -4,6 +4,7 @@ import com.lekhani.android.data.emoji.EmojiData
 import com.lekhani.android.data.settings.KeyboardPreferences
 import com.lekhani.android.data.smart.SmartAssistant
 import com.lekhani.android.ffi.LekhaniLayoutType
+import com.lekhani.android.ui.candidate.CandidateItem
 import com.lekhani.android.ui.candidate.CandidateStripState
 import com.lekhani.android.ui.candidate.HomophoneAnnotator
 import com.lekhani.android.ui.candidate.UndoInfo
@@ -35,6 +36,7 @@ object CandidateStripCoordinator {
         val verbParadigmChecker: (String) -> Boolean,
         val lpsChips: List<com.lekhani.android.ffi.LpsLetterChipItem> = emptyList(),
         val topicAnnotator: ((List<String>) -> List<com.lekhani.android.ffi.CandidateTopicAnnotation>)? = null,
+        val annotateHomophones: Boolean = true,
     )
 
     fun resolveStripState(params: Params): CandidateStripState {
@@ -132,13 +134,22 @@ object CandidateStripCoordinator {
             null
         }
 
-        val items = HomophoneAnnotator.annotate(
-            filtered,
-            primaryIdx = primaryIndex,
-            verbatimIdx = verbatimIndex,
-            verbParadigmChecker = params.verbParadigmChecker,
-            topicAnnotations = topicAnnotations,
-        )
+        val items = if (params.annotateHomophones) {
+            HomophoneAnnotator.annotate(
+                filtered,
+                primaryIdx = primaryIndex,
+                verbatimIdx = verbatimIndex,
+                verbParadigmChecker = params.verbParadigmChecker,
+                topicAnnotations = topicAnnotations,
+            )
+        } else {
+            filtered.mapIndexed { idx, w ->
+                CandidateItem(
+                    text = w,
+                    isPrimary = idx == primaryIndex,
+                )
+            }
+        }
 
         return CandidateStripState.Candidates(
             items = items,

@@ -186,7 +186,7 @@ class AvroInspectionCoordinator(
                 }
                 if (nextWords.isNotEmpty()) {
                     activeInspectedWord = null
-                    val annotated = HomophoneAnnotator.annotate(nextWords, primaryIdx = 0, verbatimIdx = -1)
+                    val annotated = plainNextWordCandidates(nextWords)
                     if (currentCandidateItems != annotated) {
                         return AvroInspectionResult.Update(annotated, newPredictedContext = trimmedBefore)
                     }
@@ -211,7 +211,7 @@ class AvroInspectionCoordinator(
                 val nextWords = try { mainSession.predictNextWords(5u) } catch (_: Exception) { emptyList() }
                 if (nextWords.isNotEmpty()) {
                     activeInspectedWord = null
-                    val annotated = HomophoneAnnotator.annotate(nextWords, primaryIdx = 0, verbatimIdx = -1)
+                    val annotated = plainNextWordCandidates(nextWords)
                     if (currentCandidateItems != annotated) {
                         return AvroInspectionResult.Update(annotated)
                     }
@@ -238,7 +238,7 @@ class AvroInspectionCoordinator(
                 val nextWords = try { mainSession.predictNextWords(5u) } catch (_: Exception) { emptyList() }
                 if (nextWords.isNotEmpty()) {
                     activeInspectedWord = null
-                    val annotated = HomophoneAnnotator.annotate(nextWords, primaryIdx = 0, verbatimIdx = -1)
+                    val annotated = plainNextWordCandidates(nextWords)
                     if (currentCandidateItems != annotated) {
                         return AvroInspectionResult.Update(annotated)
                     }
@@ -430,4 +430,7 @@ class AvroInspectionCoordinator(
             rawPhonetic = inspected.rawPhonetic,
         )
     }
+
+    private fun plainNextWordCandidates(words: List<String>): List<CandidateItem> =
+        words.mapIndexed { idx, word -> CandidateItem(text = word, isPrimary = idx == 0) }
 }

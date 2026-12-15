@@ -1272,11 +1272,9 @@ impl crate::layout::LayoutStrategy for AvroStrategy {
     ) -> Result<crate::session::TypingResult, crate::error::LekhaniError> {
         state.composing_buffer.push_str(key);
         if state.pure_avro_mode {
-            let parser = get_avro_parser();
-            let preedit = parser.convert(&state.composing_buffer);
+            let (preedit, candidates) = resolve_classic_avro_candidates(&state.composing_buffer);
             let len = unicode_segmentation::UnicodeSegmentation::graphemes(preedit.as_str(), true)
                 .count() as u32;
-            let candidates = vec![preedit.clone()];
             return Ok(crate::session::TypingResult {
                 preedit,
                 commit_text: None,
@@ -1329,6 +1327,9 @@ impl crate::layout::LayoutStrategy for AvroStrategy {
         state: &crate::session::SessionState,
         input: &str,
     ) -> Vec<String> {
+        if state.pure_avro_mode {
+            return resolve_classic_avro_candidates(input).1;
+        }
         let mut words_buf = [""; 16];
         let count = state.fill_context_words(&mut words_buf);
         let words = &words_buf[..count];
@@ -1336,6 +1337,60 @@ impl crate::layout::LayoutStrategy for AvroStrategy {
         let (_, cands) = resolve_avro_candidates(input, words, right_word);
         cands
     }
+}
+
+/// Deterministic Avro Classic candidate builder:
+/// keeps the literal Avro parse locked at Slot 0 (zero AI / zero autocorrect)
+/// while populating Slots 1..5 with static dictionary alternatives & completions.
+fn resolve_classic_avro_candidates(raw: &str) -> (String, Vec<String>) {
+    let parser = get_avro_parser();
+    let preedit = crate::probaho::nfc_normalize(&parser.convert(raw));
+    let mut candidates = Vec::with_capacity(6);
+    if preedit.is_empty() {
+        return (preedit, candidates);
+    }
+    candidates.push(preedit.clone());
+
+    let db = crate::session::get_core_database();
+    let lower = raw.to_ascii_lowercase();
+    let mut extras: Vec<(String, u32)> = Vec::with_capacity(8);
+    let mut push_extra = |word: &str| {
+        let norm = crate::probaho::nfc_normalize(word);
+        if !norm.is_empty()
+            && norm != preedit
+            && !extras.iter().any(|(w, _)| w == &norm)
+        {
+            let freq = db.get_frequency(&norm);
+            extras.push((norm, freq));
+        }
+    };
+
+    if let Some(ov) = db.lookup_override(raw).or_else(|| db.lookup_override(&lower)) {
+        for (w, _) in ov.iter() {
+            push_extra(w);
+        }
+    }
+    if raw.len() >= 3 && raw.is_ascii() {
+        let primary_g =
+            unicode_segmentation::UnicodeSegmentation::graphemes(preedit.as_str(), true).count();
+        let max_ed = if primary_g >= 5 { 2 } else { 1 };
+        for skel_w in db.lookup_skeleton(raw).iter().take(6) {
+            if lekhani_core::phonetic::ranking::grapheme_edit_distance(&preedit, skel_w) <= max_ed {
+                push_extra(skel_w);
+            }
+        }
+    }
+    if raw.chars().count() >= 3 && !preedit.is_ascii() {
+        for (word, _) in db.trie.find_prefix_entries(&preedit, 5) {
+            push_extra(word);
+        }
+    }
+
+    extras.sort_by_key(|a| std::cmp::Reverse(a.1));
+    for (w, _) in extras.into_iter().take(5) {
+        candidates.push(w);
+    }
+    (preedit, candidates)
 }
 
 #[cfg(test)]

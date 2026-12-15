@@ -1553,7 +1553,7 @@ fn test_pure_avro_mode() {
     session.process_key("a".into()).unwrap();
     let res = session.process_key("j".into()).unwrap();
     assert_eq!(res.preedit, "কাজ");
-    assert_eq!(res.candidates, vec!["কাজ".to_string()]);
+    assert_eq!(res.candidates.first().map(String::as_str), Some("কাজ"));
 
     // Retro-correction is disabled in pure Avro mode
     session.set_context("আপনি কেমন আছো".into());
@@ -2342,6 +2342,21 @@ fn test_classic_lps_and_phonetic_mode() {
     // Retro-correction and next-word AI predictions are disabled in Classic mode
     session.set_context("আপনি কেমন আছো".into());
     assert!(session.get_retro_correction().is_none());
+
+    // Classic LPS keeps Slot 0 deterministic while surfacing dictionary alternatives/completions
+    session.reset();
+    let mut last_res = None;
+    for ch in "amar".chars() {
+        last_res = Some(session.process_key(ch.to_string()).unwrap());
+    }
+    let last_res = last_res.unwrap();
+    assert_eq!(last_res.preedit, "আমার");
+    assert_eq!(last_res.candidates.first().map(String::as_str), Some("আমার"));
+    assert!(
+        last_res.candidates.len() > 1,
+        "Expected dictionary completions in Classic LPS suggestion strip, got {:?}",
+        last_res.candidates
+    );
 
     // Switching back to Smart syncs pure_avro_mode off
     session.set_phonetic_mode(PhoneticEngineMode::Smart);
