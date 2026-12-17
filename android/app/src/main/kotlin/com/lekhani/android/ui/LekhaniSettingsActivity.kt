@@ -1310,6 +1310,73 @@ private fun LayoutsTabContent(
 
     val (isEnabled, isDefault) = rememberImeStatus(context)
     var testText by remember { mutableStateOf("") }
+    var showResetLayoutsDialog by remember { mutableStateOf(false) }
+
+    if (showResetLayoutsDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showResetLayoutsDialog = false },
+            title = {
+                Text(if (isEnglish) "Reset Layout Order?" else "লেআউট ক্রম রিসেট করবেন?")
+            },
+            text = {
+                Text(
+                    if (isEnglish) {
+                        "Restore the default enabled layouts and switch back to the default active layout."
+                    } else {
+                        "ডিফল্ট সক্রিয় লেআউট এবং ক্রম পুনরুদ্ধার করা হবে।"
+                    }
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showResetLayoutsDialog = false
+                        resetToDefaultLayoutOrder()
+                    }
+                ) {
+                    Text(if (isEnglish) "Reset" else "রিসেট করুন")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetLayoutsDialog = false }) {
+                    Text(if (isEnglish) "Cancel" else "বাতিল")
+                }
+            }
+        )
+    }
+
+    if (showResetLayoutsDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showResetLayoutsDialog = false },
+            title = {
+                Text(if (isEnglish) "Reset Layout Order?" else "লেআউট ক্রম রিসেট করবেন?")
+            },
+            text = {
+                Text(
+                    if (isEnglish) {
+                        "Restore the default enabled layouts and switch back to the default active layout."
+                    } else {
+                        "ডিফল্ট সক্রিয় লেআউট এবং ক্রম পুনরুদ্ধার করা হবে।"
+                    }
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showResetLayoutsDialog = false
+                        resetToDefaultLayoutOrder()
+                    }
+                ) {
+                    Text(if (isEnglish) "Reset" else "রিসেট করুন")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetLayoutsDialog = false }) {
+                    Text(if (isEnglish) "Cancel" else "বাতিল")
+                }
+            }
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -1523,6 +1590,18 @@ private fun LayoutsTabContent(
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(
+                    onClick = { showResetLayoutsDialog = true },
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    modifier = Modifier.height(34.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.RestartAlt,
+                        contentDescription = if (isEnglish) "Reset layout order" else "লেআউট রিসেট করুন",
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
                 FilledTonalButton(
                     onClick = onOpenTestTyping,
                     shape = CircleShape,

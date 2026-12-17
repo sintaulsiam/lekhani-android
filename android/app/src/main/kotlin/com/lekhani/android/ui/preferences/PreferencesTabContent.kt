@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SettingsBackupRestore
@@ -148,16 +149,19 @@ fun PreferencesTabContent(
         mutableStateOf(PrefCategory.values().getOrElse(initialCategoryIndex) { PrefCategory.ALL })
     }
 
-    var appThemeMode by remember { mutableStateOf(prefs.appThemeMode) }
-    var formFactor by remember { mutableStateOf(prefs.formFactor) }
-    var spacebarSwipeMode by remember { mutableStateOf(prefs.spacebarSwipeMode) }
-    var volumeKeyCursorMode by remember { mutableStateOf(prefs.volumeKeyCursorMode) }
-    var bottomRowKeyMode by remember { mutableStateOf(prefs.bottomRowKeyMode) }
-    var swipeToDelete by remember { mutableStateOf(prefs.swipeToDeleteEnabled) }
-    var glideTyping by remember { mutableStateOf(prefs.glideTypingEnabled) }
-    var spacebarAutocomplete by remember { mutableStateOf(prefs.spacebarAutocompleteEnabled) }
-    var autoLearnWords by remember { mutableStateOf(prefs.autoLearnWordsEnabled) }
-    var doubleSpaceDari by remember { mutableStateOf(prefs.doubleSpaceDariEnabled) }
+    var resetVersion by remember { mutableIntStateOf(0) }
+    var showResetPrefsDialog by remember { mutableStateOf(false) }
+
+    var appThemeMode by remember(resetVersion) { mutableStateOf(prefs.appThemeMode) }
+    var formFactor by remember(resetVersion) { mutableStateOf(prefs.formFactor) }
+    var spacebarSwipeMode by remember(resetVersion) { mutableStateOf(prefs.spacebarSwipeMode) }
+    var volumeKeyCursorMode by remember(resetVersion) { mutableStateOf(prefs.volumeKeyCursorMode) }
+    var bottomRowKeyMode by remember(resetVersion) { mutableStateOf(prefs.bottomRowKeyMode) }
+    var swipeToDelete by remember(resetVersion) { mutableStateOf(prefs.swipeToDeleteEnabled) }
+    var glideTyping by remember(resetVersion) { mutableStateOf(prefs.glideTypingEnabled) }
+    var spacebarAutocomplete by remember(resetVersion) { mutableStateOf(prefs.spacebarAutocompleteEnabled) }
+    var autoLearnWords by remember(resetVersion) { mutableStateOf(prefs.autoLearnWordsEnabled) }
+    var doubleSpaceDari by remember(resetVersion) { mutableStateOf(prefs.doubleSpaceDariEnabled) }
     var codeShield by remember { mutableStateOf(prefs.codeShieldEnabled) }
     var smartPunctuationSpacing by remember { mutableStateOf(prefs.smartPunctuationSpacing) }
     var showDedicatedNumberRow by remember { mutableStateOf(prefs.showDedicatedNumberRow) }
@@ -704,7 +708,63 @@ fun PreferencesTabContent(
             onOpenBackupRestore = onOpenBackupRestore,
             onOpenClipboard = onOpenClipboard,
         )
+        if (showPrivacy) {
+            SettingsSectionCard(
+                title = if (isEnglish) "Reset Preferences" else "সেটিংস রিসেট",
+                icon = Icons.Filled.RestartAlt,
+            ) {
+                SettingsActionRow(
+                    title = if (isEnglish) "Reset All Settings to Defaults" else "সব সেটিংস ডিফল্টে রিসেট করুন",
+                    subtitle = if (isEnglish) {
+                        "Restore typing, gesture, display, and sound preferences (keeps theme & dictionary)"
+                    } else {
+                        "টাইপিং, জেসচার, ডিসপ্লে এবং সাউন্ড সেটিংস ডিফল্টে ফিরিয়ে আনবে (থিম ও ডিকশনারি অক্ষত থাকবে)"
+                    },
+                    actionLabel = if (isEnglish) "Reset" else "রিসেট",
+                    onClick = { showResetPrefsDialog = true }
+                )
+            }
+        }
         Spacer(modifier = Modifier.height(16.dp))
+    }
+
+    if (showResetPrefsDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showResetPrefsDialog = false },
+            title = {
+                Text(if (isEnglish) "Reset All Preferences?" else "সব সেটিংস রিসেট করবেন?")
+            },
+            text = {
+                Text(
+                    if (isEnglish) {
+                        "Typing, gesture, display, and sound preferences will be restored to defaults. Your theme, custom words, and learned dictionary stay safe."
+                    } else {
+                        "টাইপিং, জেসচার, ডিসপ্লে এবং সাউন্ড সেটিংস ডিফল্টে ফিরে যাবে। আপনার থিম ও ডিকশনারি অক্ষত থাকবে।"
+                    }
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.Button(
+                    onClick = {
+                        showResetPrefsDialog = false
+                        prefs.resetAllSettingsToDefaults()
+                        resetVersion++
+                        android.widget.Toast.makeText(
+                            context,
+                            if (isEnglish) "Preferences reset to defaults" else "সেটিংস ডিফল্টে রিসেট হয়েছে",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                ) {
+                    Text(if (isEnglish) "Reset" else "রিসেট করুন")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetPrefsDialog = false }) {
+                    Text(if (isEnglish) "Cancel" else "বাতিল")
+                }
+            }
+        )
     }
 }
 

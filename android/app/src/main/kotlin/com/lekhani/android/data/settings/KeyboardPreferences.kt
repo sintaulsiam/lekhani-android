@@ -579,6 +579,42 @@ class KeyboardPreferences private constructor(context: Context) {
         return "${prefix}_${layout.name.lowercase()}"
     }
 
+    /** Resets all per-layout overrides for [layout] back to [SettingOverride.FOLLOW_GLOBAL]. */
+    fun resetLayoutOverrides(layout: LekhaniLayoutType) {
+        val prefixes = listOf(
+            PREFIX_CANDIDATE_STRIP,
+            PREFIX_AUTOCORRECT,
+            PREFIX_NUMBER_ROW,
+            PREFIX_NEXT_WORD,
+            PREFIX_SMART_KAR,
+            PREFIX_HASANTA_CONJUNCTS,
+            PREFIX_SWIPE_UP_FLICK,
+            PREFIX_GEMINATE_DOUBLE_TAP,
+            PREFIX_HASANTA_HAPTIC,
+        )
+        prefs.edit().apply {
+            for (prefix in prefixes) {
+                remove(getOverrideKey(layout, prefix))
+            }
+        }.apply()
+    }
+
+    /**
+     * Resets typing, gesture, display, sound, and form-factor preferences to factory defaults
+     * while preserving onboarding completion, UI language, theme, and user dictionaries.
+     */
+    fun resetAllSettingsToDefaults() {
+        val preserveOnboarding = hasCompletedOnboarding
+        val preserveLang = uiLanguage
+        val preserveTheme = themeId
+        val preserveAppTheme = appThemeMode
+        prefs.edit().clear().apply()
+        hasCompletedOnboarding = preserveOnboarding
+        uiLanguage = preserveLang
+        themeId = preserveTheme
+        appThemeMode = preserveAppTheme
+    }
+
     // ── Clipboard Settings ────────────────────────────────────────────────────
     var clipboardRetentionMinutes: Int
         get() = prefs.getInt(KEY_CLIPBOARD_RETENTION_MINUTES, 60)

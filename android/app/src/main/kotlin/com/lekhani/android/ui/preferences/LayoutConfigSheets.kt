@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -157,11 +159,17 @@ fun LayoutOverrideSection(
     prefs: KeyboardPreferences,
     isEnglish: Boolean
 ) {
-    var stripOverride by remember { mutableStateOf(prefs.getCandidateStripOverride(layout)) }
-    var autocorrectOverride by remember { mutableStateOf(prefs.getAutocorrectOverride(layout)) }
-    var numberRowOverride by remember { mutableStateOf(prefs.getNumberRowOverride(layout)) }
-    var nextWordOverride by remember { mutableStateOf(prefs.getNextWordOverride(layout)) }
-    var swipeUpFlickOverride by remember { mutableStateOf(prefs.getSwipeUpFlickOverride(layout)) }
+    var stripOverride by remember(layout) { mutableStateOf(prefs.getCandidateStripOverride(layout)) }
+    var autocorrectOverride by remember(layout) { mutableStateOf(prefs.getAutocorrectOverride(layout)) }
+    var numberRowOverride by remember(layout) { mutableStateOf(prefs.getNumberRowOverride(layout)) }
+    var nextWordOverride by remember(layout) { mutableStateOf(prefs.getNextWordOverride(layout)) }
+    var swipeUpFlickOverride by remember(layout) { mutableStateOf(prefs.getSwipeUpFlickOverride(layout)) }
+
+    val hasAnyOverride = stripOverride != KeyboardPreferences.SettingOverride.FOLLOW_GLOBAL ||
+        autocorrectOverride != KeyboardPreferences.SettingOverride.FOLLOW_GLOBAL ||
+        numberRowOverride != KeyboardPreferences.SettingOverride.FOLLOW_GLOBAL ||
+        nextWordOverride != KeyboardPreferences.SettingOverride.FOLLOW_GLOBAL ||
+        swipeUpFlickOverride != KeyboardPreferences.SettingOverride.FOLLOW_GLOBAL
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -172,11 +180,36 @@ fun LayoutOverrideSection(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text(
-                text = if (isEnglish) "Layout Overrides" else "লেআউট ওভাররাইড সেটিংস",
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.primary
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = if (isEnglish) "Layout Overrides" else "লেআউট ওভাররাইড সেটিংস",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.primary
+                )
+                if (hasAnyOverride) {
+                    TextButton(
+                        onClick = {
+                            prefs.resetLayoutOverrides(layout)
+                            stripOverride = KeyboardPreferences.SettingOverride.FOLLOW_GLOBAL
+                            autocorrectOverride = KeyboardPreferences.SettingOverride.FOLLOW_GLOBAL
+                            numberRowOverride = KeyboardPreferences.SettingOverride.FOLLOW_GLOBAL
+                            nextWordOverride = KeyboardPreferences.SettingOverride.FOLLOW_GLOBAL
+                            swipeUpFlickOverride = KeyboardPreferences.SettingOverride.FOLLOW_GLOBAL
+                        },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                        modifier = Modifier.height(28.dp)
+                    ) {
+                        Text(
+                            text = if (isEnglish) "Reset to Global" else "ডিফল্টে রিসেট",
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+            }
 
             // Candidate Strip Override
             LayoutOverrideRow(
