@@ -3,8 +3,11 @@ package com.lekhani.android.ui
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.database.ContentObserver
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
@@ -870,6 +873,59 @@ fun LekhaniSettingsScreen(
     }
 }
 
+private fun queryImeEnabledAndDefault(context: Context): Pair<Boolean, Boolean> {
+    val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        ?: return Pair(false, false)
+    val pkg = context.packageName
+    val enabled = imm.enabledInputMethodList.any { it.packageName == pkg }
+    val activeId = Settings.Secure.getString(
+        context.contentResolver,
+        Settings.Secure.DEFAULT_INPUT_METHOD
+    ) ?: ""
+    val isDefault = activeId.startsWith("$pkg/")
+    return Pair(enabled, isDefault)
+}
+
+@Composable
+private fun rememberImeStatus(context: Context): Pair<Boolean, Boolean> {
+    var status by remember { mutableStateOf(queryImeEnabledAndDefault(context)) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                status = queryImeEnabledAndDefault(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+
+        val settingsObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                status = queryImeEnabledAndDefault(context)
+            }
+        }
+        val cr = context.contentResolver
+        runCatching {
+            cr.registerContentObserver(
+                Settings.Secure.getUriFor(Settings.Secure.DEFAULT_INPUT_METHOD),
+                false,
+                settingsObserver
+            )
+            cr.registerContentObserver(
+                Settings.Secure.getUriFor(Settings.Secure.ENABLED_INPUT_METHODS),
+                false,
+                settingsObserver
+            )
+        }
+
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            runCatching { cr.unregisterContentObserver(settingsObserver) }
+        }
+    }
+    return status
+}
+
 @Composable
 private fun SettingsHomeHub(
     context: Context,
@@ -888,21 +944,16 @@ private fun SettingsHomeHub(
     onOpenAbout: () -> Unit,
     onRunWizard: () -> Unit,
 ) {
-    val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-    val isEnabled = imm?.enabledInputMethodList?.any { it.packageName == context.packageName } == true
-    val activeId = android.provider.Settings.Secure.getString(
-        context.contentResolver,
-        android.provider.Settings.Secure.DEFAULT_INPUT_METHOD
-    ) ?: ""
-    val isActive = activeId.startsWith("${context.packageName}/")
+    val (isEnabled, isActive) = rememberImeStatus(context)
 
     var query by remember { mutableStateOf("") }
     val activeLayoutName = remember(prefs) {
         val raw = prefs.getString(LayoutRegistry.PREF_ACTIVE_LAYOUT, null)
+        val fallback = LayoutRegistry.defaultActiveLayoutForLocale()
         val lt = try {
-            if (raw != null) LekhaniLayoutType.valueOf(raw) else LayoutRegistry.DEFAULT_ACTIVE_LAYOUT
+            if (raw != null) LekhaniLayoutType.valueOf(raw) else fallback
         } catch (_: Exception) {
-            LayoutRegistry.DEFAULT_ACTIVE_LAYOUT
+            fallback
         }
         if (isEnglish) LayoutRegistry.getEnglishName(lt) else LayoutRegistry.getBengaliName(lt)
     }
@@ -1273,47 +1324,8 @@ private fun LayoutsTabContent(
         prefs.edit().putString(LayoutRegistry.PREF_ACTIVE_LAYOUT, LayoutRegistry.DEFAULT_ACTIVE_LAYOUT.name).apply()
     }
 
-    fun checkImeStatus(): Pair<Boolean, Boolean> {
-        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-        val enabledList = imm?.enabledInputMethodList ?: emptyList()
-        val pkg = context.packageName
-        val enabled = enabledList.any { it.packageName == pkg }
-
-        val defaultIme = Settings.Secure.getString(
-            context.contentResolver,
-            Settings.Secure.DEFAULT_INPUT_METHOD
-        ) ?: ""
-        val default = defaultIme.contains(pkg)
-        return Pair(enabled, default)
-    }
-
-    val initialStatus = remember { checkImeStatus() }
-    var isEnabled by remember { mutableStateOf(initialStatus.first) }
-    var isDefault by remember { mutableStateOf(initialStatus.second) }
+    val (isEnabled, isDefault) = rememberImeStatus(context)
     var testText by remember { mutableStateOf("") }
-
-    fun refreshImeStatus() {
-        val (enabled, default) = checkImeStatus()
-        isEnabled = enabled
-        isDefault = default
-    }
-
-    LaunchedEffect(Unit) {
-        refreshImeStatus()
-    }
-
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                refreshImeStatus()
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
-    }
 
     Column(
         modifier = Modifier
