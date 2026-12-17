@@ -1232,11 +1232,12 @@ class LekhaniInputMethodService : InputMethodService() {
             )
         )
 
-        // Pre-warm EmojiPickerView in background to eliminate first-tap cold inflation hitch
+        // Pre-warm EmojiPickerView with one real layout pass so first-tap open has zero cold-measure hitch
         val prewarmedEmojiPicker = ComposeView(this).apply {
             attachLifecycleOwner(this)
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            visibility = View.GONE
+            visibility = View.INVISIBLE
+            alpha = 0f
             setContent {
                 val theme by _themeFlow.collectAsState()
                 val heightDp by _paletteHeightDp.collectAsState()
@@ -1251,12 +1252,35 @@ class LekhaniInputMethodService : InputMethodService() {
                     },
                     onBackspace = { onBackspace() },
                     onSpace = { onSpace() },
+                    onTapFeedback = { emojiPickerView?.let { feedbackManager.onKeyFeedback(it) } },
                     onClose = { setInputViewMode(InputViewMode.KEYBOARD) },
                     onSearchClick = { query ->
                         setInputViewMode(InputViewMode.EMOJI_SEARCH, query)
                     },
                 )
             }
+            addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+                override fun onLayoutChange(
+                    v: View,
+                    left: Int,
+                    top: Int,
+                    right: Int,
+                    bottom: Int,
+                    oldLeft: Int,
+                    oldTop: Int,
+                    oldRight: Int,
+                    oldBottom: Int,
+                ) {
+                    if (right > left && bottom > top) {
+                        v.removeOnLayoutChangeListener(this)
+                        v.post {
+                            if (currentMode != InputViewMode.EMOJI && v.visibility == View.INVISIBLE) {
+                                v.visibility = View.GONE
+                            }
+                        }
+                    }
+                }
+            })
         }
         emojiPickerView = prewarmedEmojiPicker
         container.addView(

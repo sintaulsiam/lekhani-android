@@ -93,6 +93,7 @@ internal object ImeSheetOverlayHost {
             },
             onBackspace = onBackspace,
             onSpace = onSpace,
+            onTapFeedback = { existing?.let { feedbackManager.onKeyFeedback(it) } },
             onClose = onClose,
             onSearchClick = onSearchClick,
         )

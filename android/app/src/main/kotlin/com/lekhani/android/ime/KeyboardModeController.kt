@@ -1,7 +1,7 @@
 package com.lekhani.android.ime
 
 import android.view.View
-import android.view.animation.DecelerateInterpolator
+import android.view.animation.PathInterpolator
 import com.lekhani.android.ffi.LekhaniLayoutType
 import com.lekhani.android.model.KeyboardLayout
 import com.lekhani.android.model.NumberSymbolsLayout
@@ -23,28 +23,57 @@ class KeyboardModeController {
     var isPhoneDialpadMode: Boolean = false
     var previousLayoutBeforeNumeric: LekhaniLayoutType? = null
 
+    private val enterInterpolator = PathInterpolator(0.2f, 0.0f, 0.0f, 1.0f)
+
     /**
-     * Crossfades [activeView] in with a smooth decelerate animation while immediately
-     * hiding and resetting [otherViews].
+     * Crossfades [activeView] in smoothly over [otherViews] without a 1-frame blank flash,
+     * hiding [otherViews] only once the incoming transition completes.
      */
     fun crossfade(activeView: View?, vararg otherViews: View?) {
-        for (view in otherViews) {
-            view?.animate()?.cancel()
-            view?.visibility = View.GONE
-            view?.alpha = 0f
-        }
-        activeView?.let { view ->
-            if (view.visibility == View.VISIBLE && view.alpha == 1f) {
+        val density = activeView?.resources?.displayMetrics?.density ?: 1f
+        val slideOffsetPx = 8f * density
+
+        activeView?.let { incoming ->
+            if (incoming.visibility == View.VISIBLE && incoming.alpha == 1f && incoming.translationY == 0f) {
+                for (view in otherViews) {
+                    if (view != null && view !== incoming) {
+                        view.animate().cancel()
+                        view.visibility = View.GONE
+                        view.alpha = 0f
+                        view.translationY = 0f
+                    }
+                }
                 return
             }
-            view.animate()?.cancel()
-            view.alpha = 0f
-            view.visibility = View.VISIBLE
-            view.animate()
+
+            incoming.animate().cancel()
+            incoming.bringToFront()
+            incoming.alpha = 0f
+            incoming.translationY = slideOffsetPx
+            incoming.visibility = View.VISIBLE
+            incoming.animate()
                 .alpha(1f)
-                .setDuration(120)
-                .setInterpolator(DecelerateInterpolator())
+                .translationY(0f)
+                .setDuration(140)
+                .setInterpolator(enterInterpolator)
+                .withEndAction {
+                    for (view in otherViews) {
+                        if (view != null && view !== incoming && incoming.visibility == View.VISIBLE) {
+                            view.animate().cancel()
+                            view.visibility = View.GONE
+                            view.alpha = 0f
+                            view.translationY = 0f
+                        }
+                    }
+                }
                 .start()
+        } ?: run {
+            for (view in otherViews) {
+                view?.animate()?.cancel()
+                view?.visibility = View.GONE
+                view?.alpha = 0f
+                view?.translationY = 0f
+            }
         }
     }
 

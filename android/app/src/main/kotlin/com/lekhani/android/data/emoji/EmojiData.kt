@@ -1220,6 +1220,20 @@ object EmojiData {
         map
     }
 
+    private val emojiToItemMap: Map<String, EmojiItem> by lazy {
+        val map = HashMap<String, EmojiItem>(allEmojis.size * 2)
+        for (item in allEmojis) {
+            map[item.emoji] = item
+            for (tone in item.skinTones) {
+                map[tone] = item
+            }
+        }
+        map
+    }
+
+    /** Returns the [EmojiItem] metadata for a base or skin-toned emoji glyph, or null if not found. */
+    fun findItemForEmoji(emoji: String): EmojiItem? = emojiToItemMap[emoji]
+
     /** Check if a given string is a recognized emoji glyph */
     fun isEmoji(str: String): Boolean {
         if (str.isEmpty()) return false

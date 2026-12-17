@@ -1,92 +1,78 @@
 package com.lekhani.android.ui.emoji
 
-import android.view.HapticFeedbackConstants
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.LocalCafe
-import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Pets
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.SentimentSatisfied
 import androidx.compose.material.icons.outlined.SportsSoccer
 import androidx.compose.material.icons.outlined.Tag
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.Job
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.PlatformTextStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.lekhani.android.data.emoji.EmojiCategory
+import androidx.compose.ui.viewinterop.AndroidView
 import com.lekhani.android.data.emoji.EmojiData
 import com.lekhani.android.data.emoji.EmojiItem
 import com.lekhani.android.data.emoji.EmojiRecentsManager
@@ -97,19 +83,17 @@ import com.lekhani.android.theme.ThemeRegistry
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+private data class SkinTonePopupState(
+    val item: EmojiItem,
+    val anchorX: Float,
+    val anchorY: Float,
+)
 
 /**
  * EmojiPickerView
- * Modern, fluid Unicode 15.1+ emoji, Kaomoji, and typographical symbols palette.
- *
- * Upgrades:
- *   ✅ In-Palette Live Interactive Search with real-time 2D grid filtering
- *   ✅ Continuous vertical scrolling with category section headers
- *   ✅ Category tab bar with smooth scroll synchronization
- *   ✅ Floating anchored skin-tone callout bubble (thumb-relative)
- *   ✅ Zero-jump dynamic height synchronization with keyboard canvas
- *   ✅ Long-press continuous repeating Backspace key
- *   ✅ Micro-haptics on emoji selection, tabs, and skin tones
+ * Hardware-Canvas-backed 120 FPS Unicode 15.1+ emoji, Kaomoji, and symbol palette.
  */
 @Composable
 fun EmojiPickerView(
@@ -119,21 +103,23 @@ fun EmojiPickerView(
     onClose: () -> Unit,
     onSearchClick: (String) -> Unit = {},
     onSpace: () -> Unit = {},
+    onTapFeedback: () -> Unit = {},
     isEnglish: Boolean = false,
     theme: KeyboardTheme = ThemeRegistry.THEME_FLOW_TEAL,
     paletteHeight: Dp = 304.dp,
     modifier: Modifier = Modifier,
 ) {
-    val view = LocalView.current
     val coroutineScope = rememberCoroutineScope()
 
-    val initialTab = remember { if (recentsManager.getRecents().isNotEmpty()) 0 else 1 }
-    var selectedTabIdx by remember { mutableIntStateOf(initialTab) } // 0: Recents, 1: Emojis, 2: Kaomoji, 3: Symbols
-    var skinToneTarget by remember { mutableStateOf<EmojiItem?>(null) }
-    var defaultSkinToneIndex by remember { mutableIntStateOf(recentsManager.defaultSkinToneIndex) }
+    var recents by remember { mutableStateOf(recentsManager.getRecents()) }
+    val initialPage = remember { if (recents.isNotEmpty()) 0 else 1 }
+    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { 4 })
 
-    val recents = remember(selectedTabIdx) { recentsManager.getRecents() }
-    val gridState = rememberLazyGridState()
+    var skinTonePopup by remember { mutableStateOf<SkinTonePopupState?>(null) }
+    var defaultSkinToneIndex by remember { mutableIntStateOf(recentsManager.defaultSkinToneIndex) }
+    var activeCategoryIdx by remember { mutableIntStateOf(0) }
+    var emojiCanvasRef by remember { mutableStateOf<EmojiGridCanvasView?>(null) }
+    var pendingScrollCategory by remember { mutableStateOf<Int?>(null) }
 
     val pickerBg = Color(theme.backgroundColor)
     val tabBarBg = Color(theme.keyShiftColor)
@@ -141,96 +127,157 @@ fun EmojiPickerView(
     val inactiveTabText = Color(theme.labelDimColor)
     val searchBg = Color(theme.keyNormalColor)
     val textColor = Color(theme.labelColor)
-    val borderColor = Color(theme.keyBorderColor)
+    val pressedBgColor = remember(theme.accentColor) {
+        Color(theme.accentColor).copy(alpha = 0.22f).toArgb()
+    }
+    val skinToneDotColor = remember(theme.labelDimColor) {
+        Color(theme.labelDimColor).copy(alpha = 0.65f).toArgb()
+    }
 
     val tabScrollState = rememberScrollState()
-    var pendingScrollCategory by remember { mutableStateOf<Int?>(null) }
+    val tabPositionsPx = remember { mutableStateMapOf<Int, Pair<Int, Int>>() } // tabKey -> (x, width)
 
-    // Precalculate category indices for continuous jump scrolling (including section headers)
-    val categoryScrollOffsets = remember(EmojiData.categories) {
-        val offsets = mutableListOf<Int>()
-        var runningCount = 0
-        EmojiData.categories.forEach { cat ->
-            offsets.add(runningCount)
-            runningCount += 1 + cat.items.size // 1 for the category header, plus items
-        }
-        offsets
-    }
-
-    val totalItemCount = remember(EmojiData.categories) {
-        EmojiData.categories.sumOf { 1 + it.items.size }
-    }
-
-    // Active category index: updated immediately on tab click, or updated when user scrolls manually
-    var activeCategoryIdx by remember { mutableIntStateOf(0) }
-    var isProgrammaticScroll by remember { mutableStateOf(false) }
-    var scrollJob by remember { mutableStateOf<Job?>(null) }
-
-    // Decoupled category index calculation: only notifies observers when category boundary is crossed
-    val visibleCategoryIdx by remember {
-        derivedStateOf {
-            val firstVisible = gridState.firstVisibleItemIndex
-            val index = categoryScrollOffsets.indexOfLast { it <= firstVisible }
-            if (index >= 0 && index < EmojiData.categories.size) index else 0
+    // Pre-build sections for each page
+    val emojiSections = remember(isEnglish, defaultSkinToneIndex) {
+        EmojiData.categories.map { cat ->
+            val title = if (isEnglish) {
+                cat.title.substringAfter("(").removeSuffix(")")
+            } else {
+                cat.title.substringBefore(" (")
+            }
+            EmojiGridSection(
+                id = cat.id,
+                title = title,
+                items = cat.items.map { item ->
+                    val displayEmoji = if (defaultSkinToneIndex in 0 until item.skinTones.size) {
+                        item.skinTones[defaultSkinToneIndex]
+                    } else {
+                        item.emoji
+                    }
+                    EmojiGridCell(
+                        text = displayEmoji,
+                        baseEmoji = item.emoji,
+                        hasSkinTones = item.skinTones.isNotEmpty(),
+                    )
+                },
+            )
         }
     }
 
-    // Sync active category with visible category ONLY during manual user gestures (swiping/flinging)
-    LaunchedEffect(visibleCategoryIdx, gridState.isScrollInProgress, isProgrammaticScroll) {
-        if (!isProgrammaticScroll && gridState.isScrollInProgress) {
-            activeCategoryIdx = visibleCategoryIdx
-        }
-    }
-
-    // Auto-scroll the top tab bar to keep the active category in view
-    LaunchedEffect(activeCategoryIdx, selectedTabIdx) {
-        if (selectedTabIdx == 1) {
-            val density = view.resources.displayMetrics.density
-            val approxTabWidthPx = (46f * density).toInt()
-            val targetScroll = (activeCategoryIdx * approxTabWidthPx) - (view.width / 3).coerceAtLeast(0)
-            tabScrollState.animateScrollTo(targetScroll.coerceAtLeast(0))
-        }
-    }
-
-    // Handle jump to category with instantaneous zero-allocation 120 FPS jump
-    val onCategoryClick: (Int) -> Unit = { catIndex ->
-        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-        activeCategoryIdx = catIndex
-        if (selectedTabIdx != 1) {
-            pendingScrollCategory = catIndex
-            selectedTabIdx = 1
+    val recentsSections = remember(recents, isEnglish) {
+        if (recents.isEmpty()) {
+            emptyList()
         } else {
-            val targetOffset = categoryScrollOffsets.getOrElse(catIndex) { 0 }
-            scrollJob?.cancel()
-            isProgrammaticScroll = true
-            scrollJob = coroutineScope.launch {
-                try {
-                    gridState.scrollToItem(targetOffset, 0)
-                } finally {
-                    activeCategoryIdx = catIndex
-                    isProgrammaticScroll = false
+            val recentItems = recents.map { glyph ->
+                val meta = EmojiData.findItemForEmoji(glyph)
+                EmojiGridCell(
+                    text = glyph,
+                    baseEmoji = meta?.emoji ?: glyph,
+                    hasSkinTones = meta?.skinTones?.isNotEmpty() == true,
+                )
+            }
+            val list = mutableListOf(
+                EmojiGridSection(
+                    id = "recents",
+                    title = if (isEnglish) "Recently Used" else "সাম্প্রতিক",
+                    items = recentItems,
+                )
+            )
+            if (recentItems.size < 16) {
+                val recentSet = recents.toHashSet()
+                val popularCells = EmojiData.defaultPopularEmojis
+                    .filterNot { it in recentSet }
+                    .take(24)
+                    .map { glyph ->
+                        val meta = EmojiData.findItemForEmoji(glyph)
+                        EmojiGridCell(
+                            text = glyph,
+                            baseEmoji = meta?.emoji ?: glyph,
+                            hasSkinTones = meta?.skinTones?.isNotEmpty() == true,
+                        )
+                    }
+                if (popularCells.isNotEmpty()) {
+                    list.add(
+                        EmojiGridSection(
+                            id = "popular",
+                            title = if (isEnglish) "Popular" else "জনপ্রিয়",
+                            items = popularCells,
+                        )
+                    )
                 }
             }
+            list
         }
     }
 
-    // When switching from another tab into emojis, execute the pending category scroll once grid is mounted
-    LaunchedEffect(selectedTabIdx, pendingScrollCategory) {
-        if (selectedTabIdx == 1 && pendingScrollCategory != null) {
-            val targetCat = pendingScrollCategory!!
+    val kaomojiSections = remember {
+        KaomojiData.categories.map { cat ->
+            EmojiGridSection(
+                id = "kao_${cat.name}",
+                title = cat.name,
+                items = cat.items.map { EmojiGridCell(text = it) },
+            )
+        }
+    }
+
+    val symbolSections = remember {
+        SymbolData.categories.map { cat ->
+            EmojiGridSection(
+                id = "sym_${cat.name}",
+                title = cat.name,
+                items = cat.items.map { sym ->
+                    EmojiGridCell(
+                        text = sym,
+                        isAccentHighlighted = (sym == "৳"),
+                    )
+                },
+            )
+        }
+    }
+
+    // Auto-scroll the top tab bar using actual measured tab positions
+    val selectedTabKey = when (pagerState.currentPage) {
+        0 -> -1 // Recents
+        1 -> activeCategoryIdx // 0..N-1
+        2 -> 100 // Kaomoji
+        else -> 101 // Symbols
+    }
+    LaunchedEffect(selectedTabKey) {
+        val pos = tabPositionsPx[selectedTabKey] ?: return@LaunchedEffect
+        val (tabX, tabWidth) = pos
+        val viewportWidth = tabScrollState.viewportSize
+        if (viewportWidth > 0) {
+            val target = (tabX - (viewportWidth - tabWidth) / 2).coerceIn(0, tabScrollState.maxValue)
+            tabScrollState.animateScrollTo(target)
+        }
+    }
+
+    // Execute pending category jump once Emojis page settles
+    LaunchedEffect(pagerState.currentPage, pendingScrollCategory) {
+        val target = pendingScrollCategory
+        if (pagerState.currentPage == 1 && target != null) {
             pendingScrollCategory = null
-            activeCategoryIdx = targetCat
-            val targetOffset = categoryScrollOffsets.getOrElse(targetCat) { 0 }
-            gridState.scrollToItem(targetOffset)
+            activeCategoryIdx = target
+            emojiCanvasRef?.scrollToSection(target, smooth = false)
         }
     }
 
-    // Horizontal drag gesture for switching emoji categories & palette tabs
-    val density = LocalDensity.current
-    val swipeThresholdPx = remember(density) { with(density) { 44.dp.toPx() } }
-    var horizontalDragAccumulator by remember { mutableFloatStateOf(0f) }
-    val currentSelectedTab by rememberUpdatedState(selectedTabIdx)
-    val currentActiveCategory by rememberUpdatedState(activeCategoryIdx)
+    val onCategoryClick: (Int) -> Unit = { catIndex ->
+        onTapFeedback()
+        activeCategoryIdx = catIndex
+        if (pagerState.currentPage != 1) {
+            pendingScrollCategory = catIndex
+            coroutineScope.launch { pagerState.animateScrollToPage(1) }
+        } else {
+            emojiCanvasRef?.scrollToSection(catIndex, smooth = true)
+        }
+    }
+
+    val recordAndEmit: (String) -> Unit = { glyph ->
+        recentsManager.addRecent(glyph)
+        recents = recentsManager.getRecents()
+        onEmojiSelected(glyph)
+    }
 
     Column(
         modifier = modifier
@@ -239,309 +286,167 @@ fun EmojiPickerView(
             .background(pickerBg)
             .semantics { contentDescription = if (isEnglish) "Emoji and symbol palette" else "ইমোজি এবং প্রতীক প্যালেট" },
     ) {
-        // ── Top: Category Tab Bar (Isolated in sub-composable to avoid root recompositions) ──
         CategoryTabBar(
-            selectedTabIdx = selectedTabIdx,
+            currentPage = pagerState.currentPage,
             currentCategoryIdx = activeCategoryIdx,
             tabScrollState = tabScrollState,
             tabBarBg = tabBarBg,
             activeTabPill = activeTabPill,
             inactiveTabText = inactiveTabText,
             isEnglish = isEnglish,
-            onTabSelect = { tabIdx ->
-                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                selectedTabIdx = tabIdx
+            onTabPositioned = { key, x, w -> tabPositionsPx[key] = x to w },
+            onTabSelect = { page ->
+                onTapFeedback()
+                coroutineScope.launch { pagerState.animateScrollToPage(page) }
             },
             onCategoryClick = onCategoryClick,
         )
 
-        // ── Main Content Grid Area (Clean, Uninterrupted, High Density with Horizontal Swipe) ─────
-        Box(
+        HorizontalDivider(
+            thickness = 0.5.dp,
+            color = Color(theme.keyBorderColor).copy(alpha = 0.5f),
+        )
+
+        // ── Main Content Pager (1:1 Finger-Tracking HorizontalPager + 120 FPS Canvas Grids) ──
+        BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth()
-                .pointerInput(Unit) {
-                    detectHorizontalDragGestures(
-                        onDragStart = {
-                            horizontalDragAccumulator = 0f
-                        },
-                        onDragEnd = {
-                            val drag = horizontalDragAccumulator
-                            horizontalDragAccumulator = 0f
-                            if (drag < -swipeThresholdPx) {
-                                // Swipe Left (Finger moves left -> advance to next category / tab)
-                                when (currentSelectedTab) {
-                                    0 -> {
-                                        onCategoryClick(0)
-                                    }
-                                    1 -> {
-                                        if (currentActiveCategory < EmojiData.categories.size - 1) {
-                                            onCategoryClick(currentActiveCategory + 1)
-                                        } else {
-                                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                            selectedTabIdx = 2
-                                        }
-                                    }
-                                    2 -> {
-                                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                        selectedTabIdx = 3
-                                    }
-                                }
-                            } else if (drag > swipeThresholdPx) {
-                                // Swipe Right (Finger moves right -> retreat to previous category / tab)
-                                when (currentSelectedTab) {
-                                    3 -> {
-                                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                        selectedTabIdx = 2
-                                    }
-                                    2 -> {
-                                        onCategoryClick(EmojiData.categories.size - 1)
-                                    }
-                                    1 -> {
-                                        if (currentActiveCategory > 0) {
-                                            onCategoryClick(currentActiveCategory - 1)
-                                        } else {
-                                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                            selectedTabIdx = 0
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                        onDragCancel = {
-                            horizontalDragAccumulator = 0f
-                        },
-                        onHorizontalDrag = { change, dragAmount ->
-                            horizontalDragAccumulator += dragAmount
-                            change.consume()
-                        }
-                    )
-                },
+                .fillMaxWidth(),
         ) {
-            AnimatedContent(
-                targetState = selectedTabIdx,
-                transitionSpec = {
-                    fadeIn(animationSpec = tween(140)) togetherWith fadeOut(animationSpec = tween(140))
-                },
-                label = "EmojiPaletteTabContent",
+            val containerWidthPx = with(LocalDensity.current) { maxWidth.toPx() }
+            val containerHeightPx = with(LocalDensity.current) { maxHeight.toPx() }
+
+            HorizontalPager(
+                state = pagerState,
+                beyondViewportPageCount = 1,
                 modifier = Modifier.fillMaxSize(),
-            ) { targetTab ->
-                when (targetTab) {
+            ) { page ->
+                when (page) {
                     0 -> {
-                    // Recents Tab
-                    if (recents.isEmpty()) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text(
-                                if (isEnglish) "No recently used emojis" else "সম্প্রতি ব্যবহৃত কোনো ইমোজি নেই",
-                                color = inactiveTabText,
-                                fontSize = 13.sp
+                        if (recentsSections.isEmpty()) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = if (isEnglish) "No recently used emojis" else "সম্প্রতি ব্যবহৃত কোনো ইমোজি নেই",
+                                    color = inactiveTabText,
+                                    fontSize = 13.sp,
+                                )
+                            }
+                        } else {
+                            CanvasGridHost(
+                                sections = recentsSections,
+                                style = EmojiGridCanvasView.CellStyle.EMOJI,
+                                showHeaders = true,
+                                bgColor = pickerBg.toArgb(),
+                                textColor = textColor.toArgb(),
+                                accentColor = activeTabPill.toArgb(),
+                                cardBgColor = searchBg.toArgb(),
+                                pressedBgColor = pressedBgColor,
+                                skinToneDotColor = skinToneDotColor,
+                                onCellClick = { cell -> recordAndEmit(cell.text) },
+                                onCellLongClick = { cell, ax, ay ->
+                                    val item = EmojiData.findItemForEmoji(cell.baseEmoji)
+                                    if (item != null && item.skinTones.isNotEmpty()) {
+                                        onTapFeedback()
+                                        skinTonePopup = SkinTonePopupState(item, ax, ay)
+                                    }
+                                },
                             )
                         }
-                    } else {
-                        LazyVerticalGrid(
-                            columns = GridCells.Adaptive(minSize = 40.dp),
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
-                            items(
-                                items = recents,
-                                key = { it },
-                                contentType = { "recent" }
-                            ) { emoji ->
-                                EmojiCell(
-                                    emoji = emoji,
-                                    hasSkinTones = false,
-                                    onSelect = {
-                                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                        onEmojiSelected(emoji)
-                                    },
-                                    onLongClick = {},
-                                )
-                            }
-                        }
                     }
-                }
-                1 -> {
-                    // Continuous Vertical Scroll (Pure Uninterrupted Emoji Sea, No Headers)
-                    LazyVerticalGrid(
-                        state = gridState,
-                        columns = GridCells.Adaptive(minSize = 40.dp),
-                        contentPadding = PaddingValues(
-                            start = 6.dp,
-                            end = 6.dp,
-                            top = 4.dp,
-                            bottom = (paletteHeight - 48.dp).coerceAtLeast(200.dp)
-                        ),
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        EmojiData.categories.forEach { cat ->
-                            item(
-                                span = { GridItemSpan(maxLineSpan) },
-                                key = "hdr_${cat.id}",
-                                contentType = "header"
-                            ) {
-                                val title = if (isEnglish) {
-                                    cat.title.substringAfter("(").removeSuffix(")")
-                                } else {
-                                    cat.title.substringBefore(" (")
+
+                    1 -> {
+                        CanvasGridHost(
+                            sections = emojiSections,
+                            style = EmojiGridCanvasView.CellStyle.EMOJI,
+                            showHeaders = true,
+                            bgColor = pickerBg.toArgb(),
+                            textColor = textColor.toArgb(),
+                            accentColor = activeTabPill.toArgb(),
+                            cardBgColor = searchBg.toArgb(),
+                            pressedBgColor = pressedBgColor,
+                            skinToneDotColor = skinToneDotColor,
+                            onViewReady = { view -> emojiCanvasRef = view },
+                            onActiveSectionChanged = { secIdx -> activeCategoryIdx = secIdx },
+                            onCellClick = { cell -> recordAndEmit(cell.text) },
+                            onCellLongClick = { cell, ax, ay ->
+                                val item = EmojiData.findItemForEmoji(cell.baseEmoji)
+                                if (item != null && item.skinTones.isNotEmpty()) {
+                                    onTapFeedback()
+                                    skinTonePopup = SkinTonePopupState(item, ax, ay)
                                 }
-                                Text(
-                                    text = title,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = activeTabPill,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 4.dp)
-                                )
-                            }
-                            items(
-                                items = cat.items,
-                                key = { "${cat.id}_${it.emoji}" },
-                                contentType = { "emoji" }
-                            ) { item ->
-                                val displayEmoji = if (defaultSkinToneIndex in 0 until item.skinTones.size) {
-                                    item.skinTones[defaultSkinToneIndex]
-                                } else {
-                                    item.emoji
-                                }
-                                EmojiCell(
-                                    emoji = displayEmoji,
-                                    hasSkinTones = item.skinTones.isNotEmpty(),
-                                    onSelect = {
-                                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                        recentsManager.addRecent(displayEmoji)
-                                        onEmojiSelected(displayEmoji)
-                                    },
-                                    onLongClick = {
-                                        if (item.skinTones.isNotEmpty()) {
-                                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                            skinToneTarget = item
-                                        }
-                                    }
-                                )
-                            }
-                        }
+                            },
+                        )
                     }
-                }
-                2 -> {
-                    // Kaomoji Picker
-                    LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 100.dp),
-                        contentPadding = PaddingValues(8.dp),
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        KaomojiData.categories.forEach { cat ->
-                            item(span = { GridItemSpan(maxLineSpan) }, key = "hdr_kao_${cat.name}", contentType = "header") {
-                                Text(
-                                    text = cat.name,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = activeTabPill,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
-                            }
-                            items(
-                                items = cat.items,
-                                key = { "${cat.name}_$it" },
-                                contentType = { "kaomoji" }
-                            ) { kaomoji ->
-                                Box(
-                                    modifier = Modifier
-                                        .padding(4.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(searchBg)
-                                        .clickable {
-                                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                            onEmojiSelected(kaomoji)
-                                        }
-                                        .padding(vertical = 8.dp, horizontal = 6.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = kaomoji,
-                                        fontSize = 13.sp,
-                                        color = textColor,
-                                        maxLines = 1,
-                                    )
-                                }
-                            }
-                        }
+
+                    2 -> {
+                        CanvasGridHost(
+                            sections = kaomojiSections,
+                            style = EmojiGridCanvasView.CellStyle.KAOMOJI,
+                            showHeaders = true,
+                            bgColor = pickerBg.toArgb(),
+                            textColor = textColor.toArgb(),
+                            accentColor = activeTabPill.toArgb(),
+                            cardBgColor = searchBg.toArgb(),
+                            pressedBgColor = pressedBgColor,
+                            skinToneDotColor = skinToneDotColor,
+                            onCellClick = { cell ->
+                                onTapFeedback()
+                                onEmojiSelected(cell.text)
+                            },
+                        )
                     }
-                }
-                3 -> {
-                    // Symbols Picker
-                    LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 44.dp),
-                        contentPadding = PaddingValues(8.dp),
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        SymbolData.categories.forEach { cat ->
-                            item(span = { GridItemSpan(maxLineSpan) }, key = "hdr_sym_${cat.name}", contentType = "header") {
-                                Text(
-                                    text = cat.name,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = activeTabPill,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
-                            }
-                            items(
-                                items = cat.items,
-                                key = { "${cat.name}_$it" },
-                                contentType = { "symbol" }
-                            ) { symbol ->
-                                Box(
-                                    modifier = Modifier
-                                        .padding(4.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(searchBg)
-                                        .clickable {
-                                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                            onEmojiSelected(symbol)
-                                        }
-                                        .padding(8.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = symbol,
-                                        fontSize = 18.sp,
-                                        color = if (symbol == "৳") activeTabPill else textColor,
-                                        fontWeight = if (symbol == "৳") FontWeight.Bold else FontWeight.Normal,
-                                    )
-                                }
-                            }
-                        }
+
+                    3 -> {
+                        CanvasGridHost(
+                            sections = symbolSections,
+                            style = EmojiGridCanvasView.CellStyle.SYMBOL,
+                            showHeaders = true,
+                            bgColor = pickerBg.toArgb(),
+                            textColor = textColor.toArgb(),
+                            accentColor = activeTabPill.toArgb(),
+                            cardBgColor = searchBg.toArgb(),
+                            pressedBgColor = pressedBgColor,
+                            skinToneDotColor = skinToneDotColor,
+                            onCellClick = { cell ->
+                                onTapFeedback()
+                                onEmojiSelected(cell.text)
+                            },
+                        )
                     }
                 }
             }
-        }
 
-        // Anchored Floating Skin Tone Selector Callout
-            skinToneTarget?.let { item ->
+            // Thumb-anchored floating skin-tone selector
+            skinTonePopup?.let { popup ->
                 AnchoredSkinToneSelector(
-                    item = item,
+                    popup = popup,
+                    defaultSkinToneIndex = defaultSkinToneIndex,
+                    containerWidthPx = containerWidthPx,
+                    containerHeightPx = containerHeightPx,
                     theme = theme,
                     onSelect = { tone ->
-                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                        skinToneTarget = null
-                        if (tone == item.emoji) {
+                        skinTonePopup = null
+                        if (tone == popup.item.emoji) {
                             defaultSkinToneIndex = -1
                             recentsManager.defaultSkinToneIndex = -1
                         } else {
-                            val toneIdx = item.skinTones.indexOf(tone)
+                            val toneIdx = popup.item.skinTones.indexOf(tone)
                             if (toneIdx >= 0) {
                                 defaultSkinToneIndex = toneIdx
                                 recentsManager.defaultSkinToneIndex = toneIdx
                             }
                         }
-                        recentsManager.addRecent(tone)
-                        onEmojiSelected(tone)
+                        recordAndEmit(tone)
                     },
-                    onDismiss = { skinToneTarget = null },
+                    onDismiss = { skinTonePopup = null },
                 )
             }
         }
+
+        HorizontalDivider(
+            thickness = 0.5.dp,
+            color = Color(theme.keyBorderColor).copy(alpha = 0.5f),
+        )
 
         // ── Bottom Navigation Row (Gboard-Style Keyboard Return Bar) ─────────
         Row(
@@ -553,7 +458,6 @@ fun EmojiPickerView(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Prominent ABC key returning to the typing keyboard
             Box(
                 modifier = Modifier
                     .width(60.dp)
@@ -561,7 +465,7 @@ fun EmojiPickerView(
                     .clip(RoundedCornerShape(10.dp))
                     .background(Color(theme.keyNormalColor))
                     .clickable {
-                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        onTapFeedback()
                         onClose()
                     }
                     .semantics { contentDescription = if (isEnglish) "Return to keyboard" else "কীবোর্ডে ফিরে যান" },
@@ -586,14 +490,13 @@ fun EmojiPickerView(
                 }
             }
 
-            // Dedicated On-Canvas Search toggle -> Invokes Option B Full Keyboard Search Mode
             Box(
                 modifier = Modifier
                     .size(width = 44.dp, height = 34.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(Color(theme.keyNormalColor))
                     .clickable {
-                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        onTapFeedback()
                         onSearchClick("")
                     }
                     .semantics { contentDescription = if (isEnglish) "Search emojis" else "ইমোজি অনুসন্ধান" },
@@ -607,7 +510,6 @@ fun EmojiPickerView(
                 )
             }
 
-            // Spacebar in emoji palette
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -615,7 +517,7 @@ fun EmojiPickerView(
                     .clip(RoundedCornerShape(10.dp))
                     .background(Color(theme.keySpaceColor))
                     .clickable {
-                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        onTapFeedback()
                         onSpace()
                     },
                 contentAlignment = Alignment.Center,
@@ -627,7 +529,6 @@ fun EmojiPickerView(
                 )
             }
 
-            // Backspace key in emoji palette with repeating hold
             Box(
                 modifier = Modifier
                     .size(width = 46.dp, height = 34.dp)
@@ -636,12 +537,12 @@ fun EmojiPickerView(
                     .pointerInput(Unit) {
                         detectTapGestures(
                             onPress = {
-                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                onTapFeedback()
                                 onBackspace()
                                 val job = coroutineScope.launch {
                                     delay(400)
                                     while (isActive) {
-                                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                        onTapFeedback()
                                         onBackspace()
                                         delay(60)
                                     }
@@ -666,6 +567,45 @@ fun EmojiPickerView(
 }
 
 @Composable
+private fun CanvasGridHost(
+    sections: List<EmojiGridSection>,
+    style: EmojiGridCanvasView.CellStyle,
+    showHeaders: Boolean,
+    bgColor: Int,
+    textColor: Int,
+    accentColor: Int,
+    cardBgColor: Int,
+    pressedBgColor: Int,
+    skinToneDotColor: Int,
+    onViewReady: ((EmojiGridCanvasView) -> Unit)? = null,
+    onActiveSectionChanged: ((Int) -> Unit)? = null,
+    onCellClick: (EmojiGridCell) -> Unit,
+    onCellLongClick: ((EmojiGridCell, Float, Float) -> Unit)? = null,
+) {
+    AndroidView(
+        modifier = Modifier.fillMaxSize(),
+        factory = { ctx ->
+            EmojiGridCanvasView(ctx).apply {
+                setThemeColors(bgColor, textColor, accentColor, cardBgColor, pressedBgColor, skinToneDotColor)
+                setData(sections, style, showHeaders)
+                this.onCellClick = onCellClick
+                this.onCellLongClick = onCellLongClick
+                this.onActiveSectionChanged = onActiveSectionChanged
+                onViewReady?.invoke(this)
+            }
+        },
+        update = { view ->
+            view.setThemeColors(bgColor, textColor, accentColor, cardBgColor, pressedBgColor, skinToneDotColor)
+            view.setData(sections, style, showHeaders)
+            view.onCellClick = onCellClick
+            view.onCellLongClick = onCellLongClick
+            view.onActiveSectionChanged = onActiveSectionChanged
+            onViewReady?.invoke(view)
+        },
+    )
+}
+
+@Composable
 private fun CategoryTabIcon(
     categoryId: String,
     tint: Color,
@@ -687,14 +627,16 @@ private fun CategoryTabIcon(
         imageVector = icon,
         contentDescription = null,
         tint = tint,
-        modifier = modifier.size(17.dp)
+        modifier = modifier.size(17.dp),
     )
 }
 
 @Composable
 private fun TabItem(
+    tabKey: Int,
     isSelected: Boolean,
     onClick: () -> Unit,
+    onPositioned: (Int, Int, Int) -> Unit,
     desc: String,
     activePill: Color = Color(0xFF00E5B8),
     content: @Composable () -> Unit,
@@ -703,198 +645,242 @@ private fun TabItem(
         modifier = Modifier
             .fillMaxHeight()
             .defaultMinSize(minWidth = 40.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (isSelected) activePill else Color.Transparent)
+            .onGloballyPositioned { coords ->
+                onPositioned(tabKey, coords.positionInParent().x.roundToInt(), coords.size.width)
+            }
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (isSelected) activePill.copy(alpha = 0.16f) else Color.Transparent)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick,
             )
-            .padding(horizontal = 9.dp, vertical = 4.dp)
+            .padding(horizontal = 9.dp)
             .semantics { contentDescription = desc },
         contentAlignment = Alignment.Center,
     ) {
         content()
+        if (isSelected) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .width(16.dp)
+                    .height(2.5.dp)
+                    .clip(RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp))
+                    .background(activePill),
+            )
+        }
     }
 }
 
 @Composable
 private fun CategoryTabBar(
-    selectedTabIdx: Int,
+    currentPage: Int,
     currentCategoryIdx: Int,
     tabScrollState: androidx.compose.foundation.ScrollState,
     tabBarBg: Color,
     activeTabPill: Color,
     inactiveTabText: Color,
     isEnglish: Boolean,
+    onTabPositioned: (Int, Int, Int) -> Unit,
     onTabSelect: (Int) -> Unit,
     onCategoryClick: (Int) -> Unit,
 ) {
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(40.dp)
-            .background(tabBarBg)
-            .horizontalScroll(tabScrollState)
-            .padding(horizontal = 4.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+            .background(tabBarBg),
     ) {
-        val activeContentColor = if (activeTabPill.luminance() > 0.5f) Color(0xFF111111) else Color.White
-
-        // Tab 0: Recents (Schedule clock icon)
-        TabItem(
-            isSelected = selectedTabIdx == 0,
-            onClick = { onTabSelect(0) },
-            desc = if (isEnglish) "Recent Emojis" else "সাম্প্রতিক ইমোজি",
-            activePill = activeTabPill,
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .horizontalScroll(tabScrollState)
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Icon(
-                imageVector = Icons.Outlined.Schedule,
-                contentDescription = null,
-                tint = if (selectedTabIdx == 0) activeContentColor else inactiveTabText,
-                modifier = Modifier.size(17.dp)
-            )
-        }
+            val activeContentColor = activeTabPill
 
-        // Tab 1..N: Standard Categories with Theme-Aware Vector Icons
-        EmojiData.categories.forEachIndexed { index, cat ->
-            val isCatSelected = (selectedTabIdx == 1 && currentCategoryIdx == index)
+            // Tab 0: Recents
             TabItem(
-                isSelected = isCatSelected,
-                onClick = { onCategoryClick(index) },
-                desc = cat.title,
+                tabKey = -1,
+                isSelected = currentPage == 0,
+                onClick = { onTabSelect(0) },
+                onPositioned = onTabPositioned,
+                desc = if (isEnglish) "Recent Emojis" else "সাম্প্রতিক ইমোজি",
                 activePill = activeTabPill,
             ) {
-                CategoryTabIcon(
-                    categoryId = cat.id,
-                    tint = if (isCatSelected) activeContentColor else inactiveTabText,
+                Icon(
+                    imageVector = Icons.Outlined.Schedule,
+                    contentDescription = null,
+                    tint = if (currentPage == 0) activeContentColor else inactiveTabText,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
+
+            // Tab 1..N: Emoji Categories
+            EmojiData.categories.forEachIndexed { index, cat ->
+                val isCatSelected = (currentPage == 1 && currentCategoryIdx == index)
+                TabItem(
+                    tabKey = index,
+                    isSelected = isCatSelected,
+                    onClick = { onCategoryClick(index) },
+                    onPositioned = onTabPositioned,
+                    desc = cat.title,
+                    activePill = activeTabPill,
+                ) {
+                    CategoryTabIcon(
+                        categoryId = cat.id,
+                        tint = if (isCatSelected) activeContentColor else inactiveTabText,
+                    )
+                }
+            }
+
+            // Kaomoji Tab
+            TabItem(
+                tabKey = 100,
+                isSelected = currentPage == 2,
+                onClick = { onTabSelect(2) },
+                onPositioned = onTabPositioned,
+                desc = if (isEnglish) "Kaomoji Emoticons" else "কাওমোজি ইমোটিকন",
+                activePill = activeTabPill,
+            ) {
+                Text(
+                    text = "(^_^)",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (currentPage == 2) activeContentColor else inactiveTabText,
+                )
+            }
+
+            // Symbols Tab
+            TabItem(
+                tabKey = 101,
+                isSelected = currentPage == 3,
+                onClick = { onTabSelect(3) },
+                onPositioned = onTabPositioned,
+                desc = if (isEnglish) "Symbols & Math" else "বাংলা ও গণিত প্রতীক",
+                activePill = activeTabPill,
+            ) {
+                Text(
+                    text = "৳",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (currentPage == 3) activeContentColor else inactiveTabText,
                 )
             }
         }
 
-        // Kaomoji Tab
-        TabItem(
-            isSelected = selectedTabIdx == 2,
-            onClick = { onTabSelect(2) },
-            desc = if (isEnglish) "Kaomoji Emoticons" else "কাওমোজি ইমোটিকন",
-            activePill = activeTabPill,
-        ) {
-            Text(
-                text = "(^_^)",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (selectedTabIdx == 2) activeContentColor else inactiveTabText,
+        // Subtle right-edge fade cue when more tabs are scrollable off-screen
+        if (tabScrollState.canScrollForward) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .width(24.dp)
+                    .fillMaxHeight()
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(Color.Transparent, tabBarBg),
+                        )
+                    ),
             )
         }
-
-        // Symbols Tab
-        TabItem(
-            isSelected = selectedTabIdx == 3,
-            onClick = { onTabSelect(3) },
-            desc = if (isEnglish) "Symbols & Math" else "বাংলা ও গণিত প্রতীক",
-            activePill = activeTabPill,
-        ) {
-            Text(
-                text = "৳",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (selectedTabIdx == 3) activeContentColor else inactiveTabText,
-            )
-        }
-    }
-}
-
-private val EmojiTextStyle = TextStyle(
-    fontSize = 21.sp,
-    textAlign = TextAlign.Center,
-    platformStyle = PlatformTextStyle(includeFontPadding = false)
-)
-
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-@Composable
-private fun EmojiCell(
-    emoji: String,
-    hasSkinTones: Boolean = false,
-    onSelect: () -> Unit,
-    onLongClick: () -> Unit = {},
-) {
-    val cellModifier = if (hasSkinTones) {
-        Modifier
-            .size(40.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .combinedClickable(
-                onClick = onSelect,
-                onLongClick = onLongClick,
-            )
-    } else {
-        Modifier
-            .size(40.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onSelect,
-            )
-    }
-
-    Box(
-        modifier = cellModifier.semantics { contentDescription = emoji },
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = emoji,
-            style = EmojiTextStyle,
-        )
     }
 }
 
 @Composable
 private fun AnchoredSkinToneSelector(
-    item: EmojiItem,
+    popup: SkinTonePopupState,
+    defaultSkinToneIndex: Int,
+    containerWidthPx: Float,
+    containerHeightPx: Float,
     theme: KeyboardTheme,
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val density = LocalDensity.current
+    val marginPx = with(density) { 8.dp.toPx() }
+    var popupWidthPx by remember { mutableIntStateOf(0) }
+    var popupHeightPx by remember { mutableIntStateOf(0) }
+
+    val animProgress = remember(popup) { Animatable(0f) }
+    LaunchedEffect(popup) {
+        animProgress.animateTo(1f, animationSpec = tween(durationMillis = 100))
+    }
+
+    val offsetX = remember(popup.anchorX, popupWidthPx, containerWidthPx) {
+        val maxX = (containerWidthPx - popupWidthPx - marginPx).coerceAtLeast(marginPx)
+        (popup.anchorX - popupWidthPx / 2f).coerceIn(marginPx, maxX).roundToInt()
+    }
+    val offsetY = remember(popup.anchorY, popupHeightPx, containerHeightPx) {
+        val aboveY = popup.anchorY - popupHeightPx - marginPx
+        val finalY = if (aboveY >= marginPx) aboveY else (popup.anchorY + with(density) { 46.dp.toPx() })
+        val maxY = (containerHeightPx - popupHeightPx - marginPx).coerceAtLeast(marginPx)
+        finalY.coerceIn(marginPx, maxY).roundToInt()
+    }
+    val accent = Color(theme.accentColor)
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.45f))
-            .clickable { onDismiss() }
-            .padding(16.dp),
-        contentAlignment = Alignment.Center,
+            .background(Color.Black.copy(alpha = 0.30f * animProgress.value))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss,
+            ),
     ) {
         Row(
             modifier = Modifier
+                .offset { IntOffset(offsetX, offsetY) }
+                .onGloballyPositioned { coords ->
+                    popupWidthPx = coords.size.width
+                    popupHeightPx = coords.size.height
+                }
+                .graphicsLayer {
+                    val s = 0.90f + 0.10f * animProgress.value
+                    scaleX = s
+                    scaleY = s
+                    alpha = animProgress.value
+                }
                 .shadow(8.dp, RoundedCornerShape(20.dp))
                 .clip(RoundedCornerShape(20.dp))
                 .background(Color(theme.keyNormalColor))
-                .border(1.dp, Color(theme.accentColor).copy(alpha = 0.5f), RoundedCornerShape(20.dp))
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .border(1.dp, accent.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                )
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Default base emoji
+            val isBaseSelected = (defaultSkinToneIndex == -1)
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(Color(theme.backgroundColor))
-                    .clickable { onSelect(item.emoji) }
+                    .background(if (isBaseSelected) accent.copy(alpha = 0.18f) else Color(theme.backgroundColor))
+                    .then(if (isBaseSelected) Modifier.border(1.5.dp, accent, CircleShape) else Modifier)
+                    .clickable { onSelect(popup.item.emoji) }
                     .padding(6.dp),
-                contentAlignment = Alignment.Center
+                contentAlignment = Alignment.Center,
             ) {
-                Text(text = item.emoji, fontSize = 24.sp)
+                Text(text = popup.item.emoji, fontSize = 22.sp)
             }
-            // Skin tone variations
-            item.skinTones.forEach { tone ->
+            popup.item.skinTones.forEachIndexed { idx, tone ->
+                val isSelected = (idx == defaultSkinToneIndex)
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
+                        .background(if (isSelected) accent.copy(alpha = 0.18f) else Color.Transparent)
+                        .then(if (isSelected) Modifier.border(1.5.dp, accent, CircleShape) else Modifier)
                         .clickable { onSelect(tone) }
                         .padding(6.dp),
-                    contentAlignment = Alignment.Center
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text(text = tone, fontSize = 24.sp)
+                    Text(text = tone, fontSize = 22.sp)
                 }
             }
         }
