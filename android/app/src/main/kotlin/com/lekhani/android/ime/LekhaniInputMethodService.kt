@@ -13,6 +13,8 @@ import android.view.ViewGroup
 import android.view.Window
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputMethodSubtype
+import com.lekhani.android.R
 import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
 import android.graphics.Rect
@@ -736,6 +738,25 @@ class LekhaniInputMethodService : InputMethodService() {
             audioManager.cancelStreaming()
             emojiSearchSession = null
             _candidateState.value = CandidateStripState.Empty
+        }
+    }
+
+    override fun onCurrentInputMethodSubtypeChanged(newSubtype: InputMethodSubtype?) {
+        super.onCurrentInputMethodSubtypeChanged(newSubtype)
+        if (newSubtype == null || isCurrentFieldPrivate || isNumericFieldMode || isPhoneDialpadMode) return
+        val targetLayout = when (newSubtype.nameResId) {
+            R.string.subtype_bilingual -> null
+            R.string.subtype_lps_phonetic -> LekhaniLayoutType.LPS_PHONETIC
+            R.string.subtype_probaho -> LekhaniLayoutType.PROBAHO
+            R.string.subtype_avro -> LekhaniLayoutType.AVRO
+            R.string.subtype_national -> LekhaniLayoutType.NATIONAL
+            R.string.subtype_probhat -> LekhaniLayoutType.PROBHAT
+            R.string.subtype_gboard -> LekhaniLayoutType.GBOARD
+            R.string.subtype_english -> LekhaniLayoutType.ENGLISH
+            else -> null
+        } ?: return
+        if (session.getLayout() != targetLayout) {
+            switchLayoutInternal(targetLayout, persist = true, resetClassicVariant = true)
         }
     }
 
@@ -2084,11 +2105,12 @@ class LekhaniInputMethodService : InputMethodService() {
 
     fun getSavedLayout(): LekhaniLayoutType {
         val enabledList = getEnabledLayouts()
+        val fallback = LayoutRegistry.defaultActiveLayoutForLocale()
         return devicePrefs.getString(PREF_LAYOUT, null)
             ?.let { runCatching { LekhaniLayoutType.valueOf(it) }.getOrNull() }
             ?.takeIf { enabledList.contains(it) }
-            ?: (if (enabledList.contains(LayoutRegistry.DEFAULT_ACTIVE_LAYOUT)) LayoutRegistry.DEFAULT_ACTIVE_LAYOUT else enabledList.firstOrNull())
-            ?: LayoutRegistry.DEFAULT_ACTIVE_LAYOUT
+            ?: (if (enabledList.contains(fallback)) fallback else enabledList.firstOrNull())
+            ?: fallback
     }
 
     fun getEnabledLayoutSlots(): List<LayoutRegistry.LayoutSlot> {

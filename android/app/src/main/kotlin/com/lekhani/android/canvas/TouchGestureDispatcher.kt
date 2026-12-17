@@ -110,6 +110,7 @@ class TouchGestureDispatcher(
     var spaceSlideLastX: Float = 0f
         private set
     private var swipeThresholdPx: Float = 0f
+    private var backspaceSwipeThresholdPx: Float = 0f
     private var spaceSlideThresholdPx: Float = 0f
     private var spaceSlideStepPx: Float = 0f
     private var flickThresholdPx: Float = 0f
@@ -204,13 +205,43 @@ class TouchGestureDispatcher(
 
     fun updateDimensions(density: Float) {
         swipeThresholdPx = 28f * density
-        flickThresholdPx = 11f * density
+        backspaceSwipeThresholdPx = 44f * density
+        flickThresholdPx = 22f * density
         spaceSlideThresholdPx = 16f * density
         spaceSlideStepPx = 16f * density
         backspaceSwipeStepPx = 28f * density
 
         glideMinDistancePx = 52f * density
         glideSampleDistSq = (18f * density) * (18f * density)
+    }
+
+    /**
+     * Dispatches the active key (including any active flick state) when a second finger
+     * rolls over onto another key, or when the active pointer lifts.
+     */
+    private fun dispatchResolvedKeyWithFlickState(keyIndex: Int) {
+        if (keyIndex !in host.resolvedKeys.indices) return
+        val key = host.resolvedKeys[keyIndex].key
+        if (isFlickGestureActive && key.action is KeyAction.Character &&
+            key.shiftedLabel != null && key.shiftedLabel != key.label
+        ) {
+            val flickUpAction = if (host.isShifted) key.action else key.shiftedAction
+            host.keyListener?.onKeyWithTouch(key, flickUpAction, touchStartX, touchStartY)
+            host.keyListener?.onKey(key, flickUpAction)
+            host.resetOneShotShift()
+            return
+        }
+        if (isFlickDownActive) {
+            val flickDownAction = key.activeLongPressAction(host.isShifted)
+                ?: key.displayHint(host.isShifted)?.let { KeyAction.Character(it) }
+            if (flickDownAction != null) {
+                host.keyListener?.onKeyWithTouch(key, flickDownAction, touchStartX, touchStartY)
+                host.keyListener?.onKey(key, flickDownAction)
+                host.resetOneShotShift()
+                return
+            }
+        }
+        host.dispatchKey(key, touchStartX, touchStartY)
     }
 
     fun resetTouchState() {
@@ -264,20 +295,24 @@ class TouchGestureDispatcher(
                     }
                     // Commit pending key from previous pointer before switching to new pointer
                     if (pressedKeyIndex in host.resolvedKeys.indices && !isLongPressTriggered) {
-                        host.dispatchKey(host.resolvedKeys[pressedKeyIndex].key, touchStartX, touchStartY)
+                        dispatchResolvedKeyWithFlickState(pressedKeyIndex)
                     }
                     host.view.removeCallbacks(longPressRunnable)
                     host.view.removeCallbacks(backspaceRepeatRunnable)
                     host.dismissKeyPreview()
                     host.dismissAlternatePopup()
+                    pressedKeyIndex = -1
+                    pressedPointerId = -1
                     isLongPressTriggered = false
                     isFlickGestureActive = false
                     isFlickDownActive = false
                     isSwipeDeleteGestureActive = false
                     isBackspaceDisarmed = false
+                } else {
+                    pressedKeyIndex = -1
+                    pressedPointerId = -1
                 }
 
-                pressedPointerId = event.getPointerId(actionIndex)
                 touchStartX = px
                 touchStartY = py
                 glideCurX = px
@@ -312,6 +347,7 @@ class TouchGestureDispatcher(
 
                 val idx = host.findKeyIndex(px, py)
                 if (idx >= 0) {
+                    pressedPointerId = event.getPointerId(actionIndex)
                     pressedKeyIndex = idx
                     pressStartTime = SystemClock.uptimeMillis()
                     isLongPressTriggered = false
@@ -365,6 +401,10 @@ class TouchGestureDispatcher(
                     host.view.getLocationInWindow(viewLocation)
                     val changed = host.onAlternatePopupTouchMove(event.x, event.y, viewLocation[0])
                     if (changed) host.feedbackManager?.onTickFeedback(host.view)
+                    return true
+                }
+
+                if (pressedKeyIndex !in host.resolvedKeys.indices) {
                     return true
                 }
 
@@ -463,11 +503,13 @@ class TouchGestureDispatcher(
                             return true
                         }
 
-                        if (dx < -swipeThresholdPx) {
+                        val isHorizontalBackspaceSwipe = dx < -backspaceSwipeThresholdPx &&
+                            kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.35f
+                        if (isHorizontalBackspaceSwipe || (isBackspaceSwiping && dx < -swipeThresholdPx)) {
                             host.view.removeCallbacks(backspaceRepeatRunnable)
                             isBackspaceSwiping = true
                             isSwipeDeleteGestureActive = true
-                            val words = ((-dx - swipeThresholdPx) / backspaceSwipeStepPx).toInt() + 1
+                            val words = ((-dx - backspaceSwipeThresholdPx).coerceAtLeast(0f) / backspaceSwipeStepPx).toInt() + 1
                             val clamped = words.coerceIn(1, 15)
                             if (clamped != backspaceDeletedWordCount) {
                                 backspaceDeletedWordCount = clamped
@@ -548,7 +590,7 @@ class TouchGestureDispatcher(
                         // 1. Swipe-Up Flick (Shifted character / Aspirated partner, or unshifted if already shifted)
                         if (flickKey.action is KeyAction.Character && flickKey.shiftedLabel != null && flickKey.shiftedLabel != flickKey.label) {
                             val flickUpLabel = if (host.isShifted) flickKey.label else flickKey.shiftedLabel!!
-                            if (-dy > flickThresholdPx && -dy > absDx * 0.75f) {
+                            if (-dy > flickThresholdPx && -dy > absDx * 1.15f) {
                                 if (!isFlickGestureActive && !isFlickDownActive) {
                                     isFlickGestureActive = true
                                     host.view.removeCallbacks(longPressRunnable)
@@ -571,7 +613,7 @@ class TouchGestureDispatcher(
                         val flickDownAction = flickKey.activeLongPressAction(host.isShifted)
                             ?: flickDownHint?.let { KeyAction.Character(it) }
                         if (flickDownHint != null && flickDownAction != null && !isFlickGestureActive) {
-                            if (dy > flickThresholdPx && dy > absDx * 0.75f) {
+                            if (dy > flickThresholdPx && dy > absDx * 1.15f) {
                                 if (!isFlickDownActive) {
                                     isFlickDownActive = true
                                     host.view.removeCallbacks(longPressRunnable)
@@ -638,27 +680,18 @@ class TouchGestureDispatcher(
                 if (pointerId == pressedPointerId) {
                     host.view.removeCallbacks(longPressRunnable)
                     host.view.removeCallbacks(backspaceRepeatRunnable)
-                    val targetKeyIdx = if (pressedKeyIndex in host.resolvedKeys.indices) {
-                        val bounds = host.resolvedKeys[pressedKeyIndex].bounds
-                        val slop = (host.keyMarginH * 1.5f).coerceAtLeast(10f * host.density)
-                        if (px >= bounds.left - slop && px <= bounds.right + slop &&
-                            py >= bounds.top - slop && py <= bounds.bottom + slop) {
-                            pressedKeyIndex
-                        } else {
-                            val idx = host.findKeyIndex(px, py)
-                            if (idx == pressedKeyIndex) pressedKeyIndex else -1
-                        }
-                    } else {
-                        -1
-                    }
-                    if (targetKeyIdx >= 0 && !isLongPressTriggered && !isSpaceSwiping &&
-                        !isGliding && !isBackspaceSwiping && !isSpaceCursorMoving) {
-                        host.dispatchKey(host.resolvedKeys[targetKeyIdx].key, touchStartX, touchStartY)
+                    val cancelReleaseAboveKeyboard = py < -40f * host.density
+                    if (pressedKeyIndex in host.resolvedKeys.indices && !cancelReleaseAboveKeyboard &&
+                        !isLongPressTriggered && !isSpaceSwiping &&
+                        !isGliding && !isBackspaceSwiping && !isSpaceCursorMoving
+                    ) {
+                        dispatchResolvedKeyWithFlickState(pressedKeyIndex)
                     }
                     pressedKeyIndex = -1
                     pressedPointerId = -1
                     isLongPressTriggered = false
                     isFlickGestureActive = false
+                    isFlickDownActive = false
                     isSpaceSwiping = false
                     host.dismissKeyPreview()
                     host.dismissAlternatePopup()
@@ -751,7 +784,7 @@ class TouchGestureDispatcher(
                     flickKey.action is KeyAction.Character &&
                         flickKey.shiftedLabel != null &&
                         flickKey.shiftedLabel != flickKey.label &&
-                        (isFlickGestureActive || (-upDy >= flickThresholdPx && -upDy > kotlin.math.abs(upDx) * 0.75f))
+                        (isFlickGestureActive || (-upDy >= flickThresholdPx && -upDy > kotlin.math.abs(upDx) * 1.15f))
                 }
                 val isFlickDownRelease = host.swipeUpFlickEnabled && pressedKeyIndex in host.resolvedKeys.indices && run {
                     val flickKey = host.resolvedKeys[pressedKeyIndex].key
@@ -760,7 +793,7 @@ class TouchGestureDispatcher(
                         ?: flickDownHint?.let { KeyAction.Character(it) }
                     flickDownHint != null &&
                         flickDownAction != null &&
-                        (isFlickDownActive || (upDy >= flickThresholdPx && upDy > kotlin.math.abs(upDx) * 0.75f))
+                        (isFlickDownActive || (upDy >= flickThresholdPx && upDy > kotlin.math.abs(upDx) * 1.15f))
                 }
 
                 if (isFlickGestureActive || isFlickRelease) {
@@ -808,25 +841,17 @@ class TouchGestureDispatcher(
                     return true
                 }
 
-                val targetKeyIdx = if (pressedKeyIndex in host.resolvedKeys.indices) {
-                    val bounds = host.resolvedKeys[pressedKeyIndex].bounds
-                    val slop = (host.keyMarginH * 1.5f).coerceAtLeast(10f * host.density)
-                    if (px >= bounds.left - slop && px <= bounds.right + slop &&
-                        py >= bounds.top - slop && py <= bounds.bottom + slop) {
-                        pressedKeyIndex
-                    } else {
-                        val idx = host.findKeyIndex(px, py)
-                        if (idx == pressedKeyIndex) pressedKeyIndex else -1
-                    }
-                } else {
-                    -1
-                }
-                if (targetKeyIdx >= 0 && !isLongPressTriggered && !isSpaceSwiping) {
-                    host.dispatchKey(host.resolvedKeys[targetKeyIdx].key, touchStartX, touchStartY)
+                val cancelReleaseAboveKeyboard = py < -40f * host.density
+                if (pressedKeyIndex in host.resolvedKeys.indices && !cancelReleaseAboveKeyboard &&
+                    !isLongPressTriggered && !isSpaceSwiping
+                ) {
+                    host.dispatchKey(host.resolvedKeys[pressedKeyIndex].key, touchStartX, touchStartY)
                 }
                 pressedKeyIndex = -1
                 pressedPointerId = -1
                 isLongPressTriggered = false
+                isFlickGestureActive = false
+                isFlickDownActive = false
                 isSpaceSwiping = false
                 host.invalidate()
                 return true

@@ -153,13 +153,28 @@ object LayoutRegistry {
 
     /** Default enabled layouts for initial onboarding and clean reset */
     val DEFAULT_ENABLED_LAYOUTS: List<LekhaniLayoutType> = listOf(
+        LekhaniLayoutType.LPS_PHONETIC,
         LekhaniLayoutType.PROBAHO,
         LekhaniLayoutType.ENGLISH,
-        LekhaniLayoutType.PROBHAT,
         LekhaniLayoutType.AVRO,
+        LekhaniLayoutType.PROBHAT,
     )
 
     val DEFAULT_ACTIVE_LAYOUT: LekhaniLayoutType = LekhaniLayoutType.ENGLISH
+
+    /**
+     * Android IME standard: match the device locale on first launch before the user
+     * explicitly picks a layout in onboarding or switches via the keyboard.
+     */
+    fun defaultActiveLayoutForLocale(
+        locale: java.util.Locale = java.util.Locale.getDefault(),
+    ): LekhaniLayoutType {
+        return if (locale.language.equals("bn", ignoreCase = true)) {
+            LekhaniLayoutType.LPS_PHONETIC
+        } else {
+            LekhaniLayoutType.ENGLISH
+        }
+    }
 
     const val PREF_ENABLED_LAYOUTS = "pref_enabled_layouts_order"
     const val PREF_ACTIVE_LAYOUT = "active_layout"

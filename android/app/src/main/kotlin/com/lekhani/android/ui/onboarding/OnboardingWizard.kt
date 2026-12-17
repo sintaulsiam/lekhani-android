@@ -1,6 +1,10 @@
 package com.lekhani.android.ui.onboarding
 
 import android.content.Context
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -92,14 +96,38 @@ fun OnboardingWizard(
     var numberRow by remember { mutableStateOf(keyboardPrefs.showDedicatedNumberRow) }
     var haptic by remember { mutableStateOf(keyboardPrefs.hapticEnabled) }
 
-    DisposableEffect(lifecycleOwner) {
+    DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 imeStatus = queryImeStatus(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+
+        // System IME picker is a dialog (does not trigger ON_RESUME on close); observe Secure settings directly
+        val settingsObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                imeStatus = queryImeStatus(context)
+            }
+        }
+        val cr = context.contentResolver
+        runCatching {
+            cr.registerContentObserver(
+                Settings.Secure.getUriFor(Settings.Secure.DEFAULT_INPUT_METHOD),
+                false,
+                settingsObserver
+            )
+            cr.registerContentObserver(
+                Settings.Secure.getUriFor(Settings.Secure.ENABLED_INPUT_METHODS),
+                false,
+                settingsObserver
+            )
+        }
+
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            runCatching { cr.unregisterContentObserver(settingsObserver) }
+        }
     }
 
     fun applyAndFinish() {
@@ -467,38 +495,55 @@ private fun StepActivate(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                Text(
-                    text = if (isEnglish) "2. Select Active Keyboard" else "২. সক্রিয় কীবোর্ড নির্বাচন করুন",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
-                )
-                Text(
-                    text = if (isActive) {
-                        if (isEnglish) "Active" else "সক্রিয় আছে"
-                    } else {
-                        if (isEnglish) "Switch input method to Lekhani" else "ইনপুট মেথড হিসেবে লেখনী বেছে নিন"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(
+                        text = if (isEnglish) "2. Select Active Keyboard" else "২. সক্রিয় কীবোর্ড নির্বাচন করুন",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+                    )
+                    Text(
+                        text = if (isActive) {
+                            if (isEnglish) "Active" else "সক্রিয় আছে"
+                        } else {
+                            if (isEnglish) "Switch input method / Current keyboard to Lekhani" else "ইনপুট মেথড বা বর্তমান কীবোর্ড হিসেবে লেখনী বেছে নিন"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (isActive) {
+                    Icon(
+                        imageVector = Icons.Filled.CheckCircle,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                } else {
+                    FilledTonalButton(
+                        onClick = onSelectClick,
+                        enabled = isEnabled
+                    ) {
+                        Text(if (isEnglish) "Select" else "বেছে নিন")
+                    }
+                }
             }
-            if (isActive) {
-                Icon(
-                    imageVector = Icons.Filled.CheckCircle,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            } else {
-                FilledTonalButton(
-                    onClick = onSelectClick,
-                    enabled = isEnabled
+            if (isEnabled && !isActive) {
+                TextButton(
+                    onClick = onEnableClick,
+                    modifier = Modifier.align(Alignment.End)
                 ) {
-                    Text(if (isEnglish) "Select" else "বেছে নিন")
+                    Text(
+                        text = if (isEnglish) {
+                            "Picker didn't open? Open Current Keyboard Settings"
+                        } else {
+                            "পিকার না এলে সিস্টেম কীবোর্ড সেটিংস খুলুন"
+                        },
+                        style = MaterialTheme.typography.labelMedium
+                    )
                 }
             }
         }
