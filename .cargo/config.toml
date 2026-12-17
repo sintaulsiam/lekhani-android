@@ -7,7 +7,7 @@
 # Remember to RE-COMMENT before committing — patch overrides should
 # never be committed (they contain machine-specific absolute paths).
 
-[patch."https://github.com/sintaulsiam/lekhani-engine"]
-lekhani-parser = { path = "/mnt/data/lekhani-engine/lekhani-parser" }
-lekhani-core   = { path = "/mnt/data/lekhani-engine/lekhani-core" }
-lekhani-ai     = { path = "/mnt/data/lekhani-engine/lekhani-ai" }
+# [patch."https://github.com/sintaulsiam/lekhani-engine"]
+# lekhani-parser = { path = "/mnt/data/lekhani-engine/lekhani-parser" }
+# lekhani-core   = { path = "/mnt/data/lekhani-engine/lekhani-core" }
+# lekhani-ai     = { path = "/mnt/data/lekhani-engine/lekhani-ai" }
