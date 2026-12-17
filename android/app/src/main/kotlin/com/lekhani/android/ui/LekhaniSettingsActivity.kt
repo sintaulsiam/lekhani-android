@@ -328,7 +328,7 @@ fun LekhaniSettingsScreen(
     var showClipboardScreen by remember { mutableStateOf(initialTab == 3) }
     var showTestTypingDialog by remember { mutableStateOf(false) }
     var prefsInitialSearch by remember { mutableStateOf("") }
-    var prefsInitialCategory by remember { mutableIntStateOf(1) }
+    var prefsInitialCategory by remember { mutableIntStateOf(0) }
 
     val mappedInitialTab = when (initialTab) {
         1 -> 2
@@ -391,26 +391,14 @@ fun LekhaniSettingsScreen(
             mutableStateOf(LayoutRegistry.parseEnabledLayouts(prefs.getString(LayoutRegistry.PREF_ENABLED_LAYOUTS, null)))
         }
         var flowActiveLayout by remember(showLayoutFlowScreen) {
-            val name = prefs.getString(LayoutRegistry.PREF_ACTIVE_LAYOUT, null)
-            mutableStateOf(
-                try {
-                    if (name != null) LekhaniLayoutType.valueOf(name) else LayoutRegistry.DEFAULT_ACTIVE_LAYOUT
-                } catch (_: Exception) {
-                    LayoutRegistry.DEFAULT_ACTIVE_LAYOUT
-                }
-            )
+            mutableStateOf(resolveSavedActiveLayout(prefs))
         }
 
         // Live synchronization: updates active layout when user swipes spacebar in IME
         DisposableEffect(showLayoutFlowScreen) {
             val listener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
                 if (key == LayoutRegistry.PREF_ACTIVE_LAYOUT) {
-                    val name = sp.getString(key, null)
-                    val updated = try {
-                        if (name != null) LekhaniLayoutType.valueOf(name) else LayoutRegistry.DEFAULT_ACTIVE_LAYOUT
-                    } catch (_: Exception) {
-                        LayoutRegistry.DEFAULT_ACTIVE_LAYOUT
-                    }
+                    val updated = resolveSavedActiveLayout(sp)
                     if (flowActiveLayout != updated) {
                         flowActiveLayout = updated
                     }
@@ -438,14 +426,15 @@ fun LekhaniSettingsScreen(
                 prefs.edit().putString(LayoutRegistry.PREF_ACTIVE_LAYOUT, newActive.name).apply()
             },
             onResetToDefault = {
+                val defaultLayout = LayoutRegistry.defaultActiveLayoutForLocale()
                 flowEnabledLayouts = LayoutRegistry.DEFAULT_ENABLED_LAYOUTS
-                flowActiveLayout = LayoutRegistry.DEFAULT_ACTIVE_LAYOUT
+                flowActiveLayout = defaultLayout
                 prefs.edit().putString(
                     LayoutRegistry.PREF_ENABLED_LAYOUTS,
                     LayoutRegistry.serializeEnabledLayouts(LayoutRegistry.DEFAULT_ENABLED_LAYOUTS)
                 ).putString(
                     LayoutRegistry.PREF_ACTIVE_LAYOUT,
-                    LayoutRegistry.DEFAULT_ACTIVE_LAYOUT.name
+                    defaultLayout.name
                 ).apply()
             },
             onBack = { showLayoutFlowScreen = false }
@@ -622,7 +611,7 @@ fun LekhaniSettingsScreen(
                     onOpenImePicker = onOpenImePicker,
                     onNavigateTab = { tab ->
                         if (tab != 3) prefsInitialSearch = ""
-                        if (tab == 3) prefsInitialCategory = 1
+                        if (tab == 3) prefsInitialCategory = 0
                         selectedTab = tab
                     },
                     onSearchInPreferences = { q ->
@@ -873,6 +862,12 @@ fun LekhaniSettingsScreen(
     }
 }
 
+private fun resolveSavedActiveLayout(prefs: SharedPreferences): LekhaniLayoutType {
+    val fallback = LayoutRegistry.defaultActiveLayoutForLocale()
+    val name = prefs.getString(LayoutRegistry.PREF_ACTIVE_LAYOUT, null) ?: return fallback
+    return runCatching { LekhaniLayoutType.valueOf(name) }.getOrDefault(fallback)
+}
+
 private fun queryImeEnabledAndDefault(context: Context): Pair<Boolean, Boolean> {
     val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
         ?: return Pair(false, false)
@@ -948,13 +943,7 @@ private fun SettingsHomeHub(
 
     var query by remember { mutableStateOf("") }
     val activeLayoutName = remember(prefs) {
-        val raw = prefs.getString(LayoutRegistry.PREF_ACTIVE_LAYOUT, null)
-        val fallback = LayoutRegistry.defaultActiveLayoutForLocale()
-        val lt = try {
-            if (raw != null) LekhaniLayoutType.valueOf(raw) else fallback
-        } catch (_: Exception) {
-            fallback
-        }
+        val lt = resolveSavedActiveLayout(prefs)
         if (isEnglish) LayoutRegistry.getEnglishName(lt) else LayoutRegistry.getBengaliName(lt)
     }
 
@@ -1287,12 +1276,7 @@ private fun LayoutsTabContent(
     }
 
     val activeLayout = remember(layoutPrefVersion) {
-        val name = prefs.getString(LayoutRegistry.PREF_ACTIVE_LAYOUT, null)
-        try {
-            if (name != null) LekhaniLayoutType.valueOf(name) else LayoutRegistry.DEFAULT_ACTIVE_LAYOUT
-        } catch (_: Exception) {
-            LayoutRegistry.DEFAULT_ACTIVE_LAYOUT
-        }
+        resolveSavedActiveLayout(prefs)
     }
 
     fun persistLayouts(newOrder: List<LekhaniLayoutType>, newEnabled: Set<LekhaniLayoutType>) {
@@ -1321,7 +1305,7 @@ private fun LayoutsTabContent(
 
     fun resetToDefaultLayoutOrder() {
         persistLayouts(LayoutRegistry.DEFAULT_ENABLED_LAYOUTS, LayoutRegistry.DEFAULT_ENABLED_LAYOUTS.toSet())
-        prefs.edit().putString(LayoutRegistry.PREF_ACTIVE_LAYOUT, LayoutRegistry.DEFAULT_ACTIVE_LAYOUT.name).apply()
+        prefs.edit().putString(LayoutRegistry.PREF_ACTIVE_LAYOUT, LayoutRegistry.defaultActiveLayoutForLocale().name).apply()
     }
 
     val (isEnabled, isDefault) = rememberImeStatus(context)
