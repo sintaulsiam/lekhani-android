@@ -1580,9 +1580,15 @@ fn test_pure_avro_mode() {
 
     // Classic mode freezes spatial touch calibration
     session.reset();
-    let _ = session.process_key_with_touch("k".into(), 100.0, 200.0).unwrap();
-    let _ = session.process_key_with_touch("a".into(), 120.0, 200.0).unwrap();
-    let _ = session.process_key_with_touch("j".into(), 220.0, 200.0).unwrap();
+    let _ = session
+        .process_key_with_touch("k".into(), 100.0, 200.0)
+        .unwrap();
+    let _ = session
+        .process_key_with_touch("a".into(), 120.0, 200.0)
+        .unwrap();
+    let _ = session
+        .process_key_with_touch("j".into(), 220.0, 200.0)
+        .unwrap();
     let _ = session.handle_space().unwrap();
     assert_eq!(session.export_spatial_calibration(), "{}");
 }
@@ -2318,7 +2324,8 @@ fn test_shared_phonetic_prestages_lps_digits_and_avro_overrides() {
 
     // Avro resolves boishishto and shwadhinota accurately
     session.set_layout(LekhaniLayoutType::Avro);
-    for (input, expected) in [("boishishto", "বৈশিষ্ট্য "), ("shwadhinota", "স্বাধীনতা ")] {
+    for (input, expected) in [("boishishto", "বৈশিষ্ট্য "), ("shwadhinota", "স্বাধীনতা ")]
+    {
         session.reset();
         for ch in input.chars() {
             let _ = session.process_key(ch.to_string()).unwrap();
@@ -2470,11 +2477,8 @@ fn test_lps_inflected_stem_and_conjunct_recovery() {
     session.set_layout(LekhaniLayoutType::LpsPhonetic);
     session.set_phonetic_mode(PhoneticEngineMode::Smart);
 
-    for (input, expected) in [
-        ("korom", "কর্ম"),
-        ("koromta", "কর্মটা"),
-        ("porthom", "প্রথম"),
-    ] {
+    for (input, expected) in [("korom", "কর্ম"), ("koromta", "কর্মটা"), ("porthom", "প্রথম")]
+    {
         session.reset();
         let mut res = None;
         for ch in input.chars() {

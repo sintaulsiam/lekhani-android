@@ -355,18 +355,13 @@ fn recover_lps_orthographic_dict_hits(
                 );
             }
             // Probe inserting 'ঁ' after first-syllable vowel/kar (e.g. আকা -> আঁকা, কাদা -> কাঁদা, ধাধার -> ধাঁধার).
-            if idx <= 2 && matches!(ch, 'া' | 'ে' | 'ো' | 'আ' | 'এ' | 'ও') && !chars.contains(&'ঁ') {
+            if idx <= 2 && matches!(ch, 'া' | 'ে' | 'ো' | 'আ' | 'এ' | 'ও') && !chars.contains(&'ঁ')
+            {
                 let mut probe = Vec::with_capacity(chars.len() + 1);
                 probe.extend_from_slice(&chars[..=idx]);
                 probe.push('ঁ');
                 probe.extend_from_slice(&chars[idx + 1..]);
-                record_ortho_probe(
-                    probe.iter().collect(),
-                    db,
-                    candidates,
-                    &mut hits,
-                    None,
-                );
+                record_ortho_probe(probe.iter().collect(), db, candidates, &mut hits, None);
             }
             // Probe inserting 'ো' after a bare consonant followed by another consonant (e.g. অগ্নিগলক -> অগ্নিগোলক).
             if is_bengali_consonant(ch)
@@ -454,12 +449,26 @@ fn recover_lps_orthographic_dict_hits(
     }
 
     // Inflected-word stem recovery when Slot 0 is not already a dictionary match (e.g. বাপারটা -> ব্যাপারটা).
-    let top_is_dict_now = candidates
-        .first()
-        .is_some_and(|c| !c.is_ascii() && (db.is_exact_dictionary_word(c) || db.trie.contains_exact(c)));
+    let top_is_dict_now = candidates.first().is_some_and(|c| {
+        !c.is_ascii() && (db.is_exact_dictionary_word(c) || db.trie.contains_exact(c))
+    });
     if !top_is_dict_now {
         const SUFFIXES: &[&str] = &[
-            "গুলো", "গুলা", "দের", "টার", "টির", "টায়", "টিতে", "তে", "কে", "ের", "টা", "টি", "রা", "য়", "ে",
+            "গুলো",
+            "গুলা",
+            "দের",
+            "টার",
+            "টির",
+            "টায়",
+            "টিতে",
+            "তে",
+            "কে",
+            "ের",
+            "টা",
+            "টি",
+            "রা",
+            "য়",
+            "ে",
         ];
         let bases: Vec<String> = candidates
             .iter()
@@ -861,7 +870,10 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
         }
         push_unique_nfc(&mut candidates, &norm);
     };
-    if let Some(ov) = db.lookup_override(input).or_else(|| db.lookup_override(&lower)) {
+    if let Some(ov) = db
+        .lookup_override(input)
+        .or_else(|| db.lookup_override(&lower))
+    {
         for (w, _) in ov.iter() {
             record_ov(w);
         }
@@ -889,10 +901,14 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
         .any(|c| db.is_exact_dictionary_word(c) || db.trie.contains_exact(c));
     if !has_dict_hit && input.len() >= 4 && input.is_ascii() {
         if let Some(primary) = candidates.first().cloned() {
-            let primary_g = unicode_segmentation::UnicodeSegmentation::graphemes(primary.as_str(), true).count();
+            let primary_g =
+                unicode_segmentation::UnicodeSegmentation::graphemes(primary.as_str(), true)
+                    .count();
             let max_ed = if primary_g >= 5 { 2 } else { 1 };
             for skel_w in db.lookup_skeleton(input).iter().take(6) {
-                if lekhani_core::phonetic::ranking::grapheme_edit_distance(&primary, skel_w) <= max_ed {
+                if lekhani_core::phonetic::ranking::grapheme_edit_distance(&primary, skel_w)
+                    <= max_ed
+                {
                     push_unique_nfc(&mut candidates, skel_w);
                     has_dict_hit = true;
                 }
@@ -922,47 +938,49 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
                         .take(4)
                         .any(|s| !s.is_ascii() && !db.trie.find_prefix_entries(s, 1).is_empty());
                 if !has_prefix {
-                if (5..=11).contains(&char_len) {
-                    let primary_has_hasanta = candidates.first().is_some_and(|c| c.contains('্'));
-                    if let Some((_morph_top, morph_cands)) =
-                        crate::avro::resolve_generative_morphology(input)
-                    {
-                        for mc in morph_cands.into_iter().take(3) {
-                            let norm = crate::probaho::nfc_normalize(&mc);
-                            if !norm.is_empty()
-                                && !norm.is_ascii()
-                                && (primary_has_hasanta || !norm.contains('্'))
-                                && !candidates.contains(&norm)
-                            {
-                                candidates.push(norm);
+                    if (5..=11).contains(&char_len) {
+                        let primary_has_hasanta =
+                            candidates.first().is_some_and(|c| c.contains('্'));
+                        if let Some((_morph_top, morph_cands)) =
+                            crate::avro::resolve_generative_morphology(input)
+                        {
+                            for mc in morph_cands.into_iter().take(3) {
+                                let norm = crate::probaho::nfc_normalize(&mc);
+                                if !norm.is_empty()
+                                    && !norm.is_ascii()
+                                    && (primary_has_hasanta || !norm.contains('্'))
+                                    && !candidates.contains(&norm)
+                                {
+                                    candidates.push(norm);
+                                }
                             }
                         }
                     }
-                }
-                recover_lps_skeleton_candidates(input, &db, &mut candidates);
-                recover_lps_typo_candidates(input, &db, &mut candidates);
-                // Merged casual phrase segmentation fallback (e.g. "thikase" / "thikache" -> "ঠিক আছে"),
-                // gated behind !has_prefix so in-flight dictionary prefixes never pay segmentation cost.
-                if input.len() >= 6
-                    && !candidates.iter().any(|c| db.is_exact_dictionary_word(c))
-                {
-                    let segmented = lekhani_core::phonetic::segmenter::segment_concatenated_token(
-                        &lower,
-                        &db,
-                        |s| {
-                            engine
-                                .convert_to_strings(s)
-                                .into_iter()
-                                .next()
-                                .unwrap_or_default()
-                        },
-                    );
-                    for seg in segmented.into_iter().take(2) {
-                        push_unique_nfc(&mut candidates, &seg.text);
+                    recover_lps_skeleton_candidates(input, &db, &mut candidates);
+                    recover_lps_typo_candidates(input, &db, &mut candidates);
+                    // Merged casual phrase segmentation fallback (e.g. "thikase" / "thikache" -> "ঠিক আছে"),
+                    // gated behind !has_prefix so in-flight dictionary prefixes never pay segmentation cost.
+                    if input.len() >= 6
+                        && !candidates.iter().any(|c| db.is_exact_dictionary_word(c))
+                    {
+                        let segmented =
+                            lekhani_core::phonetic::segmenter::segment_concatenated_token(
+                                &lower,
+                                &db,
+                                |s| {
+                                    engine
+                                        .convert_to_strings(s)
+                                        .into_iter()
+                                        .next()
+                                        .unwrap_or_default()
+                                },
+                            );
+                        for seg in segmented.into_iter().take(2) {
+                            push_unique_nfc(&mut candidates, &seg.text);
+                        }
                     }
                 }
             }
-        }
         }
     }
 
@@ -986,7 +1004,9 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
 
     // 2..=4 letter vowelless English acronym initialisms (e.g. "tvc" -> "টিভিসি")
     if (2..=4).contains(&lower.len())
-        && lower.bytes().all(|b| b.is_ascii_alphabetic() && !matches!(b, b'a' | b'e' | b'i' | b'o' | b'u'))
+        && lower
+            .bytes()
+            .all(|b| b.is_ascii_alphabetic() && !matches!(b, b'a' | b'e' | b'i' | b'o' | b'u'))
         && lps_skeleton_shorthand(&lower).is_none()
     {
         let mut acronym = String::with_capacity(lower.len() * 6);
@@ -1049,11 +1069,26 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
         let shorthand_top = lps_skeleton_shorthand(&lower)
             .and_then(|s| s.first().copied())
             .map(crate::probaho::nfc_normalize);
-        let prefers_trailing_bo = lower.len() >= 4 && lower.ends_with("bo") && !lower.ends_with("boo");
-        let has_geminate_pair = lower
-            .as_bytes()
-            .windows(2)
-            .any(|w| w[0] == w[1] && matches!(w[0], b'k' | b'g' | b'c' | b'j' | b't' | b'd' | b'n' | b'p' | b'b' | b'm' | b'r' | b'l' | b's'));
+        let prefers_trailing_bo =
+            lower.len() >= 4 && lower.ends_with("bo") && !lower.ends_with("boo");
+        let has_geminate_pair = lower.as_bytes().windows(2).any(|w| {
+            w[0] == w[1]
+                && matches!(
+                    w[0],
+                    b'k' | b'g'
+                        | b'c'
+                        | b'j'
+                        | b't'
+                        | b'd'
+                        | b'n'
+                        | b'p'
+                        | b'b'
+                        | b'm'
+                        | b'r'
+                        | b'l'
+                        | b's'
+                )
+        });
         let has_split_geminate_o = |cand: &str| -> bool {
             if !has_geminate_pair {
                 return false;
@@ -1100,13 +1135,15 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
             let a_bo = prefers_trailing_bo
                 && a.ends_with("বো")
                 && (a_dict
-                    || a.strip_suffix('ো')
-                        .is_some_and(|st| db.is_exact_dictionary_word(st) || db.trie.contains_exact(st)));
+                    || a.strip_suffix('ো').is_some_and(|st| {
+                        db.is_exact_dictionary_word(st) || db.trie.contains_exact(st)
+                    }));
             let b_bo = prefers_trailing_bo
                 && b.ends_with("বো")
                 && (b_dict
-                    || b.strip_suffix('ো')
-                        .is_some_and(|st| db.is_exact_dictionary_word(st) || db.trie.contains_exact(st)));
+                    || b.strip_suffix('ো').is_some_and(|st| {
+                        db.is_exact_dictionary_word(st) || db.trie.contains_exact(st)
+                    }));
             let a_spurious_o = !a_dict && has_split_geminate_o(a);
             let b_spurious_o = !b_dict && has_split_geminate_o(b);
             b_alias
@@ -1189,7 +1226,9 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
     }
     if !state.is_private_field {
         let is_acronym = input.len() >= 2
-            && input.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+            && input
+                .chars()
+                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
             && input.chars().any(|c| c.is_ascii_uppercase());
         let top_is_dict = candidates
             .first()
@@ -1260,8 +1299,11 @@ impl LayoutStrategy for LpsStrategy {
             {
                 let mut words_buf = [""; 16];
                 let count = state.fill_context_words(&mut words_buf);
-                let (avro_top, _) = crate::avro::transliterate_avro_with_context(raw, &words_buf[..count]);
-                if !avro_top.is_ascii() && (db.is_exact_dictionary_word(&avro_top) || db.trie.contains_exact(&avro_top)) {
+                let (avro_top, _) =
+                    crate::avro::transliterate_avro_with_context(raw, &words_buf[..count]);
+                if !avro_top.is_ascii()
+                    && (db.is_exact_dictionary_word(&avro_top) || db.trie.contains_exact(&avro_top))
+                {
                     return avro_top;
                 }
             }

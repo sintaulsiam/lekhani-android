@@ -1124,8 +1124,8 @@ pub(crate) fn resolve_avro_candidates(
                 } else {
                     def_raw
                 };
-                let def_raw_in_dict =
-                    db.is_exact_dictionary_word(&def_nfc_raw) || db.trie.contains_exact(&def_nfc_raw);
+                let def_raw_in_dict = db.is_exact_dictionary_word(&def_nfc_raw)
+                    || db.trie.contains_exact(&def_nfc_raw);
                 !def_raw_in_dict
                     && db.trie.find_prefix_entries(&def_nfc_raw, 1).is_empty()
                     && (!top_is_in_dict || candidates.first().is_some_and(|t| t != &def_nfc_raw))
@@ -1356,10 +1356,7 @@ pub(crate) fn resolve_classic_avro_candidates(raw: &str) -> (String, Vec<String>
     let mut extras: Vec<(String, u32)> = Vec::with_capacity(8);
     let mut push_extra = |word: &str| {
         let norm = crate::probaho::nfc_normalize(word);
-        if !norm.is_empty()
-            && norm != preedit
-            && !extras.iter().any(|(w, _)| w == &norm)
-        {
+        if !norm.is_empty() && norm != preedit && !extras.iter().any(|(w, _)| w == &norm) {
             let freq = db.get_frequency(&norm);
             extras.push((norm, freq));
         }
@@ -1368,7 +1365,10 @@ pub(crate) fn resolve_classic_avro_candidates(raw: &str) -> (String, Vec<String>
     if let Some(alias) = common_phonetic_override(&lower) {
         push_extra(alias);
     }
-    if let Some(ov) = db.lookup_override(raw).or_else(|| db.lookup_override(&lower)) {
+    if let Some(ov) = db
+        .lookup_override(raw)
+        .or_else(|| db.lookup_override(&lower))
+    {
         for (w, _) in ov.iter() {
             push_extra(w);
         }

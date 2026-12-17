@@ -403,7 +403,8 @@ fn build_lps_chips_for_input(input: &str, ranked: &[String]) -> Vec<LpsLetterChi
     let has_latin_o = input.bytes().any(|b| b == b'o' || b == b'O');
     for (idx, &ch) in base_chars.iter().enumerate() {
         let ortho = crate::layout::lps_ortho_alts(ch);
-        let is_cons = ('\u{0995}'..='\u{09B9}').contains(&ch) || ('\u{09DC}'..='\u{09DF}').contains(&ch);
+        let is_cons =
+            ('\u{0995}'..='\u{09B9}').contains(&ch) || ('\u{09DC}'..='\u{09DF}').contains(&ch);
         let next_ch = base_chars.get(idx + 1).copied();
         let next_is_bare_or_end = !matches!(
             next_ch,
@@ -525,7 +526,10 @@ fn build_lps_chips_for_input(input: &str, ranked: &[String]) -> Vec<LpsLetterChi
     // Order ascending by (best_alt_freq, char_index) so the highest-impact chip sits last,
     // which LpsChipsGroup selects cleanly via lastOrNull.
     scored_items.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.2.cmp(&b.2)));
-    scored_items.into_iter().map(|(_, _, _, item)| item).collect()
+    scored_items
+        .into_iter()
+        .map(|(_, _, _, item)| item)
+        .collect()
 }
 
 #[uniffi::export]
@@ -683,7 +687,9 @@ impl AndroidLekhaniSession {
         if !state.is_private_field
             && state.auto_learn_enabled
             && !state.is_classic_mode()
-            && !state.composing_buffer.contains(['-', '`', '\'', '+', '^', '\\'])
+            && !state
+                .composing_buffer
+                .contains(['-', '`', '\'', '+', '^', '\\'])
             && updated.chars().count() >= 2
             && (db.is_exact_dictionary_word(&updated) || db.trie.contains_exact(&updated))
         {
@@ -962,9 +968,7 @@ impl AndroidLekhaniSession {
             state.pending_touch_samples.push((key, touch_x, touch_y));
         }
 
-        if !state.spatial_model.is_empty()
-            && state.phonetic_mode != PhoneticEngineMode::Classic
-        {
+        if !state.spatial_model.is_empty() && state.phonetic_mode != PhoneticEngineMode::Classic {
             let raw_buf = state.composing_buffer.clone();
             crate::spatial::evaluate_spatial_neighbors(
                 state.layout,

@@ -589,11 +589,41 @@ mod tests {
     fn test_lps_spatial_recovery_prefers_highest_freq_dict_word() {
         let mut model = SpatialTouchModel::new();
         model.update_geometry(vec![
-            KeyGeometryConfig { label: "t".into(), center_x: 100.0, center_y: 100.0, width: 80.0, height: 80.0 },
-            KeyGeometryConfig { label: "u".into(), center_x: 200.0, center_y: 100.0, width: 80.0, height: 80.0 },
-            KeyGeometryConfig { label: "m".into(), center_x: 300.0, center_y: 100.0, width: 80.0, height: 80.0 },
-            KeyGeometryConfig { label: "o".into(), center_x: 400.0, center_y: 100.0, width: 80.0, height: 80.0 },
-            KeyGeometryConfig { label: "i".into(), center_x: 440.0, center_y: 100.0, width: 80.0, height: 80.0 },
+            KeyGeometryConfig {
+                label: "t".into(),
+                center_x: 100.0,
+                center_y: 100.0,
+                width: 80.0,
+                height: 80.0,
+            },
+            KeyGeometryConfig {
+                label: "u".into(),
+                center_x: 200.0,
+                center_y: 100.0,
+                width: 80.0,
+                height: 80.0,
+            },
+            KeyGeometryConfig {
+                label: "m".into(),
+                center_x: 300.0,
+                center_y: 100.0,
+                width: 80.0,
+                height: 80.0,
+            },
+            KeyGeometryConfig {
+                label: "o".into(),
+                center_x: 400.0,
+                center_y: 100.0,
+                width: 80.0,
+                height: 80.0,
+            },
+            KeyGeometryConfig {
+                label: "i".into(),
+                center_x: 440.0,
+                center_y: 100.0,
+                width: 80.0,
+                height: 80.0,
+            },
         ]);
         let samples = vec![
             ("t".to_string(), 100.0_f32, 100.0_f32),

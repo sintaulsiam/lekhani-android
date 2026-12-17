@@ -46,10 +46,38 @@ fn fuzz_avro_long_session_and_context_scaling() {
     session.reset();
 
     let sample_words = [
-        "ami", "bangla", "bhalobashi", "tomar", "sathe", "kotha", "bolte", "chai",
-        "amader", "desh", "sundor", "prokriti", "ekhon", "onek", "bhalo", "lagche",
-        "sintaul", "korona", "shobkichu", "thikthak", "ache", "kintu", "ekta", "proshno",
-        "chilo", "tumi", "ki", "ajke", "ashbe", "naki", "kal", "jabe",
+        "ami",
+        "bangla",
+        "bhalobashi",
+        "tomar",
+        "sathe",
+        "kotha",
+        "bolte",
+        "chai",
+        "amader",
+        "desh",
+        "sundor",
+        "prokriti",
+        "ekhon",
+        "onek",
+        "bhalo",
+        "lagche",
+        "sintaul",
+        "korona",
+        "shobkichu",
+        "thikthak",
+        "ache",
+        "kintu",
+        "ekta",
+        "proshno",
+        "chilo",
+        "tumi",
+        "ki",
+        "ajke",
+        "ashbe",
+        "naki",
+        "kal",
+        "jabe",
     ];
 
     let mut key_latencies_us = Vec::with_capacity(2048);
@@ -131,7 +159,10 @@ fn fuzz_avro_long_session_and_context_scaling() {
     let early_avg: u128 = key_latencies_us[..15].iter().map(|(d, _)| *d).sum::<u128>() / 15;
     let late_avg: u128 = key_latencies_us[15..].iter().map(|(d, _)| *d).sum::<u128>()
         / (key_latencies_us.len() - 15) as u128;
-    println!("[Avro scaling] early_avg={}us late_avg={}us", early_avg, late_avg);
+    println!(
+        "[Avro scaling] early_avg={}us late_avg={}us",
+        early_avg, late_avg
+    );
 }
 
 #[test]
@@ -161,7 +192,14 @@ fn fuzz_concurrent_typing_and_background_prediction() {
     let mut max_fg_us = 0u128;
     let mut over_3ms = 0usize;
     let mut total_fg = 0usize;
-    let words = ["bangladesh", "protidin", "shomoy", "bhalobasha", "kothabarta", "proyojon"];
+    let words = [
+        "bangladesh",
+        "protidin",
+        "shomoy",
+        "bhalobasha",
+        "kothabarta",
+        "proyojon",
+    ];
 
     for round in 0..40 {
         let w = words[round % words.len()];
@@ -204,8 +242,8 @@ fn fuzz_pathological_avro_inputs_and_long_words() {
     let mut rng = Rng(0xDEAD_BEEF_CAFE_BABE);
     let alphabet = [
         'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r',
-        's', 't', 'u', 'v', 'w', 'x', 'y', 'z', 'O', 'T', 'D', 'N', 'S', 'Z', 'R', '`', '\'',
-        '^', ':',
+        's', 't', 'u', 'v', 'w', 'x', 'y', 'z', 'O', 'T', 'D', 'N', 'S', 'Z', 'R', '`', '\'', '^',
+        ':',
     ];
 
     let mut worst_us = 0u128;
@@ -261,9 +299,34 @@ fn fuzz_pathological_avro_inputs_and_long_words() {
 
     // Edge-case symbol, escape, mention, URL, number, and emoji tokens
     for edge in [
-        "'", "'''", "`", "```", "^", "^^^", ":", ":::", "-", "---", ".", "...", ",", "!", "?",
-        "a'''", "'''a", "`a`", "^a", ":a", "@user", "#bangla", "https://example.com", "123.45",
-        "10:30", "😊", "\u{200D}", "ক্ষজ্ঞঁ",
+        "'",
+        "'''",
+        "`",
+        "```",
+        "^",
+        "^^^",
+        ":",
+        ":::",
+        "-",
+        "---",
+        ".",
+        "...",
+        ",",
+        "!",
+        "?",
+        "a'''",
+        "'''a",
+        "`a`",
+        "^a",
+        ":a",
+        "@user",
+        "#bangla",
+        "https://example.com",
+        "123.45",
+        "10:30",
+        "😊",
+        "\u{200D}",
+        "ক্ষজ্ঞঁ",
     ] {
         let (pre, cands) = transliterate_avro(edge);
         assert!(pre.is_char_boundary(pre.len()));
@@ -278,17 +341,55 @@ fn fuzz_all_layouts_keystroke_latency_budget() {
     session.reset();
 
     let layouts = [
-        ("Avro (Smart)", LekhaniLayoutType::Avro, lekhani_android::PhoneticEngineMode::Smart),
-        ("Avro (Classic)", LekhaniLayoutType::Avro, lekhani_android::PhoneticEngineMode::Classic),
-        ("LPS (Smart)", LekhaniLayoutType::LpsPhonetic, lekhani_android::PhoneticEngineMode::Smart),
-        ("LPS (Classic)", LekhaniLayoutType::LpsPhonetic, lekhani_android::PhoneticEngineMode::Classic),
-        ("Probaho", LekhaniLayoutType::Probaho, lekhani_android::PhoneticEngineMode::Smart),
-        ("English", LekhaniLayoutType::English, lekhani_android::PhoneticEngineMode::Smart),
-        ("National", LekhaniLayoutType::National, lekhani_android::PhoneticEngineMode::Smart),
-        ("Probhat", LekhaniLayoutType::Probhat, lekhani_android::PhoneticEngineMode::Smart),
-        ("Gboard", LekhaniLayoutType::Gboard, lekhani_android::PhoneticEngineMode::Smart),
+        (
+            "Avro (Smart)",
+            LekhaniLayoutType::Avro,
+            lekhani_android::PhoneticEngineMode::Smart,
+        ),
+        (
+            "Avro (Classic)",
+            LekhaniLayoutType::Avro,
+            lekhani_android::PhoneticEngineMode::Classic,
+        ),
+        (
+            "LPS (Smart)",
+            LekhaniLayoutType::LpsPhonetic,
+            lekhani_android::PhoneticEngineMode::Smart,
+        ),
+        (
+            "LPS (Classic)",
+            LekhaniLayoutType::LpsPhonetic,
+            lekhani_android::PhoneticEngineMode::Classic,
+        ),
+        (
+            "Probaho",
+            LekhaniLayoutType::Probaho,
+            lekhani_android::PhoneticEngineMode::Smart,
+        ),
+        (
+            "English",
+            LekhaniLayoutType::English,
+            lekhani_android::PhoneticEngineMode::Smart,
+        ),
+        (
+            "National",
+            LekhaniLayoutType::National,
+            lekhani_android::PhoneticEngineMode::Smart,
+        ),
+        (
+            "Probhat",
+            LekhaniLayoutType::Probhat,
+            lekhani_android::PhoneticEngineMode::Smart,
+        ),
+        (
+            "Gboard",
+            LekhaniLayoutType::Gboard,
+            lekhani_android::PhoneticEngineMode::Smart,
+        ),
     ];
-    let latin_tokens = ["a", "m", "i", "b", "a", "n", "g", "l", "a", "d", "e", "s", "h"];
+    let latin_tokens = [
+        "a", "m", "i", "b", "a", "n", "g", "l", "a", "d", "e", "s", "h",
+    ];
     let bn_tokens = ["আ", "ম", "ি", "ব", "া", "ং", "ল", "া", "দ", "ে", "শ"];
 
     for (name, layout, mode) in layouts {
@@ -296,7 +397,9 @@ fn fuzz_all_layouts_keystroke_latency_budget() {
         session.set_phonetic_mode(mode);
         session.set_layout(layout);
         let tokens: &[&str] = match layout {
-            LekhaniLayoutType::Avro | LekhaniLayoutType::LpsPhonetic | LekhaniLayoutType::English => &latin_tokens,
+            LekhaniLayoutType::Avro
+            | LekhaniLayoutType::LpsPhonetic
+            | LekhaniLayoutType::English => &latin_tokens,
             _ => &bn_tokens,
         };
         let mut lats = Vec::with_capacity(200);
@@ -464,7 +567,8 @@ fn audit_lps_vs_avro_real_corpora() {
 
     // 2. llm_banglish_seed.tsv (bengali \t latin)
     let mut banglish_pairs: Vec<(String, String)> = Vec::new();
-    if let Ok(txt) = fs::read_to_string("/mnt/data/lekhani-engine/data/corpus/llm_banglish_seed.tsv")
+    if let Ok(txt) =
+        fs::read_to_string("/mnt/data/lekhani-engine/data/corpus/llm_banglish_seed.tsv")
     {
         for line in txt.lines() {
             let line = line.trim();
