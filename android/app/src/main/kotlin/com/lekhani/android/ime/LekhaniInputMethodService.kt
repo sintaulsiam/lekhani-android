@@ -510,6 +510,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 }
                 key == KeyboardPreferences.KEY_BOTTOM_CHIN ||
                 key == KeyboardPreferences.KEY_HEIGHT_SCALE ||
+                key == KeyboardPreferences.KEY_HEIGHT_SCALE_LANDSCAPE ||
                 key == KeyboardPreferences.KEY_FONT_SCALE ||
                 key == KeyboardPreferences.KEY_MARGIN_H ||
                 key == KeyboardPreferences.KEY_MARGIN_V ||

@@ -115,7 +115,12 @@ internal fun PreferencesGesturesAndDisplaySection(
     var longPressClipboardShortcuts by remember { mutableStateOf(prefs.longPressClipboardShortcuts) }
     var fontStyle by remember { mutableStateOf(prefs.fontStyle) }
     var fontScale by remember { mutableFloatStateOf(prefs.fontScale) }
+    var heightScale by remember { mutableFloatStateOf(prefs.heightScale) }
+    var heightScaleLandscape by remember { mutableFloatStateOf(prefs.heightScaleLandscape) }
+    var keyMarginH by remember { mutableFloatStateOf(prefs.keyMarginH) }
+    var keyMarginV by remember { mutableFloatStateOf(prefs.keyMarginV) }
     var bottomChinPadding by remember { mutableFloatStateOf(prefs.bottomChinPadding) }
+    var showKeyBorders by remember { mutableStateOf(prefs.showKeyBorders) }
 
         // ── 2. Gestures & Navigation Card ──────────────────────────────────
         if (showGestures) {
@@ -361,6 +366,246 @@ internal fun PreferencesGesturesAndDisplaySection(
                         }
                     }
 
+                    // Keyboard Height (Portrait)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (isEnglish) "Keyboard Height (Portrait)" else "কীবোর্ডের উচ্চতা (পোর্ট্রেট)",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                            )
+                            Text(
+                                text = "${(heightScale * 100).toInt()}%",
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        val portraitPresets = listOf(
+                            0.88f to (if (isEnglish) "Compact" else "ছোট"),
+                            1.00f to (if (isEnglish) "Normal" else "স্বাভাবিক"),
+                            1.10f to (if (isEnglish) "Tall" else "লম্বা"),
+                            1.20f to (if (isEnglish) "Extra" else "অতিরিক্ত")
+                        )
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                portraitPresets.forEach { (preset, label) ->
+                                    val isSel = kotlin.math.abs(heightScale - preset) < 0.025f
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isSel) MaterialTheme.colorScheme.primaryContainer
+                                                else Color.Transparent
+                                            )
+                                            .clickable {
+                                                heightScale = preset
+                                                prefs.heightScale = preset
+                                            }
+                                            .padding(vertical = 7.dp, horizontal = 2.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                                                fontSize = 11.5.sp
+                                            ),
+                                            color = if (isSel) MaterialTheme.colorScheme.onPrimaryContainer
+                                                   else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Slider(
+                            value = heightScale,
+                            onValueChange = {
+                                heightScale = it
+                                prefs.heightScale = it
+                            },
+                            valueRange = 0.80f..1.25f,
+                            steps = 8
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                    // Keyboard Height (Landscape)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (isEnglish) "Keyboard Height (Landscape)" else "কীবোর্ডের উচ্চতা (ল্যান্ডস্কেপ)",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                            )
+                            Text(
+                                text = "${(heightScaleLandscape * 100).toInt()}%",
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        val landscapePresets = listOf(
+                            0.72f to (if (isEnglish) "Compact" else "ছোট"),
+                            0.82f to (if (isEnglish) "Balanced" else "স্বাভাবিক"),
+                            0.96f to (if (isEnglish) "Tall" else "লম্বা")
+                        )
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                landscapePresets.forEach { (preset, label) ->
+                                    val isSel = kotlin.math.abs(heightScaleLandscape - preset) < 0.025f
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isSel) MaterialTheme.colorScheme.primaryContainer
+                                                else Color.Transparent
+                                            )
+                                            .clickable {
+                                                heightScaleLandscape = preset
+                                                prefs.heightScaleLandscape = preset
+                                            }
+                                            .padding(vertical = 7.dp, horizontal = 2.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                                                fontSize = 11.5.sp
+                                            ),
+                                            color = if (isSel) MaterialTheme.colorScheme.onPrimaryContainer
+                                                   else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Slider(
+                            value = heightScaleLandscape,
+                            onValueChange = {
+                                heightScaleLandscape = it
+                                prefs.heightScaleLandscape = it
+                            },
+                            valueRange = 0.65f..1.10f,
+                            steps = 8
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                    // Key Spacing & Density
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(
+                                    text = if (isEnglish) "Key Spacing" else "কী-এর মধ্যকার ফাঁকা জায়গা",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                                )
+                                Text(
+                                    text = if (isEnglish) "Adjust gap between keycaps and key density"
+                                           else "কী-ক্যাপের ফাঁকা জায়গা ও ঘনত্ব নির্ধারণ করুন",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text(
+                                text = "${String.format(java.util.Locale.US, "%.1f", keyMarginH)} × ${String.format(java.util.Locale.US, "%.1f", keyMarginV)} dp",
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        val spacingPresets = listOf(
+                            Triple(1.5f, 2.5f, if (isEnglish) "Tight" else "ঘন"),
+                            Triple(3.0f, 4.0f, if (isEnglish) "Balanced" else "স্বাভাবিক"),
+                            Triple(4.8f, 6.0f, if (isEnglish) "Spacious" else "প্রশস্ত")
+                        )
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                spacingPresets.forEach { (hVal, vVal, label) ->
+                                    val isSel = kotlin.math.abs(keyMarginH - hVal) < 0.4f &&
+                                        kotlin.math.abs(keyMarginV - vVal) < 0.4f
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isSel) MaterialTheme.colorScheme.primaryContainer
+                                                else Color.Transparent
+                                            )
+                                            .clickable {
+                                                keyMarginH = hVal
+                                                keyMarginV = vVal
+                                                prefs.keyMarginH = hVal
+                                                prefs.keyMarginV = vVal
+                                            }
+                                            .padding(vertical = 7.dp, horizontal = 2.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                                                fontSize = 11.5.sp
+                                            ),
+                                            color = if (isSel) MaterialTheme.colorScheme.onPrimaryContainer
+                                                   else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
                     // Font Scale
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(
@@ -450,8 +695,11 @@ internal fun PreferencesGesturesAndDisplaySection(
                             )
                         }
                         LekhaniSwitch(
-                            checked = prefs.showKeyBorders,
-                            onCheckedChange = { prefs.showKeyBorders = it }
+                            checked = showKeyBorders,
+                            onCheckedChange = {
+                                showKeyBorders = it
+                                prefs.showKeyBorders = it
+                            }
                         )
                     }
 
