@@ -73,6 +73,7 @@ import com.lekhani.android.model.LayoutRegistry
 import com.lekhani.android.theme.ThemeRegistry
 import com.lekhani.android.ui.components.LekhaniBrandLogo
 import com.lekhani.android.ui.components.LekhaniSwitch
+import com.lekhani.android.ui.theme.LiveKeyboardMiniPreview
 
 @Composable
 fun OnboardingWizard(
@@ -184,15 +185,28 @@ fun OnboardingWizard(
                 }
             }
 
-            LinearProgressIndicator(
-                progress = { (step + 1) / 4f },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(CircleShape),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                for (i in 0..3) {
+                    val active = i == step
+                    val completed = i < step
+                    Box(
+                        modifier = Modifier
+                            .weight(if (active) 1.6f else 1f)
+                            .height(6.dp)
+                            .clip(CircleShape)
+                            .background(
+                                when {
+                                    active -> MaterialTheme.colorScheme.primary
+                                    completed -> MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                                    else -> MaterialTheme.colorScheme.surfaceContainerHighest
+                                }
+                            )
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(20.dp))
 
@@ -247,6 +261,7 @@ fun OnboardingWizard(
                             )
                             else -> StepPersonalize(
                                 isEnglish = isEnglish,
+                                keyboardPrefs = keyboardPrefs,
                                 selectedThemeId = selectedThemeId,
                                 onSelectTheme = {
                                     selectedThemeId = it
@@ -254,9 +269,15 @@ fun OnboardingWizard(
                                     onThemeChanged(it)
                                 },
                                 selectedHeightScale = selectedHeightScale,
-                                onSelectHeight = { selectedHeightScale = it },
+                                onSelectHeight = {
+                                    selectedHeightScale = it
+                                    keyboardPrefs.heightScale = it
+                                },
                                 numberRow = numberRow,
-                                onToggleNumberRow = { numberRow = it },
+                                onToggleNumberRow = {
+                                    numberRow = it
+                                    keyboardPrefs.showDedicatedNumberRow = it
+                                },
                                 haptic = haptic,
                                 onToggleHaptic = { haptic = it }
                             )
@@ -577,37 +598,52 @@ private fun StepLayoutAndMode(
         LekhaniLayoutType.GBOARD,
     )
 
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        layoutOptions.forEach { layout ->
-            val selected = layout == selectedLayout
-            val title = if (isEnglish) LayoutRegistry.getEnglishName(layout) else LayoutRegistry.getBengaliName(layout)
-            val desc = LayoutRegistry.getDescription(layout, isEnglish)
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-                border = if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable { onSelectLayout(layout) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        layoutOptions.chunked(2).forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                rowItems.forEach { layout ->
+                    val selected = layout == selectedLayout
+                    val title = if (isEnglish) LayoutRegistry.getEnglishName(layout) else LayoutRegistry.getBengaliName(layout)
+                    val desc = LayoutRegistry.getDescription(layout, isEnglish)
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { onSelectLayout(layout) }
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = title,
+                                    maxLines = 1,
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                    ),
+                                    modifier = Modifier.weight(1f)
                                 )
-                            )
+                                if (selected) {
+                                    Icon(
+                                        imageVector = Icons.Filled.CheckCircle,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
                             if (layout == LekhaniLayoutType.LPS_PHONETIC) {
                                 Surface(
                                     shape = CircleShape,
@@ -623,19 +659,13 @@ private fun StepLayoutAndMode(
                                     )
                                 }
                             }
+                            Text(
+                                text = desc,
+                                maxLines = 2,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                        Text(
-                            text = desc,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (selected) {
-                        Icon(
-                            imageVector = Icons.Filled.CheckCircle,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
                     }
                 }
             }
@@ -694,6 +724,7 @@ private fun StepLayoutAndMode(
 @Composable
 private fun StepPersonalize(
     isEnglish: Boolean,
+    keyboardPrefs: KeyboardPreferences,
     selectedThemeId: String,
     onSelectTheme: (String) -> Unit,
     selectedHeightScale: Float,
@@ -714,6 +745,15 @@ private fun StepPersonalize(
     )
 
     val context = LocalContext.current
+    val activePreviewTheme = remember(selectedThemeId) {
+        ThemeRegistry.resolveTheme(context, selectedThemeId)
+    }
+    LiveKeyboardMiniPreview(
+        theme = activePreviewTheme,
+        isEnglish = isEnglish,
+        prefs = keyboardPrefs,
+    )
+
     val themes = listOf(
         ThemeRegistry.ID_MATERIAL_YOU to (if (isEnglish) "Material You" else "ম্যাটেরিয়াল ইউ"),
         ThemeRegistry.ID_FLOW_TEAL to (if (isEnglish) "Flow Teal" else "ফ্লো টিল"),
