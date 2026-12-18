@@ -46,6 +46,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -118,7 +119,7 @@ fun EmojiPickerView(
     val symbolsPage = 2 + categoryCount
     val totalPages = 3 + categoryCount
 
-    var recents by remember { mutableStateOf(recentsManager.getRecents()) }
+    val recents by recentsManager.recentsFlow.collectAsState()
     val initialPage = remember { if (recents.isNotEmpty()) 0 else 1 }
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { totalPages })
 
@@ -254,7 +255,6 @@ fun EmojiPickerView(
 
     val recordAndEmit: (String) -> Unit = { glyph ->
         recentsManager.addRecent(glyph)
-        recents = recentsManager.getRecents()
         onEmojiSelected(glyph)
     }
 

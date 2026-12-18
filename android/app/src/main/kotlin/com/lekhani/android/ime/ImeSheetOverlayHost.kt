@@ -75,6 +75,7 @@ internal object ImeSheetOverlayHost {
         keyboardPrefs: KeyboardPreferences,
         feedbackManager: LekhaniFeedbackManager,
         getInputConnection: () -> InputConnection?,
+        onBeforeEmojiCommit: () -> Unit = {},
         onBackspace: () -> Unit,
         onSpace: () -> Unit,
         onClose: () -> Unit,
@@ -89,7 +90,10 @@ internal object ImeSheetOverlayHost {
             paletteHeight = heightDp,
             onEmojiSelected = { emoji ->
                 existing?.let { feedbackManager.onKeyFeedback(it) }
-                getInputConnection()?.commitText(emoji, 1)
+                onBeforeEmojiCommit()
+                val ic = getInputConnection()
+                ic?.finishComposingText()
+                ic?.commitText(emoji, 1)
             },
             onBackspace = onBackspace,
             onSpace = onSpace,

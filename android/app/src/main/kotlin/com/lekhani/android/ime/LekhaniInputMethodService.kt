@@ -277,6 +277,7 @@ class LekhaniInputMethodService : InputMethodService() {
      * what the InputConnection actually reports and re-set if diverged.
      */
     private var preeditShadow: String = ""
+    private var lastComposingMutationTimeMs: Long = 0L
     private var currentSelStart: Int = -1
     private var currentSelEnd: Int = -1
     private var editorSelectionAnchor: Int = -1
@@ -785,11 +786,19 @@ class LekhaniInputMethodService : InputMethodService() {
             // In web views or apps that report candidatesStart = -1, allow natural forward cursor progression;
             // only treat as tap-away if the cursor jumped backwards or far beyond the preedit length.
             val cursorMovedWithoutSpan = !hasComposingSpan && (newSelStart < oldSelStart || newSelStart > oldSelStart + preeditShadow.length + 1)
-            if (!hasComposingSpan) {
-                composingCursorTrusted = false
-            }
 
             if (cursorOutsideSpan || cursorMovedInsideSpan || hasSelectionRange || cursorMovedWithoutSpan) {
+                val withinFastTypingIpcWindow =
+                    (android.os.SystemClock.uptimeMillis() - lastComposingMutationTimeMs) < 180L
+                val isFieldCleared =
+                    !hasComposingSpan && newSelStart == 0 && newSelEnd == 0 && oldSelStart > 0
+                if (withinFastTypingIpcWindow && !hasSelectionRange && !isFieldCleared) {
+                    // Ignore stale/in-flight onUpdateSelection callbacks from rapid keystrokes
+                    return
+                }
+                if (!hasComposingSpan) {
+                    composingCursorTrusted = false
+                }
                 composingCursorTrusted = false
                 // User manually tapped away from the composing region or highlighted text.
                 // Finalize active composing text so it stays in place as committed text.
@@ -1248,6 +1257,7 @@ class LekhaniInputMethodService : InputMethodService() {
                     paletteHeight = heightDp,
                     onEmojiSelected = { emoji ->
                         emojiPickerView?.let { feedbackManager.onKeyFeedback(it) }
+                        finalizeComposingTextBeforeOverlay()
                         currentInputConnection?.commitText(emoji, 1)
                     },
                     onBackspace = { onBackspace() },
@@ -1726,6 +1736,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 updateEmojiSearchStrip()
             }
             InputViewMode.EMOJI -> {
+                finalizeComposingTextBeforeOverlay()
                 keyboardView?.isResizeVisualGuide = false
                 resizeOverlayComposeView?.visibility = View.GONE
                 candidateStripComposeView?.visibility = View.GONE
@@ -1744,6 +1755,7 @@ class LekhaniInputMethodService : InputMethodService() {
                     keyboardPrefs = keyboardPrefs,
                     feedbackManager = feedbackManager,
                     getInputConnection = { currentInputConnection },
+                    onBeforeEmojiCommit = { finalizeComposingTextBeforeOverlay() },
                     onBackspace = { onBackspace() },
                     onSpace = { onSpace() },
                     onClose = { setInputViewMode(InputViewMode.KEYBOARD) },
@@ -1752,6 +1764,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 crossfadeViewMode(emojiPickerView, keyboardView, clipboardView, textEditorView, toolsMenuView)
             }
             InputViewMode.CLIPBOARD -> {
+                finalizeComposingTextBeforeOverlay()
                 candidateStripComposeView?.visibility = View.GONE
                 emojiSearchQuery = ""
                 emojiSearchSession = null
@@ -2699,6 +2712,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 is SmartPunctuationCoordinator.PunctuationResult.Replace -> {
                     ic.beginBatchEdit()
                     try {
+                        lastComposingMutationTimeMs = android.os.SystemClock.uptimeMillis()
                         ic.deleteSurroundingText(punctResult.deleteLength, 0)
                         ic.commitText(punctResult.textToCommit, 1)
                         preeditShadow = ""
@@ -2718,6 +2732,7 @@ class LekhaniInputMethodService : InputMethodService() {
                     }
                     ic.beginBatchEdit()
                     try {
+                        lastComposingMutationTimeMs = android.os.SystemClock.uptimeMillis()
                         if (punctResult.shouldDeletePrecedingSpace) {
                             ic.deleteSurroundingText(1, 0)
                         }
@@ -2737,6 +2752,7 @@ class LekhaniInputMethodService : InputMethodService() {
                     }
                     ic.beginBatchEdit()
                     try {
+                        lastComposingMutationTimeMs = android.os.SystemClock.uptimeMillis()
                         ic.commitText(punctResult.text, 1)
                         preeditShadow = ""
                         contextBeforeComposing = ""
@@ -2869,7 +2885,11 @@ class LekhaniInputMethodService : InputMethodService() {
             val isRecentlyCommitted = (now - lastCommittedWordTime <= 3500L) &&
                 (inspected != null && avroHistory.lastCommittedWord != null && avroHistory.lastCommittedWord == inspected.word)
 
-            val reopenPlan = if (session.getLayout() == LekhaniLayoutType.AVRO && !isCurrentFieldPrivate) {
+            val reopenPlan = if (
+                currentMode != InputViewMode.EMOJI &&
+                session.getLayout() == LekhaniLayoutType.AVRO &&
+                !isCurrentFieldPrivate
+            ) {
                 avroInspectionCoordinator.prepareBackspaceReopening(ic, isRecentlyCommitted = isRecentlyCommitted)
             } else null
             if (reopenPlan != null) {
@@ -2994,6 +3014,14 @@ class LekhaniInputMethodService : InputMethodService() {
         isQuickChipDismissed = true
         val ic = currentInputConnection ?: return
 
+        if (currentMode == InputViewMode.EMOJI) {
+            finalizeComposingTextBeforeOverlay()
+            lastComposingMutationTimeMs = android.os.SystemClock.uptimeMillis()
+            ic.commitText(" ", 1)
+            refreshSurroundingContext()
+            return
+        }
+
         // 0. Double-tap space shortcut: insert Bengali Dāṛi ("। ") or English period (". ")
         val wasComposing = session.isComposing()
         val now = android.os.SystemClock.uptimeMillis()
@@ -3070,6 +3098,7 @@ class LekhaniInputMethodService : InputMethodService() {
         result.commitText?.let { text ->
             ic.beginBatchEdit()
             try {
+                lastComposingMutationTimeMs = android.os.SystemClock.uptimeMillis()
                 ic.commitText(text, 1)
                 preeditShadow = ""
                 contextBeforeComposing = ""
@@ -3173,6 +3202,7 @@ class LekhaniInputMethodService : InputMethodService() {
         result.commitText?.let { text ->
             ic.beginBatchEdit()
             try {
+                lastComposingMutationTimeMs = android.os.SystemClock.uptimeMillis()
                 ic.commitText(text, 1)
                 preeditShadow = ""
             } finally {
@@ -3200,6 +3230,8 @@ class LekhaniInputMethodService : InputMethodService() {
         val originalRaw = rawInputBuffer.toString()
         rawInputBuffer.clear()
         if (currentMode == InputViewMode.EMOJI_SEARCH) {
+            finalizeComposingTextBeforeOverlay()
+            lastComposingMutationTimeMs = android.os.SystemClock.uptimeMillis()
             currentInputConnection?.commitText(candidate, 1)
             recentsManager.addRecent(candidate)
             return
@@ -4475,12 +4507,26 @@ class LekhaniInputMethodService : InputMethodService() {
         refreshSurroundingContext()
     }
 
+    private fun finalizeComposingTextBeforeOverlay() {
+        if (session.isComposing() || preeditShadow.isNotEmpty()) {
+            currentInputConnection?.finishComposingText()
+            session.reset()
+            preeditShadow = ""
+            contextBeforeComposing = ""
+            rawInputBuffer.clear()
+            activeInspectedWord = null
+            composingCursorTrusted = false
+            clearCandidates()
+        }
+    }
+
     /**
      * Safely updates composing text with atomic batch editing.
      * Prevents duplicate characters by letting setComposingText replace
      * existing composing spans without premature commit flushes.
      */
     private fun setComposingTextSafe(ic: InputConnection, preedit: String) {
+        lastComposingMutationTimeMs = android.os.SystemClock.uptimeMillis()
         val (newShadow, trusted) = ComposingSessionHelper.setComposingTextSafe(ic, preedit, preeditShadow)
         preeditShadow = newShadow
         composingCursorTrusted = trusted

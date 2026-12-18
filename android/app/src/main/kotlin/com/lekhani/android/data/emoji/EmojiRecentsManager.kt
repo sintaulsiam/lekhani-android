@@ -2,6 +2,9 @@ package com.lekhani.android.data.emoji
 
 import android.content.Context
 import androidx.core.content.edit
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Persists recent and favorite emojis in Device Protected Storage.
@@ -14,12 +17,15 @@ class EmojiRecentsManager(context: Context) {
 
     private val recentsList: MutableList<String> = mutableListOf()
     private val favoritesSet: MutableSet<String> = mutableSetOf()
+    private val _recentsFlow = MutableStateFlow<List<String>>(emptyList())
+    val recentsFlow: StateFlow<List<String>> = _recentsFlow.asStateFlow()
 
     init {
         val savedRecents = prefs.getString(KEY_RECENTS, "") ?: ""
         if (savedRecents.isNotEmpty()) {
             recentsList.addAll(savedRecents.split(","))
         }
+        _recentsFlow.value = recentsList.toList()
 
         val savedFavs = prefs.getStringSet(KEY_FAVORITES, emptySet()) ?: emptySet()
         favoritesSet.addAll(savedFavs)
@@ -31,6 +37,7 @@ class EmojiRecentsManager(context: Context) {
         if (recentsList.size > MAX_RECENTS) {
             recentsList.removeAt(recentsList.size - 1)
         }
+        _recentsFlow.value = recentsList.toList()
         prefs.edit { putString(KEY_RECENTS, recentsList.joinToString(",")) }
     }
 
