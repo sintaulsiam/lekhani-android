@@ -391,6 +391,8 @@ class EmojiGridCanvasView @JvmOverloads constructor(
 
         val viewWidth = width.toFloat()
         val viewHeight = height.toFloat()
+        val saveCount = canvas.save()
+        canvas.clipRect(0f, 0f, viewWidth, viewHeight)
         val scrollTop = currentScrollY
         val scrollBottom = scrollTop + viewHeight
         val contentWidth = (viewWidth - horizontalPaddingPx * 2f).coerceAtLeast(1f)
@@ -508,6 +510,7 @@ class EmojiGridCanvasView @JvmOverloads constructor(
                 postInvalidateOnAnimation()
             }
         }
+        canvas.restoreToCount(saveCount)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
