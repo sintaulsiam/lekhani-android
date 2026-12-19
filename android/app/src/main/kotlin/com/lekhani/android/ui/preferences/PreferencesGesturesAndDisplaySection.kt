@@ -799,12 +799,12 @@ internal fun PreferencesGesturesAndDisplaySection(
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                             Text(
-                                text = if (isEnglish) "Long-Press Copy & Paste" else "লং প্রেসে কপি ও পেস্ট",
+                                text = if (isEnglish) "Long-Press Shortcuts (Copy, Paste, Undo)" else "লং প্রেস শর্টকাট (কপি, পেস্ট, আনডু)",
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
                             )
                             Text(
-                                text = if (isEnglish) "Long-press C to copy, V to paste, X to cut on English / Avro"
-                                       else "ইংরেজি ও অভ্রতে C চেপে কপি, V চেপে পেস্ট, X চেপে কাট",
+                                text = if (isEnglish) "Long-press C copy, V paste, X cut, A select all, Z undo, Y redo on English / Avro"
+                                       else "ইংরেজি ও অভ্রতে C কপি, V পেস্ট, X কাট, A সিলেক্ট অল, Z আনডু, Y রিডু",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

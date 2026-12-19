@@ -1478,7 +1478,8 @@ class LekhaniInputMethodService : InputMethodService() {
                     return
                 }
                 KeyAction.CursorLeft, KeyAction.CursorRight, KeyAction.Tab, KeyAction.ToggleGboardVowels,
-                KeyAction.Copy, KeyAction.Paste, KeyAction.Cut, KeyAction.SelectAll -> return
+                KeyAction.Copy, KeyAction.Paste, KeyAction.Cut, KeyAction.SelectAll,
+                KeyAction.Undo, KeyAction.Redo -> return
             }
         }
 
@@ -1576,6 +1577,29 @@ class LekhaniInputMethodService : InputMethodService() {
                     if (!text.isNullOrEmpty()) {
                         ic.setSelection(0, text.length)
                     }
+                }
+                keyboardView?.let { feedbackManager?.onKeyFeedback(it) }
+            }
+            KeyAction.Undo -> {
+                val activeUndo = undoController.activeUndoInfo
+                if (activeUndo != null && !session.isComposing()) {
+                    onUndoCommit(activeUndo)
+                } else {
+                    finalizeComposingTextBeforeOverlay()
+                    lastComposingMutationTimeMs = android.os.SystemClock.uptimeMillis()
+                    val ic = currentInputConnection
+                    if (ic?.performContextMenuAction(android.R.id.undo) != true) {
+                        sendEditorKeyWithMeta(KeyEvent.KEYCODE_Z, KeyEvent.META_CTRL_ON)
+                    }
+                }
+                keyboardView?.let { feedbackManager?.onKeyFeedback(it) }
+            }
+            KeyAction.Redo -> {
+                finalizeComposingTextBeforeOverlay()
+                lastComposingMutationTimeMs = android.os.SystemClock.uptimeMillis()
+                val ic = currentInputConnection
+                if (ic?.performContextMenuAction(android.R.id.redo) != true) {
+                    sendEditorKeyWithMeta(KeyEvent.KEYCODE_Y, KeyEvent.META_CTRL_ON)
                 }
                 keyboardView?.let { feedbackManager?.onKeyFeedback(it) }
             }

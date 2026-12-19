@@ -152,7 +152,7 @@ class KeyboardPreferences private constructor(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_SWIPE_UP_FLICK, value).apply()
 
     var longPressClipboardShortcuts: Boolean
-        get() = prefs.getBoolean(KEY_LONG_PRESS_CLIPBOARD_SHORTCUTS, false)
+        get() = prefs.getBoolean(KEY_LONG_PRESS_CLIPBOARD_SHORTCUTS, true)
         set(value) = prefs.edit().putBoolean(KEY_LONG_PRESS_CLIPBOARD_SHORTCUTS, value).apply()
 
     // ── Global Bengali Smart Input Preferences ──────────────────────────────

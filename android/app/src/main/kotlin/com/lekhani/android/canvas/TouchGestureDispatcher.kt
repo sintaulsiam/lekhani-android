@@ -140,13 +140,15 @@ class TouchGestureDispatcher(
                 ?: host.view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
             val longAction = key.activeLongPressAction(host.isShifted)
 
-            // Optional clipboard shortcuts on English/Avro Latin layouts (C=Copy, V=Paste, X=Cut, A=SelectAll)
+            // Optional clipboard & edit shortcuts on English/Avro Latin layouts (C=Copy, V=Paste, X=Cut, A=SelectAll, Z=Undo, Y=Redo)
             if (host.longPressClipboardShortcuts && (host.layoutType == LekhaniLayoutType.ENGLISH || host.layoutType == LekhaniLayoutType.AVRO)) {
                 val clipboardAction = when (key.label.lowercase()) {
                     "c" -> KeyAction.Copy
                     "v" -> KeyAction.Paste
                     "x" -> KeyAction.Cut
                     "a" -> KeyAction.SelectAll
+                    "z" -> KeyAction.Undo
+                    "y" -> KeyAction.Redo
                     else -> null
                 }
                 if (clipboardAction != null) {

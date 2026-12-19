@@ -50,6 +50,10 @@ sealed class KeyAction {
     data object Cut : KeyAction()
     /** Context menu action: Select all text */
     data object SelectAll : KeyAction()
+    /** Editor / IME action: Undo last edit */
+    data object Undo : KeyAction()
+    /** Editor / IME action: Redo last undone edit */
+    data object Redo : KeyAction()
 }
 
 /**

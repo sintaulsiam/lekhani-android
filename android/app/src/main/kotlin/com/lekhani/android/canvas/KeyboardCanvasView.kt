@@ -144,7 +144,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
     var swipeUpFlickEnabled: Boolean = true
 
     // Power-user long-press clipboard shortcuts (C=Copy, V=Paste, X=Cut, A=SelectAll) on Latin layouts
-    private var longPressClipboardShortcuts: Boolean = false
+    private var longPressClipboardShortcuts: Boolean = true
 
     // Bilateral Thumb Aura (Probaho 2.0 vowel-consonant realm tint)
     private var showBilateralAura: Boolean = false
