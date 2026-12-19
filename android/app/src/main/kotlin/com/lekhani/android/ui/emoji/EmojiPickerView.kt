@@ -172,10 +172,9 @@ fun EmojiPickerView(
     }
 
     val recentsSections = remember(recents, isEnglish) {
-        if (recents.isEmpty()) {
-            emptyList()
-        } else {
-            val recentItems = recents.map { glyph ->
+        val recentItems = recents
+            .filter { it.isNotBlank() }
+            .map { glyph ->
                 val meta = EmojiData.findItemForEmoji(glyph)
                 EmojiGridCell(
                     text = glyph,
@@ -183,38 +182,40 @@ fun EmojiPickerView(
                     hasSkinTones = meta?.skinTones?.isNotEmpty() == true,
                 )
             }
-            val list = mutableListOf(
+        val list = mutableListOf<EmojiGridSection>()
+        if (recentItems.isNotEmpty()) {
+            list.add(
                 EmojiGridSection(
                     id = "recents",
-                    title = if (isEnglish) "Recently Used" else "সাম্প্রতিক",
+                    title = "",
                     items = recentItems,
                 )
             )
-            if (recentItems.size < 16) {
-                val recentSet = recents.toHashSet()
-                val popularCells = EmojiData.defaultPopularEmojis
-                    .filterNot { it in recentSet }
-                    .take(24)
-                    .map { glyph ->
-                        val meta = EmojiData.findItemForEmoji(glyph)
-                        EmojiGridCell(
-                            text = glyph,
-                            baseEmoji = meta?.emoji ?: glyph,
-                            hasSkinTones = meta?.skinTones?.isNotEmpty() == true,
-                        )
-                    }
-                if (popularCells.isNotEmpty()) {
-                    list.add(
-                        EmojiGridSection(
-                            id = "popular",
-                            title = if (isEnglish) "Popular" else "জনপ্রিয়",
-                            items = popularCells,
-                        )
+        }
+        if (recentItems.size < 16) {
+            val recentSet = recents.toHashSet()
+            val popularCells = EmojiData.defaultPopularEmojis
+                .filterNot { it in recentSet }
+                .take(24)
+                .map { glyph ->
+                    val meta = EmojiData.findItemForEmoji(glyph)
+                    EmojiGridCell(
+                        text = glyph,
+                        baseEmoji = meta?.emoji ?: glyph,
+                        hasSkinTones = meta?.skinTones?.isNotEmpty() == true,
                     )
                 }
+            if (popularCells.isNotEmpty()) {
+                list.add(
+                    EmojiGridSection(
+                        id = "popular",
+                        title = if (isEnglish) "Popular" else "জনপ্রিয়",
+                        items = popularCells,
+                    )
+                )
             }
-            list
         }
+        list
     }
 
     val kaomojiSections = remember {
@@ -431,15 +432,15 @@ fun EmojiPickerView(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(44.dp)
+                .height(46.dp)
                 .background(tabBarBg)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .padding(start = 8.dp, end = 38.dp, top = 5.dp, bottom = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .width(60.dp)
+                    .width(68.dp)
                     .height(34.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(Color(theme.keyNormalColor))
@@ -452,7 +453,7 @@ fun EmojiPickerView(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Keyboard,

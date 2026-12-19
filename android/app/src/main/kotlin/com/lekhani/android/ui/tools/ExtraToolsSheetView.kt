@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -413,24 +414,23 @@ fun ExtraToolsSheetView(
                 }
             }
         } else {
-            // EDIT MODE: Direct-Placement Drag-and-Drop & Quick Tap Reorder
+            // EDIT MODE: Pinned header + Direct-Placement Drag-and-Drop & Quick Tap Reorder
+            val doneContentColor = if (accentColor.luminance() > 0.5f) Color(0xFF111111) else Color.White
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                // Header with properly-proportioned Reset and Done buttons
+                // Pinned Header with properly-proportioned Reset and Done buttons
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 4.dp, vertical = 1.dp),
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
                         text = if (isEnglish) "Edit Toolbar" else "টুলবার সাজান",
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = textColor
                     )
@@ -440,7 +440,7 @@ fun ExtraToolsSheetView(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(28.dp)
+                                .size(30.dp)
                                 .clip(CircleShape)
                                 .background(cardBg)
                                 .clickable { resetToDefaults() },
@@ -450,7 +450,7 @@ fun ExtraToolsSheetView(
                                 imageVector = Icons.Filled.Refresh,
                                 contentDescription = if (isEnglish) "Reset Defaults" else "রিসেট",
                                 tint = textColor.copy(alpha = 0.85f),
-                                modifier = Modifier.size(15.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                         }
 
@@ -463,26 +463,35 @@ fun ExtraToolsSheetView(
                             },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = accentColor,
-                                contentColor = Color.Black
+                                contentColor = doneContentColor
                             ),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.height(28.dp)
+                            shape = RoundedCornerShape(15.dp),
+                            modifier = Modifier.height(30.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Check,
                                 contentDescription = null,
-                                modifier = Modifier.size(13.dp)
+                                modifier = Modifier.size(14.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = if (isEnglish) "Done" else "সম্পন্ন",
-                                fontSize = 11.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
                 }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = 22.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
 
                 // ── Toolbar Zone ──────────────────────────────────────────────
                 val toolbarBorderColor by animateColorAsState(
@@ -521,7 +530,7 @@ fun ExtraToolsSheetView(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = if (isEnglish) "• Slots 1–4 on screen" else "• প্রথম ৪টি সরাসরি দৃশ্যমান",
+                                text = if (isEnglish) "• Drag to reorder" else "• ড্র্যাগ করে সাজান",
                                 fontSize = 9.5.sp,
                                 color = textColor.copy(alpha = 0.6f)
                             )
@@ -1017,6 +1026,7 @@ fun ExtraToolsSheetView(
                     }
                 }
             }
+        }
         }
 
         // DETACHED FLOATING CARD: Renders at root level following finger

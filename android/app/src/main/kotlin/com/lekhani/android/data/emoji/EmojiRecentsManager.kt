@@ -23,7 +23,9 @@ class EmojiRecentsManager(context: Context) {
     init {
         val savedRecents = prefs.getString(KEY_RECENTS, "") ?: ""
         if (savedRecents.isNotEmpty()) {
-            recentsList.addAll(savedRecents.split(","))
+            recentsList.addAll(
+                savedRecents.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+            )
         }
         _recentsFlow.value = recentsList.toList()
 
@@ -32,8 +34,10 @@ class EmojiRecentsManager(context: Context) {
     }
 
     fun addRecent(emoji: String) {
-        recentsList.remove(emoji)
-        recentsList.add(0, emoji)
+        val trimmed = emoji.trim()
+        if (trimmed.isEmpty()) return
+        recentsList.remove(trimmed)
+        recentsList.add(0, trimmed)
         if (recentsList.size > MAX_RECENTS) {
             recentsList.removeAt(recentsList.size - 1)
         }

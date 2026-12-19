@@ -3763,7 +3763,7 @@ class LekhaniInputMethodService : InputMethodService() {
             }
             KeyboardPreferences.ToolbarTool.VOICE -> {
                 if (!audioManager.hasRecordPermission()) {
-                    val msg = if (keyboardPrefs.uiLanguage == "en") "Microphone permission required. Please enable in App Settings." else "মাইক্রোফোন পারমিশন প্রয়োজন। দয়া করে সেটিংসে চালু করুন।"
+                    val msg = if (keyboardPrefs.uiLanguage == "en") "Mic permission needed in App Settings" else "অ্যাপ সেটিংস থেকে মাইক্রোফোন অনুমতি দিন"
                     showNotice(msg, Icons.Filled.Mic)
                     return
                 }

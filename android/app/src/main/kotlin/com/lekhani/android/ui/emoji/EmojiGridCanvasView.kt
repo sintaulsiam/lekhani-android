@@ -158,7 +158,7 @@ class EmojiGridCanvasView @JvmOverloads constructor(
     private val bottomExtraPaddingPx = 12f * density
     private val cellCornerRadiusPx = 8f * density
     private val cardInsetPx = 3f * density
-    private val headerHeightPx = 28f * density
+    private val headerHeightPx = 22f * density
     private val headerStartPaddingPx = 8f * density
     private val skinWedgeSizePx = 4.5f * density
     private val skinWedgeInsetPx = 3.5f * density
@@ -249,7 +249,7 @@ class EmojiGridCanvasView @JvmOverloads constructor(
         this.showHeaders = showHeaders
         if (styleChanged) {
             cellTextPaint.textSize = when (style) {
-                CellStyle.EMOJI -> spToPx(22f)
+                CellStyle.EMOJI -> spToPx(23f)
                 CellStyle.KAOMOJI -> spToPx(13f)
                 CellStyle.SYMBOL -> spToPx(18f)
             }
@@ -457,33 +457,6 @@ class EmojiGridCanvasView @JvmOverloads constructor(
                         }
                     }
                 }
-            }
-        }
-
-        // Sticky section header pinned at top during scroll
-        if (showHeaders && scrollTop > topPaddingPx) {
-            val activeRowIdx = findFirstVisibleRowIndex(scrollTop + 2f * density)
-            val activeSecIdx = rows.getOrNull(activeRowIdx)?.sectionIndex ?: 0
-            val activeSection = sections.getOrNull(activeSecIdx)
-            if (activeSection != null && activeSection.title.isNotEmpty()) {
-                var stickyTop = 0f
-                val nextSecTop = sectionTopOffsets.getOrNull(activeSecIdx + 1)
-                if (nextSecTop != null) {
-                    val nextDrawTop = nextSecTop - scrollTop
-                    if (nextDrawTop in 0f..headerHeightPx) {
-                        stickyTop = nextDrawTop - headerHeightPx
-                    }
-                }
-                tempRectF.set(0f, stickyTop, viewWidth, stickyTop + headerHeightPx)
-                stickyHeaderBgPaint.alpha = 242
-                canvas.drawRect(tempRectF, stickyHeaderBgPaint)
-                val stickyCenterY = stickyTop + headerHeightPx * 0.55f + headerTextOffset
-                canvas.drawText(
-                    activeSection.title,
-                    horizontalPaddingPx + headerStartPaddingPx,
-                    stickyCenterY,
-                    headerTextPaint,
-                )
             }
         }
 
