@@ -113,6 +113,7 @@ internal object ImeSheetOverlayHost {
         clipboardStore: LekhaniClipboardStore,
         keyboardPrefs: KeyboardPreferences,
         getInputConnection: () -> InputConnection?,
+        onBeforePaste: () -> Unit = {},
         onOpenEditor: () -> Unit,
         onClose: () -> Unit,
     ): ComposeView = ensureOverlayView(context, container, existing, attachLifecycle) {
@@ -124,7 +125,12 @@ internal object ImeSheetOverlayHost {
             sheetHeight = heightDp,
             isEnglish = (keyboardPrefs.uiLanguage == "en"),
             onPaste = { text ->
-                runCatching { getInputConnection()?.commitText(text, 1) }
+                runCatching {
+                    onBeforePaste()
+                    val ic = getInputConnection()
+                    ic?.finishComposingText()
+                    ic?.commitText(text, 1)
+                }
                 onClose()
             },
             onOpenEditor = onOpenEditor,

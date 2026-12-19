@@ -1016,15 +1016,52 @@ impl AndroidLekhaniSession {
         let is_url_email_sep_in_flight = (key == "." || key == ":")
             && is_phonetic
             && crate::avro::is_url_or_email_token(&state.composing_buffer);
-        let is_punct = (key == "।"
-            || key == "॥"
-            || key == ","
-            || key == ";"
+        let is_fixed_bengali = matches!(
+            state.layout,
+            LekhaniLayoutType::Probaho
+                | LekhaniLayoutType::National
+                | LekhaniLayoutType::Probhat
+                | LekhaniLayoutType::Gboard
+        );
+        let is_common_delim = matches!(
+            key.as_str(),
+            "। "
+                | "।"
+                | "॥"
+                | ","
+                | ";"
+                | "?"
+                | "!"
+                | "."
+                | "\n"
+                | "("
+                | ")"
+                | "["
+                | "]"
+                | "{"
+                | "}"
+                | "<"
+                | ">"
+                | "\""
+                | "—"
+                | "–"
+                | "…"
+                | "•"
+        );
+        let is_fixed_bn_non_letter = is_fixed_bengali
+            && key.chars().count() == 1
+            && key.chars().next().is_some_and(|c| {
+                c.is_ascii_digit()
+                    || ('\u{09E6}'..='\u{09EF}').contains(&c)
+                    || matches!(
+                        c,
+                        '/' | '+' | '-' | '\'' | '`' | '^' | '\\' | '@' | '#' | '$' | '%' | '&'
+                            | '*' | '=' | '_' | '~' | '|' | '৳' | '€' | '£' | '¥' | '₹'
+                    )
+            });
+        let is_punct = (is_common_delim
             || (key == ":" && !is_phonetic)
-            || key == "?"
-            || key == "!"
-            || key == "."
-            || key == "\n")
+            || is_fixed_bn_non_letter)
             && !is_decimal_dot_in_flight
             && !is_url_email_sep_in_flight;
 

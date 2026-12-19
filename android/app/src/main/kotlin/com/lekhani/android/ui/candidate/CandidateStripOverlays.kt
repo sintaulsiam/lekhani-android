@@ -185,8 +185,14 @@ internal fun EmojiSearchStrip(
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
+                val queryScrollState = rememberScrollState()
+                LaunchedEffect(query) {
+                    queryScrollState.scrollTo(queryScrollState.maxValue)
+                }
                 Row(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(queryScrollState),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (query.isEmpty()) {
@@ -226,6 +232,14 @@ internal fun EmojiSearchStrip(
                     }
                 }
                 if (query.isNotEmpty()) {
+                    if (emojis.isNotEmpty()) {
+                        Text(
+                            text = "${emojis.size}",
+                            fontSize = 11.sp,
+                            color = accentColor.copy(alpha = 0.85f),
+                            modifier = Modifier.padding(end = 4.dp)
+                        )
+                    }
                     Box(
                         modifier = Modifier
                             .size(24.dp)

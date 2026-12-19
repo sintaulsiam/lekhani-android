@@ -1093,14 +1093,7 @@ class LekhaniInputMethodService : InputMethodService() {
                         isEnglish = keyboardPrefs.uiLanguage == "en",
                         onDone = {
                             val result = audioManager.stopStreaming()
-                            if (result.isNotBlank()) {
-                                currentInputConnection?.finishComposingText()
-                                currentInputConnection?.commitText(result, 1)
-                                // Forward the voice transcript to the AI context window so the
-                                // N-gram / neural next-word predictor can use it for the next
-                                // typed word, exactly as keyboard commits do.
-                                refreshSurroundingContext()
-                            }
+                            commitVoiceTranscript(result)
                         },
                         onCancel = {
                             audioManager.cancelStreaming()
@@ -1607,11 +1600,11 @@ class LekhaniInputMethodService : InputMethodService() {
         val isNumericActive = isNumericMode || isNumericFieldMode || isPhoneDialpadMode
 
         if (isNumericActive) {
+            flushComposing(ic)
             // When in numeric / numpad / symbol layer:
             if (!isBengaliDigitsMode) {
                 // English digits mode (1, 2, 3...) or English symbol mode
                 if (token.length == 1 && token[0] in '0'..'9') {
-                    flushComposing(ic)
                     ic.commitText(token, 1)
                     val before = try { ic.getTextBeforeCursor(64, 0)?.toString() } catch (_: Exception) { null }
                     if (!before.isNullOrEmpty()) {
@@ -1624,7 +1617,6 @@ class LekhaniInputMethodService : InputMethodService() {
                 // Bengali digits mode (১, ২, ৩...)
                 if (token.length == 1 && token[0] in '0'..'9') {
                     val bnDigit = ('\u09E6' + (token[0] - '0')).toString()
-                    flushComposing(ic)
                     ic.commitText(bnDigit, 1)
                     val before = try { ic.getTextBeforeCursor(64, 0)?.toString() } catch (_: Exception) { null }
                     if (!before.isNullOrEmpty()) {
@@ -1634,7 +1626,6 @@ class LekhaniInputMethodService : InputMethodService() {
                     return
                 }
                 if (token.length == 1 && token[0] in '\u09E6'..'\u09EF') {
-                    flushComposing(ic)
                     ic.commitText(token, 1)
                     val before = try { ic.getTextBeforeCursor(64, 0)?.toString() } catch (_: Exception) { null }
                     if (!before.isNullOrEmpty()) {
@@ -1644,6 +1635,12 @@ class LekhaniInputMethodService : InputMethodService() {
                     return
                 }
             }
+            // Any other symbol in numeric/symbol mode: commit directly without entering composing buffer
+            lastComposingMutationTimeMs = android.os.SystemClock.uptimeMillis()
+            ic.commitText(token, 1)
+            refreshSurroundingContext()
+            updateAutoCaps()
+            return
         } else if (session.getLayout() == LekhaniLayoutType.AVRO) {
             // On Avro layout:
             val isDigit = token.length == 1 && token[0] in '0'..'9'
@@ -1780,6 +1777,10 @@ class LekhaniInputMethodService : InputMethodService() {
                     clipboardStore = clipboardStore,
                     keyboardPrefs = keyboardPrefs,
                     getInputConnection = { currentInputConnection },
+                    onBeforePaste = {
+                        finalizeComposingTextBeforeOverlay()
+                        lastComposingMutationTimeMs = android.os.SystemClock.uptimeMillis()
+                    },
                     onOpenEditor = { openClipboardEditor() },
                     onClose = { setInputViewMode(InputViewMode.KEYBOARD) },
                 )
@@ -2075,10 +2076,7 @@ class LekhaniInputMethodService : InputMethodService() {
 
         updateCandidatesVisibility()
         audioManager.startStreaming { finalTranscript ->
-            if (finalTranscript.isNotBlank()) {
-                currentInputConnection?.finishComposingText()
-                currentInputConnection?.commitText(finalTranscript, 1)
-            }
+            commitVoiceTranscript(finalTranscript)
         }
     }
 
@@ -2552,11 +2550,17 @@ class LekhaniInputMethodService : InputMethodService() {
         // 0a. Smart Punctuation Spacing Auto-Collapse:
         // If a word was just committed with a trailing space and the user taps punctuation within 2.5s,
         // absorb the preceding space and cleanly attach the punctuation.
-        if (keyboardPrefs.smartPunctuationSpacing && keyToken.length == 1 && keyToken[0] in SMART_PUNCTUATION_CHARS) {
+        if (!session.isComposing() && preeditShadow.isEmpty() &&
+            keyboardPrefs.smartPunctuationSpacing &&
+            keyToken.length == 1 && keyToken[0] in SMART_PUNCTUATION_CHARS
+        ) {
             val now = android.os.SystemClock.uptimeMillis()
             if (now - lastCommitWithTrailingSpaceTime <= 2500) {
-                val endsWithSpace = cachedSurroundingContext.endsWith(" ") ||
-                    (try { ic.getTextBeforeCursor(2, 0)?.toString()?.endsWith(" ") == true } catch (_: Exception) { false })
+                val endsWithSpace = try {
+                    ic.getTextBeforeCursor(1, 0)?.toString() == " "
+                } catch (_: Exception) {
+                    false
+                }
                 if (endsWithSpace) {
                     ic.beginBatchEdit()
                     try {
@@ -3241,6 +3245,8 @@ class LekhaniInputMethodService : InputMethodService() {
 
         // 1. QuickChip quick-paste selection
         if (_candidateState.value is CandidateStripState.QuickChip) {
+            finalizeComposingTextBeforeOverlay()
+            lastComposingMutationTimeMs = android.os.SystemClock.uptimeMillis()
             ic.commitText(candidate, 1)
             isQuickChipDismissed = true
             clearCandidates()
@@ -3252,11 +3258,14 @@ class LekhaniInputMethodService : InputMethodService() {
         if (EmojiData.isEmoji(candidate)) {
             ic.beginBatchEdit()
             try {
-                if (session.isComposing()) {
+                lastComposingMutationTimeMs = android.os.SystemClock.uptimeMillis()
+                if (session.isComposing() || preeditShadow.isNotEmpty()) {
+                    ic.finishComposingText()
                     session.reset()
+                    preeditShadow = ""
+                    contextBeforeComposing = ""
                 }
                 ic.commitText("$candidate ", 1)
-                preeditShadow = ""
             } finally {
                 ic.endBatchEdit()
             }
@@ -3306,6 +3315,7 @@ class LekhaniInputMethodService : InputMethodService() {
             val finalText = if (shouldOmitTrailingSpace && text.endsWith(" ")) text.trimEnd() else text
             ic.beginBatchEdit()
             try {
+                lastComposingMutationTimeMs = android.os.SystemClock.uptimeMillis()
                 ic.commitText(finalText, 1)
                 preeditShadow = ""
                 if (finalText.endsWith(" ")) {
@@ -3419,6 +3429,7 @@ class LekhaniInputMethodService : InputMethodService() {
         if (chosenWord != null) {
             ic.beginBatchEdit()
             try {
+                lastComposingMutationTimeMs = android.os.SystemClock.uptimeMillis()
                 ic.commitText(chosenWord, 1)
             } finally {
                 ic.endBatchEdit()
@@ -3698,18 +3709,10 @@ class LekhaniInputMethodService : InputMethodService() {
                 
                 if (audioManager.voiceState.value is VoiceTypingState.Listening) {
                     val result = audioManager.stopStreaming()
-                    if (result.isNotBlank()) {
-                        currentInputConnection?.finishComposingText()
-                        currentInputConnection?.commitText(result, 1)
-                        refreshSurroundingContext()
-                    }
+                    commitVoiceTranscript(result)
                 } else {
                     audioManager.startStreaming { finalResult ->
-                        if (finalResult.isNotBlank()) {
-                            currentInputConnection?.finishComposingText()
-                            currentInputConnection?.commitText(finalResult, 1)
-                            refreshSurroundingContext()
-                        }
+                        commitVoiceTranscript(finalResult)
                     }
                 }
             }
@@ -4504,6 +4507,14 @@ class LekhaniInputMethodService : InputMethodService() {
         } catch (_: Exception) {
         }
         clearCandidates()
+        refreshSurroundingContext()
+    }
+
+    private fun commitVoiceTranscript(transcript: String) {
+        if (transcript.isBlank()) return
+        finalizeComposingTextBeforeOverlay()
+        lastComposingMutationTimeMs = android.os.SystemClock.uptimeMillis()
+        currentInputConnection?.commitText(transcript, 1)
         refreshSurroundingContext()
     }
 
