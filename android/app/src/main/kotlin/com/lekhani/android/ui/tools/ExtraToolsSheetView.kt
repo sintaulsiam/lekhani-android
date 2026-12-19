@@ -35,10 +35,12 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -243,18 +245,23 @@ fun ExtraToolsSheetView(
     val currentToolbarDropIndex by rememberUpdatedState(toolbarDropIndex)
     val currentVaultDropIndex by rememberUpdatedState(vaultDropIndex)
 
-    // Magnetic Haptic Snapping when crossing slots during drag
+    // Magnetic Haptic Snapping when crossing slots during drag (respects user haptic preference)
     LaunchedEffect(toolbarDropIndex) {
-        if (draggedTool != null && isHoveringToolbar) {
+        if (draggedTool != null && isHoveringToolbar && prefs.hapticEnabled) {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }
     }
     LaunchedEffect(vaultDropIndex) {
-        if (draggedTool != null && isHoveringVault) {
+        if (draggedTool != null && isHoveringVault && prefs.hapticEnabled) {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }
     }
 
+    val baseDensity = LocalDensity.current
+    val clampedDensity = remember(baseDensity) {
+        Density(density = baseDensity.density, fontScale = baseDensity.fontScale.coerceAtMost(1.15f))
+    }
+    CompositionLocalProvider(LocalDensity provides clampedDensity) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -622,7 +629,7 @@ fun ExtraToolsSheetView(
                                                                 draggedTool = tool
                                                                 dragFromToolbar = true
                                                                 currentTouchPosInRoot = touchPos
-                                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                                if (prefs.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
 
                                                                 drag(downId) { change ->
                                                                     val delta = change.positionChange()
@@ -903,7 +910,7 @@ fun ExtraToolsSheetView(
                                                                     draggedTool = tool
                                                                     dragFromToolbar = false
                                                                     currentTouchPosInRoot = touchPos
-                                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                                    if (prefs.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
 
                                                                     drag(downId) { change ->
                                                                         val delta = change.positionChange()
@@ -1071,5 +1078,6 @@ fun ExtraToolsSheetView(
                 }
             }
         }
+    }
     }
 }

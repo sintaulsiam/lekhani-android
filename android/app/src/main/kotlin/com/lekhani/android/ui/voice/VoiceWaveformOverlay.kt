@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -177,7 +178,7 @@ fun VoiceWaveformOverlay(
                         Text(
                             text = if (isEnglish) "Done" else "সম্পন্ন",
                             fontSize = 14.sp,
-                            color = Color.Black,
+                            color = if (PrimaryAccent.luminance() > 0.5f) Color(0xFF111111) else Color.White,
                             fontWeight = FontWeight.SemiBold,
                         )
                     }

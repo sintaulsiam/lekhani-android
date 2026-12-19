@@ -45,6 +45,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -71,6 +72,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -259,6 +261,11 @@ fun EmojiPickerView(
         onEmojiSelected(glyph)
     }
 
+    val baseDensity = LocalDensity.current
+    val clampedDensity = remember(baseDensity) {
+        Density(density = baseDensity.density, fontScale = baseDensity.fontScale.coerceAtMost(1.15f))
+    }
+    CompositionLocalProvider(LocalDensity provides clampedDensity) {
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -543,6 +550,7 @@ fun EmojiPickerView(
                 )
             }
         }
+    }
     }
 }
 

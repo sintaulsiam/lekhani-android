@@ -932,10 +932,22 @@ class LekhaniInputMethodService : InputMethodService() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         session.setPureAvroMode(keyboardPrefs.pureAvroMode)
-        if (keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING) {
+        val activeTheme = ThemeRegistry.resolveTheme(this, keyboardPrefs.themeId)
+        _themeFlow.value = activeTheme
+        keyboardView?.applyTheme(activeTheme)
+        val isFloating = keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING
+        rootInputContainer?.setBackgroundColor(
+            if (isFloating) android.graphics.Color.TRANSPARENT else activeTheme.backgroundColor
+        )
+        candidateStripComposeView?.setBackgroundColor(
+            if (isFloating) android.graphics.Color.TRANSPARENT else activeTheme.backgroundColor
+        )
+        updateWindowSystemBars(theme = activeTheme)
+        if (isFloating) {
             applyFloatingCardLayout(keyboardPrefs.formFactor)
         } else {
             syncNavBarInsets()
+            keyboardView?.requestLayout()
         }
     }
 

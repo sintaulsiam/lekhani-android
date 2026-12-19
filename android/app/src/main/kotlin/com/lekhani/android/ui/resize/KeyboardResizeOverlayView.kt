@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -241,10 +242,11 @@ fun KeyboardResizeOverlayView(
                 contentAlignment = Alignment.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    val onAccent = if (accent.luminance() > 0.5f) Color(0xFF111111) else Color.White
                     Icon(
                         imageVector = Icons.Filled.Check,
                         contentDescription = if (isEnglish) "Done" else "সম্পন্ন",
-                        tint = Color.Black,
+                        tint = onAccent,
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(4.dp))
@@ -252,7 +254,7 @@ fun KeyboardResizeOverlayView(
                         text = if (isEnglish) "Done" else "সম্পন্ন",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.Black,
+                        color = onAccent,
                     )
                 }
             }
