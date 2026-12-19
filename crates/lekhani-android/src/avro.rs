@@ -1373,6 +1373,14 @@ pub(crate) fn resolve_classic_avro_candidates(raw: &str) -> (String, Vec<String>
             push_extra(w);
         }
     }
+    if let Some(ov_inf) = db
+        .lookup_override_inflected(raw)
+        .or_else(|| db.lookup_override_inflected(&lower))
+    {
+        for (w, _) in ov_inf {
+            push_extra(&w);
+        }
+    }
     if raw.len() >= 3 && raw.is_ascii() {
         let primary_g =
             unicode_segmentation::UnicodeSegmentation::graphemes(preedit.as_str(), true).count();

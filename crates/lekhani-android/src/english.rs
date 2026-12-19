@@ -456,6 +456,14 @@ pub const ENGLISH_CONTRACTIONS: &[(&str, &str)] = &[
     ("shed", "she'd"),
     ("wed", "we'd"),
     ("teh", "the"),
+    ("hte", "the"),
+    ("yuo", "you"),
+    ("fom", "from"),
+    ("cna", "can"),
+    ("nad", "and"),
+    ("adn", "and"),
+    ("waht", "what"),
+    ("wnat", "want"),
     ("recieve", "receive"),
     ("seperate", "separate"),
     ("definately", "definitely"),
@@ -726,18 +734,20 @@ fn get_english_candidates_with_trie_and_context(
         if (!is_exact_in_trie || results.len() <= 2) && lower_buffer.len() >= 3 {
             let corrections =
                 generate_qwerty_corrections_with_context(&lower_buffer, trie, context_words);
-            // Promote top correction to Slot 0 only when the input is >= 4 lowercase letters,
-            // OOV, has no contraction match, is not Banglish, and is not an expressive elongation.
+            // Promote top correction to Slot 0 only when the input is lowercase OOV,
+            // has no contraction match, is not Banglish, and is not an expressive elongation.
+            // 3-letter words require a stricter frequency threshold to avoid false overrides.
+            let min_promote_freq = if lower_buffer.len() >= 4 { 5_000 } else { 15_000 };
             if !is_exact_in_trie
                 && contraction_match.is_none()
-                && lower_buffer.len() >= 4
+                && lower_buffer.len() >= 3
                 && lower_buffer.chars().all(|c| c.is_ascii_lowercase())
                 && !is_likely_banglish_word(&lower_buffer)
                 && !has_triple_repeat(&lower_buffer)
             {
                 if let Some(top_corr) = corrections.first() {
                     let top_freq = trie.get_exact(top_corr).map(|(_, f)| f).unwrap_or(0);
-                    if top_freq >= 5000 {
+                    if top_freq >= min_promote_freq {
                         let formatted_top = match_casing(buffer, top_corr);
                         if !results
                             .iter()
@@ -821,19 +831,28 @@ fn generate_qwerty_corrections_with_context(
     }
 
     // 4. Single missing-letter insertion (e.g. "helo" -> "hello", "wrk" -> "work")
-    if (3..=12).contains(&len) {
+    // Skip expensive len*26 trie scan for likely Banglish words in English mode.
+    if (3..=12).contains(&len) && word.is_ascii() && !is_likely_banglish_word(word) {
+        let mut buf = String::with_capacity(len + 1);
         for i in 0..=len {
+            let (prefix, suffix) = word.split_at(i);
             for ch in 'a'..='z' {
-                let mut ins = chars.clone();
-                ins.insert(i, ch);
-                let cand: String = ins.into_iter().collect();
-                if let Some((_, freq)) = trie.get_exact(&cand) {
+                buf.clear();
+                buf.push_str(prefix);
+                buf.push(ch);
+                buf.push_str(suffix);
+                if let Some((_, freq)) = trie.get_exact(&buf) {
                     // Slight discount vs direct substitution so exact-length matches win ties
-                    candidates.push((cand, freq / 2));
+                    candidates.push((buf.clone(), freq / 2));
                 }
             }
         }
     }
+
+    // Deduplicate by word keeping the highest frequency before LM/frequency scoring so
+    // duplicate hits from multiple edit operations cannot occupy multiple top-4 slots.
+    candidates.sort_unstable_by(|a, b| a.0.cmp(&b.0).then_with(|| b.1.cmp(&a.1)));
+    candidates.dedup_by(|a, b| a.0 == b.0);
 
     // Rescore by frequency + English N-gram context LM (when context is available)
     if let Some(lm) = (!context_words.is_empty()).then(get_english_lm).flatten() {
@@ -854,13 +873,11 @@ fn generate_qwerty_corrections_with_context(
             })
             .collect();
         scored.sort_unstable_by_key(|a| std::cmp::Reverse(a.1));
-        scored.dedup_by(|a, b| a.0 == b.0);
         return scored.into_iter().map(|(w, _)| w).take(4).collect();
     }
 
     // Sort by frequency descending
     candidates.sort_unstable_by_key(|a| std::cmp::Reverse(a.1));
-    candidates.dedup_by(|a, b| a.0 == b.0);
     candidates.into_iter().map(|(w, _)| w).take(4).collect()
 }
 

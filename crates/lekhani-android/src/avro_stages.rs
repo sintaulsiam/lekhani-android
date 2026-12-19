@@ -30,6 +30,37 @@ pub fn resolve_social_mention_or_hashtag(input: &str) -> Option<(String, Vec<Str
     Some((input.to_string(), candidates))
 }
 
+/// Returns true when a Bengali stem ends in a vowel sign, independent vowel, or anusvara
+/// so `-e`/`-er` enclitics select the euphonic `য়`-glide (`য়ে`/`য়ের`).
+#[inline]
+fn ends_with_bengali_vowel_or_anusvara(s: &str) -> bool {
+    s.chars().last().is_some_and(|c| {
+        matches!(
+            c,
+            'া' | 'ি'
+                | 'ী'
+                | 'ু'
+                | 'ূ'
+                | 'ৃ'
+                | 'ে'
+                | 'ৈ'
+                | 'ো'
+                | 'ৌ'
+                | 'আ'
+                | 'ই'
+                | 'ঈ'
+                | 'উ'
+                | 'ঊ'
+                | 'ঋ'
+                | 'এ'
+                | 'ঐ'
+                | 'ও'
+                | 'ঔ'
+                | 'ং'
+        )
+    })
+}
+
 /// Resolves bilingual hyphenated enclitics attached to Latin words (e.g. "Facebook-e" -> "Facebook-এ")
 pub fn resolve_bilingual_hyphen_clitic(input: &str) -> Option<(String, Vec<String>)> {
     if !input.contains('-') || input.starts_with('-') || input.ends_with('-') {
@@ -96,15 +127,16 @@ pub fn resolve_bilingual_hyphen_clitic(input: &str) -> Option<(String, Vec<Strin
     let primary = format!("{}{}", base, b_clitic);
     let mut candidates = vec![primary.clone(), input.to_string()];
 
-    let parser = get_avro_parser();
-    let base_conv = parser.convert(base);
     let (base_bn, _) = transliterate_avro(base);
     let effective_base_bn = if !base_bn.is_empty() && base_bn != base {
         base_bn
-    } else if !base_conv.is_empty() && base_conv != base {
-        base_conv
     } else {
-        String::new()
+        let base_conv = get_avro_parser().convert(base);
+        if !base_conv.is_empty() && base_conv != base {
+            base_conv
+        } else {
+            String::new()
+        }
     };
 
     if !effective_base_bn.is_empty() {
@@ -115,38 +147,29 @@ pub fn resolve_bilingual_hyphen_clitic(input: &str) -> Option<(String, Vec<Strin
 
         let unified_clitic = match lower_suffix.as_str() {
             "e" => {
-                if effective_base_bn.ends_with('া')
-                    || effective_base_bn.ends_with('ি')
-                    || effective_base_bn.ends_with('ী')
-                    || effective_base_bn.ends_with('ু')
-                    || effective_base_bn.ends_with('ূ')
-                    || effective_base_bn.ends_with('ে')
-                    || effective_base_bn.ends_with('ো')
-                {
+                if ends_with_bengali_vowel_or_anusvara(&effective_base_bn) {
                     "য়ে"
                 } else {
                     "ে"
                 }
             }
             "er" => {
-                if effective_base_bn.ends_with('া')
-                    || effective_base_bn.ends_with('ি')
-                    || effective_base_bn.ends_with('ী')
-                    || effective_base_bn.ends_with('ু')
-                    || effective_base_bn.ends_with('ূ')
-                    || effective_base_bn.ends_with('ে')
-                    || effective_base_bn.ends_with('ো')
-                {
+                if ends_with_bengali_vowel_or_anusvara(&effective_base_bn) {
                     "য়ের"
                 } else {
                     "ের"
                 }
             }
+            "r" => "র",
             "te" => "তে",
             "ta" => "টা",
             "ti" => "টি",
             "ke" => "কে",
             "gulo" => "গুলো",
+            "gulor" => "গুলোর",
+            "der" => "দের",
+            "bhittik" => "ভিত্তিক",
+            "shongkranto" => "সংক্রান্ত",
             "i" => "ই",
             "o" => "ও",
             _ => "",
@@ -354,29 +377,14 @@ pub fn resolve_unhyphenated_bilingual_clitic(input: &str) -> Option<(String, Vec
                 {
                     let unified_clitic = match suf {
                         "e" => {
-                            if bn_loan.ends_with('া')
-                                || bn_loan.ends_with('ি')
-                                || bn_loan.ends_with('ী')
-                                || bn_loan.ends_with('ু')
-                                || bn_loan.ends_with('ূ')
-                                || bn_loan.ends_with('ে')
-                                || bn_loan.ends_with('ো')
-                            {
+                            if ends_with_bengali_vowel_or_anusvara(bn_loan) {
                                 "য়ে"
                             } else {
                                 "ে"
                             }
                         }
                         "er" => {
-                            if bn_loan.ends_with('া')
-                                || bn_loan.ends_with('ি')
-                                || bn_loan.ends_with('ী')
-                                || bn_loan.ends_with('ু')
-                                || bn_loan.ends_with('ূ')
-                                || bn_loan.ends_with('ে')
-                                || bn_loan.ends_with('ো')
-                                || bn_loan.ends_with('ং')
-                            {
+                            if ends_with_bengali_vowel_or_anusvara(bn_loan) {
                                 "য়ের"
                             } else {
                                 "ের"

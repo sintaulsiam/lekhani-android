@@ -322,12 +322,22 @@ pub(crate) fn evaluate_spatial_neighbors(
         return;
     }
 
+    // Rank tap positions by lowest center probability first so off-center fat-finger
+    // slips anywhere in the word are inspected before clean center taps.
+    let mut ranked_positions: Vec<(usize, f32)> = pending_touch_samples
+        .iter()
+        .enumerate()
+        .map(|(idx, (tap_key, tx, ty))| (idx, spatial_model.log_prob_for_key(tap_key, *tx, *ty)))
+        .collect();
+    ranked_positions.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
+
     let mut evals: usize = 0;
-    for pos in (0..tap_count).rev() {
+    let mut best_lps_dict: Option<(String, u32)> = None;
+    for (pos, key_prob) in ranked_positions {
         if matches!(
             layout,
             crate::layout::LekhaniLayoutType::Avro | crate::layout::LekhaniLayoutType::LpsPhonetic
-        ) && evals >= 2
+        ) && evals >= 4
         {
             break;
         }
@@ -344,8 +354,7 @@ pub(crate) fn evaluate_spatial_neighbors(
         if neighbor.key.chars().count() != 1 {
             continue;
         }
-        let key_prob = spatial_model.log_prob_for_key(tap_key, tx, ty);
-        if (neighbor.log_prob - key_prob).abs() > 2.8 {
+        if (key_prob - neighbor.log_prob) > 2.8 {
             continue;
         }
 
@@ -373,28 +382,22 @@ pub(crate) fn evaluate_spatial_neighbors(
                 }
             }
             crate::layout::LekhaniLayoutType::LpsPhonetic => {
+                evals += 1;
                 let engine = crate::layout::get_lps_engine();
                 let (alt_cands, _) = engine.parse(&alt_buf);
-                let mut best_dict: Option<(String, u32)> = None;
                 for cand in alt_cands {
                     let norm = crate::probaho::nfc_normalize(&cand.text);
                     let is_dict =
                         db.is_exact_dictionary_word(&norm) || db.trie.contains_exact(&norm);
                     if is_dict {
                         let freq = db.get_frequency(&norm);
-                        if best_dict.as_ref().is_none_or(|(_, bf)| freq > *bf) {
-                            best_dict = Some((norm.clone(), freq));
+                        if best_lps_dict.as_ref().is_none_or(|(_, bf)| freq > *bf) {
+                            best_lps_dict = Some((norm.clone(), freq));
                         }
                     }
                     if !result.candidates.contains(&norm) && result.candidates.len() < 7 {
                         result.candidates.push(norm);
                     }
-                }
-                if let Some((best_word, _)) = best_dict {
-                    result.candidates.retain(|c| c != &best_word);
-                    result.candidates.insert(0, best_word.clone());
-                    result.preedit = best_word;
-                    return;
                 }
             }
             crate::layout::LekhaniLayoutType::Probaho
@@ -409,6 +412,12 @@ pub(crate) fn evaluate_spatial_neighbors(
                 }
             }
         }
+    }
+
+    if let Some((best_word, _)) = best_lps_dict {
+        result.candidates.retain(|c| c != &best_word);
+        result.candidates.insert(0, best_word.clone());
+        result.preedit = best_word;
     }
 }
 

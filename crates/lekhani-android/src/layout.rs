@@ -198,7 +198,7 @@ fn recover_lps_skeleton_candidates(
         }
     }
     recovered.sort_by_key(|a| std::cmp::Reverse(a.1));
-    for (word, _) in recovered.into_iter().take(2) {
+    for (word, _) in recovered.into_iter().take(3) {
         candidates.push(word);
     }
 }
@@ -591,9 +591,9 @@ fn recover_lps_typo_candidates(
     let mut recovered: Vec<(String, u32)> = Vec::with_capacity(4);
     let mut probes = 0usize;
 
-    for idx in (0..len).rev().take(2) {
+    for idx in (0..len).rev().take(4) {
         for &nb in lps_qwerty_neighbors(chars[idx]) {
-            if probes >= 8 || recovered.len() >= 2 {
+            if probes >= 12 || recovered.len() >= 3 {
                 break;
             }
             probes += 1;
@@ -620,7 +620,7 @@ fn recover_lps_typo_candidates(
     }
 
     recovered.sort_by_key(|a| std::cmp::Reverse(a.1));
-    for (word, _) in recovered.into_iter().take(2) {
+    for (word, _) in recovered.into_iter().take(3) {
         candidates.push(word);
     }
 }

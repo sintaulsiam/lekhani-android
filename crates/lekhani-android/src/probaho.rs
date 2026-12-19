@@ -490,13 +490,32 @@ fn resolve_fixed_space_commit(raw: &str, chosen_candidate: Option<&str>) -> Stri
     }
 }
 
-fn regenerate_fixed_candidates(input: &str) -> Vec<String> {
+fn regenerate_fixed_candidates(state: &crate::session::SessionState, input: &str) -> Vec<String> {
+    let norm_input = nfc_normalize(input);
     let db = crate::session::get_core_database();
-    let prefix_matches = db.trie.find_prefix_entries(input, 8);
-    let mut cands = vec![input.to_string()];
+    let prefix_matches = db.trie.find_prefix_entries(&norm_input, 8);
+    let mut cands = Vec::with_capacity(prefix_matches.len() + 1);
+    cands.push(norm_input.clone());
     for (word, _) in prefix_matches {
-        if !cands.iter().any(|c| c == word) {
-            cands.push(word.to_string());
+        let norm_word = nfc_normalize_cow(word);
+        if !cands.iter().any(|c| c == norm_word.as_ref()) {
+            cands.push(norm_word.into_owned());
+        }
+    }
+    if (!state.surrounding_context.is_empty() || !state.right_context.is_empty())
+        && cands.len() > 1
+    {
+        let mut words_buf = [""; 16];
+        let count = crate::session::get_context_words(&state.surrounding_context, &mut words_buf);
+        let right_word = state.right_context.split_whitespace().next();
+        crate::session::get_context_scorer().rank_candidates_in_place_bidirectional(
+            &words_buf[..count],
+            right_word,
+            &mut cands,
+        );
+        if let Some(pos) = cands.iter().position(|c| c == &norm_input) {
+            let exact = cands.remove(pos);
+            cands.insert(0, exact);
         }
     }
     cands
@@ -782,10 +801,10 @@ impl crate::layout::LayoutStrategy for ProbahoStrategy {
 
     fn regenerate_candidates(
         &self,
-        _state: &crate::session::SessionState,
+        state: &crate::session::SessionState,
         input: &str,
     ) -> Vec<String> {
-        regenerate_fixed_candidates(input)
+        regenerate_fixed_candidates(state, input)
     }
 }
 
@@ -959,10 +978,10 @@ impl crate::layout::LayoutStrategy for ProbhatStrategy {
 
     fn regenerate_candidates(
         &self,
-        _state: &crate::session::SessionState,
+        state: &crate::session::SessionState,
         input: &str,
     ) -> Vec<String> {
-        regenerate_fixed_candidates(input)
+        regenerate_fixed_candidates(state, input)
     }
 }
 
@@ -1105,10 +1124,10 @@ impl crate::layout::LayoutStrategy for NationalStrategy {
 
     fn regenerate_candidates(
         &self,
-        _state: &crate::session::SessionState,
+        state: &crate::session::SessionState,
         input: &str,
     ) -> Vec<String> {
-        regenerate_fixed_candidates(input)
+        regenerate_fixed_candidates(state, input)
     }
 }
 
@@ -1304,10 +1323,10 @@ impl crate::layout::LayoutStrategy for GboardStrategy {
 
     fn regenerate_candidates(
         &self,
-        _state: &crate::session::SessionState,
+        state: &crate::session::SessionState,
         input: &str,
     ) -> Vec<String> {
-        regenerate_fixed_candidates(input)
+        regenerate_fixed_candidates(state, input)
     }
 }
 
