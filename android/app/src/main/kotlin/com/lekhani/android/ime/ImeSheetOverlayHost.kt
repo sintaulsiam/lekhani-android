@@ -152,6 +152,8 @@ internal object ImeSheetOverlayHost {
         sendNavKey: (Int, Boolean) -> Unit,
         sendKeyWithMeta: (Int, Int) -> Unit,
         onUpdateCandidatesVisibility: () -> Unit,
+        onBeforeMutate: () -> Unit = {},
+        onTapFeedback: () -> Unit = {},
         onBackspace: () -> Unit,
         onEnter: () -> Unit,
         onClose: () -> Unit,
@@ -162,6 +164,7 @@ internal object ImeSheetOverlayHost {
             theme = theme,
             sheetHeight = heightDp,
             isEnglish = (keyboardPrefs.uiLanguage == "en"),
+            onTapFeedback = onTapFeedback,
             onMoveLeft = { select -> sendNavKey(KeyEvent.KEYCODE_DPAD_LEFT, select) },
             onMoveRight = { select -> sendNavKey(KeyEvent.KEYCODE_DPAD_RIGHT, select) },
             onMoveUp = { select -> sendNavKey(KeyEvent.KEYCODE_DPAD_UP, select) },
@@ -169,6 +172,7 @@ internal object ImeSheetOverlayHost {
             onMoveHome = { select -> sendNavKey(KeyEvent.KEYCODE_MOVE_HOME, select) },
             onMoveEnd = { select -> sendNavKey(KeyEvent.KEYCODE_MOVE_END, select) },
             onSelectAll = {
+                onBeforeMutate()
                 resetSelectionAnchor()
                 val ic = getInputConnection() ?: return@TextEditorSheetView
                 if (!ic.performContextMenuAction(android.R.id.selectAll)) {
@@ -176,6 +180,7 @@ internal object ImeSheetOverlayHost {
                 }
             },
             onCut = {
+                onBeforeMutate()
                 resetSelectionAnchor()
                 getInputConnection()?.performContextMenuAction(android.R.id.cut)
                 onUpdateCandidatesVisibility()
@@ -192,6 +197,7 @@ internal object ImeSheetOverlayHost {
                 onUpdateCandidatesVisibility()
             },
             onPaste = {
+                onBeforeMutate()
                 resetSelectionAnchor()
                 getInputConnection()?.performContextMenuAction(android.R.id.paste)
                 onUpdateCandidatesVisibility()

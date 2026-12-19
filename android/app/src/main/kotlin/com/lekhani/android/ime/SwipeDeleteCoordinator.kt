@@ -168,16 +168,20 @@ internal class SwipeDeleteCoordinator(
 
         if (previewToDelete.isEmpty()) return
 
+        val shadowLen = getPreeditShadow().length
         ic.beginBatchEdit()
         try {
-            if (getPreeditShadow().isNotEmpty()) {
+            if (shadowLen > 0) {
                 clearPreeditAndResetSession()
                 ic.setComposingText("", 0)
             }
             if (wasHighlightingInApp) {
                 ic.commitText("", 0)
             } else {
-                ic.deleteSurroundingText(previewToDelete.length, 0)
+                val extraBefore = (previewToDelete.length - shadowLen).coerceAtLeast(0)
+                if (extraBefore > 0) {
+                    ic.deleteSurroundingText(extraBefore, 0)
+                }
             }
         } finally {
             ic.endBatchEdit()

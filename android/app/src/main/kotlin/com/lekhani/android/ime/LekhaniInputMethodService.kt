@@ -1541,7 +1541,10 @@ class LekhaniInputMethodService : InputMethodService() {
             KeyAction.SwitchClipboard -> setInputViewMode(InputViewMode.CLIPBOARD)
             KeyAction.CursorLeft -> handleCursorMove(-1)
             KeyAction.CursorRight -> handleCursorMove(1)
-            KeyAction.Tab -> sendDownUpKeyEvents(KeyEvent.KEYCODE_TAB)
+            KeyAction.Tab -> {
+                finalizeComposingTextBeforeOverlay()
+                sendDownUpKeyEvents(KeyEvent.KEYCODE_TAB)
+            }
             KeyAction.ToggleGboardVowels -> {
                 val current = keyboardView?.isGboardKarsActive ?: false
                 keyboardView?.setGboardKarsActive(!current, consonant = "")
@@ -1552,16 +1555,21 @@ class LekhaniInputMethodService : InputMethodService() {
                 keyboardView?.let { feedbackManager?.onKeyFeedback(it) }
             }
             KeyAction.Paste -> {
+                finalizeComposingTextBeforeOverlay()
+                lastComposingMutationTimeMs = android.os.SystemClock.uptimeMillis()
                 val ic = currentInputConnection
                 ic?.performContextMenuAction(android.R.id.paste)
                 keyboardView?.let { feedbackManager?.onKeyFeedback(it) }
             }
             KeyAction.Cut -> {
+                finalizeComposingTextBeforeOverlay()
+                lastComposingMutationTimeMs = android.os.SystemClock.uptimeMillis()
                 val ic = currentInputConnection
                 ic?.performContextMenuAction(android.R.id.cut)
                 keyboardView?.let { feedbackManager?.onKeyFeedback(it) }
             }
             KeyAction.SelectAll -> {
+                finalizeComposingTextBeforeOverlay()
                 val ic = currentInputConnection
                 if (ic?.performContextMenuAction(android.R.id.selectAll) != true) {
                     val text = ic?.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)?.text
@@ -1787,6 +1795,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 crossfadeViewMode(clipboardView, keyboardView, emojiPickerView, textEditorView, toolsMenuView)
             }
             InputViewMode.TEXT_EDITOR -> {
+                finalizeComposingTextBeforeOverlay()
                 candidateStripComposeView?.visibility = View.GONE
                 emojiSearchQuery = ""
                 emojiSearchSession = null
@@ -1805,6 +1814,11 @@ class LekhaniInputMethodService : InputMethodService() {
                     sendNavKey = ::sendEditorNavKey,
                     sendKeyWithMeta = ::sendEditorKeyWithMeta,
                     onUpdateCandidatesVisibility = ::updateCandidatesVisibility,
+                    onBeforeMutate = {
+                        finalizeComposingTextBeforeOverlay()
+                        lastComposingMutationTimeMs = android.os.SystemClock.uptimeMillis()
+                    },
+                    onTapFeedback = { textEditorView?.let { feedbackManager.onKeyFeedback(it) } },
                     onBackspace = { onBackspace() },
                     onEnter = { commitEnter() },
                     onClose = { setInputViewMode(InputViewMode.KEYBOARD) },

@@ -101,11 +101,11 @@ fun TextEditorSheetView(
     onBackspace: () -> Unit,
     onEnter: () -> Unit,
     onClose: () -> Unit,
+    onTapFeedback: () -> Unit = {},
 ) {
     var isSelectActive by remember { mutableStateOf(false) }
     val heightModifier = if (sheetHeight.value > 0f) Modifier.height(sheetHeight) else Modifier
-    val view = LocalView.current
-    fun haptic() = view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+    fun haptic() = onTapFeedback()
 
     // Palette sourced directly from active KeyboardTheme
     val colBg      = Color(theme.backgroundColor)

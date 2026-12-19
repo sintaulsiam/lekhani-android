@@ -57,6 +57,7 @@ internal class UndoController(
 
     fun onUndoCommit(undoInfo: UndoInfo) {
         icDispatcher.withBatchEdit { ic ->
+            ic.finishComposingText()
             ic.deleteSurroundingText(undoInfo.committedText.length, 0)
             ic.commitText(undoInfo.originalText, 1)
             onRollbackBuffers()
