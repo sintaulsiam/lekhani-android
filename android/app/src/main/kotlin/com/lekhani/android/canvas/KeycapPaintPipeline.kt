@@ -572,10 +572,10 @@ class KeycapPaintPipeline(
         } else {
             theme.accentColor
         }
-        enterVectorStrokePaint.color = when {
-            theme.surfaceStyle == KeySurfaceStyle.DRAGON_SCALE -> theme.accentColor
-            androidx.core.graphics.ColorUtils.calculateLuminance(theme.accentColor) > 0.42 -> 0xFF0F172A.toInt()
-            else -> 0xFFFFFFFF.toInt()
+        enterVectorStrokePaint.color = if (theme.surfaceStyle == KeySurfaceStyle.DRAGON_SCALE) {
+            theme.accentColor
+        } else {
+            com.lekhani.android.theme.ThemeContrastUtils.bestForegroundArgb(theme.accentColor)
         }
         hintPaint.color = theme.labelDimColor
         vowelAuraPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.accentColor, 18)

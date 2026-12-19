@@ -34,8 +34,12 @@ fun LekhaniAppTheme(
     val colorScheme = remember(appThemeMode, isSystemDark, theme, shouldUseDark) {
         if (appThemeMode == KeyboardPreferences.AppThemeMode.MATCH_KEYBOARD && theme != null) {
             val primaryColor = Color(theme.accentColor)
-            val isAccentLight = androidx.core.graphics.ColorUtils.calculateLuminance(theme.accentColor) > 0.45
-            val onPrimaryColor = if (isAccentLight) Color(0xFF001F18) else Color.White
+            val onPrimaryColor = com.lekhani.android.theme.ThemeContrastUtils.bestForeground(
+                background = primaryColor,
+                darkInk = Color(0xFF001F18),
+                lightInk = Color.White,
+            )
+            val isAccentLight = onPrimaryColor != Color.White
 
             if (shouldUseDark) {
                 darkColorScheme(

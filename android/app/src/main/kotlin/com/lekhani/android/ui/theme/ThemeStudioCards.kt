@@ -254,6 +254,99 @@ internal fun ThemeBackdropPreviewLayer(
                     )
             )
         }
+        KeySurfaceStyle.LIQUID_CRYSTAL -> {
+            androidx.compose.foundation.Canvas(modifier = modifier.clip(RoundedCornerShape(cornerRadius))) {
+                drawRect(
+                    brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                        listOf(Color(0x3838BDF8), Color(0x10A855F7), Color(0x2822D3EE)),
+                    )
+                )
+                drawCircle(
+                    brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                        listOf(Color(0x45FFFFFF), Color.Transparent),
+                        center = androidx.compose.ui.geometry.Offset(size.width * 0.22f, size.height * 0.18f),
+                        radius = size.maxDimension * 0.45f,
+                    ),
+                    radius = size.maxDimension * 0.45f,
+                    center = androidx.compose.ui.geometry.Offset(size.width * 0.22f, size.height * 0.18f),
+                )
+            }
+        }
+        KeySurfaceStyle.DOT_MATRIX -> {
+            androidx.compose.foundation.Canvas(modifier = modifier.clip(RoundedCornerShape(cornerRadius))) {
+                val step = 9.dp.toPx()
+                val dotColor = Color(theme.labelDimColor).copy(alpha = 0.22f)
+                val r = 1.dp.toPx()
+                var y = step * 0.5f
+                while (y < size.height) {
+                    var x = step * 0.5f
+                    while (x < size.width) {
+                        drawCircle(dotColor, radius = r, center = androidx.compose.ui.geometry.Offset(x, y))
+                        x += step
+                    }
+                    y += step
+                }
+            }
+        }
+        KeySurfaceStyle.E_INK_PAPER, KeySurfaceStyle.CRAYON_SKETCH -> {
+            androidx.compose.foundation.Canvas(modifier = modifier.clip(RoundedCornerShape(cornerRadius))) {
+                val grain = Color(if (theme.isDark) 0x0AFFFFFF else 0x0C000000)
+                val step = 6.dp.toPx()
+                var y = step * 0.5f
+                while (y < size.height) {
+                    drawLine(
+                        grain,
+                        androidx.compose.ui.geometry.Offset(0f, y),
+                        androidx.compose.ui.geometry.Offset(size.width, y),
+                        strokeWidth = 0.6.dp.toPx(),
+                    )
+                    y += step
+                }
+            }
+        }
+        KeySurfaceStyle.TYPEWRITER -> {
+            Box(
+                modifier = modifier
+                    .clip(RoundedCornerShape(cornerRadius))
+                    .background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            listOf(Color(0x14FFFFFF), Color(0x00000000), Color(0x1A5C4E3A))
+                        )
+                    )
+            )
+        }
+        KeySurfaceStyle.ART_DECO -> {
+            androidx.compose.foundation.Canvas(modifier = modifier.clip(RoundedCornerShape(cornerRadius))) {
+                val gold = Color(theme.accentColor).copy(alpha = 0.35f)
+                val sw = 0.8.dp.toPx()
+                val inset = 4.dp.toPx()
+                drawRect(
+                    color = gold,
+                    topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
+                    size = androidx.compose.ui.geometry.Size(
+                        (size.width - inset * 2f).coerceAtLeast(0f),
+                        (size.height - inset * 2f).coerceAtLeast(0f),
+                    ),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(sw),
+                )
+            }
+        }
+        KeySurfaceStyle.RETRO_PIXEL -> {
+            androidx.compose.foundation.Canvas(modifier = modifier.clip(RoundedCornerShape(cornerRadius))) {
+                val scan = Color(0x14000000)
+                val step = 4.dp.toPx()
+                var y = 0f
+                while (y < size.height) {
+                    drawLine(
+                        scan,
+                        androidx.compose.ui.geometry.Offset(0f, y),
+                        androidx.compose.ui.geometry.Offset(size.width, y),
+                        strokeWidth = 1.dp.toPx(),
+                    )
+                    y += step
+                }
+            }
+        }
         else -> Unit
     }
 }
@@ -271,13 +364,33 @@ internal fun previewKeyBrush(theme: KeyboardTheme, baseColor: Color): androidx.c
         KeySurfaceStyle.LIQUID_CHROME -> androidx.compose.ui.graphics.Brush.verticalGradient(
             listOf(Color(0xFF4A5568), baseColor, Color(0xFF10141B), Color(0xFF2D3748))
         )
+        KeySurfaceStyle.LIQUID_CRYSTAL -> androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(baseColor.copy(alpha = 0.92f), baseColor.copy(alpha = 0.72f))
+        )
+        KeySurfaceStyle.CLAYMORPHIC -> androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(
+                androidx.compose.ui.graphics.lerp(baseColor, Color.White, 0.14f),
+                baseColor,
+                androidx.compose.ui.graphics.lerp(baseColor, Color.Black, 0.10f),
+            )
+        )
+        KeySurfaceStyle.MECHANICAL_KEYCAP -> androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(
+                androidx.compose.ui.graphics.lerp(baseColor, Color.White, 0.10f),
+                baseColor,
+                androidx.compose.ui.graphics.lerp(baseColor, Color.Black, 0.18f),
+            )
+        )
         else -> androidx.compose.ui.graphics.SolidColor(baseColor)
     }
 
 internal fun previewKeyBorder(theme: KeyboardTheme, isSpace: Boolean, isAction: Boolean): BorderStroke? =
     when (theme.surfaceStyle) {
         KeySurfaceStyle.DRAGON_SCALE -> if (isSpace) BorderStroke(0.6.dp, Color(theme.accentColor).copy(alpha = 0.45f)) else null
-        KeySurfaceStyle.BRUTALIST -> BorderStroke(1.dp, Color(0xFF000000))
+        KeySurfaceStyle.BRUTALIST -> BorderStroke(1.2.dp, Color(0xFF000000))
+        KeySurfaceStyle.TYPEWRITER -> BorderStroke(0.8.dp, Color(theme.accentColor).copy(alpha = 0.55f))
+        KeySurfaceStyle.RETRO_PIXEL -> BorderStroke(0.8.dp, Color(theme.accentColor).copy(alpha = 0.45f))
+        KeySurfaceStyle.CRAYON_SKETCH -> BorderStroke(0.9.dp, Color(theme.labelColor).copy(alpha = 0.55f))
         KeySurfaceStyle.SYNTHWAVE_GRID -> BorderStroke(
             0.7.dp,
             when {
@@ -296,24 +409,15 @@ internal fun ThemeGridThumbnailCard(
     isSelected: Boolean,
     isPreviewing: Boolean = false,
     isEnglish: Boolean = false,
+    sharedChromaPhase: Float = 0f,
     onSelect: () -> Unit,
     onApply: (() -> Unit)? = null,
     onEdit: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
 ) {
     val liveChromaColor = if (theme.isRgbChroma) {
-        val infiniteTransition = rememberInfiniteTransition(label = "CardChroma_${theme.id}")
-        val phase by infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 3600, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "CardHue_${theme.id}"
-        )
-        remember(phase, theme.chromaMode) {
-            computeChromaComposeColor(theme.chromaMode, phase, 0.5f)
+        remember(sharedChromaPhase, theme.chromaMode) {
+            computeChromaComposeColor(theme.chromaMode, sharedChromaPhase, 0.5f)
         }
     } else {
         Color(theme.accentColor)
@@ -453,16 +557,24 @@ internal fun ThemeGridThumbnailCard(
                                 .background(previewKeyBrush(theme, Color(theme.keySpaceColor)))
                                 .then(if (spaceBorder != null) Modifier.border(spaceBorder, keyShape) else Modifier)
                         )
+                        val isCraftEnter = theme.surfaceStyle != KeySurfaceStyle.STANDARD &&
+                            theme.surfaceStyle != KeySurfaceStyle.DRAGON_SCALE
                         Box(
                             modifier = Modifier
                                 .width(22.dp)
                                 .height(16.dp)
                                 .clip(keyShape)
                                 .background(
-                                    if (theme.surfaceStyle == KeySurfaceStyle.DRAGON_SCALE)
+                                    if (isCraftEnter) {
+                                        androidx.compose.ui.graphics.SolidColor(
+                                            if (theme.surfaceStyle == KeySurfaceStyle.FROSTED_GLASS)
+                                                cardAccentColor.copy(alpha = 0.55f)
+                                            else
+                                                cardAccentColor
+                                        )
+                                    } else {
                                         previewKeyBrush(theme, Color(theme.keyShiftColor))
-                                    else
-                                        androidx.compose.ui.graphics.SolidColor(cardAccentColor)
+                                    }
                                 )
                                 .then(if (actionBorder != null) Modifier.border(actionBorder, keyShape) else Modifier)
                         )
@@ -483,7 +595,7 @@ internal fun ThemeGridThumbnailCard(
                         Icon(
                             imageVector = Icons.Default.Check,
                             contentDescription = null,
-                            tint = if (theme.isDark) Color.Black else Color.White,
+                            tint = com.lekhani.android.theme.ThemeContrastUtils.bestForeground(cardAccentColor),
                             modifier = Modifier.size(12.dp)
                         )
                     }
@@ -545,7 +657,7 @@ internal fun ThemeGridThumbnailCard(
                                 Icon(
                                     imageVector = Icons.Default.Edit,
                                     contentDescription = null,
-                                    tint = Color(theme.labelDimColor),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(12.dp)
                                 )
                             }

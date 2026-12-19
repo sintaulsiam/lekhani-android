@@ -178,7 +178,7 @@ fun VoiceWaveformOverlay(
                         Text(
                             text = if (isEnglish) "Done" else "সম্পন্ন",
                             fontSize = 14.sp,
-                            color = if (PrimaryAccent.luminance() > 0.5f) Color(0xFF111111) else Color.White,
+                            color = com.lekhani.android.theme.ThemeContrastUtils.bestForeground(PrimaryAccent),
                             fontWeight = FontWeight.SemiBold,
                         )
                     }

@@ -109,7 +109,7 @@ fun ThemeEditorDialog(
 
     // WCAG 2.1 Luminance Contrast Ratio
     val textContrast = remember(labelColor, keyColor) {
-        contrastRatio(labelColor, keyColor)
+        com.lekhani.android.theme.ThemeContrastUtils.contrastRatio(labelColor, keyColor)
     }
     val isContrastPass = textContrast >= 4.5
 
@@ -318,7 +318,7 @@ fun ThemeEditorDialog(
                             ) {
                                 Text(
                                     "↵",
-                                    color = if (Color(accentColor).luminance() > 0.5f) Color(0xFF111111) else Color.White,
+                                    color = com.lekhani.android.theme.ThemeContrastUtils.bestForeground(Color(accentColor)),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                 )
@@ -361,8 +361,8 @@ fun ThemeEditorDialog(
                         Spacer(modifier = Modifier.width(6.dp))
                         Surface(
                             onClick = {
-                                val whiteContrast = contrastRatio(0xFFFFFFFF.toInt(), keyColor)
-                                val blackContrast = contrastRatio(0xFF000000.toInt(), keyColor)
+                                val whiteContrast = com.lekhani.android.theme.ThemeContrastUtils.contrastRatio(0xFFFFFFFF.toInt(), keyColor)
+                                val blackContrast = com.lekhani.android.theme.ThemeContrastUtils.contrastRatio(0xFF000000.toInt(), keyColor)
                                 labelColor = if (whiteContrast >= blackContrast) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()
                             },
                             shape = RoundedCornerShape(8.dp),
@@ -676,7 +676,7 @@ fun ThemeEditorDialog(
                                             Icon(
                                                 imageVector = Icons.Default.Check,
                                                 contentDescription = null,
-                                                tint = if (calculateLuminance(colorInt) > 0.5) Color.Black else Color.White,
+                                                tint = com.lekhani.android.theme.ThemeContrastUtils.bestForeground(Color(colorInt)),
                                                 modifier = Modifier.size(16.dp)
                                             )
                                         }
@@ -702,7 +702,7 @@ fun ThemeEditorDialog(
                     }
                     Button(
                         onClick = {
-                            val isDark = calculateLuminance(bgColor) < 0.5
+                            val isDark = com.lekhani.android.theme.ThemeContrastUtils.isDarkColor(bgColor)
                             val finalTheme = initialTheme.copy(
                                 id = if (initialTheme.isCustom) initialTheme.id else "custom_${System.currentTimeMillis()}",
                                 nameBengali = themeName.ifBlank { "কাস্টম থিম" },
@@ -745,22 +745,4 @@ private enum class ColorTarget {
     TEXT,
     ACCENT,
     SPACE,
-}
-
-private fun calculateLuminance(color: Int): Double {
-    val r = ((color shr 16) and 0xFF) / 255.0
-    val g = ((color shr 8) and 0xFF) / 255.0
-    val b = (color and 0xFF) / 255.0
-    val rL = if (r <= 0.03928) r / 12.92 else Math.pow((r + 0.055) / 1.055, 2.4)
-    val gL = if (g <= 0.03928) g / 12.92 else Math.pow((g + 0.055) / 1.055, 2.4)
-    val bL = if (b <= 0.03928) b / 12.92 else Math.pow((b + 0.055) / 1.055, 2.4)
-    return 0.2126 * rL + 0.7152 * gL + 0.0722 * bL
-}
-
-private fun contrastRatio(c1: Int, c2: Int): Double {
-    val l1 = calculateLuminance(c1)
-    val l2 = calculateLuminance(c2)
-    val lighter = maxOf(l1, l2)
-    val darker = minOf(l1, l2)
-    return (lighter + 0.05) / (darker + 0.05)
 }

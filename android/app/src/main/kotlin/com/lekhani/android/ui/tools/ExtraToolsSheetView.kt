@@ -422,7 +422,7 @@ fun ExtraToolsSheetView(
             }
         } else {
             // EDIT MODE: Pinned header + Direct-Placement Drag-and-Drop & Quick Tap Reorder
-            val doneContentColor = if (accentColor.luminance() > 0.5f) Color(0xFF111111) else Color.White
+            val doneContentColor = com.lekhani.android.theme.ThemeContrastUtils.bestForeground(accentColor)
             Column(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(6.dp)

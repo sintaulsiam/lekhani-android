@@ -241,7 +241,7 @@ fun KeyboardResizeOverlayView(
                 contentAlignment = Alignment.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    val onAccent = if (accent.luminance() > 0.40f) Color(0xFF0F172A) else Color.White
+                    val onAccent = com.lekhani.android.theme.ThemeContrastUtils.bestForeground(accent)
                     Icon(
                         imageVector = Icons.Filled.Check,
                         contentDescription = if (isEnglish) "Done" else "সম্পন্ন",

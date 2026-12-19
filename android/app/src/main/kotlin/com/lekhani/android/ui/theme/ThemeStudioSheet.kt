@@ -209,6 +209,18 @@ fun ThemeStudioSheet(
         listOf(matYou) + ThemeRegistry.PRESET_THEMES.filter { it.id != matYou.id }
     }
 
+    // Single shared animation clock for all visible Chroma cards (avoids per-card infinite transitions)
+    val sharedChromaTransition = rememberInfiniteTransition(label = "SharedGridChroma")
+    val sharedChromaPhase by sharedChromaTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "SharedGridChromaPhase"
+    )
+
     val filteredThemes = remember(selectedCategory, customThemes, allPresetThemes, searchQuery, toneFilter) {
         val query = searchQuery.trim().lowercase()
         val base = when {
@@ -639,6 +651,7 @@ fun ThemeStudioSheet(
             }
 
             // ── Category Filter Chips ─────────────────────────────────────
+            Box(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -698,13 +711,26 @@ fun ThemeStudioSheet(
                     }
                 }
             }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .width(20.dp)
+                    .height(32.dp)
+                    .background(
+                        androidx.compose.ui.graphics.Brush.horizontalGradient(
+                            listOf(Color.Transparent, MaterialTheme.colorScheme.background)
+                        )
+                    )
+            )
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
 
             // ── 2-Column Visual Keyboard Grid ─────────────────────────────
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = if (previewTheme != null) 260.dp else 12.dp)
             ) {
                 if (filteredThemes.isEmpty()) {
                     item {
@@ -770,6 +796,7 @@ fun ThemeStudioSheet(
                                     isSelected = selectedThemeId == themeItem.id,
                                     isPreviewing = previewThemeId == themeItem.id,
                                     isEnglish = isEnglish,
+                                    sharedChromaPhase = sharedChromaPhase,
                                     onSelect = {
                                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                         previewThemeId = if (previewThemeId == themeItem.id) null else themeItem.id

@@ -114,6 +114,7 @@ internal fun LiveKeyboardMiniPreview(
     val view = LocalView.current
     var testInput by remember { mutableStateOf("") }
     var previewEnglish by remember(isEnglish) { mutableStateOf(isEnglish) }
+    var previewShifted by remember { mutableStateOf(false) }
 
     val duration = ThemeChromaUtils.getCycleDuration(theme.chromaMode).toInt()
     val infiniteTransition = rememberInfiniteTransition(label = "ChromaFlow")
@@ -254,7 +255,11 @@ internal fun LiveKeyboardMiniPreview(
                                     .clickable { testInput = "" }
                                     .padding(horizontal = 5.dp, vertical = 2.dp)
                             ) {
-                                Text("Clear", fontSize = 9.sp, color = Color(theme.labelColor))
+                                Text(
+                                    text = if (isEnglish) "Clear" else "মুছুন",
+                                    fontSize = 9.sp,
+                                    color = Color(theme.labelColor),
+                                )
                             }
                         }
                         Box(
@@ -315,7 +320,7 @@ internal fun LiveKeyboardMiniPreview(
                             text = "বাংলা",
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (theme.isDark) Color.Black else Color.White
+                            color = com.lekhani.android.theme.ThemeContrastUtils.bestForeground(primaryBg),
                         )
                     }
 
@@ -349,7 +354,8 @@ internal fun LiveKeyboardMiniPreview(
                     horizontalArrangement = Arrangement.spacedBy(2.5.dp)
                 ) {
                     val r1Keys = if (previewEnglish) {
-                        listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p")
+                        val base = listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p")
+                        if (previewShifted) base.map { it.uppercase() } else base
                     } else {
                         listOf("অ", "আ", "ই", "ঈ", "উ", "প", "ফ", "ব", "ভ", "ম")
                     }
@@ -359,17 +365,18 @@ internal fun LiveKeyboardMiniPreview(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(24.dp)
+                                .height(28.dp)
                                 .clip(keyShape)
                                 .background(previewKeyBrush(theme, Color(theme.keyNormalColor)))
                                 .then(if (border != null) Modifier.border(border.width, border.brush, keyShape) else Modifier)
                                 .clickable {
                                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                     testInput += ch
+                                    if (previewShifted) previewShifted = false
                                 },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(ch, color = Color(theme.labelColor), fontSize = 10.5.sp)
+                            Text(ch, color = Color(theme.labelColor), fontSize = 11.sp)
                         }
                     }
                 }
@@ -382,7 +389,8 @@ internal fun LiveKeyboardMiniPreview(
                     horizontalArrangement = Arrangement.spacedBy(2.5.dp)
                 ) {
                     val r2Keys = if (previewEnglish) {
-                        listOf("a", "s", "d", "f", "g", "h", "j", "k", "l")
+                        val base = listOf("a", "s", "d", "f", "g", "h", "j", "k", "l")
+                        if (previewShifted) base.map { it.uppercase() } else base
                     } else {
                         listOf("এ", "ঐ", "ও", "র", "ত", "থ", "দ", "ধ", "ন")
                     }
@@ -392,17 +400,18 @@ internal fun LiveKeyboardMiniPreview(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(24.dp)
+                                .height(28.dp)
                                 .clip(keyShape)
                                 .background(previewKeyBrush(theme, Color(theme.keyNormalColor)))
                                 .then(if (border != null) Modifier.border(border.width, border.brush, keyShape) else Modifier)
                                 .clickable {
                                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                     testInput += ch
+                                    if (previewShifted) previewShifted = false
                                 },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(ch, color = Color(theme.labelColor), fontSize = 10.5.sp)
+                            Text(ch, color = Color(theme.labelColor), fontSize = 11.sp)
                         }
                     }
                 }
@@ -413,21 +422,40 @@ internal fun LiveKeyboardMiniPreview(
                     horizontalArrangement = Arrangement.spacedBy(2.5.dp)
                 ) {
                     val shiftBorder = getKeyBorder(0f, false, isShiftOrAction = true)
-                    // Shift
+                    // Shift (interactive toggle)
                     Box(
                         modifier = Modifier
                             .weight(1.3f)
-                            .height(24.dp)
+                            .height(28.dp)
                             .clip(keyShape)
-                            .background(previewKeyBrush(theme, Color(theme.keyShiftColor)))
-                            .then(if (shiftBorder != null) Modifier.border(shiftBorder.width, shiftBorder.brush, keyShape) else Modifier),
+                            .background(
+                                if (previewShifted)
+                                    androidx.compose.ui.graphics.SolidColor(liveAccentColor)
+                                else
+                                    previewKeyBrush(theme, Color(theme.keyShiftColor))
+                            )
+                            .then(if (shiftBorder != null) Modifier.border(shiftBorder.width, shiftBorder.brush, keyShape) else Modifier)
+                            .clickable {
+                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                previewShifted = !previewShifted
+                            },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("⇧", color = Color(theme.labelColor), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        Text(
+                            text = if (previewShifted) "⬆" else "⇧",
+                            color = if (previewShifted) {
+                                com.lekhani.android.theme.ThemeContrastUtils.bestForeground(liveAccentColor)
+                            } else {
+                                Color(theme.labelColor)
+                            },
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
                     }
 
                     val r3Keys = if (previewEnglish) {
-                        listOf("z", "x", "c", "v", "b", "n", "m")
+                        val base = listOf("z", "x", "c", "v", "b", "n", "m")
+                        if (previewShifted) base.map { it.uppercase() } else base
                     } else {
                         listOf("ক", "খ", "গ", "ঘ", "ঙ", "স", "হ")
                     }
@@ -437,17 +465,18 @@ internal fun LiveKeyboardMiniPreview(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(24.dp)
+                                .height(28.dp)
                                 .clip(keyShape)
                                 .background(previewKeyBrush(theme, Color(theme.keyNormalColor)))
                                 .then(if (border != null) Modifier.border(border.width, border.brush, keyShape) else Modifier)
                                 .clickable {
                                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                     testInput += ch
+                                    if (previewShifted) previewShifted = false
                                 },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(ch, color = Color(theme.labelColor), fontSize = 10.5.sp)
+                            Text(ch, color = Color(theme.labelColor), fontSize = 11.sp)
                         }
                     }
 
@@ -456,7 +485,7 @@ internal fun LiveKeyboardMiniPreview(
                     Box(
                         modifier = Modifier
                             .weight(1.3f)
-                            .height(24.dp)
+                            .height(28.dp)
                             .clip(keyShape)
                             .background(previewKeyBrush(theme, Color(theme.keyShiftColor)))
                             .then(if (bsBorder != null) Modifier.border(bsBorder.width, bsBorder.brush, keyShape) else Modifier)
@@ -485,7 +514,7 @@ internal fun LiveKeyboardMiniPreview(
                     Box(
                         modifier = Modifier
                             .weight(1.3f)
-                            .height(24.dp)
+                            .height(28.dp)
                             .clip(keyShape)
                             .background(previewKeyBrush(theme, Color(theme.keyShiftColor)))
                             .then(if (symBorder != null) Modifier.border(symBorder.width, symBorder.brush, keyShape) else Modifier),
@@ -499,7 +528,7 @@ internal fun LiveKeyboardMiniPreview(
                     Box(
                         modifier = Modifier
                             .weight(1.1f)
-                            .height(24.dp)
+                            .height(28.dp)
                             .clip(keyShape)
                             .background(previewKeyBrush(theme, Color(theme.keyNormalColor)))
                             .then(if (hasantaBorder != null) Modifier.border(hasantaBorder.width, hasantaBorder.brush, keyShape) else Modifier)
@@ -522,7 +551,7 @@ internal fun LiveKeyboardMiniPreview(
                     Box(
                         modifier = Modifier
                             .weight(4.2f)
-                            .height(24.dp)
+                            .height(28.dp)
                             .clip(keyShape)
                             .background(previewKeyBrush(theme, Color(theme.keySpaceColor)))
                             .then(if (spaceBorder != null) Modifier.border(spaceBorder.width, spaceBorder.brush, keyShape) else Modifier)
@@ -555,14 +584,13 @@ internal fun LiveKeyboardMiniPreview(
                     }
                     val enterTint = when {
                         theme.surfaceStyle == com.lekhani.android.theme.KeySurfaceStyle.DRAGON_SCALE -> liveAccentColor
-                        isCraftEnter && androidx.core.graphics.ColorUtils.calculateLuminance(theme.accentColor) > 0.42 -> Color(0xFF0F172A)
-                        isCraftEnter -> Color.White
+                        isCraftEnter -> com.lekhani.android.theme.ThemeContrastUtils.bestForeground(liveAccentColor)
                         else -> liveAccentColor
                     }
                     Box(
                         modifier = Modifier
                             .weight(1.4f)
-                            .height(24.dp)
+                            .height(28.dp)
                             .clip(keyShape)
                             .background(enterBg)
                             .then(if (enterBorder != null) Modifier.border(enterBorder.width, enterBorder.brush, keyShape) else Modifier)
