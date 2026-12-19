@@ -408,3 +408,40 @@ pub fn collapse_elongation(input: &str) -> Option<String> {
         None
     }
 }
+
+/// Applies shared contextual homophone disambiguation rules and promotes any winner to Slot 0.
+/// Returns `true` when a contextual rule promoted a candidate (shared across Avro and LPS).
+pub(crate) fn apply_shared_contextual_homophone_winner(
+    raw: &str,
+    context_words: &[&str],
+    has_explicit_intent: bool,
+    candidates: &mut Vec<String>,
+) -> bool {
+    if context_words.is_empty() && raw.is_empty() {
+        return false;
+    }
+    let mut ctx_probe = Vec::with_capacity(1);
+    lekhani_core::phonetic::contextual_rules::apply_contextual_homophone_rules(
+        raw,
+        context_words,
+        "",
+        "",
+        false,
+        has_explicit_intent,
+        &mut ctx_probe,
+    );
+    if let Some(ctx_winner) = ctx_probe.first() {
+        let norm_winner = crate::probaho::nfc_normalize(ctx_winner);
+        if let Some(pos) = candidates.iter().position(|c| c == &norm_winner) {
+            if pos != 0 {
+                let cand = candidates.remove(pos);
+                candidates.insert(0, cand);
+            }
+        } else {
+            candidates.insert(0, norm_winner);
+        }
+        true
+    } else {
+        false
+    }
+}

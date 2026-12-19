@@ -1164,19 +1164,12 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
         let right_word = state.right_context.split_whitespace().next();
 
         if count > 0 {
-            let mut ctx_probe = Vec::with_capacity(1);
-            lekhani_core::phonetic::contextual_rules::apply_contextual_homophone_rules(
+            crate::avro_helpers::apply_shared_contextual_homophone_winner(
                 input,
                 context_words,
-                "",
-                "",
                 false,
-                false,
-                &mut ctx_probe,
+                &mut candidates,
             );
-            if let Some(ctx_winner) = ctx_probe.first() {
-                promote_unique_nfc(&mut candidates, ctx_winner);
-            }
         }
 
         if count > 0 || right_word.is_some() {

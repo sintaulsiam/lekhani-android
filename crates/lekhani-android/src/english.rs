@@ -919,6 +919,22 @@ pub const ENGLISH_PREDICTIVE_PAIRS: &[(&[&str], &[&str])] = &[
     (&["where"], &["are", "is", "were"]),
     (&["who"], &["is", "are", "was"]),
     (&["why"], &["is", "are", "did", "not"]),
+    (&["can"], &["you", "i", "we", "be"]),
+    (&["could"], &["you", "we", "be", "not"]),
+    (&["would"], &["you", "be", "like", "not"]),
+    (&["will"], &["be", "you", "not", "do"]),
+    (&["want"], &["to", "a", "some", "you"]),
+    (&["need"], &["to", "a", "some", "help"]),
+    (&["going"], &["to", "be", "on", "out"]),
+    (&["i", "will"], &["be", "let", "check", "send"]),
+    (&["i", "want"], &["to", "it", "you", "a"]),
+    (&["i", "need"], &["to", "help", "some", "a"]),
+    (&["let", "me"], &["know", "check", "see", "help"]),
+    (&["thank", "you"], &["so much", "very much", "for"]),
+    (&["happy"], &["birthday", "new year", "to"]),
+    (&["on", "my"], &["way", "phone", "side"]),
+    (&["in", "the"], &["morning", "evening", "same", "next"]),
+    (&["for", "the"], &["first", "next", "help", "update"]),
 ];
 
 /// Returns next-word predictions given preceding sentence tokens.

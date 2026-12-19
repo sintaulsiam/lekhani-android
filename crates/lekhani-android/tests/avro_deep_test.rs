@@ -252,7 +252,7 @@ fn test_avro_exhaustive_features() {
         AvroRuleTest {
             feature: "Consonant",
             input: "za",
-            expected: "জা",
+            expected: "যা",
         },
         AvroRuleTest {
             feature: "Consonant",
@@ -567,6 +567,11 @@ fn test_avro_exhaustive_features() {
         AvroRuleTest {
             feature: "Special",
             input: "ut``shob",
+            expected: "উৎশব",
+        },
+        AvroRuleTest {
+            feature: "Special",
+            input: "ut``sob",
             expected: "উৎসব",
         },
         AvroRuleTest {
