@@ -12,6 +12,8 @@ import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowCompat
 import com.lekhani.android.ui.layoutflow.LayoutFlowScreen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,13 +23,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -177,6 +182,7 @@ class LekhaniSettingsActivity : ComponentActivity() {
     private val requestedOpenBackupState = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         try {
             com.lekhani.android.data.dictionary.LekhaniAssetInstaller.installAssetsIfNeeded(applicationContext)
@@ -206,6 +212,12 @@ class LekhaniSettingsActivity : ComponentActivity() {
             val activeTheme = remember(currentThemeId) { ThemeRegistry.resolveTheme(context, currentThemeId) }
 
             LekhaniAppTheme(theme = activeTheme, appThemeMode = currentAppThemeMode) {
+                val isLightSurface = MaterialTheme.colorScheme.background.luminance() > 0.5f
+                LaunchedEffect(isLightSurface) {
+                    val controller = WindowCompat.getInsetsController(window, window.decorView)
+                    controller.isAppearanceLightStatusBars = isLightSurface
+                    controller.isAppearanceLightNavigationBars = isLightSurface
+                }
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
@@ -441,6 +453,7 @@ fun LekhaniSettingsScreen(
         )
     } else {
     Scaffold(
+        contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             Column {
                 Surface(

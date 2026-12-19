@@ -235,6 +235,7 @@ class LekhaniInputMethodService : InputMethodService() {
     private val assetsReadyLatch = java.util.concurrent.CountDownLatch(1)
     private var lastNavBarLeftInset: Int = 0
     private var lastNavBarRightInset: Int = 0
+    private var lastNavBarBottomInset: Int = 0
 
     private val modeController = KeyboardModeController()
     private var isNumericMode: Boolean
@@ -4095,19 +4096,23 @@ class LekhaniInputMethodService : InputMethodService() {
         if (keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING) {
             root.setPadding(0, 0, 0, 0)
         } else {
-            root.setPadding(lastNavBarLeftInset, 0, lastNavBarRightInset, 0)
+            root.setPadding(lastNavBarLeftInset, 0, lastNavBarRightInset, lastNavBarBottomInset)
         }
         root.requestLayout()
     }
 
     private fun updateNavBarInsets(windowInsets: WindowInsetsCompat) {
-        val navBars = windowInsets.getInsets(WindowInsetsCompat.Type.navigationBars())
-        val newLeft = navBars.left
-        val newRight = navBars.right
+        val navAndCutout = windowInsets.getInsets(
+            WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.displayCutout()
+        )
+        val newLeft = navAndCutout.left
+        val newRight = navAndCutout.right
+        val newBottom = navAndCutout.bottom
 
-        if (lastNavBarLeftInset != newLeft || lastNavBarRightInset != newRight) {
+        if (lastNavBarLeftInset != newLeft || lastNavBarRightInset != newRight || lastNavBarBottomInset != newBottom) {
             lastNavBarLeftInset = newLeft
             lastNavBarRightInset = newRight
+            lastNavBarBottomInset = newBottom
             applyNavBarPadding()
         }
     }

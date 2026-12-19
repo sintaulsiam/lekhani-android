@@ -757,64 +757,8 @@ class KeyboardPreferences private constructor(context: Context) {
             }
         }
 
-        fun getDefaultBottomChin(context: Context? = null): Float {
-            // Android 9 and below uses classic 3-button navigation bar positioned outside IME window
-            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
-                return 0f
-            }
-
-            // Check system navigation mode if context is available
-            context?.let { ctx ->
-                try {
-                    val navMode = android.provider.Settings.Secure.getInt(ctx.contentResolver, "navigation_mode", -1)
-                    // 0 = 3-button navigation, 1 = 2-button navigation (Pill + Back)
-                    if (navMode == 0 || navMode == 1) {
-                        return 0f
-                    }
-                } catch (ignored: Throwable) {}
-            }
-
-            val manufacturer = android.os.Build.MANUFACTURER.lowercase()
-            val brand = android.os.Build.BRAND.lowercase()
-            val device = android.os.Build.DEVICE.lowercase()
-            val product = android.os.Build.PRODUCT.lowercase()
-            val isOemWithDedicatedImeBar = manufacturer.contains("xiaomi") ||
-                    manufacturer.contains("redmi") ||
-                    manufacturer.contains("poco") ||
-                    manufacturer.contains("samsung") ||
-                    manufacturer.contains("oppo") ||
-                    manufacturer.contains("realme") ||
-                    manufacturer.contains("vivo") ||
-                    manufacturer.contains("oneplus") ||
-                    manufacturer.contains("huawei") ||
-                    manufacturer.contains("honor") ||
-                    manufacturer.contains("transsion") ||
-                    manufacturer.contains("infinix") ||
-                    manufacturer.contains("tecno") ||
-                    manufacturer.contains("itel") ||
-                    manufacturer.contains("meizu") ||
-                    manufacturer.contains("zte") ||
-                    manufacturer.contains("nubia") ||
-                    manufacturer.contains("asus") ||
-                    manufacturer.contains("lenovo") ||
-                    brand.contains("xiaomi") ||
-                    brand.contains("redmi") ||
-                    brand.contains("poco") ||
-                    brand.contains("samsung") ||
-                    brand.contains("oppo") ||
-                    brand.contains("realme") ||
-                    brand.contains("vivo") ||
-                    brand.contains("oneplus") ||
-                    brand.contains("huawei") ||
-                    brand.contains("honor") ||
-                    brand.contains("infinix") ||
-                    brand.contains("tecno") ||
-                    brand.contains("itel") ||
-                    device.contains("xiaomi") ||
-                    product.contains("xiaomi") ||
-                    isMiuiOrHyperOs()
-            return if (isOemWithDedicatedImeBar) 0f else 8f
-        }
+        @Suppress("UNUSED_PARAMETER")
+        fun getDefaultBottomChin(context: Context? = null): Float = 0f
         const val KEY_LONG_PRESS_DELAY = "long_press_delay_ms"
         const val KEY_SHOW_KEY_BORDERS = "show_key_borders"
         const val KEY_SHOW_KEY_PREVIEWS = "show_key_previews"

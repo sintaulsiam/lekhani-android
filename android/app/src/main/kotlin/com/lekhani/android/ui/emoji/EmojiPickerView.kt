@@ -434,7 +434,7 @@ fun EmojiPickerView(
                 .fillMaxWidth()
                 .height(46.dp)
                 .background(tabBarBg)
-                .padding(start = 8.dp, end = 38.dp, top = 5.dp, bottom = 5.dp),
+                .padding(horizontal = 8.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
