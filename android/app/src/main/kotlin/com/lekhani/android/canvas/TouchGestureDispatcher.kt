@@ -291,8 +291,8 @@ class TouchGestureDispatcher(
         when (action) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 if (action == MotionEvent.ACTION_POINTER_DOWN) {
-                    // Ignore secondary touches while a continuous gesture is active
-                    if (isGliding || isSpaceSwiping || isSpaceCursorMoving || isBackspaceSwiping) {
+                    // Ignore secondary touches while a continuous gesture or alternate popup is active
+                    if (host.isAlternatePopupShowing() || isGliding || isSpaceSwiping || isSpaceCursorMoving || isBackspaceSwiping) {
                         return true
                     }
                     // Commit pending key from previous pointer before switching to new pointer

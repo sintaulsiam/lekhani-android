@@ -204,6 +204,7 @@ class LekhaniInputMethodService : InputMethodService() {
 
     private var currentMode: InputViewMode = InputViewMode.KEYBOARD
     private var emojiSearchQuery: String = ""
+    private var emojiSearchCommittedPrefix: String = ""
     private var emojiSearchRawQuery: String = ""
     private var emojiSearchSession: AndroidLekhaniSession? = null
     private var rootInputContainer: ViewGroup? = null
@@ -623,6 +624,12 @@ class LekhaniInputMethodService : InputMethodService() {
         preeditShadow = ""
         contextBeforeComposing = ""
         cachedSurroundingContext = ""
+        composingCursorTrusted = false
+        currentSelStart = -1
+        currentSelEnd = -1
+        lastComposingMutationTimeMs = 0L
+        lastCommitWithTrailingSpaceTime = 0L
+        lastCommittedWordTime = 0L
         swipeDeleteCoordinator.reset()
         editorSelectionAnchor = -1
         suppressNextWordAfterCommit = false
@@ -648,6 +655,12 @@ class LekhaniInputMethodService : InputMethodService() {
         preeditShadow = ""
         contextBeforeComposing = ""
         cachedSurroundingContext = ""
+        composingCursorTrusted = false
+        currentSelStart = -1
+        currentSelEnd = -1
+        lastComposingMutationTimeMs = 0L
+        lastCommitWithTrailingSpaceTime = 0L
+        lastCommittedWordTime = 0L
         swipeDeleteCoordinator.reset()
         previousLayoutBeforeNumeric = null
         previousLayoutBeforePassword = null
@@ -728,7 +741,7 @@ class LekhaniInputMethodService : InputMethodService() {
         audioManager.cancelStreaming()
 
         // 2. Drop transient auxiliary engine sessions and candidate strip arrays.
-        emojiSearchSession = null
+        destroyEmojiSearchSession()
         _candidateState.value = CandidateStripState.Empty
     }
 
@@ -738,7 +751,7 @@ class LekhaniInputMethodService : InputMethodService() {
             // High memory pressure and IME is backgrounded.
             // Drop heavy transient objects and let the runtime reclaim memory naturally.
             audioManager.cancelStreaming()
-            emojiSearchSession = null
+            destroyEmojiSearchSession()
             _candidateState.value = CandidateStripState.Empty
         }
     }
@@ -1075,6 +1088,7 @@ class LekhaniInputMethodService : InputMethodService() {
                         },
                         onEmojiSearchClear = {
                             emojiSearchQuery = ""
+                            emojiSearchCommittedPrefix = ""
                             emojiSearchRawQuery = ""
                             emojiSearchSession?.reset()
                             updateEmojiSearchStrip()
@@ -1345,70 +1359,15 @@ class LekhaniInputMethodService : InputMethodService() {
         if (currentMode == InputViewMode.EMOJI_SEARCH) {
             when (action) {
                 is KeyAction.Character -> {
-                    emojiSearchRawQuery += action.token
-                    val sSession = emojiSearchSession ?: AndroidLekhaniSession().apply {
-                        setLayout(session.getLayout())
-                        emojiSearchSession = this
-                    }
-                    val res = try {
-                        sSession.processKey(action.token)
-                    } catch (e: Exception) {
-                        null
-                    }
-                    if (res != null) {
-                        if (res.preedit.isNotEmpty()) {
-                            emojiSearchQuery = res.preedit
-                        } else if (!res.commitText.isNullOrEmpty()) {
-                            emojiSearchQuery += res.commitText
-                        } else {
-                            emojiSearchQuery += action.token
-                        }
-                    } else {
-                        emojiSearchQuery += action.token
-                    }
-                    updateEmojiSearchStrip()
+                    handleEmojiSearchChar(action.token)
                     return
                 }
                 KeyAction.Backspace -> {
-                    val sSession = emojiSearchSession
-                    if (sSession != null && sSession.isComposing()) {
-                        val res = try {
-                            sSession.handleBackspace()
-                        } catch (e: Exception) {
-                            null
-                        }
-                        emojiSearchQuery = res?.preedit ?: ""
-                        if (emojiSearchRawQuery.isNotEmpty()) {
-                            emojiSearchRawQuery = emojiSearchRawQuery.dropLast(1)
-                        }
-                        updateEmojiSearchStrip()
-                    } else if (emojiSearchQuery.isNotEmpty() || emojiSearchRawQuery.isNotEmpty()) {
-                        if (emojiSearchQuery.isNotEmpty()) {
-                            emojiSearchQuery = emojiSearchQuery.dropLast(1)
-                        }
-                        if (emojiSearchRawQuery.isNotEmpty()) {
-                            emojiSearchRawQuery = emojiSearchRawQuery.dropLast(1)
-                        }
-                        updateEmojiSearchStrip()
-                    } else {
-                        setInputViewMode(InputViewMode.EMOJI)
-                    }
+                    handleEmojiSearchBackspace()
                     return
                 }
                 KeyAction.Space -> {
-                    val sSession = emojiSearchSession
-                    if (sSession != null && sSession.isComposing()) {
-                        val res = try { sSession.handleSpace() } catch (e: Exception) { null }
-                        if (res != null && !res.commitText.isNullOrEmpty()) {
-                            emojiSearchQuery = res.commitText + " "
-                        } else {
-                            emojiSearchQuery += " "
-                        }
-                    } else {
-                        emojiSearchQuery += " "
-                    }
-                    emojiSearchRawQuery += " "
-                    updateEmojiSearchStrip()
+                    handleEmojiSearchSpace()
                     return
                 }
                 KeyAction.Enter -> {
@@ -1746,7 +1705,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 candidateStripComposeView?.visibility = View.VISIBLE
                 emojiSearchQuery = ""
                 emojiSearchRawQuery = ""
-                emojiSearchSession = null
+                destroyEmojiSearchSession()
                 clearCandidates()
                 updateCandidatesVisibility()
             }
@@ -1756,6 +1715,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 crossfadeViewMode(keyboardView, emojiPickerView, clipboardView, textEditorView, toolsMenuView)
                 candidateStripComposeView?.visibility = View.VISIBLE
                 emojiSearchQuery = initialQuery
+                emojiSearchCommittedPrefix = initialQuery
                 emojiSearchRawQuery = initialQuery
                 val searchSession = emojiSearchSession ?: AndroidLekhaniSession().also {
                     emojiSearchSession = it
@@ -1771,7 +1731,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 candidateStripComposeView?.visibility = View.GONE
                 emojiSearchQuery = ""
                 emojiSearchRawQuery = ""
-                emojiSearchSession = null
+                destroyEmojiSearchSession()
 
                 emojiPickerView = ImeSheetOverlayHost.ensureEmojiPicker(
                     context = this,
@@ -1796,7 +1756,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 finalizeComposingTextBeforeOverlay()
                 candidateStripComposeView?.visibility = View.GONE
                 emojiSearchQuery = ""
-                emojiSearchSession = null
+                destroyEmojiSearchSession()
                 syncSystemClipboard()
 
                 clipboardView = ImeSheetOverlayHost.ensureClipboardSheet(
@@ -1822,7 +1782,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 finalizeComposingTextBeforeOverlay()
                 candidateStripComposeView?.visibility = View.GONE
                 emojiSearchQuery = ""
-                emojiSearchSession = null
+                destroyEmojiSearchSession()
 
                 textEditorView = ImeSheetOverlayHost.ensureTextEditorSheet(
                     context = this,
@@ -1852,7 +1812,7 @@ class LekhaniInputMethodService : InputMethodService() {
             InputViewMode.RESIZE -> {
                 candidateStripComposeView?.visibility = View.GONE
                 emojiSearchQuery = ""
-                emojiSearchSession = null
+                destroyEmojiSearchSession()
                 clearCandidates()
 
                 crossfadeViewMode(keyboardView, emojiPickerView, clipboardView, textEditorView, toolsMenuView)
@@ -1887,7 +1847,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 resizeOverlayComposeView?.visibility = View.GONE
                 candidateStripComposeView?.visibility = View.VISIBLE
                 emojiSearchQuery = ""
-                emojiSearchSession = null
+                destroyEmojiSearchSession()
                 clearCandidates()
 
                 val minMenuHeight = (265 * resources.displayMetrics.density).toInt()
@@ -2049,6 +2009,9 @@ class LekhaniInputMethodService : InputMethodService() {
         if (currentMode != InputViewMode.KEYBOARD) {
             setInputViewMode(InputViewMode.KEYBOARD)
         }
+        if (finishingInput) {
+            finalizeComposingTextBeforeOverlay()
+        }
         keyboardView?.cancelSwipeDelete()
         if (swipeDeleteCoordinator.isActive) {
             swipeDeleteCoordinator.reset()
@@ -2060,7 +2023,6 @@ class LekhaniInputMethodService : InputMethodService() {
         refreshContextJob?.cancel()
         avroStripJob?.cancel()
         refreshContextJob = null
-        avroStripJob?.cancel()
         avroStripJob = null
         persistUserLearnedAsync()
         try {
@@ -2079,6 +2041,89 @@ class LekhaniInputMethodService : InputMethodService() {
                    currentMode == InputViewMode.EMOJI_SEARCH ||
                    currentMode == InputViewMode.TOOLS_MENU)
         candidateStripComposeView?.visibility = if (show) View.VISIBLE else View.GONE
+    }
+
+    private fun destroyEmojiSearchSession() {
+        try {
+            emojiSearchSession?.destroy()
+        } catch (_: Exception) {
+        }
+        emojiSearchSession = null
+        emojiSearchCommittedPrefix = ""
+    }
+
+    private fun handleEmojiSearchChar(token: String) {
+        emojiSearchRawQuery += token
+        val sSession = emojiSearchSession ?: AndroidLekhaniSession().apply {
+            setLayout(session.getLayout())
+            emojiSearchSession = this
+        }
+        val res = try {
+            sSession.processKey(token)
+        } catch (_: Exception) {
+            null
+        }
+        if (res != null) {
+            if (!res.commitText.isNullOrEmpty()) {
+                emojiSearchCommittedPrefix += res.commitText
+                emojiSearchQuery = emojiSearchCommittedPrefix + res.preedit
+            } else if (res.preedit.isNotEmpty()) {
+                emojiSearchQuery = emojiSearchCommittedPrefix + res.preedit
+            } else {
+                emojiSearchCommittedPrefix += token
+                emojiSearchQuery = emojiSearchCommittedPrefix
+            }
+        } else {
+            emojiSearchCommittedPrefix += token
+            emojiSearchQuery = emojiSearchCommittedPrefix
+        }
+        updateEmojiSearchStrip()
+    }
+
+    private fun handleEmojiSearchBackspace() {
+        val sSession = emojiSearchSession
+        if (sSession != null && sSession.isComposing()) {
+            val res = try { sSession.handleBackspace() } catch (_: Exception) { null }
+            emojiSearchQuery = emojiSearchCommittedPrefix + (res?.preedit ?: "")
+            if (emojiSearchRawQuery.isNotEmpty()) {
+                emojiSearchRawQuery = emojiSearchRawQuery.dropLast(1)
+            }
+            updateEmojiSearchStrip()
+        } else if (emojiSearchQuery.isNotEmpty() || emojiSearchRawQuery.isNotEmpty()) {
+            if (emojiSearchCommittedPrefix.isNotEmpty()) {
+                emojiSearchCommittedPrefix = emojiSearchCommittedPrefix.dropLast(1)
+                emojiSearchQuery = emojiSearchCommittedPrefix
+            } else if (emojiSearchQuery.isNotEmpty()) {
+                emojiSearchQuery = emojiSearchQuery.dropLast(1)
+            }
+            if (emojiSearchRawQuery.isNotEmpty()) {
+                emojiSearchRawQuery = emojiSearchRawQuery.dropLast(1)
+            }
+            updateEmojiSearchStrip()
+        } else {
+            setInputViewMode(InputViewMode.EMOJI)
+        }
+    }
+
+    private fun handleEmojiSearchSpace() {
+        val sSession = emojiSearchSession
+        if (sSession != null && sSession.isComposing()) {
+            val res = try { sSession.handleSpace() } catch (_: Exception) { null }
+            val commitTxt = res?.commitText
+            if (!commitTxt.isNullOrEmpty()) {
+                val committed = if (commitTxt.endsWith(" ")) commitTxt else "$commitTxt "
+                emojiSearchCommittedPrefix += committed
+                emojiSearchQuery = emojiSearchCommittedPrefix
+            } else {
+                emojiSearchCommittedPrefix = "$emojiSearchQuery "
+                emojiSearchQuery = emojiSearchCommittedPrefix
+            }
+        } else {
+            emojiSearchCommittedPrefix += " "
+            emojiSearchQuery = emojiSearchCommittedPrefix
+        }
+        emojiSearchRawQuery += " "
+        updateEmojiSearchStrip()
     }
 
     private fun updateEmojiSearchStrip() {
@@ -2123,6 +2168,15 @@ class LekhaniInputMethodService : InputMethodService() {
     }
 
     private fun commitEnter(forceNewline: Boolean = false) {
+        if (currentMode == InputViewMode.EMOJI_SEARCH) {
+            val cur = _candidateState.value
+            if (cur is CandidateStripState.EmojiSearch && cur.emojis.isNotEmpty()) {
+                onCandidateSelected(cur.emojis.first())
+            } else {
+                setInputViewMode(InputViewMode.EMOJI)
+            }
+            return
+        }
         val ic = currentInputConnection ?: return
         if (session.isComposing() || preeditShadow.isNotEmpty()) {
             ic.finishComposingText()
@@ -2344,41 +2398,11 @@ class LekhaniInputMethodService : InputMethodService() {
         // Handle physical keyboard input while in Emoji Search mode
         if (currentMode == InputViewMode.EMOJI_SEARCH) {
             if (keyCode == KeyEvent.KEYCODE_DEL) {
-                val sSession = emojiSearchSession
-                if (sSession != null && sSession.isComposing()) {
-                    val res = try { sSession.handleBackspace() } catch (e: Exception) { null }
-                    emojiSearchQuery = res?.preedit ?: ""
-                    if (emojiSearchRawQuery.isNotEmpty()) {
-                        emojiSearchRawQuery = emojiSearchRawQuery.dropLast(1)
-                    }
-                    updateEmojiSearchStrip()
-                } else if (emojiSearchQuery.isNotEmpty() || emojiSearchRawQuery.isNotEmpty()) {
-                    if (emojiSearchQuery.isNotEmpty()) {
-                        emojiSearchQuery = emojiSearchQuery.dropLast(1)
-                    }
-                    if (emojiSearchRawQuery.isNotEmpty()) {
-                        emojiSearchRawQuery = emojiSearchRawQuery.dropLast(1)
-                    }
-                    updateEmojiSearchStrip()
-                } else {
-                    setInputViewMode(InputViewMode.EMOJI)
-                }
+                handleEmojiSearchBackspace()
                 return true
             }
             if (keyCode == KeyEvent.KEYCODE_SPACE) {
-                val sSession = emojiSearchSession
-                if (sSession != null && sSession.isComposing()) {
-                    val res = try { sSession.handleSpace() } catch (e: Exception) { null }
-                    if (res != null && !res.commitText.isNullOrEmpty()) {
-                        emojiSearchQuery = res.commitText + " "
-                    } else {
-                        emojiSearchQuery += " "
-                    }
-                } else {
-                    emojiSearchQuery += " "
-                }
-                emojiSearchRawQuery += " "
-                updateEmojiSearchStrip()
+                handleEmojiSearchSpace()
                 return true
             }
             if (keyCode == KeyEvent.KEYCODE_ENTER) {
@@ -2392,25 +2416,7 @@ class LekhaniInputMethodService : InputMethodService() {
             }
             val unicode = event.unicodeChar
             if (unicode > 0 && !Character.isISOControl(unicode)) {
-                val charStr = unicode.toChar().toString()
-                emojiSearchRawQuery += charStr
-                val sSession = emojiSearchSession ?: AndroidLekhaniSession().apply {
-                    setLayout(session.getLayout())
-                    emojiSearchSession = this
-                }
-                val res = try { sSession.processKey(charStr) } catch (e: Exception) { null }
-                if (res != null) {
-                    if (res.preedit.isNotEmpty()) {
-                        emojiSearchQuery = res.preedit
-                    } else if (!res.commitText.isNullOrEmpty()) {
-                        emojiSearchQuery += res.commitText
-                    } else {
-                        emojiSearchQuery += charStr
-                    }
-                } else {
-                    emojiSearchQuery += charStr
-                }
-                updateEmojiSearchStrip()
+                handleEmojiSearchChar(unicode.toChar().toString())
                 return true
             }
             return super.onKeyDown(keyCode, event)
@@ -3230,9 +3236,17 @@ class LekhaniInputMethodService : InputMethodService() {
      */
     fun handleGlideGesture(keys: List<String>) {
         if (keys.isEmpty()) return
+        if (currentMode == InputViewMode.EMOJI_SEARCH) return
         clearUndo()
-        rawInputBuffer.clear()
         val ic = currentInputConnection ?: return
+
+        // Finalize any active composing word before decoding a new glided word
+        if (session.isComposing() || preeditShadow.isNotEmpty()) {
+            commitActiveComposingText()
+            ic.commitText(" ", 1)
+        } else {
+            rawInputBuffer.clear()
+        }
 
         val result = try {
             session.decodeGlide(keys)
@@ -3247,6 +3261,9 @@ class LekhaniInputMethodService : InputMethodService() {
                 lastComposingMutationTimeMs = android.os.SystemClock.uptimeMillis()
                 ic.commitText(text, 1)
                 preeditShadow = ""
+                if (text.endsWith(" ")) {
+                    lastCommitWithTrailingSpaceTime = android.os.SystemClock.uptimeMillis()
+                }
             } finally {
                 ic.endBatchEdit()
             }
@@ -3261,6 +3278,7 @@ class LekhaniInputMethodService : InputMethodService() {
         }
 
         refreshSurroundingContext()
+        updateAutoCaps()
     }
 
     /**
