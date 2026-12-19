@@ -51,68 +51,62 @@ fun FloatingHeaderView(
     val contentColor = Color(theme.labelColor)
     val accentColor = Color(theme.accentColor)
 
-    Row(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .height(34.dp)
             .background(barBg)
-            .padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        // Draggable section: Left label + Center pill
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .pointerInput(Unit) {
-                    detectDragGestures(
-                        onDragStart = { },
-                        onDragEnd = { onDragEnd() },
-                        onDragCancel = { onDragEnd() },
-                        onDrag = { change, dragAmount ->
-                            change.consume()
-                            onDragDelta(dragAmount.x, dragAmount.y)
-                        }
-                    )
-                }
-                .padding(start = 4.dp, end = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            // Left badge / label
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(accentColor)
-                )
-                Text(
-                    text = if (isEnglish) "Floating" else "ভাসমান",
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = contentColor.copy(alpha = 0.75f)
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = { },
+                    onDragEnd = { onDragEnd() },
+                    onDragCancel = { onDragEnd() },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        onDragDelta(dragAmount.x, dragAmount.y)
+                    }
                 )
             }
-
-            // Center drag handle pill
+            .padding(horizontal = 8.dp),
+    ) {
+        // Left badge / label
+        Row(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             Box(
                 modifier = Modifier
-                    .width(44.dp)
-                    .height(4.5.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(contentColor.copy(alpha = 0.40f))
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(accentColor)
+            )
+            Text(
+                text = if (isEnglish) "Floating" else "ভাসমান",
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = contentColor.copy(alpha = 0.75f)
             )
         }
+
+        // True-center drag handle pill
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .width(44.dp)
+                .height(4.5.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(contentColor.copy(alpha = 0.40f))
+        )
 
         // Right dock / fullscreen restore action (isolated from drag detector)
         IconButton(
             onClick = onDockToStandard,
-            modifier = Modifier.size(32.dp)
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .size(32.dp)
         ) {
             Icon(
                 imageVector = Icons.Default.FitScreen,

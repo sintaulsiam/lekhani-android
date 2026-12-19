@@ -122,7 +122,7 @@ android {
             // Assets are maintained in src/main/assets — populated by the copyLekhaniAssets task.
             // We do NOT use srcDirs to pull in the entire root data/ directory; that would bundle
             // icons, JSON source files, dev-only models, and v1 fallback binaries into the APK.
-            assets.srcDir("src/main/assets")
+            assets.directories.add("src/main/assets")
         }
     }
 
@@ -266,7 +266,13 @@ val copyLekhaniAssets = tasks.register<Copy>("copyLekhaniAssets") {
     into(file("src/main/assets"))
 
     doFirst {
-        project.delete(file("src/main/assets/dictionaries/phonetic_overrides.json"))
+        project.delete(
+            file("src/main/assets/dictionaries/phonetic_overrides.json"),
+            file("src/main/assets/layouts/Avro_Easy.json"),
+            file("src/main/assets/layouts/Borno.json"),
+            file("src/main/assets/layouts/Munir_Optima.json"),
+            file("src/main/assets/layouts/Unijoy.json"),
+        )
     }
 
     outputs.dir(file("src/main/assets"))

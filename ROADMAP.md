@@ -389,7 +389,23 @@
   - Enabled Spacebar auto-commit for high-confidence AI contextual agreement, honorific shifts (`[আপনি, কেমন] + aso` $\to$ `আছেন`), and typo corrections on touchscreens.
   - Implemented 1-tap Backspace soft-commit undo via `transliterate_pure_avro`: tapping Backspace within 3.0s of Space atomically reverts the AI commit to deterministic rule-based Avro (`আছেন` $\to$ `আছো`, `ডাক্তার` $\to$ `দাক্তার`) and penalizes the AI model.
   - Implemented Out-Of-Vocabulary (OOV) / Gibberish Gate in `avro.rs`: non-dictionary tokens, slang, and unconstrained syllables (`asdfgh` $\to$ `আসদ্ফঘ`) strictly anchor Slot 0 to pure Trie transliteration without dictionary hijacking.
-  - Added physical keyboard detection (`Configuration.KEYBOARD_QWERTY`): automatically switches to strict desktop Avro mode with physical Shift sensitivity and zero spacebar auto-substitution when typing on USB, Bluetooth, or Samsung DeX hardware.
+  - Added hardware-keystroke detection (`lastInputWasHardwareKey`) so physical USB/Bluetooth/DeX keyboards disable spacebar auto-substitution without penalizing soft-keyboard typing on emulators or tablets.
+
+---
+
+## Phase 19: Mobile Standards, Canvas Emoji & Numpad Polish (IN PROGRESS)
+- [x] **Hardware-Accelerated Canvas Emoji Picker (`EmojiGridCanvasView`)**:
+  - Binary-search row culling, zero-alloc `onDraw`/`onTouchEvent`, per-category `HorizontalPager`, auto-fading scrollbar, skin-tone popup, and TalkBack `ExploreByTouchHelper` virtual nodes.
+- [x] **Android 11+ Inline Autofill / OTP & `bn-BD` Subtype**:
+  - Extracted `InlineAutofillController` (`onCreateInlineSuggestionsRequest` / `onInlineSuggestionsResponse`), enabled `android:supportsInlineSuggestions="true"`, and declared `bn_BD` / `bn-BD` subtype in `ime_method.xml`.
+- [x] **Edge-to-Edge Window Insets & Predictive Back**:
+  - Applied live `navigationBars()` + `displayCutout()` insets (`left`/`right`/`bottom`), reset legacy saved `bottomChinPadding` (`pref_chin_initialized_v4`) to `0dp`, and removed the redundant bottom-margin preset row from `KeyboardResizeOverlayView`.
+- [x] **Field-Aware Numpad Redesign & Symbol Alignment**:
+  - Extracted `InputTypePolicyResolver` with unit tests; added `pinOnlyNumpadLayout` and `dateTimeNumpadLayout`; aligned all numpads to 4 columns with elevated digits, tonal operators, and accent `Enter`; replaced `৲` with `৳` (`৲` on hold) in `moreSymbolsLayout`.
+- [x] **Floating Mode & Asset Hygiene**:
+  - Fixed Floating toolbar icon clipping (`needsScroll` threshold `32dp`), centered `FloatingHeaderView` drag pill, synced Floating nav-bar icon contrast to host `uiMode`, and pruned ~2.0 MB of unused layout JSONs in `copyLekhaniAssets`.
+- [ ] **Native RAM Optimization (Follow-up in `lekhani-engine`)**:
+  - Debug emulator PSS measured at ~206 MB (`81 MB` Native Heap, `62 MB` Unknown) vs `< 55 MB` target; primary upstream hotspot is heap-allocated `skeleton_index` (`HashMap<String, Vec<String>>`) and non-`mmap` `PrefixTrie::load_binary` in `lekhani-core`.
 
 
 

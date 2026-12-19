@@ -287,6 +287,10 @@ class KeyboardGeometryEngine {
                         val w = (availableRowW - totalGaps) / rowWeight
                         Pair(0f, w)
                     }
+                    params.isNumberSymbolsActive && row.size == maxKeysInRow -> {
+                        val w = (availableRowW - totalGaps) / rowWeight
+                        Pair(0f, w)
+                    }
                     params.layoutType == LekhaniLayoutType.GBOARD -> {
                         val w = (availableRowW - totalGaps) / rowWeight
                         Pair(0f, w)

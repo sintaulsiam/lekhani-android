@@ -978,7 +978,7 @@ private fun SettingsHomeHub(
         ),
         HubItem(
             title = if (isEnglish) "Theme Studio" else "থিম স্টুডিও",
-            subtitle = if (isEnglish) "Colors, animated backgrounds & Material You" else "রঙ, অ্যানিমেটেড ব্যাকগ্রাউন্ড ও ম্যাটেরিয়াল ইউ",
+            subtitle = if (isEnglish) "Colors, animations & Material You" else "রঙ, অ্যানিমেশন ও ম্যাটেরিয়াল ইউ",
             icon = Icons.Filled.Palette,
             keywords = "theme color dark light material you rgb",
             onClick = { onNavigateTab(2) }

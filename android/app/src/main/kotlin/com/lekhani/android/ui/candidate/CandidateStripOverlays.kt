@@ -344,7 +344,8 @@ internal fun ToolbarContent(
             val totalWidth = maxWidth
             val toolCount = tools.size
             val itemWidth = if (toolCount > 0) totalWidth / toolCount else 48.dp
-            val needsScroll = itemWidth < 42.dp
+            // Fit all icons evenly down to 32dp (e.g. Floating mode) before falling back to horizontal scroll.
+            val needsScroll = itemWidth < 32.dp
 
             Row(
                 modifier = Modifier

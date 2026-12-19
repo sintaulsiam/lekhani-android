@@ -220,9 +220,9 @@ object NumberSymbolsLayout {
     val moreSymbolsLayout: KeyboardLayout = KeyboardLayout(
         name = "More Symbols",
         rows = listOf(
-            // Row 1: Tilde, grave, pipe, Rupee mark, square root, pi, div, mult, curly brackets
+            // Row 1: Tilde, grave, pipe, Taka (hold for ৲), square root, pi, div, mult, curly brackets
             listOf(
-                Ch("~"), Ch("`"), Ch("|"), Ch("৲"), Ch("√", shifted = "∑", hint = "∑"),
+                Ch("~"), Ch("`"), Ch("|"), Ch("৳", shifted = "৲", hint = "৲"), Ch("√", shifted = "∑", hint = "∑"),
                 Ch("π", shifted = "∞", hint = "∞"), Ch("÷"), Ch("×", shifted = "±", hint = "±"), Ch("{"), Ch("}"),
             ),
             // Row 2: Tab, Pound, Dollar, Euro, caret, degree, underscore, equals, square brackets

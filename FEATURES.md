@@ -158,10 +158,15 @@
 
 ## 11. Security, Direct Boot & System Integration
 - **Direct Boot Ready (`directBootAware="true"`)**: Full functionality on the device lockscreen immediately after reboot before decryption.
-- **Password & Incognito Auto-Switch**: Instantly drops to English QWERTY on password fields; halts all learning and clipboard snooping.
+- **Password & Incognito Auto-Switch**: Instantly drops to English QWERTY on text password fields, switches to the strict ASCII PIN pad on numeric passwords, and halts all learning and clipboard snooping on password/no-suggestions/incognito fields.
+- **Android 11+ Inline Autofill / OTP Suggestions**: Implements `onCreateInlineSuggestionsRequest()` and `onInlineSuggestionsResponse()` with theme-matched `InlineSuggestionUi` chips and generation-guarded inflation.
+- **Bilingual Subtype Metadata**: Declares both `en_US` (`en-US`) and `bn_BD` (`bn-BD`) subtypes in `ime_method.xml` for system switcher and language discovery.
+- **Adaptive Edge-to-Edge Window Insets**: Honors live `WindowInsetsCompat.Type.navigationBars()` and `displayCutout()` insets automatically across gesture pills, 3-button bars, and landscape cutouts.
+- **Field-Aware Numpad & Dialpad**: Dedicated 4-column layouts for Phone Dialpad (with T9 hints and long-press `+`), Number/PIN Pad (English & Bengali digits), strict ASCII PIN/OTP Pad (with `◀`/`▶` cursor navigation), and Date/Time Pad (`/` and `:`).
+- **Banglish-Friendly English Default**: English QWERTY defaults autocorrect to `ALWAYS_OFF` (configurable in **Layouts → English Settings**), with long-press clipboard/edit shortcuts (`c`/`v`/`x`/`a`/`z`/`y`).
 - **Non-Intrusive Landscape View**: Prevents full-screen extract takeover (`onEvaluateFullscreenMode() -> false`), keeping content visible.
 - **Zero Internet Permission**: Manifest completely omits `android.permission.INTERNET`.
 
 ## 12. Onboarding & Accessibility
 - **Friendly 3-Step Setup Wizard**: Clean, non-intimidating setup flow — (1) enable Lekhani in System Settings, (2) set as default keyboard, (3) interactive typing playground — all deep-linked for zero friction.
-- **TalkBack & Screen Reader Accessibility**: Meets WCAG 2.1 accessibility standards with phonetic Bengali pronunciation readouts.
+- **TalkBack & Screen Reader Accessibility**: Meets WCAG 2.1 accessibility standards with phonetic Bengali pronunciation readouts and `ExploreByTouchHelper` virtual accessibility nodes on the hardware-accelerated Canvas emoji grid (`EmojiGridCanvasView`).

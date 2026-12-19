@@ -66,7 +66,7 @@ class NumberSymbolsLayoutTest {
         assertEquals(10, row1.size)
         assertTrue(row1.any { it.label == "~" })
         assertTrue(row1.any { it.label == "{" })
-        assertTrue(row1.any { it.label == "৲" })
+        assertTrue(row1.any { it.label == "৳" })
 
         val row2 = layout.rows[1]
         assertTrue(row2.any { it.label == "€" })
@@ -94,8 +94,9 @@ class NumberSymbolsLayoutTest {
     @Test
     fun testBengaliTypographicalGlyphs() {
         val moreLayout = NumberSymbolsLayout.moreSymbolsLayout
-        val takaSign = moreLayout.rows[0].find { it.label == "৲" }
+        val takaSign = moreLayout.rows[0].find { it.label == "৳" }
         assertNotNull(takaSign)
+        assertEquals("৲", takaSign?.hintLabel)
 
         val bengaliNumeric = NumberSymbolsLayout.bengaliNumericLayout
         val periodKey = bengaliNumeric.spacebarRow.find { it.label == "." }

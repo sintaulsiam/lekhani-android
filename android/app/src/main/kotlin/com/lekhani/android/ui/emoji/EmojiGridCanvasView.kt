@@ -244,6 +244,8 @@ class EmojiGridCanvasView @JvmOverloads constructor(
             if (row == null || cell == null) {
                 node.contentDescription = ""
                 tempBounds.setEmpty()
+                // ExploreByTouchHelper (androidx.customview:1.1.0) requires boundsInParent on virtual nodes.
+                @Suppress("DEPRECATION")
                 node.setBoundsInParent(tempBounds)
                 return
             }
@@ -255,6 +257,7 @@ class EmojiGridCanvasView @JvmOverloads constructor(
             val bottom = (row.yTop + row.height - currentScrollY).toInt()
             tempBounds.set(left, top, right, bottom)
             node.contentDescription = cell.accessibilityLabel
+            @Suppress("DEPRECATION")
             node.setBoundsInParent(tempBounds)
             node.isClickable = true
             node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK)
