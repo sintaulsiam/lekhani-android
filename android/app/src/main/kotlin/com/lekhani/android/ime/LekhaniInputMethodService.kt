@@ -16,12 +16,28 @@ import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodSubtype
 import com.lekhani.android.R
 import android.content.res.Configuration
+import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.Icon
+import android.os.Bundle
+import android.util.Size
 import android.view.Gravity
+import android.view.inputmethod.InlineSuggestionsRequest
+import android.view.inputmethod.InlineSuggestionsResponse
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.inline.InlinePresentationSpec
+import androidx.annotation.RequiresApi
+import androidx.autofill.inline.UiVersions
+import androidx.autofill.inline.common.ImageViewStyle
+import androidx.autofill.inline.common.TextViewStyle
+import androidx.autofill.inline.common.ViewStyle
+import androidx.autofill.inline.v1.InlineSuggestionUi
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -212,6 +228,9 @@ class LekhaniInputMethodService : InputMethodService() {
     private var floatingHeaderComposeView: ComposeView? = null
     private var floatingFooterComposeView: ComposeView? = null
     private var modesContainer: FrameLayout? = null
+    private var inlineAutofillScrollView: HorizontalScrollView? = null
+    private var inlineAutofillContainer: LinearLayout? = null
+    private var inlineAutofillGeneration: Int = 0
     private var candidateStripComposeView: ComposeView? = null
     private var resizeOverlayComposeView: ComposeView? = null
     private var emojiPickerView: ComposeView? = null
@@ -601,6 +620,8 @@ class LekhaniInputMethodService : InputMethodService() {
         resizeOverlayComposeView = null
         modesContainer = null
         keyboardView = null
+        inlineAutofillContainer = null
+        inlineAutofillScrollView = null
         candidateStripComposeView = null
         floatingCardContainer = null
         floatingHeaderComposeView = null
@@ -635,6 +656,7 @@ class LekhaniInputMethodService : InputMethodService() {
         swipeDeleteCoordinator.reset()
         editorSelectionAnchor = -1
         suppressNextWordAfterCommit = false
+        clearInlineAutofillSuggestions()
         setInputViewMode(InputViewMode.KEYBOARD)
         applyInputTypePolicy(info)
         updateEnterActionAndFieldType(info)
@@ -668,6 +690,7 @@ class LekhaniInputMethodService : InputMethodService() {
         previousLayoutBeforePassword = null
         avroHistory.clear()
         clearCandidates()
+        clearInlineAutofillSuggestions()
         persistUserLearnedAsync()
         super.onFinishInput()
     }
@@ -724,7 +747,9 @@ class LekhaniInputMethodService : InputMethodService() {
         rootInputContainer?.post {
             updateParentLayoutHierarchy(keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING)
         }
-        candidateStripComposeView?.setBackgroundColor(if (keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING) android.graphics.Color.TRANSPARENT else activeTheme.backgroundColor)
+        val stripBg = if (keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING) android.graphics.Color.TRANSPARENT else activeTheme.backgroundColor
+        inlineAutofillScrollView?.setBackgroundColor(stripBg)
+        candidateStripComposeView?.setBackgroundColor(stripBg)
         updateWindowSystemBars(theme = activeTheme)
         syncNavBarInsets()
         if (engineReady) {
@@ -744,6 +769,7 @@ class LekhaniInputMethodService : InputMethodService() {
 
         // 2. Drop transient auxiliary engine sessions and candidate strip arrays.
         destroyEmojiSearchSession()
+        clearInlineAutofillSuggestions()
         _candidateState.value = CandidateStripState.Empty
     }
 
@@ -763,6 +789,14 @@ class LekhaniInputMethodService : InputMethodService() {
         if (newSubtype == null || isCurrentFieldPrivate || isNumericFieldMode || isPhoneDialpadMode) return
         val targetLayout = when (newSubtype.nameResId) {
             R.string.subtype_bilingual -> null
+            R.string.subtype_bengali -> {
+                val cur = session.getLayout()
+                if (cur == LekhaniLayoutType.ENGLISH) {
+                    getEnabledLayouts().firstOrNull { it != LekhaniLayoutType.ENGLISH } ?: LekhaniLayoutType.PROBAHO
+                } else {
+                    null
+                }
+            }
             R.string.subtype_lps_phonetic -> LekhaniLayoutType.LPS_PHONETIC
             R.string.subtype_probaho -> LekhaniLayoutType.PROBAHO
             R.string.subtype_avro -> LekhaniLayoutType.AVRO
@@ -939,9 +973,9 @@ class LekhaniInputMethodService : InputMethodService() {
         rootInputContainer?.setBackgroundColor(
             if (isFloating) android.graphics.Color.TRANSPARENT else activeTheme.backgroundColor
         )
-        candidateStripComposeView?.setBackgroundColor(
-            if (isFloating) android.graphics.Color.TRANSPARENT else activeTheme.backgroundColor
-        )
+        val stripBg = if (isFloating) android.graphics.Color.TRANSPARENT else activeTheme.backgroundColor
+        inlineAutofillScrollView?.setBackgroundColor(stripBg)
+        candidateStripComposeView?.setBackgroundColor(stripBg)
         updateWindowSystemBars(theme = activeTheme)
         if (isFloating) {
             applyFloatingCardLayout(keyboardPrefs.formFactor)
@@ -1029,6 +1063,37 @@ class LekhaniInputMethodService : InputMethodService() {
         if (keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING) {
             ensureFloatingHeader(cardLayout)
         }
+
+        val density = resources.displayMetrics.density
+        val autofillContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding((6 * density).toInt(), (2 * density).toInt(), (6 * density).toInt(), (2 * density).toInt())
+            clipChildren = true
+            clipToPadding = true
+        }
+        val autofillScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            isFillViewport = false
+            visibility = View.GONE
+            setBackgroundColor(if (keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING) android.graphics.Color.TRANSPARENT else activeTheme.backgroundColor)
+            addView(
+                autofillContainer,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+        }
+        inlineAutofillContainer = autofillContainer
+        inlineAutofillScrollView = autofillScroll
+        cardLayout.addView(
+            autofillScroll,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                (40 * density).toInt()
+            )
+        )
 
         val candidateStrip = ComposeView(this).apply {
             attachLifecycleOwner(this)
@@ -1718,6 +1783,8 @@ class LekhaniInputMethodService : InputMethodService() {
                 resizeOverlayComposeView?.visibility = View.GONE
                 crossfadeViewMode(keyboardView, emojiPickerView, clipboardView, textEditorView, toolsMenuView)
                 candidateStripComposeView?.visibility = View.VISIBLE
+                inlineAutofillScrollView?.visibility =
+                    if ((inlineAutofillContainer?.childCount ?: 0) > 0) View.VISIBLE else View.GONE
                 emojiSearchQuery = ""
                 emojiSearchRawQuery = ""
                 destroyEmojiSearchSession()
@@ -1727,6 +1794,7 @@ class LekhaniInputMethodService : InputMethodService() {
             InputViewMode.EMOJI_SEARCH -> {
                 keyboardView?.isResizeVisualGuide = false
                 resizeOverlayComposeView?.visibility = View.GONE
+                inlineAutofillScrollView?.visibility = View.GONE
                 crossfadeViewMode(keyboardView, emojiPickerView, clipboardView, textEditorView, toolsMenuView)
                 candidateStripComposeView?.visibility = View.VISIBLE
                 emojiSearchQuery = initialQuery
@@ -1743,6 +1811,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 finalizeComposingTextBeforeOverlay()
                 keyboardView?.isResizeVisualGuide = false
                 resizeOverlayComposeView?.visibility = View.GONE
+                inlineAutofillScrollView?.visibility = View.GONE
                 candidateStripComposeView?.visibility = View.GONE
                 emojiSearchQuery = ""
                 emojiSearchRawQuery = ""
@@ -1769,6 +1838,7 @@ class LekhaniInputMethodService : InputMethodService() {
             }
             InputViewMode.CLIPBOARD -> {
                 finalizeComposingTextBeforeOverlay()
+                inlineAutofillScrollView?.visibility = View.GONE
                 candidateStripComposeView?.visibility = View.GONE
                 emojiSearchQuery = ""
                 destroyEmojiSearchSession()
@@ -1795,6 +1865,7 @@ class LekhaniInputMethodService : InputMethodService() {
             }
             InputViewMode.TEXT_EDITOR -> {
                 finalizeComposingTextBeforeOverlay()
+                inlineAutofillScrollView?.visibility = View.GONE
                 candidateStripComposeView?.visibility = View.GONE
                 emojiSearchQuery = ""
                 destroyEmojiSearchSession()
@@ -1825,6 +1896,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 crossfadeViewMode(textEditorView, keyboardView, emojiPickerView, clipboardView, toolsMenuView)
             }
             InputViewMode.RESIZE -> {
+                inlineAutofillScrollView?.visibility = View.GONE
                 candidateStripComposeView?.visibility = View.GONE
                 emojiSearchQuery = ""
                 destroyEmojiSearchSession()
@@ -1860,6 +1932,7 @@ class LekhaniInputMethodService : InputMethodService() {
             InputViewMode.TOOLS_MENU -> {
                 keyboardView?.isResizeVisualGuide = false
                 resizeOverlayComposeView?.visibility = View.GONE
+                inlineAutofillScrollView?.visibility = View.GONE
                 candidateStripComposeView?.visibility = View.VISIBLE
                 emojiSearchQuery = ""
                 destroyEmojiSearchSession()
@@ -2056,6 +2129,123 @@ class LekhaniInputMethodService : InputMethodService() {
                    currentMode == InputViewMode.EMOJI_SEARCH ||
                    currentMode == InputViewMode.TOOLS_MENU)
         candidateStripComposeView?.visibility = if (show) View.VISIBLE else View.GONE
+    }
+
+    // ── Android 11+ Inline Autofill / OTP Suggestions ─────────────────────────
+
+    private fun clearInlineAutofillSuggestions() {
+        inlineAutofillGeneration++
+        inlineAutofillContainer?.removeAllViews()
+        inlineAutofillScrollView?.visibility = View.GONE
+    }
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    override fun onCreateInlineSuggestionsRequest(uiExtras: Bundle): InlineSuggestionsRequest? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        return try {
+            val activeTheme = ThemeRegistry.resolveTheme(this, keyboardPrefs.themeId)
+            val density = resources.displayMetrics.density
+            val minW = (64 * density).toInt()
+            val minH = (32 * density).toInt()
+            val maxW = (240 * density).toInt()
+            val maxH = (36 * density).toInt()
+            val padH = (12 * density).toInt()
+            val padV = (4 * density).toInt()
+            val marginH = (4 * density).toInt()
+
+            val chipColor = ColorUtils.blendARGB(activeTheme.keyNormalColor, activeTheme.accentColor, 0.14f)
+            val chipBgIcon = Icon.createWithResource(this, R.drawable.bg_inline_autofill_chip).apply {
+                setTint(chipColor)
+            }
+            val secondaryText = ColorUtils.setAlphaComponent(activeTheme.labelColor, 0xB8)
+
+            val style = InlineSuggestionUi.newStyleBuilder()
+                .setChipStyle(
+                    ViewStyle.Builder()
+                        .setBackground(chipBgIcon)
+                        .setPadding(padH, padV, padH, padV)
+                        .setLayoutMargin(marginH, 0, marginH, 0)
+                        .build()
+                )
+                .setStartIconStyle(
+                    ImageViewStyle.Builder()
+                        .setLayoutMargin(0, 0, (6 * density).toInt(), 0)
+                        .build()
+                )
+                .setTitleStyle(
+                    TextViewStyle.Builder()
+                        .setTextColor(activeTheme.labelColor)
+                        .setTextSize(13f)
+                        .setTypeface("sans-serif-medium", Typeface.NORMAL)
+                        .build()
+                )
+                .setSubtitleStyle(
+                    TextViewStyle.Builder()
+                        .setTextColor(secondaryText)
+                        .setTextSize(11f)
+                        .build()
+                )
+                .setEndIconStyle(
+                    ImageViewStyle.Builder()
+                        .setLayoutMargin((6 * density).toInt(), 0, 0, 0)
+                        .build()
+                )
+                .build()
+
+            val stylesBundle = UiVersions.newStylesBuilder()
+                .addStyle(style)
+                .build()
+
+            val spec = InlinePresentationSpec.Builder(Size(minW, minH), Size(maxW, maxH))
+                .setStyle(stylesBundle)
+                .build()
+
+            InlineSuggestionsRequest.Builder(listOf(spec))
+                .setMaxSuggestionCount(6)
+                .build()
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to build InlineSuggestionsRequest: ${e.message}")
+            null
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    override fun onInlineSuggestionsResponse(response: InlineSuggestionsResponse): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
+        clearInlineAutofillSuggestions()
+        val suggestions = response.inlineSuggestions
+        if (suggestions.isEmpty()) return false
+
+        val gen = inlineAutofillGeneration
+        val container = inlineAutofillContainer ?: return false
+        val scroll = inlineAutofillScrollView ?: return false
+        val density = resources.displayMetrics.density
+        val marginH = (3 * density).toInt()
+        val executor = ContextCompat.getMainExecutor(this)
+        val size = Size(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+
+        suggestions.forEach { suggestion ->
+            try {
+                suggestion.inflate(this, size, executor) { inlineView ->
+                    if (gen != inlineAutofillGeneration || inlineView == null) return@inflate
+                    inlineView.setZOrderedOnTop(false)
+                    val lp = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply {
+                        leftMargin = marginH
+                        rightMargin = marginH
+                    }
+                    container.addView(inlineView, lp)
+                    if (currentMode == InputViewMode.KEYBOARD) {
+                        scroll.visibility = View.VISIBLE
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to inflate inline suggestion: ${e.message}")
+            }
+        }
+        return true
     }
 
     private fun destroyEmojiSearchSession() {
@@ -4033,6 +4223,7 @@ class LekhaniInputMethodService : InputMethodService() {
             ensureFloatingHeader(card).visibility = View.VISIBLE
             floatingFooterComposeView?.visibility = View.VISIBLE
             root.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            inlineAutofillScrollView?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
             candidateStripComposeView?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
 
             val floatingW = (displayWidth * keyboardPrefs.floatingWidthPercent).toInt()
@@ -4082,6 +4273,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 activeTheme.backgroundColor
             }
             root.setBackgroundColor(rootBg)
+            inlineAutofillScrollView?.setBackgroundColor(activeTheme.backgroundColor)
             candidateStripComposeView?.setBackgroundColor(activeTheme.backgroundColor)
 
             card.layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT).apply {

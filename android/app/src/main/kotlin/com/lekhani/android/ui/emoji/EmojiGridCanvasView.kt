@@ -5,16 +5,22 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.os.Bundle
 import android.text.TextPaint
 import android.util.AttributeSet
 import android.util.TypedValue
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 import android.widget.OverScroller
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.customview.widget.ExploreByTouchHelper
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
@@ -28,6 +34,7 @@ data class EmojiGridCell(
     val baseEmoji: String = text,
     val hasSkinTones: Boolean = false,
     val isAccentHighlighted: Boolean = false,
+    val accessibilityLabel: String = text,
 )
 
 /**
@@ -195,11 +202,122 @@ class EmojiGridCanvasView @JvmOverloads constructor(
     var onCellLongClick: ((cell: EmojiGridCell, anchorX: Float, anchorY: Float) -> Unit)? = null
     var onActiveSectionChanged: ((Int) -> Unit)? = null
 
+    private val accessibilityHelper = object : ExploreByTouchHelper(this) {
+        private val tempBounds = Rect()
+
+        override fun getVirtualViewAt(x: Float, y: Float): Int {
+            val contentY = y + currentScrollY
+            val rowIdx = findFirstVisibleRowIndex(contentY)
+            val row = rows.getOrNull(rowIdx) as? CellRow ?: return INVALID_ID
+            if (contentY < row.yTop || contentY > row.yTop + row.height) return INVALID_ID
+            val contentWidth = (width - horizontalPaddingPx * 2f).coerceAtLeast(1f)
+            val colWidth = contentWidth / row.columns
+            val col = ((x - horizontalPaddingPx) / colWidth).toInt()
+            if (col !in 0 until row.count) return INVALID_ID
+            return (rowIdx shl 8) or col
+        }
+
+        override fun getVisibleVirtualViews(virtualViewIds: MutableList<Int>) {
+            if (rows.isEmpty() || height <= 0) return
+            val scrollTop = currentScrollY
+            val scrollBottom = scrollTop + height
+            val startRow = findFirstVisibleRowIndex(scrollTop)
+            for (rowIdx in startRow until rows.size) {
+                val row = rows[rowIdx]
+                if (row.yTop > scrollBottom) break
+                if (row is CellRow) {
+                    for (col in 0 until row.count) {
+                        virtualViewIds.add((rowIdx shl 8) or col)
+                    }
+                }
+            }
+        }
+
+        override fun onPopulateNodeForVirtualView(
+            virtualViewId: Int,
+            node: AccessibilityNodeInfoCompat,
+        ) {
+            val rowIdx = virtualViewId ushr 8
+            val col = virtualViewId and 0xFF
+            val row = rows.getOrNull(rowIdx) as? CellRow
+            val cell = row?.cells?.getOrNull(row.startIndex + col)
+            if (row == null || cell == null) {
+                node.contentDescription = ""
+                tempBounds.setEmpty()
+                node.setBoundsInParent(tempBounds)
+                return
+            }
+            val contentWidth = (width - horizontalPaddingPx * 2f).coerceAtLeast(1f)
+            val colWidth = contentWidth / row.columns
+            val left = (horizontalPaddingPx + col * colWidth).toInt()
+            val right = (horizontalPaddingPx + (col + 1) * colWidth).toInt()
+            val top = (row.yTop - currentScrollY).toInt()
+            val bottom = (row.yTop + row.height - currentScrollY).toInt()
+            tempBounds.set(left, top, right, bottom)
+            node.contentDescription = cell.accessibilityLabel
+            node.setBoundsInParent(tempBounds)
+            node.isClickable = true
+            node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK)
+            if (cell.hasSkinTones) {
+                node.isLongClickable = true
+                node.addAction(AccessibilityNodeInfoCompat.ACTION_LONG_CLICK)
+            }
+        }
+
+        override fun onPerformActionForVirtualView(
+            virtualViewId: Int,
+            action: Int,
+            arguments: Bundle?,
+        ): Boolean {
+            val rowIdx = virtualViewId ushr 8
+            val col = virtualViewId and 0xFF
+            val row = rows.getOrNull(rowIdx) as? CellRow ?: return false
+            val cell = row.cells.getOrNull(row.startIndex + col) ?: return false
+            return when (action) {
+                AccessibilityNodeInfoCompat.ACTION_CLICK -> {
+                    onCellClick?.invoke(cell)
+                    sendEventForVirtualView(
+                        virtualViewId,
+                        android.view.accessibility.AccessibilityEvent.TYPE_VIEW_CLICKED,
+                    )
+                    true
+                }
+                AccessibilityNodeInfoCompat.ACTION_LONG_CLICK -> {
+                    if (cell.hasSkinTones) {
+                        val contentWidth = (width - horizontalPaddingPx * 2f).coerceAtLeast(1f)
+                        val colWidth = contentWidth / row.columns
+                        val centerX = horizontalPaddingPx + (col + 0.5f) * colWidth
+                        val topY = row.yTop - currentScrollY
+                        onCellLongClick?.invoke(cell, centerX, topY)
+                        true
+                    } else {
+                        false
+                    }
+                }
+                else -> false
+            }
+        }
+    }
+
     init {
         isClickable = true
         isFocusable = true
         setWillNotDraw(false)
         updatePaintMetrics()
+        ViewCompat.setAccessibilityDelegate(this, accessibilityHelper)
+    }
+
+    override fun dispatchHoverEvent(event: MotionEvent): Boolean {
+        return accessibilityHelper.dispatchHoverEvent(event) || super.dispatchHoverEvent(event)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        return accessibilityHelper.dispatchKeyEvent(event) || super.dispatchKeyEvent(event)
+    }
+
+    override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: Rect?) {
+        super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
+        accessibilityHelper.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
     }
 
     fun setThemeColors(

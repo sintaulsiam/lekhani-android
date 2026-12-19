@@ -166,6 +166,7 @@ fun EmojiPickerView(
                             text = displayEmoji,
                             baseEmoji = item.emoji,
                             hasSkinTones = item.skinTones.isNotEmpty(),
+                            accessibilityLabel = item.name,
                         )
                     },
                 )
@@ -182,6 +183,7 @@ fun EmojiPickerView(
                     text = glyph,
                     baseEmoji = meta?.emoji ?: glyph,
                     hasSkinTones = meta?.skinTones?.isNotEmpty() == true,
+                    accessibilityLabel = meta?.name ?: glyph,
                 )
             }
         val list = mutableListOf<EmojiGridSection>()
@@ -205,6 +207,7 @@ fun EmojiPickerView(
                         text = glyph,
                         baseEmoji = meta?.emoji ?: glyph,
                         hasSkinTones = meta?.skinTones?.isNotEmpty() == true,
+                        accessibilityLabel = meta?.name ?: glyph,
                     )
                 }
             if (popularCells.isNotEmpty()) {

@@ -13,6 +13,7 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:settingsActivity="com.lekhani.android.ui.LekhaniSettingsActivity"
     android:supportsSwitchingToNextInputMethod="true"
+    android:supportsInlineSuggestions="true"
     android:isVrOnly="false">
 
     <!-- Unified Bilingual Subtype (Lekhani manages Bengali/English layouts internally) -->
@@ -22,6 +23,16 @@
         android:languageTag="en-US"
         android:imeSubtypeMode="keyboard"
         android:isAsciiCapable="true"
+        android:isAuxiliary="false"
+        android:overridesImplicitlyEnabledSubtype="false" />
+
+    <!-- Bengali (Bangladesh) Subtype for system language/spellcheck/switcher discovery -->
+    <subtype
+        android:label="@string/subtype_bengali"
+        android:imeSubtypeLocale="bn_BD"
+        android:languageTag="bn-BD"
+        android:imeSubtypeMode="keyboard"
+        android:isAsciiCapable="false"
         android:isAuxiliary="false"
         android:overridesImplicitlyEnabledSubtype="false" />
 
