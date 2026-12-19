@@ -1581,7 +1581,7 @@ class LekhaniInputMethodService : InputMethodService() {
             }
             val before = try { ic.getTextBeforeCursor(64, 0)?.toString() } catch (_: Exception) { null }
             if (!before.isNullOrEmpty()) {
-                session.setContext(before)
+                session.setContext(ComposingSessionHelper.sanitizeUtf16(before))
             }
         }
     }
@@ -2714,17 +2714,18 @@ class LekhaniInputMethodService : InputMethodService() {
         // If not actively composing, ensure engine has fresh preceding text before cursor
         // using cachedSurroundingContext first to avoid synchronous Binder IPC on hot keystrokes.
         if (!session.isComposing() && preeditShadow.isEmpty()) {
-            val immediateBefore = cachedSurroundingContext.takeLast(64).ifEmpty {
+            val rawBefore = cachedSurroundingContext.ifEmpty {
                 try {
                     ic.getTextBeforeCursor(64, 0)?.toString()
                 } catch (_: Exception) {
                     null
-                }
+                } ?: ""
             }
-            if (!immediateBefore.isNullOrEmpty()) {
+            val immediateBefore = ComposingSessionHelper.safeTakeLastForFfi(rawBefore, 64)
+            if (immediateBefore.isNotEmpty()) {
                 session.setContext(immediateBefore)
             }
-            contextBeforeComposing = immediateBefore ?: ""
+            contextBeforeComposing = immediateBefore
         }
 
         val touch = lastTouchCoordinates
@@ -2748,9 +2749,12 @@ class LekhaniInputMethodService : InputMethodService() {
         updateGboardDynamicRow(keyToken)
 
         result.commitText?.let { rawText ->
-            val textBefore = cachedSurroundingContext.takeLast(4).ifEmpty {
-                try { ic.getTextBeforeCursor(4, 0)?.toString() } catch (_: Exception) { null }
-            }
+            val textBefore = ComposingSessionHelper.safeTakeLastForFfi(
+                cachedSurroundingContext.ifEmpty {
+                    try { ic.getTextBeforeCursor(4, 0)?.toString() } catch (_: Exception) { null } ?: ""
+                },
+                4,
+            )
             when (val punctResult = SmartPunctuationCoordinator.processCommit(
                 rawText = rawText,
                 textBefore = textBefore,
@@ -4477,16 +4481,18 @@ class LekhaniInputMethodService : InputMethodService() {
                     Pair("", "")
                 }
             }
-            cachedSurroundingContext = contextText
-            val effectiveContext = contextText
+            val safeContextText = ComposingSessionHelper.sanitizeUtf16(contextText)
+            val safeAfterText = ComposingSessionHelper.sanitizeUtf16(afterText)
+            cachedSurroundingContext = safeContextText
+            val effectiveContext = safeContextText
             val queryLayout = session.getLayout()
             withContext(Dispatchers.Default) {
                 // Only overwrite session context if IPC returned genuine text;
                 // never erase valid shadow context accumulated from committed words.
-                if (contextText.isNotEmpty()) {
-                    session.setContext(contextText)
+                if (safeContextText.isNotEmpty()) {
+                    session.setContext(safeContextText)
                 }
-                session.setRightContext(afterText)
+                session.setRightContext(safeAfterText)
                 // Asynchronous background next-word prediction: keep UI thread 120 FPS.
                 // suppressNextWordAfterCommit is set when a word is committed via space/tap.
                 // It is cleared on the first keystroke of the next word, preventing the

@@ -290,7 +290,9 @@ class AvroInspectionCoordinator(
             if (!isClassic) {
                 val sentenceBefore = before.substring(0, (before.length - beforeWordCount).coerceAtLeast(0)).trim()
                 if (sentenceBefore.isNotEmpty()) {
-                    wordInspectionSession.setContext(sentenceBefore.takeLast(CONTEXT_CHAR_LIMIT))
+                    wordInspectionSession.setContext(
+                        ComposingSessionHelper.safeTakeLastForFfi(sentenceBefore, CONTEXT_CHAR_LIMIT)
+                    )
                 }
                 val sentenceAfter = after.substring(afterWordCount.coerceAtMost(after.length)).trim()
                 if (sentenceAfter.isNotEmpty()) {
