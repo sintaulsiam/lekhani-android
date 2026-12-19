@@ -119,7 +119,9 @@ class TouchGestureDispatcher(
     // ── Backspace swipe delete state ─────────────────────────────────────────
     private var backspaceSwipeStartX: Float = 0f
     private var backspaceSwipeStartY: Float = 0f
+    private var backspaceDownTimeMs: Long = 0L
     private var backspaceSwipeStepPx: Float = 0f
+    private var backspaceSwipeAccelStepPx: Float = 0f
     var isBackspaceSwiping: Boolean = false
         private set
     var isSwipeDeleteGestureActive: Boolean = false
@@ -208,11 +210,12 @@ class TouchGestureDispatcher(
 
     fun updateDimensions(density: Float) {
         swipeThresholdPx = 28f * density
-        backspaceSwipeThresholdPx = 44f * density
+        backspaceSwipeThresholdPx = 28f * density
         flickThresholdPx = 22f * density
         spaceSlideThresholdPx = 16f * density
         spaceSlideStepPx = 16f * density
-        backspaceSwipeStepPx = 28f * density
+        backspaceSwipeStepPx = 24f * density
+        backspaceSwipeAccelStepPx = 18f * density
 
         glideMinDistancePx = 52f * density
         glideSampleDistSq = (18f * density) * (18f * density)
@@ -384,6 +387,7 @@ class TouchGestureDispatcher(
                     } else if (key.action == KeyAction.Backspace) {
                         backspaceSwipeStartX = px
                         backspaceSwipeStartY = py
+                        backspaceDownTimeMs = event.eventTime
                         backspaceRepeatCount = 0
                         isSwipeDeleteGestureActive = false
                         isBackspaceDisarmed = false
@@ -486,6 +490,12 @@ class TouchGestureDispatcher(
                             return true
                         }
 
+                        // Once hold-repeat has started deleting char-by-char, lock out word swipe-delete
+                        if (backspaceRepeatCount > 0 && !isBackspaceSwiping) {
+                            isBackspaceDisarmed = true
+                            return true
+                        }
+
                         // Early cancellation of hold-repeat as soon as horizontal swipe intent is detected
                         if (kotlin.math.abs(dx) > 8f * host.density) {
                             host.view.removeCallbacks(backspaceRepeatRunnable)
@@ -506,13 +516,24 @@ class TouchGestureDispatcher(
                             return true
                         }
 
+                        // Responsive threshold + stricter left cone + anti-flick guard against fast-typing roll-offs
+                        val elapsedMs = event.eventTime - backspaceDownTimeMs
+                        val keyWidth = host.resolvedKeys[pressedKeyIndex].bounds.width()
+                        val passesAntiFlick = elapsedMs >= 45L || dx < -(keyWidth * 0.85f)
                         val isHorizontalBackspaceSwipe = dx < -backspaceSwipeThresholdPx &&
-                            kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.35f
-                        if (isHorizontalBackspaceSwipe || (isBackspaceSwiping && dx < -swipeThresholdPx)) {
+                            kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.6f &&
+                            passesAntiFlick
+                        if (isHorizontalBackspaceSwipe || (isBackspaceSwiping && dx < -12f * host.density)) {
                             host.view.removeCallbacks(backspaceRepeatRunnable)
                             isBackspaceSwiping = true
                             isSwipeDeleteGestureActive = true
-                            val words = ((-dx - backspaceSwipeThresholdPx).coerceAtLeast(0f) / backspaceSwipeStepPx).toInt() + 1
+                            val dragPast = (-dx - backspaceSwipeThresholdPx).coerceAtLeast(0f)
+                            val firstBand = backspaceSwipeStepPx * 2f
+                            val words = if (dragPast <= firstBand) {
+                                (dragPast / backspaceSwipeStepPx).toInt() + 1
+                            } else {
+                                3 + ((dragPast - firstBand) / backspaceSwipeAccelStepPx).toInt()
+                            }
                             val clamped = words.coerceIn(1, 15)
                             if (clamped != backspaceDeletedWordCount) {
                                 backspaceDeletedWordCount = clamped
@@ -523,24 +544,14 @@ class TouchGestureDispatcher(
                             }
                             return true
                         } else if (isBackspaceSwiping) {
-                            // User dragged back right towards Backspace key
-                            if (dx > -16f * host.density) {
-                                isBackspaceSwiping = false
-                                isSwipeDeleteGestureActive = false
-                                backspaceDeletedWordCount = 0
-                                host.keyListener?.onSwipeDeletePreview(0)
-                                host.feedbackManager?.onTickFeedback(host.view)
-                                    ?: host.view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                host.invalidate()
-                            } else {
-                                if (backspaceDeletedWordCount != 0) {
-                                    backspaceDeletedWordCount = 0
-                                    host.keyListener?.onSwipeDeletePreview(0)
-                                    host.feedbackManager?.onTickFeedback(host.view)
-                                        ?: host.view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                    host.invalidate()
-                                }
-                            }
+                            // Clean cancel hysteresis when user drags back right toward Backspace
+                            isBackspaceSwiping = false
+                            isSwipeDeleteGestureActive = false
+                            backspaceDeletedWordCount = 0
+                            host.keyListener?.onSwipeDeletePreview(0)
+                            host.feedbackManager?.onTickFeedback(host.view)
+                                ?: host.view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            host.invalidate()
                             return true
                         }
                     }

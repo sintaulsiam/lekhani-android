@@ -1269,15 +1269,14 @@ class LekhaniInputMethodService : InputMethodService() {
                 }
 
                 override fun canSwipeDelete(): Boolean {
-                    if (session.isComposing() || preeditShadow.isNotEmpty() || rawInputBuffer.isNotEmpty()) {
-                        return true
-                    }
-                    val ic = currentInputConnection ?: return false
-                    return try {
-                        ic.getTextBeforeCursor(1, 0)?.isNotEmpty() == true
-                    } catch (_: Exception) {
-                        false
-                    }
+                    // Zero-IPC cached check during ACTION_MOVE to prevent main-thread Binder stalls.
+                    // SwipeDeleteCoordinator snapshots the editor once upon actual activation.
+                    return session.isComposing() ||
+                        preeditShadow.isNotEmpty() ||
+                        rawInputBuffer.isNotEmpty() ||
+                        cachedSurroundingContext.isNotEmpty() ||
+                        currentSelEnd != 0 ||
+                        currentSelStart != 0
                 }
 
                 override fun canSwipeSwitchLayout(): Boolean {

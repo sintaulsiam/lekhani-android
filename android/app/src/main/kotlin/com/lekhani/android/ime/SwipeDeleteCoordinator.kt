@@ -137,7 +137,8 @@ internal class SwipeDeleteCoordinator(
             var inWord = false
             for (i in snapshotText.length - 1 downTo 0) {
                 val ch = snapshotText[i]
-                if (!ch.isWhitespace()) {
+                val isDelimiter = ch.isWhitespace() || isWordBoundaryPunctuation(ch)
+                if (!isDelimiter) {
                     inWord = true
                 } else if (inWord) {
                     wordsFound++
@@ -190,4 +191,10 @@ internal class SwipeDeleteCoordinator(
         onWordDeletedWithUndo(UndoInfo(originalText = previewToDelete, committedText = ""))
         onCommitCleanup()
     }
+
+    private fun isWordBoundaryPunctuation(ch: Char): Boolean =
+        ch == ',' || ch == '.' || ch == '/' || ch == '\\' ||
+            ch == ';' || ch == ':' || ch == '!' || ch == '?' ||
+            ch == '।' || ch == '(' || ch == ')' || ch == '[' || ch == ']' ||
+            ch == '-' || ch == '_' || ch == '='
 }

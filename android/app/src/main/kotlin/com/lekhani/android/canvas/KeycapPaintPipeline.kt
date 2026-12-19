@@ -485,7 +485,11 @@ class KeycapPaintPipeline(
     }
     private val backspaceBadgePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
         style = Paint.Style.FILL
-        color = 0xFFE53935.toInt()
+        color = 0xFFDC2626.toInt()
+    }
+    private val backspaceSwipeBgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
+        style = Paint.Style.FILL
+        color = 0x40EF4444
     }
     private val backspaceBadgeTextPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.DITHER_FLAG).apply {
         color = 0xFFFFFFFF.toInt()
@@ -568,14 +572,20 @@ class KeycapPaintPipeline(
         vectorIconStrokePaint.color = theme.labelColor
         vectorIconFillPaint.color = theme.labelColor
         keyEnterBgPaint.color = if (theme.surfaceStyle == KeySurfaceStyle.FROSTED_GLASS) {
-            androidx.core.graphics.ColorUtils.setAlphaComponent(theme.accentColor, 0x88)
+            androidx.core.graphics.ColorUtils.setAlphaComponent(theme.accentColor, 0xCC)
         } else {
             theme.accentColor
         }
-        enterVectorStrokePaint.color = if (theme.surfaceStyle == KeySurfaceStyle.DRAGON_SCALE) {
-            theme.accentColor
-        } else {
-            com.lekhani.android.theme.ThemeContrastUtils.bestForegroundArgb(theme.accentColor)
+        enterVectorStrokePaint.color = when (theme.surfaceStyle) {
+            KeySurfaceStyle.DRAGON_SCALE -> theme.accentColor
+            KeySurfaceStyle.FROSTED_GLASS -> {
+                val compositedEnterBg = androidx.core.graphics.ColorUtils.compositeColors(
+                    keyEnterBgPaint.color,
+                    theme.backgroundColor,
+                )
+                com.lekhani.android.theme.ThemeContrastUtils.bestForegroundArgb(compositedEnterBg)
+            }
+            else -> com.lekhani.android.theme.ThemeContrastUtils.bestForegroundArgb(theme.accentColor)
         }
         hintPaint.color = theme.labelDimColor
         vowelAuraPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.accentColor, 18)
@@ -924,6 +934,7 @@ class KeycapPaintPipeline(
 
             val isNumpadDigit = host.isNumpad && labelIsSingleDigit(key.label)
             val bgPaint = when {
+                host.isBackspaceSwiping && key.action == KeyAction.Backspace -> backspaceSwipeBgPaint
                 host.isNumpad && key.action == KeyAction.Enter -> keyEnterBgPaint
                 host.isNumpad && isNumpadDigit -> keyBgPaint
                 host.isNumpad -> keyShiftBgPaint
@@ -1020,10 +1031,11 @@ class KeycapPaintPipeline(
 
             when (activeTheme.surfaceStyle) {
                 KeySurfaceStyle.FROSTED_GLASS, KeySurfaceStyle.AURORA_BLOBS -> {
+                    val isFrosted = activeTheme.surfaceStyle == KeySurfaceStyle.FROSTED_GLASS
                     canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, frostedSheenPaint)
-                    surfaceGrainPaint.alpha = 42
+                    surfaceGrainPaint.alpha = if (isFrosted) 26 else 42
                     canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, surfaceGrainPaint)
-                    specularEdgePaint.color = 0x70FFFFFF
+                    specularEdgePaint.color = if (isFrosted) 0x42FFFFFF else 0x70FFFFFF
                     specularEdgePaint.strokeWidth = 1.0f * density
                     canvas.drawLine(
                         drawBounds.left + keyCorner,
@@ -1032,7 +1044,7 @@ class KeycapPaintPipeline(
                         drawBounds.top + 0.8f * density,
                         specularEdgePaint,
                     )
-                    specularEdgePaint.color = 0x38FFFFFF
+                    specularEdgePaint.color = if (isFrosted) 0x1EFFFFFF else 0x38FFFFFF
                     canvas.drawLine(
                         drawBounds.left + 0.8f * density,
                         drawBounds.top + keyCorner,
@@ -1329,7 +1341,14 @@ class KeycapPaintPipeline(
             when (key.action) {
                 KeyAction.Backspace -> {
                     val iconSize = (drawBounds.height() * 0.42f).coerceAtLeast(16f * density)
-                    keyboardPainter.drawVectorBackspace(canvas, cx, drawBounds.centerY(), iconSize, vectorIconStrokePaint)
+                    if (host.isBackspaceSwiping) {
+                        val prevColor = vectorIconStrokePaint.color
+                        vectorIconStrokePaint.color = 0xFFF87171.toInt()
+                        keyboardPainter.drawVectorBackspace(canvas, cx, drawBounds.centerY(), iconSize, vectorIconStrokePaint)
+                        vectorIconStrokePaint.color = prevColor
+                    } else {
+                        keyboardPainter.drawVectorBackspace(canvas, cx, drawBounds.centerY(), iconSize, vectorIconStrokePaint)
+                    }
                 }
                 KeyAction.Shift -> {
                     val iconSize = (drawBounds.height() * 0.42f).coerceAtLeast(16f * density)
@@ -1463,12 +1482,15 @@ class KeycapPaintPipeline(
             }
 
             if (host.isBackspaceSwiping && key.action == KeyAction.Backspace && host.backspaceDeletedWordCount > 0) {
-                val badgeW = 60f * density
+                val badgeW = 46f * density
                 val badgeH = 22f * density
-                val badgeL = bounds.centerX() - badgeW / 2f
-                val badgeT = bounds.top - 18f * density
+                val edgePad = 8f * density
+                val maxBadgeL = (host.width - badgeW - edgePad).coerceAtLeast(edgePad)
+                val badgeL = (bounds.centerX() - badgeW / 2f).coerceIn(edgePad, maxBadgeL)
+                val badgeT = (bounds.top - badgeH - 4f * density).coerceAtLeast(2f * density)
+                val pillRadius = badgeH / 2f
                 scratchRect.set(badgeL, badgeT, badgeL + badgeW, badgeT + badgeH)
-                canvas.drawRoundRect(scratchRect, 6f * density, 6f * density, backspaceBadgePaint)
+                canvas.drawRoundRect(scratchRect, pillRadius, pillRadius, backspaceBadgePaint)
                 val textY = scratchRect.centerY() - (backspaceBadgeTextPaint.ascent() + backspaceBadgeTextPaint.descent()) / 2f
                 canvas.drawText("-${host.backspaceDeletedWordCount}", scratchRect.centerX(), textY, backspaceBadgeTextPaint)
             }

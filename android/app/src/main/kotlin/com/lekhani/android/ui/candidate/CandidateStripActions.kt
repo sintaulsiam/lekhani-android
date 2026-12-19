@@ -45,7 +45,7 @@ internal fun SwipeDeletePreviewStrip(
         modifier = Modifier
             .fillMaxWidth()
             .height(StripHeight)
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -53,59 +53,23 @@ internal fun SwipeDeletePreviewStrip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Surface(
-                onClick = state.onCopy,
-                shape = RoundedCornerShape(12.dp),
-                color = Color(theme.keyNormalColor),
-                border = BorderStroke(1.dp, Color(theme.accentColor).copy(alpha = 0.35f)),
-                modifier = Modifier.height(30.dp),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.ContentCopy,
-                        contentDescription = if (isEnglish) "Copy" else "কপি",
-                        tint = Color(theme.accentColor),
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Text(
-                        text = if (isEnglish) "Copy" else "কপি",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(theme.labelColor),
-                    )
-                }
-            }
-
-            Surface(
-                onClick = state.onCut,
-                shape = RoundedCornerShape(12.dp),
-                color = Color(theme.keyNormalColor),
-                border = BorderStroke(1.dp, Color(0xFFFF5252).copy(alpha = 0.35f)),
-                modifier = Modifier.height(30.dp),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.ContentCut,
-                        contentDescription = if (isEnglish) "Cut" else "কাট",
-                        tint = Color(0xFFFF5252),
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Text(
-                        text = if (isEnglish) "Cut" else "কাট",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(theme.labelColor),
-                    )
-                }
-            }
+            Icon(
+                imageVector = Icons.Filled.Delete,
+                contentDescription = null,
+                tint = Color(0xFFEF4444),
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = if (isEnglish) {
+                    if (state.wordCount == 1) "Release to delete 1 word" else "Release to delete ${state.wordCount} words"
+                } else {
+                    "ছেড়ে দিন • ${state.wordCount} টি শব্দ মুছবে"
+                },
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(theme.labelDimColor),
+                maxLines = 1,
+            )
         }
 
         Row(
