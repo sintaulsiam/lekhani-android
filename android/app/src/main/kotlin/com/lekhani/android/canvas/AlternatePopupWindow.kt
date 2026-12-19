@@ -233,20 +233,13 @@ internal class AlternatePopupWindow(context: Context) {
         private val shadowRect = RectF()
 
         fun applyTheme(theme: KeyboardTheme) {
-            bgPaint.color = if (theme.isDark) {
-                Color.rgb(
-                    (Color.red(theme.keyNormalColor) + 24).coerceAtMost(255),
-                    (Color.green(theme.keyNormalColor) + 28).coerceAtMost(255),
-                    (Color.blue(theme.keyNormalColor) + 38).coerceAtMost(255),
-                )
-            } else {
-                0xFFFFFFFF.toInt()
-            }
-            strokePaint.color = if (theme.isDark) 0x33FFFFFF.toInt() else 0x1A000000
+            val colors = resolvePopupSurfaceColors(theme)
+            bgPaint.color = colors.background
+            strokePaint.color = colors.stroke
             highlightPaint.color = theme.accentColor
             pillBgPaint.color = if (theme.isDark) 0x1AFFFFFF.toInt() else 0x0D000000
-            textPaint.color = theme.labelColor
-            selectedTextPaint.color = if (theme.isDark) Color.BLACK else Color.WHITE
+            textPaint.color = colors.label
+            selectedTextPaint.color = com.lekhani.android.theme.ThemeContrastUtils.bestForegroundArgb(theme.accentColor)
             invalidate()
         }
 

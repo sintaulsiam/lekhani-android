@@ -23,6 +23,41 @@ import com.lekhani.android.theme.KeyboardTheme
  * Performance: zero allocations in [PreviewView.onDraw]. All Paint and RectF
  * objects are pre-allocated at construction.
  */
+internal data class PopupSurfaceColors(
+    val background: Int,
+    val stroke: Int,
+    val label: Int,
+)
+
+/**
+ * Composites translucent key/background colors (e.g. Frosted Glass, Midnight Rune, Dragon Scale)
+ * before lifting them for elevated popup cards so `Color.rgb()` never strips alpha and turns
+ * `0x1EFFFFFF` into solid white behind white text.
+ */
+internal fun resolvePopupSurfaceColors(theme: KeyboardTheme): PopupSurfaceColors {
+    val fallbackBase = if (theme.isDark) 0xFF0B1220.toInt() else 0xFFF8FAFC.toInt()
+    val effectiveBg = androidx.core.graphics.ColorUtils.compositeColors(theme.backgroundColor, fallbackBase)
+    val compositedKey = androidx.core.graphics.ColorUtils.compositeColors(theme.keyNormalColor, effectiveBg)
+    val popupBg = if (theme.isDark) {
+        Color.rgb(
+            (Color.red(compositedKey) + 20).coerceAtMost(255),
+            (Color.green(compositedKey) + 24).coerceAtMost(255),
+            (Color.blue(compositedKey) + 32).coerceAtMost(255),
+        )
+    } else {
+        0xFFFFFFFF.toInt()
+    }
+    val labelColor = if (
+        com.lekhani.android.theme.ThemeContrastUtils.contrastRatio(theme.labelColor, popupBg) >= 4.5
+    ) {
+        theme.labelColor
+    } else {
+        com.lekhani.android.theme.ThemeContrastUtils.bestForegroundArgb(popupBg)
+    }
+    val strokeColor = if (theme.isDark) 0x33FFFFFF else 0x1A000000
+    return PopupSurfaceColors(background = popupBg, stroke = strokeColor, label = labelColor)
+}
+
 internal class KeyPreviewPopupWindow(context: Context) {
 
     // ── Content view ──────────────────────────────────────────────────────────
@@ -136,17 +171,10 @@ internal class KeyPreviewPopupWindow(context: Context) {
         private val shadowRect = RectF()
 
         fun applyTheme(theme: KeyboardTheme) {
-            bgPaint.color = if (theme.isDark) {
-                Color.rgb(
-                    (Color.red(theme.keyNormalColor) + 24).coerceAtMost(255),
-                    (Color.green(theme.keyNormalColor) + 28).coerceAtMost(255),
-                    (Color.blue(theme.keyNormalColor) + 38).coerceAtMost(255),
-                )
-            } else {
-                0xFFFFFFFF.toInt()
-            }
-            strokePaint.color = if (theme.isDark) 0x33FFFFFF.toInt() else 0x1A000000
-            textPaint.color = theme.labelColor
+            val colors = resolvePopupSurfaceColors(theme)
+            bgPaint.color = colors.background
+            strokePaint.color = colors.stroke
+            textPaint.color = colors.label
             invalidate()
         }
 
