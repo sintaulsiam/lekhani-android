@@ -241,6 +241,7 @@ class LekhaniInputMethodService : InputMethodService() {
     private var lastNavBarLeftInset: Int = 0
     private var lastNavBarRightInset: Int = 0
     private var lastNavBarBottomInset: Int = 0
+    private var isThreeButtonNav: Boolean = false
     private var watchedDecorView: View? = null
     private var decorLayoutListener: View.OnLayoutChangeListener? = null
 
@@ -943,6 +944,7 @@ class LekhaniInputMethodService : InputMethodService() {
 
     override fun onConfigureWindow(win: Window, isFullscreen: Boolean, isCandidatesOnly: Boolean) {
         super.onConfigureWindow(win, isFullscreen, isCandidatesOnly)
+        WindowCompat.setDecorFitsSystemWindows(win, false)
         attachLifecycleOwner(win.decorView)
         attachDecorLayoutListener(win.decorView)
         if (keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING) {
@@ -1816,6 +1818,7 @@ class LekhaniInputMethodService : InputMethodService() {
                     onClose = { setInputViewMode(InputViewMode.KEYBOARD) },
                     onSearchClick = { query -> setInputViewMode(InputViewMode.EMOJI_SEARCH, query) },
                 )
+                applySheetBottomInset(emojiPickerView)
                 crossfadeViewMode(emojiPickerView, keyboardView, clipboardView, textEditorView, toolsMenuView)
             }
             InputViewMode.CLIPBOARD -> {
@@ -1843,6 +1846,7 @@ class LekhaniInputMethodService : InputMethodService() {
                     onOpenEditor = { openClipboardEditor() },
                     onClose = { setInputViewMode(InputViewMode.KEYBOARD) },
                 )
+                applySheetBottomInset(clipboardView)
                 crossfadeViewMode(clipboardView, keyboardView, emojiPickerView, textEditorView, toolsMenuView)
             }
             InputViewMode.TEXT_EDITOR -> {
@@ -1875,6 +1879,7 @@ class LekhaniInputMethodService : InputMethodService() {
                     onEnter = { commitEnter() },
                     onClose = { setInputViewMode(InputViewMode.KEYBOARD) },
                 )
+                applySheetBottomInset(textEditorView)
                 crossfadeViewMode(textEditorView, keyboardView, emojiPickerView, clipboardView, toolsMenuView)
             }
             InputViewMode.RESIZE -> {
@@ -1921,7 +1926,8 @@ class LekhaniInputMethodService : InputMethodService() {
                 clearCandidates()
 
                 val minMenuHeight = (265 * resources.displayMetrics.density).toInt()
-                val kbHeight = maxOf(keyboardView?.height ?: 0, minMenuHeight)
+                val kbVisibleHeight = (keyboardView?.height ?: 0) - effectiveNavBottomInsetPx()
+                val kbHeight = maxOf(kbVisibleHeight, minMenuHeight)
 
                 toolsMenuView = ImeSheetOverlayHost.ensureToolsMenu(
                     context = this,
@@ -1938,6 +1944,7 @@ class LekhaniInputMethodService : InputMethodService() {
                     onToolsUpdated = { newTools -> _toolsFlow.value = newTools },
                     onClose = { setInputViewMode(InputViewMode.KEYBOARD) },
                 )
+                applySheetBottomInset(toolsMenuView)
                 crossfadeViewMode(toolsMenuView, keyboardView, emojiPickerView, clipboardView, textEditorView)
             }
         }
@@ -4202,12 +4209,36 @@ class LekhaniInputMethodService : InputMethodService() {
         decorLayoutListener = null
     }
 
+    private fun effectiveNavBottomInsetPx(): Int =
+        if (keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING) 0 else lastNavBarBottomInset
+
+    private fun applySheetBottomInset(sheet: View?) {
+        val target = sheet ?: return
+        val bottom = effectiveNavBottomInsetPx()
+        if (target.paddingBottom != bottom) {
+            target.setPadding(target.paddingLeft, target.paddingTop, target.paddingRight, bottom)
+        }
+    }
+
     private fun applyNavBarPadding() {
         val root = rootInputContainer ?: return
         if (keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING) {
             root.setPadding(0, 0, 0, 0)
+            keyboardView?.setNavBarBottomInsetPx(0)
+            applySheetBottomInset(emojiPickerView)
+            applySheetBottomInset(clipboardView)
+            applySheetBottomInset(textEditorView)
+            applySheetBottomInset(toolsMenuView)
         } else {
-            root.setPadding(lastNavBarLeftInset, 0, lastNavBarRightInset, lastNavBarBottomInset)
+            // Keep left/right cutout or landscape nav-bar padding on root, but push the
+            // bottom inset inside KeyboardCanvasView so wallpapers, procedural backdrops,
+            // and Frosted Glass blur bleed edge-to-edge behind the gesture pill/chevron.
+            root.setPadding(lastNavBarLeftInset, 0, lastNavBarRightInset, 0)
+            keyboardView?.setNavBarBottomInsetPx(lastNavBarBottomInset)
+            applySheetBottomInset(emojiPickerView)
+            applySheetBottomInset(clipboardView)
+            applySheetBottomInset(textEditorView)
+            applySheetBottomInset(toolsMenuView)
         }
         root.requestLayout()
     }
@@ -4256,16 +4287,24 @@ class LekhaniInputMethodService : InputMethodService() {
         val navAndCutout = windowInsets.getInsets(
             WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.displayCutout()
         )
+        val tappableBottom = windowInsets.getInsets(WindowInsetsCompat.Type.tappableElement()).bottom
+        val newThreeButtonNav = tappableBottom > 0
         val (reservedLeft, reservedRight, reservedBottom) = computeFrameworkReservedInsets(root)
         val newLeft = (navAndCutout.left - reservedLeft).coerceAtLeast(0)
         val newRight = (navAndCutout.right - reservedRight).coerceAtLeast(0)
         val newBottom = (navAndCutout.bottom - reservedBottom).coerceAtLeast(0)
 
-        if (lastNavBarLeftInset != newLeft || lastNavBarRightInset != newRight || lastNavBarBottomInset != newBottom) {
+        if (lastNavBarLeftInset != newLeft ||
+            lastNavBarRightInset != newRight ||
+            lastNavBarBottomInset != newBottom ||
+            isThreeButtonNav != newThreeButtonNav
+        ) {
             lastNavBarLeftInset = newLeft
             lastNavBarRightInset = newRight
             lastNavBarBottomInset = newBottom
+            isThreeButtonNav = newThreeButtonNav
             applyNavBarPadding()
+            updateWindowSystemBars(theme = ThemeRegistry.resolveTheme(this, keyboardPrefs.themeId))
         }
     }
 
@@ -4317,8 +4356,11 @@ class LekhaniInputMethodService : InputMethodService() {
                 targetWin.isNavigationBarContrastEnforced = false
             }
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                // Use transparent navigation bar when our canvas bleeds behind a gesture pill;
+                // fall back to solid theme background for 3-button nav or OEMs that reserve the bar outside content.
+                val bleedTransparent = isFloating || (lastNavBarBottomInset > 0 && !isThreeButtonNav)
                 @Suppress("DEPRECATION")
-                targetWin.navigationBarColor = if (isFloating) {
+                targetWin.navigationBarColor = if (bleedTransparent) {
                     android.graphics.Color.TRANSPARENT
                 } else {
                     theme.backgroundColor

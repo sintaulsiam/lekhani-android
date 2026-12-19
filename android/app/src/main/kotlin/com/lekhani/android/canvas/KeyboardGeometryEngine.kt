@@ -30,6 +30,7 @@ class KeyboardGeometryEngine {
         val density: Float,
         val isLandscape: Boolean,
         val bottomChinPaddingDp: Float,
+        val navBarBottomInsetPx: Int = 0,
         val keyMarginH: Float,
         val keyMarginV: Float,
         val showDedicatedNumberRow: Boolean,
@@ -135,7 +136,8 @@ class KeyboardGeometryEngine {
 
         val effectiveChinDp = if (params.isLandscape || params.formFactor == KeyboardPreferences.FormFactor.FLOATING) 0f else params.bottomChinPaddingDp
         val chinPx = effectiveChinDp * params.density
-        val availableH = (h - chinPx).coerceAtLeast(100f)
+        val effectiveNavInsetPx = if (params.formFactor == KeyboardPreferences.FormFactor.FLOATING) 0f else params.navBarBottomInsetPx.coerceAtLeast(0).toFloat()
+        val availableH = (h - chinPx - effectiveNavInsetPx).coerceAtLeast(100f)
 
         when (params.formFactor) {
             KeyboardPreferences.FormFactor.ONE_HANDED_LEFT -> {

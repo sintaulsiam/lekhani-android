@@ -81,6 +81,8 @@ class KeyboardCanvasView @JvmOverloads constructor(
     var marginHDp: Float = 3.0f
     var marginVDp: Float = 4.0f
     var bottomChinPaddingDp: Float = 0f
+    var navBarBottomInsetPx: Int = 0
+        private set
     var fontScale: Float = 1.0f
     var showKeyBorders: Boolean = false
     var showHomeRowAccents: Boolean = false
@@ -551,6 +553,22 @@ class KeyboardCanvasView @JvmOverloads constructor(
     }
 
     /**
+     * Sets the unreserved bottom navigation-bar inset so backgrounds, custom wallpapers,
+     * and frosted glass tints bleed edge-to-edge behind the pill while keys stay above it.
+     */
+    fun setNavBarBottomInsetPx(insetPx: Int) {
+        val clamped = insetPx.coerceAtLeast(0)
+        if (this.navBarBottomInsetPx != clamped) {
+            this.navBarBottomInsetPx = clamped
+            requestLayout()
+            if (width > 0 && height > 0) {
+                computeKeyBounds()
+            }
+            invalidate()
+        }
+    }
+
+    /**
      * Applies a [KeyboardTheme] to all pre-allocated Paint objects.
      */
     fun applyTheme(theme: KeyboardTheme) {
@@ -750,14 +768,16 @@ class KeyboardCanvasView @JvmOverloads constructor(
             }
         }
         val effectiveChinDp = if (isLandscape || formFactor == KeyboardPreferences.FormFactor.FLOATING) 0f else bottomChinPaddingDp
+        val effectiveNavInsetPx = if (formFactor == KeyboardPreferences.FormFactor.FLOATING) 0 else navBarBottomInsetPx.coerceAtLeast(0)
         val defaultHeightDp = baseHeightDp * heightScale + effectiveChinDp
         val rawDesiredHeight = (defaultHeightDp * density).toInt()
-        val desiredHeight = if (isLandscape) {
+        val desiredBaseHeight = if (isLandscape) {
             val maxLandscapeHeight = (resources.displayMetrics.heightPixels * 0.42f).toInt()
             minOf(rawDesiredHeight, maxLandscapeHeight)
         } else {
             rawDesiredHeight
         }
+        val desiredHeight = desiredBaseHeight + effectiveNavInsetPx
 
         val height = when (MeasureSpec.getMode(heightMeasureSpec)) {
             MeasureSpec.EXACTLY -> MeasureSpec.getSize(heightMeasureSpec)
@@ -787,7 +807,8 @@ class KeyboardCanvasView @JvmOverloads constructor(
         val isLandscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         val effectiveChinDp = if (isLandscape || formFactor == KeyboardPreferences.FormFactor.FLOATING) 0f else bottomChinPaddingDp
         val chinPx = effectiveChinDp * density
-        val availableH = (h - chinPx).coerceAtLeast(100f)
+        val effectiveNavInsetPx = if (formFactor == KeyboardPreferences.FormFactor.FLOATING) 0f else navBarBottomInsetPx.coerceAtLeast(0).toFloat()
+        val availableH = (h - chinPx - effectiveNavInsetPx).coerceAtLeast(100f)
         val totalRows = rowCount + 1
         val effectiveMarginV = if (availableH / totalRows < 40f * density) {
             (keyMarginV * 0.5f).coerceAtLeast(1.5f * density)
@@ -832,6 +853,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
             density = density,
             isLandscape = isLandscape,
             bottomChinPaddingDp = bottomChinPaddingDp,
+            navBarBottomInsetPx = if (formFactor == KeyboardPreferences.FormFactor.FLOATING) 0 else navBarBottomInsetPx.coerceAtLeast(0),
             keyMarginH = keyMarginH,
             keyMarginV = keyMarginV,
             showDedicatedNumberRow = showDedicatedNumberRow,
