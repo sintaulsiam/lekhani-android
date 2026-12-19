@@ -241,6 +241,8 @@ class LekhaniInputMethodService : InputMethodService() {
     private var lastNavBarLeftInset: Int = 0
     private var lastNavBarRightInset: Int = 0
     private var lastNavBarBottomInset: Int = 0
+    private var watchedDecorView: View? = null
+    private var decorLayoutListener: View.OnLayoutChangeListener? = null
 
     private val modeController = KeyboardModeController()
     private var isNumericMode: Boolean
@@ -617,6 +619,7 @@ class LekhaniInputMethodService : InputMethodService() {
         floatingCardContainer = null
         floatingHeaderComposeView = null
         floatingFooterComposeView = null
+        detachDecorLayoutListener()
         rootInputContainer = null
         serviceScope.cancel()
         try {
@@ -941,6 +944,7 @@ class LekhaniInputMethodService : InputMethodService() {
     override fun onConfigureWindow(win: Window, isFullscreen: Boolean, isCandidatesOnly: Boolean) {
         super.onConfigureWindow(win, isFullscreen, isCandidatesOnly)
         attachLifecycleOwner(win.decorView)
+        attachDecorLayoutListener(win.decorView)
         if (keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING) {
             win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             win.setGravity(Gravity.TOP or Gravity.START)
@@ -1024,6 +1028,7 @@ class LekhaniInputMethodService : InputMethodService() {
             updateNavBarInsets(insets)
             WindowInsetsCompat.CONSUMED
         }
+        window?.window?.decorView?.let { attachDecorLayoutListener(it) }
         syncNavBarInsets()
 
         val cardLayout = LinearLayout(this).apply {
@@ -4175,6 +4180,28 @@ class LekhaniInputMethodService : InputMethodService() {
         requestInsetsRecalculation()
     }
 
+    private fun attachDecorLayoutListener(decor: View) {
+        if (watchedDecorView === decor && decorLayoutListener != null) return
+        detachDecorLayoutListener()
+        val listener = View.OnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+            // Reconcile nav-bar insets after DecorView finishes layout so OEMs that already
+            // place android:id/navigationBarBackground below contentRoot never get double-padded.
+            v.post { syncNavBarInsets() }
+        }
+        decor.addOnLayoutChangeListener(listener)
+        watchedDecorView = decor
+        decorLayoutListener = listener
+    }
+
+    private fun detachDecorLayoutListener() {
+        val listener = decorLayoutListener
+        if (listener != null) {
+            watchedDecorView?.removeOnLayoutChangeListener(listener)
+        }
+        watchedDecorView = null
+        decorLayoutListener = null
+    }
+
     private fun applyNavBarPadding() {
         val root = rootInputContainer ?: return
         if (keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING) {
@@ -4185,13 +4212,54 @@ class LekhaniInputMethodService : InputMethodService() {
         root.requestLayout()
     }
 
+    private fun computeFrameworkReservedInsets(root: View): Triple<Int, Int, Int> {
+        val decor = window?.window?.decorView as? ViewGroup ?: return Triple(0, 0, 0)
+        var reservedLeft = decor.paddingLeft
+        var reservedRight = decor.paddingRight
+        var reservedBottom = decor.paddingBottom
+
+        // Walk ancestors strictly above `root` up to `decor` to detect padding/margins
+        // already applied by SoftInputWindow / InputMethodService (e.g. inputArea or parentPanel).
+        var contentRoot: View? = root
+        var parent: View? = root.parent as? View
+        while (parent != null && parent !== decor) {
+            reservedLeft += parent.paddingLeft
+            reservedRight += parent.paddingRight
+            reservedBottom += parent.paddingBottom
+            val lp = contentRoot?.layoutParams as? ViewGroup.MarginLayoutParams
+            if (lp != null) {
+                reservedLeft += lp.leftMargin
+                reservedRight += lp.rightMargin
+                reservedBottom += lp.bottomMargin
+            }
+            contentRoot = parent
+            parent = parent.parent as? View
+        }
+
+        // On HyperOS / MIUI and non-edge-to-edge Android 14 SoftInputWindows, DecorView lays
+        // out its content root *above* android:id/navigationBarBackground without setting
+        // margins or padding on child views. Subtract that already-reserved frame gap so
+        // rootLayout never double-pads the navigation bar (e.g. 81px + 81px = 162px).
+        if (contentRoot != null && contentRoot !== decor && contentRoot.parent === decor &&
+            decor.height > 0 && contentRoot.height > 0
+        ) {
+            reservedLeft = maxOf(reservedLeft, contentRoot.left.coerceAtLeast(0))
+            reservedRight = maxOf(reservedRight, (decor.width - contentRoot.right).coerceAtLeast(0))
+            reservedBottom = maxOf(reservedBottom, (decor.height - contentRoot.bottom).coerceAtLeast(0))
+        }
+
+        return Triple(reservedLeft, reservedRight, reservedBottom)
+    }
+
     private fun updateNavBarInsets(windowInsets: WindowInsetsCompat) {
+        val root = rootInputContainer ?: return
         val navAndCutout = windowInsets.getInsets(
             WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.displayCutout()
         )
-        val newLeft = navAndCutout.left
-        val newRight = navAndCutout.right
-        val newBottom = navAndCutout.bottom
+        val (reservedLeft, reservedRight, reservedBottom) = computeFrameworkReservedInsets(root)
+        val newLeft = (navAndCutout.left - reservedLeft).coerceAtLeast(0)
+        val newRight = (navAndCutout.right - reservedRight).coerceAtLeast(0)
+        val newBottom = (navAndCutout.bottom - reservedBottom).coerceAtLeast(0)
 
         if (lastNavBarLeftInset != newLeft || lastNavBarRightInset != newRight || lastNavBarBottomInset != newBottom) {
             lastNavBarLeftInset = newLeft
@@ -4202,7 +4270,8 @@ class LekhaniInputMethodService : InputMethodService() {
     }
 
     private fun syncNavBarInsets() {
-        val currentInsets = rootInputContainer?.let { ViewCompat.getRootWindowInsets(it) }
+        val root = rootInputContainer ?: return
+        val currentInsets = ViewCompat.getRootWindowInsets(root)
             ?: window?.window?.decorView?.let { ViewCompat.getRootWindowInsets(it) }
         if (currentInsets != null) {
             updateNavBarInsets(currentInsets)
