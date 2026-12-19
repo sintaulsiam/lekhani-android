@@ -432,7 +432,12 @@ class KeyboardPreferences private constructor(context: Context) {
 
     fun getAutocorrectOverride(layout: LekhaniLayoutType): SettingOverride {
         val key = getOverrideKey(layout, PREFIX_AUTOCORRECT)
-        return SettingOverride.fromInt(prefs.getInt(key, SettingOverride.FOLLOW_GLOBAL.value))
+        val defaultOverride = if (layout == LekhaniLayoutType.ENGLISH) {
+            SettingOverride.ALWAYS_OFF
+        } else {
+            SettingOverride.FOLLOW_GLOBAL
+        }
+        return SettingOverride.fromInt(prefs.getInt(key, defaultOverride.value))
     }
 
     fun setAutocorrectOverride(layout: LekhaniLayoutType, override: SettingOverride) {
