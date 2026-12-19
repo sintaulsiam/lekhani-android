@@ -1339,7 +1339,15 @@ class KeycapPaintPipeline(
                     val iconSize = (drawBounds.height() * 0.42f).coerceAtLeast(16f * density)
                     val enterPaint = when {
                         activeTheme.isRgbChroma -> {
-                            vectorIconStrokePaint.color = keyBorderPaint.color
+                            val chromaColor = keyBorderPaint.color
+                            val enterBg = bgPaint.color
+                            vectorIconStrokePaint.color = if (
+                                com.lekhani.android.theme.ThemeContrastUtils.contrastRatio(chromaColor, enterBg) >= 4.5
+                            ) {
+                                chromaColor
+                            } else {
+                                com.lekhani.android.theme.ThemeContrastUtils.bestForegroundArgb(enterBg)
+                            }
                             vectorIconStrokePaint
                         }
                         host.isNumpad || activeTheme.surfaceStyle != KeySurfaceStyle.STANDARD -> enterVectorStrokePaint

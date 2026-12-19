@@ -24,14 +24,17 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.rememberScrollState
@@ -463,6 +466,9 @@ fun LekhaniSettingsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .windowInsetsPadding(
+                                WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                            )
                             .padding(
                                 horizontal = if (isCompactWidth) 10.dp else 16.dp,
                                 vertical = if (isCompactHeight) 4.dp else 10.dp
@@ -955,10 +961,11 @@ private fun SettingsHomeHub(
     val (isEnabled, isActive) = rememberImeStatus(context)
 
     var query by remember { mutableStateOf("") }
-    val activeLayoutName = remember(prefs) {
-        val lt = resolveSavedActiveLayout(prefs)
-        if (isEnglish) LayoutRegistry.getEnglishName(lt) else LayoutRegistry.getBengaliName(lt)
+    val activeLayout = remember(prefs) { resolveSavedActiveLayout(prefs) }
+    val activeLayoutName = remember(activeLayout, isEnglish) {
+        if (isEnglish) LayoutRegistry.getEnglishName(activeLayout) else LayoutRegistry.getBengaliName(activeLayout)
     }
+    val supportsPhoneticModes = activeLayout == LekhaniLayoutType.AVRO || activeLayout == LekhaniLayoutType.LPS_PHONETIC
 
     data class HubItem(
         val title: String,
@@ -971,7 +978,11 @@ private fun SettingsHomeHub(
     val items = listOf(
         HubItem(
             title = if (isEnglish) "Languages & Layouts" else "ভাষা ও লেআউট",
-            subtitle = if (isEnglish) "Active: $activeLayoutName · Smart / Classic" else "সক্রিয়: $activeLayoutName · স্মার্ট / ক্লাসিক",
+            subtitle = if (supportsPhoneticModes) {
+                if (isEnglish) "Active: $activeLayoutName · Smart / Classic" else "সক্রিয়: $activeLayoutName · স্মার্ট / ক্লাসিক"
+            } else {
+                if (isEnglish) "Active: $activeLayoutName" else "সক্রিয়: $activeLayoutName"
+            },
             icon = Icons.Filled.Keyboard,
             keywords = "layout language avro lps classic smart probaho national probhat gboard",
             onClick = { onNavigateTab(1) }
