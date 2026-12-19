@@ -120,9 +120,11 @@ class NumberSymbolsLayoutTest {
         assertEquals("3", dialpad.rows[0][2].label)
         assertEquals(KeyAction.Backspace, dialpad.rows[0][3].action)
 
-        // No garbage hints on digit keys
+        // 1 has no sub-label; 2..9 carry T9 letter hints; 0 carries '+' long-press hint
         org.junit.Assert.assertNull(dialpad.rows[0][0].hintLabel)
-        org.junit.Assert.assertNull(dialpad.rows[0][1].hintLabel)
+        assertEquals("ABC", dialpad.rows[0][1].hintLabel)
+        assertEquals("DEF", dialpad.rows[0][2].hintLabel)
+        assertEquals("+", dialpad.rows[3][1].hintLabel)
 
         // Row 4: *, 0, #, ↵
         assertEquals("*", dialpad.rows[3][0].label)
@@ -130,9 +132,11 @@ class NumberSymbolsLayoutTest {
         assertEquals("#", dialpad.rows[3][2].label)
         assertEquals(KeyAction.Enter, dialpad.rows[3][3].action)
 
-        // Control row must have ABC switch and Space
+        // Control row is aligned to 4 columns with ABC, Pause, Space, Wait
+        assertEquals(4, dialpad.spacebarRow.size)
         assertTrue(dialpad.spacebarRow.any { it.action == KeyAction.SwitchAlpha })
         assertTrue(dialpad.spacebarRow.any { it.action == KeyAction.Space })
+        assertTrue(dialpad.spacebarRow.none { it.action == KeyAction.ToggleBengaliDigits })
     }
 
     @Test
@@ -162,13 +166,15 @@ class NumberSymbolsLayoutTest {
         assertEquals(",", numpad.rows[3][2].label)
         assertEquals(KeyAction.Enter, numpad.rows[3][3].action)
 
-        // Control row must have ABC, Bengali digits toggle ('১২৩'), and Space
+        // Control row must be aligned 4-col with ABC, ?123, Space, Bengali digits toggle ('১২৩') and NO stray ')'
+        assertEquals(4, numpad.spacebarRow.size)
         val abcKey = numpad.spacebarRow.find { it.action == KeyAction.SwitchAlpha }
         assertNotNull(abcKey)
         val toggleKey = numpad.spacebarRow.find { it.action == KeyAction.ToggleBengaliDigits }
         assertNotNull(toggleKey)
         assertEquals("১২৩", toggleKey?.label)
         assertTrue(numpad.spacebarRow.any { it.action == KeyAction.Space })
+        assertTrue(numpad.spacebarRow.none { it.label == ")" })
     }
 
     @Test
@@ -191,17 +197,38 @@ class NumberSymbolsLayoutTest {
         // No garbage hints
         org.junit.Assert.assertNull(bengaliNumpad.rows[0][0].hintLabel)
 
-        // Row 4: ., ০, ।, ↵
+        // Row 4: ., ০, , (hold for ।), ↵
         assertEquals(".", bengaliNumpad.rows[3][0].label)
         assertEquals("০", bengaliNumpad.rows[3][1].label)
-        assertEquals("।", bengaliNumpad.rows[3][2].label)
+        assertEquals(",", bengaliNumpad.rows[3][2].label)
+        assertEquals("।", bengaliNumpad.rows[3][2].hintLabel)
         assertEquals(KeyAction.Enter, bengaliNumpad.rows[3][3].action)
 
-        // Control row must have English digits toggle ('123') and Space
+        // Control row must be aligned 4-col with English digits toggle ('123') and Space
+        assertEquals(4, bengaliNumpad.spacebarRow.size)
         val toggleKey = bengaliNumpad.spacebarRow.find { it.action == KeyAction.ToggleBengaliDigits }
         assertNotNull(toggleKey)
         assertEquals("123", toggleKey?.label)
         assertTrue(bengaliNumpad.spacebarRow.any { it.action == KeyAction.Space })
+    }
+
+    @Test
+    fun testPinOnlyAndDateTimeNumpadLayouts() {
+        val pin = NumberSymbolsLayout.pinOnlyNumpadLayout
+        assertEquals(3, pin.rows.size)
+        pin.rows.forEach { assertEquals(4, it.size) }
+        assertEquals(3, pin.spacebarRow.size)
+        assertTrue(pin.spacebarRow.any { it.label == "0" })
+        assertTrue(pin.spacebarRow.any { it.action == KeyAction.Enter })
+        assertTrue(pin.spacebarRow.none { it.action == KeyAction.ToggleBengaliDigits })
+        assertTrue(NumberSymbolsLayout.isNumpadLayout(pin))
+
+        val dt = NumberSymbolsLayout.dateTimeNumpadLayout
+        assertEquals(4, dt.rows.size)
+        dt.rows.forEach { assertEquals(4, it.size) }
+        assertTrue(dt.rows.flatten().any { it.label == "/" })
+        assertTrue(dt.rows.flatten().any { it.label == ":" })
+        assertTrue(NumberSymbolsLayout.isNumpadLayout(dt))
     }
 
     @Test

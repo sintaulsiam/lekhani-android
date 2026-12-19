@@ -21,6 +21,8 @@ class KeyboardModeController {
     var isBengaliDigitsMode: Boolean = false
     var isNumericFieldMode: Boolean = false
     var isPhoneDialpadMode: Boolean = false
+    var isPinOnlyFieldMode: Boolean = false
+    var isDateTimeFieldMode: Boolean = false
     var previousLayoutBeforeNumeric: LekhaniLayoutType? = null
 
     private val enterInterpolator = PathInterpolator(0.2f, 0.0f, 0.0f, 1.0f)
@@ -84,6 +86,8 @@ class KeyboardModeController {
         val isEnglish = currentLayoutType == LekhaniLayoutType.ENGLISH
         return when {
             isPhoneDialpadMode -> NumberSymbolsLayout.phoneDialpadLayout
+            isPinOnlyFieldMode -> NumberSymbolsLayout.pinOnlyNumpadLayout
+            isDateTimeFieldMode -> NumberSymbolsLayout.dateTimeNumpadLayout
             isNumericFieldMode -> if (isBengaliDigitsMode) NumberSymbolsLayout.bengaliNumpadPinLayout else NumberSymbolsLayout.numpadPinLayout
             isMoreSymbolsMode -> NumberSymbolsLayout.moreSymbolsLayout
             isEnglish -> NumberSymbolsLayout.englishNumericLayout
@@ -100,6 +104,8 @@ class KeyboardModeController {
         isMoreSymbolsMode = false
         isNumericFieldMode = false
         isPhoneDialpadMode = false
+        isPinOnlyFieldMode = false
+        isDateTimeFieldMode = false
         val targetLayout = previousLayoutBeforeNumeric ?: currentLayoutType
         previousLayoutBeforeNumeric = null
         return targetLayout
@@ -110,6 +116,8 @@ class KeyboardModeController {
         isMoreSymbolsMode = false
         isNumericFieldMode = false
         isPhoneDialpadMode = false
+        isPinOnlyFieldMode = false
+        isDateTimeFieldMode = false
         previousLayoutBeforeNumeric = null
     }
 }

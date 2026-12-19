@@ -272,6 +272,12 @@ class LekhaniInputMethodService : InputMethodService() {
     private var isPhoneDialpadMode: Boolean
         get() = modeController.isPhoneDialpadMode
         set(value) { modeController.isPhoneDialpadMode = value }
+    private var isPinOnlyFieldMode: Boolean
+        get() = modeController.isPinOnlyFieldMode
+        set(value) { modeController.isPinOnlyFieldMode = value }
+    private var isDateTimeFieldMode: Boolean
+        get() = modeController.isDateTimeFieldMode
+        set(value) { modeController.isDateTimeFieldMode = value }
     private var previousLayoutBeforeNumeric: LekhaniLayoutType?
         get() = modeController.previousLayoutBeforeNumeric
         set(value) { modeController.previousLayoutBeforeNumeric = value }
@@ -735,7 +741,7 @@ class LekhaniInputMethodService : InputMethodService() {
         } else {
             getSavedLayout()
         }
-        if (!isNumericMode && !isNumericFieldMode && !isPhoneDialpadMode) {
+        if (!isNumericMode && !isNumericFieldMode && !isPhoneDialpadMode && !isPinOnlyFieldMode && !isDateTimeFieldMode) {
             if (keyboardView?.currentLayoutType != curLayout) {
                 keyboardView?.setLayout(LayoutRegistry.get(curLayout), curLayout, shifted = false)
             }
@@ -786,7 +792,7 @@ class LekhaniInputMethodService : InputMethodService() {
 
     override fun onCurrentInputMethodSubtypeChanged(newSubtype: InputMethodSubtype?) {
         super.onCurrentInputMethodSubtypeChanged(newSubtype)
-        if (newSubtype == null || isCurrentFieldPrivate || isNumericFieldMode || isPhoneDialpadMode) return
+        if (newSubtype == null || isCurrentFieldPrivate || isNumericFieldMode || isPhoneDialpadMode || isPinOnlyFieldMode || isDateTimeFieldMode) return
         val targetLayout = when (newSubtype.nameResId) {
             R.string.subtype_bilingual -> null
             R.string.subtype_bengali -> {
@@ -1511,6 +1517,8 @@ class LekhaniInputMethodService : InputMethodService() {
                     }
                     isNumericFieldMode = true
                     isPhoneDialpadMode = false
+                    isPinOnlyFieldMode = false
+                    isDateTimeFieldMode = false
                     isNumericMode = true
                     isMoreSymbolsMode = false
                     updateNumberSymbolsKeyboard()
@@ -1529,7 +1537,7 @@ class LekhaniInputMethodService : InputMethodService() {
             KeyAction.Enter        -> commitEnter()
             KeyAction.Shift        -> toggleShift()
             KeyAction.SwitchNumpad -> {
-                if (isNumericFieldMode || isPhoneDialpadMode) {
+                if (isNumericFieldMode || isPhoneDialpadMode || isPinOnlyFieldMode || isDateTimeFieldMode) {
                     restoreAlphaKeyboard()
                 } else {
                     if (previousLayoutBeforeNumeric == null) {
@@ -1537,6 +1545,8 @@ class LekhaniInputMethodService : InputMethodService() {
                     }
                     isNumericFieldMode = true
                     isPhoneDialpadMode = false
+                    isPinOnlyFieldMode = false
+                    isDateTimeFieldMode = false
                     isNumericMode = true
                     isMoreSymbolsMode = false
                     setInputViewMode(InputViewMode.KEYBOARD)
@@ -1544,9 +1554,11 @@ class LekhaniInputMethodService : InputMethodService() {
                 }
             }
             KeyAction.SwitchNumeric -> {
-                if (isNumericFieldMode || isPhoneDialpadMode) {
+                if (isNumericFieldMode || isPhoneDialpadMode || isPinOnlyFieldMode || isDateTimeFieldMode) {
                     isNumericFieldMode = false
                     isPhoneDialpadMode = false
+                    isPinOnlyFieldMode = false
+                    isDateTimeFieldMode = false
                     isNumericMode = true
                     isMoreSymbolsMode = false
                     updateNumberSymbolsKeyboard()
@@ -1668,7 +1680,7 @@ class LekhaniInputMethodService : InputMethodService() {
 
     private fun handleCharacterInput(key: Key, token: String) {
         val ic = currentInputConnection ?: return
-        val isNumericActive = isNumericMode || isNumericFieldMode || isPhoneDialpadMode
+        val isNumericActive = isNumericMode || isNumericFieldMode || isPhoneDialpadMode || isPinOnlyFieldMode || isDateTimeFieldMode
 
         if (isNumericActive) {
             flushComposing(ic)
@@ -2935,7 +2947,7 @@ class LekhaniInputMethodService : InputMethodService() {
 
         val touch = lastTouchCoordinates
         lastTouchCoordinates = null
-        val isNumericLayerActive = isNumericMode || isNumericFieldMode || isPhoneDialpadMode
+        val isNumericLayerActive = isNumericMode || isNumericFieldMode || isPhoneDialpadMode || isPinOnlyFieldMode || isDateTimeFieldMode
         val result = try {
             if (touch != null && !isNumericLayerActive) {
                 session.processKeyWithTouch(keyToken, touch.first, touch.second)
@@ -3984,7 +3996,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 setInputViewMode(InputViewMode.CLIPBOARD)
             }
             KeyboardPreferences.ToolbarTool.NUMPAD -> {
-                if (isNumericFieldMode || isPhoneDialpadMode) {
+                if (isNumericFieldMode || isPhoneDialpadMode || isPinOnlyFieldMode || isDateTimeFieldMode) {
                     restoreAlphaKeyboard()
                 } else {
                     if (previousLayoutBeforeNumeric == null) {
@@ -3992,6 +4004,8 @@ class LekhaniInputMethodService : InputMethodService() {
                     }
                     isNumericFieldMode = true
                     isPhoneDialpadMode = false
+                    isPinOnlyFieldMode = false
+                    isDateTimeFieldMode = false
                     isNumericMode = true
                     isMoreSymbolsMode = false
                     setInputViewMode(InputViewMode.KEYBOARD)
@@ -4508,22 +4522,57 @@ class LekhaniInputMethodService : InputMethodService() {
         }
 
         val isPhone = inputClass == InputType.TYPE_CLASS_PHONE
-        val isNumeric = inputClass == InputType.TYPE_CLASS_NUMBER || inputClass == InputType.TYPE_CLASS_DATETIME
+        val isDateTime = inputClass == InputType.TYPE_CLASS_DATETIME
+        val isNumber = inputClass == InputType.TYPE_CLASS_NUMBER
+        val isNumberPinPassword = isNumericPassword
+        val isNumeric = isNumber || isDateTime
 
         val shouldAutoSwitchNumpad = keyboardPrefs.autoSwitchNumpad && (isPhone || isNumeric)
 
         if (shouldAutoSwitchNumpad && isPhone) {
             isPhoneDialpadMode = true
             isNumericFieldMode = false
+            isPinOnlyFieldMode = false
+            isDateTimeFieldMode = false
+            isBengaliDigitsMode = false
             isNumericMode = true
             isMoreSymbolsMode = false
             if (previousLayoutBeforeNumeric == null) {
                 previousLayoutBeforeNumeric = session.getLayout()
             }
             updateNumberSymbolsKeyboard()
-        } else if (shouldAutoSwitchNumpad && isNumeric) {
+        } else if (shouldAutoSwitchNumpad && isNumberPinPassword) {
+            isPinOnlyFieldMode = true
+            isNumericFieldMode = false
+            isPhoneDialpadMode = false
+            isDateTimeFieldMode = false
+            isBengaliDigitsMode = false
+            isNumericMode = true
+            isMoreSymbolsMode = false
+            if (previousLayoutBeforeNumeric == null) {
+                previousLayoutBeforeNumeric = session.getLayout()
+            }
+            updateNumberSymbolsKeyboard()
+        } else if (shouldAutoSwitchNumpad && isDateTime) {
+            isDateTimeFieldMode = true
+            isNumericFieldMode = false
+            isPhoneDialpadMode = false
+            isPinOnlyFieldMode = false
+            isBengaliDigitsMode = false
+            isNumericMode = true
+            isMoreSymbolsMode = false
+            if (previousLayoutBeforeNumeric == null) {
+                previousLayoutBeforeNumeric = session.getLayout()
+            }
+            updateNumberSymbolsKeyboard()
+        } else if (shouldAutoSwitchNumpad && isNumber) {
             isNumericFieldMode = true
             isPhoneDialpadMode = false
+            isPinOnlyFieldMode = false
+            isDateTimeFieldMode = false
+            if (isCurrentFieldPrivate) {
+                isBengaliDigitsMode = false
+            }
             isNumericMode = true
             isMoreSymbolsMode = false
             if (previousLayoutBeforeNumeric == null) {
@@ -4531,7 +4580,7 @@ class LekhaniInputMethodService : InputMethodService() {
             }
             updateNumberSymbolsKeyboard()
         } else {
-            if (isPhoneDialpadMode || isNumericFieldMode || isNumericMode || isMoreSymbolsMode) {
+            if (isPhoneDialpadMode || isNumericFieldMode || isPinOnlyFieldMode || isDateTimeFieldMode || isNumericMode || isMoreSymbolsMode) {
                 restoreAlphaKeyboard()
             }
         }
@@ -4546,7 +4595,7 @@ class LekhaniInputMethodService : InputMethodService() {
     }
 
     fun isUrlOrEmailOrNumericField(): Boolean {
-        if (isNumericMode || isNumericFieldMode || isPhoneDialpadMode) return true
+        if (isNumericMode || isNumericFieldMode || isPhoneDialpadMode || isPinOnlyFieldMode || isDateTimeFieldMode) return true
         val info = currentInputEditorInfo ?: return false
         val inputClass = info.inputType and InputType.TYPE_MASK_CLASS
         if (inputClass == InputType.TYPE_CLASS_NUMBER ||

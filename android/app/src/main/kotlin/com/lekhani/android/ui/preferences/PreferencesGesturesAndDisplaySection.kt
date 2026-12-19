@@ -644,12 +644,12 @@ internal fun PreferencesGesturesAndDisplaySection(
                         ) {
                             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                 Text(
-                                    text = if (isEnglish) "Bottom Space" else "নিচের ফাঁকা জায়গা",
+                                    text = if (isEnglish) "Extra Bottom Margin" else "অতিরিক্ত নিচের ফাঁকা জায়গা",
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
                                 )
                                 Text(
-                                    text = if (isEnglish) "Adjust clearance below spacebar for navigation bar"
-                                           else "ন্যাভিগেশন বারের সাথে টাইপিংয়ের সুবিধাজনক দূরত্ব",
+                                    text = if (isEnglish) "Optional lift above the automatic system navigation bar inset"
+                                           else "সিস্টেম ন্যাভিগেশন বারের ওপরে ঐচ্ছিক অতিরিক্ত দূরত্ব",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

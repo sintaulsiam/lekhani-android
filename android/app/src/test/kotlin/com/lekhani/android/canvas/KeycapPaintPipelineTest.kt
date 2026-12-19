@@ -28,6 +28,7 @@ class KeycapPaintPipelineTest {
         override var isBottomRowKeyEmoji: Boolean = false
         override var layoutType = LekhaniLayoutType.PROBAHO
         override var isClassicVariant: Boolean = false
+        override var isNumpad: Boolean = false
         override var spacebarSwipeMode = KeyboardPreferences.SpacebarSwipeMode.LAYOUT_SWITCH
         override var enabledLayoutsCount: Int = 2
         override var showKeyBorders: Boolean = true

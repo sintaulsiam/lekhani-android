@@ -52,6 +52,7 @@ class KeycapPaintPipeline(
         val isBottomRowKeyEmoji: Boolean
         val layoutType: LekhaniLayoutType
         val isClassicVariant: Boolean
+        val isNumpad: Boolean
         val spacebarSwipeMode: KeyboardPreferences.SpacebarSwipeMode
         val enabledLayoutsCount: Int
         val showKeyBorders: Boolean
@@ -432,6 +433,17 @@ class KeycapPaintPipeline(
         textAlign = Paint.Align.RIGHT
         typeface = Typeface.create("sans-serif", Typeface.NORMAL)
     }
+    private val numpadDigitPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.DITHER_FLAG).apply {
+        color = 0xFFFFFFFF.toInt()
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    }
+    private val numpadSubLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.DITHER_FLAG).apply {
+        color = 0x99FFFFFF.toInt()
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        letterSpacing = 0.08f
+    }
     private val homeRowAccentPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
         style = Paint.Style.FILL
         color = 0xFF00E5B8.toInt()
@@ -542,6 +554,8 @@ class KeycapPaintPipeline(
         keyBorderPaint.color = theme.keyBorderColor
         labelPaint.color = theme.labelColor
         labelPaintSmall.color = theme.labelDimColor
+        numpadDigitPaint.color = theme.labelColor
+        numpadSubLabelPaint.color = theme.labelDimColor
         homeRowAccentPaint.color = theme.accentColor
         ripplePaint.color = theme.rippleColor
         glideStrokePaint.color = theme.glideStrokeColor
@@ -600,6 +614,8 @@ class KeycapPaintPipeline(
         labelPaint.textSize = labelSize
         labelPaintSmall.textSize = labelSizeSmall
         hintPaint.textSize = labelSizeSmall * 0.92f
+        numpadDigitPaint.textSize = labelSize * 1.18f
+        numpadSubLabelPaint.textSize = (labelSizeSmall * 0.72f).coerceAtLeast(8f * lastDensity)
     }
 
     fun setTypeface(tf: Typeface) {
@@ -906,7 +922,11 @@ class KeycapPaintPipeline(
             val key = resolved.key
             val bounds = resolved.bounds
 
+            val isNumpadDigit = host.isNumpad && labelIsSingleDigit(key.label)
             val bgPaint = when {
+                host.isNumpad && key.action == KeyAction.Enter -> keyEnterBgPaint
+                host.isNumpad && isNumpadDigit -> keyBgPaint
+                host.isNumpad -> keyShiftBgPaint
                 key.action == KeyAction.Backspace || key.action == KeyAction.Shift ||
                 key.action == KeyAction.SwitchNumeric || key.action == KeyAction.SwitchMoreSymbols ||
                 key.action == KeyAction.SwitchAlpha || key.action == KeyAction.SwitchNumpad || key.action == KeyAction.ToggleBengaliDigits ||
@@ -1289,12 +1309,16 @@ class KeycapPaintPipeline(
             }
 
             val labelText = if (key.action == KeyAction.Space) {
-                com.lekhani.android.model.LayoutRegistry.getSpacebarDisplayLabel(
-                    host.layoutType,
-                    host.showLayoutNameOnSpacebar,
-                    host.isUiLanguageEnglish,
-                    host.isClassicVariant
-                )
+                if (host.isNumpad) {
+                    key.label
+                } else {
+                    com.lekhani.android.model.LayoutRegistry.getSpacebarDisplayLabel(
+                        host.layoutType,
+                        host.showLayoutNameOnSpacebar,
+                        host.isUiLanguageEnglish,
+                        host.isClassicVariant
+                    )
+                }
             } else {
                 com.lekhani.android.model.BengaliDiacriticsFormatter.formatForDisplay(key.displayLabel(host.isShifted))
             }
@@ -1318,7 +1342,7 @@ class KeycapPaintPipeline(
                             vectorIconStrokePaint.color = keyBorderPaint.color
                             vectorIconStrokePaint
                         }
-                        activeTheme.surfaceStyle != KeySurfaceStyle.STANDARD -> enterVectorStrokePaint
+                        host.isNumpad || activeTheme.surfaceStyle != KeySurfaceStyle.STANDARD -> enterVectorStrokePaint
                         else -> vectorIconStrokePaint
                     }
                     val resolvedIcon = if (host.isShiftActive) EnterKeyResolver.ActionIcon.NEWLINE else host.enterActionIcon
@@ -1357,7 +1381,7 @@ class KeycapPaintPipeline(
                     keyboardPainter.drawVectorNumpad(canvas, cx, drawBounds.centerY(), iconSize, vectorIconFillPaint)
                 }
                 KeyAction.Space -> {
-                    if (host.spacebarSwipeMode == KeyboardPreferences.SpacebarSwipeMode.LAYOUT_SWITCH && host.enabledLayoutsCount > 1 && !host.isSpaceCursorMoving) {
+                    if (!host.isNumpad && host.spacebarSwipeMode == KeyboardPreferences.SpacebarSwipeMode.LAYOUT_SWITCH && host.enabledLayoutsCount > 1 && !host.isSpaceCursorMoving) {
                         canvas.drawText("‹   $labelText   ›", cx, cySmall, labelPaintSmall)
                     } else {
                         canvas.drawText(labelText, cx, cySmall, labelPaintSmall)
@@ -1388,22 +1412,35 @@ class KeycapPaintPipeline(
                     }
                 }
                 else -> {
-                    canvas.drawText(labelText, cx, cy, labelPaint)
-                    if (host.showKeyHints) {
-                        val hint = key.displayHint(host.isShifted)?.let { com.lekhani.android.model.BengaliDiacriticsFormatter.formatForDisplay(it) }
-                        if (hint != null) {
-                            val hintX = drawBounds.right - 5f * density
-                            val hintY = drawBounds.top + 13f * density
-                            val isShiftedSpecialHint =
-                                (host.isShifted && key.shiftedHintLabel != null) || hint == "`"
-                            val drawY = if (hint == "`") drawBounds.top + 15.5f * density else hintY
-                            if (isShiftedSpecialHint) {
-                                val prevColor = hintPaint.color
-                                hintPaint.color = activeTheme.accentColor
-                                canvas.drawText(hint, hintX, drawY, hintPaint)
-                                hintPaint.color = prevColor
-                            } else {
-                                canvas.drawText(hint, hintX, drawY, hintPaint)
+                    if (isNumpadDigit) {
+                        val sub = key.hintLabel
+                        if (!sub.isNullOrEmpty()) {
+                            val digitBaseline = drawBounds.centerY() - (numpadDigitPaint.ascent() + numpadDigitPaint.descent()) / 2f - 4.5f * density
+                            val subBaseline = drawBounds.centerY() + 13.5f * density
+                            canvas.drawText(labelText, cx, digitBaseline, numpadDigitPaint)
+                            canvas.drawText(sub, cx, subBaseline, numpadSubLabelPaint)
+                        } else {
+                            val digitBaseline = drawBounds.centerY() - (numpadDigitPaint.ascent() + numpadDigitPaint.descent()) / 2f
+                            canvas.drawText(labelText, cx, digitBaseline, numpadDigitPaint)
+                        }
+                    } else {
+                        canvas.drawText(labelText, cx, cy, labelPaint)
+                        if (host.showKeyHints) {
+                            val hint = key.displayHint(host.isShifted)?.let { com.lekhani.android.model.BengaliDiacriticsFormatter.formatForDisplay(it) }
+                            if (hint != null) {
+                                val hintX = drawBounds.right - 5f * density
+                                val hintY = drawBounds.top + 13f * density
+                                val isShiftedSpecialHint =
+                                    (host.isShifted && key.shiftedHintLabel != null) || hint == "`"
+                                val drawY = if (hint == "`") drawBounds.top + 15.5f * density else hintY
+                                if (isShiftedSpecialHint) {
+                                    val prevColor = hintPaint.color
+                                    hintPaint.color = activeTheme.accentColor
+                                    canvas.drawText(hint, hintX, drawY, hintPaint)
+                                    hintPaint.color = prevColor
+                                } else {
+                                    canvas.drawText(hint, hintX, drawY, hintPaint)
+                                }
                             }
                         }
                     }
@@ -1480,5 +1517,11 @@ class KeycapPaintPipeline(
         wallpaperDstRect.set(0f, 0f, host.width, host.height)
         wallpaperPaint.alpha = alpha
         canvas.drawBitmap(bmp, wallpaperSrcRect, wallpaperDstRect, wallpaperPaint)
+    }
+
+    private fun labelIsSingleDigit(label: String): Boolean {
+        if (label.length != 1) return false
+        val ch = label[0]
+        return ch in '0'..'9' || ch in '০'..'৯'
     }
 }

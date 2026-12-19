@@ -26,6 +26,7 @@ class TouchGestureDispatcherTest {
         override var isCapsLock: Boolean = false
         override var isBottomRowKeyEmoji: Boolean = false
         override var layoutType: LekhaniLayoutType = LekhaniLayoutType.AVRO
+        override var isNumpad: Boolean = false
         override var spacebarSwipeMode: KeyboardPreferences.SpacebarSwipeMode = KeyboardPreferences.SpacebarSwipeMode.LAYOUT_SWITCH
         override var swipeToDeleteEnabled: Boolean = true
         override var swipeUpFlickEnabled: Boolean = true

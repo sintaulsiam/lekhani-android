@@ -30,11 +30,11 @@ class KeyboardPreferences private constructor(context: Context) {
     }.getOrDefault(false)
 
     init {
-        // Auto-adapt bottom clearance for HyperOS/MIUI/OEM skins upon update
-        if (!prefs.getBoolean("pref_chin_initialized_v3", false)) {
+        // Reset legacy OEM bottom clearance once now that real WindowInsets handle system nav bars
+        if (!prefs.getBoolean("pref_chin_initialized_v4", false)) {
             val defChin = getDefaultBottomChin(context)
             prefs.edit()
-                .putBoolean("pref_chin_initialized_v3", true)
+                .putBoolean("pref_chin_initialized_v4", true)
                 .putFloat(KEY_BOTTOM_CHIN, defChin)
                 .apply()
         }

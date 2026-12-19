@@ -44,6 +44,16 @@ class KeyboardModeControllerTest {
         controller.isPhoneDialpadMode = true
         val dialpadLayout = controller.resolveNumberSymbolsLayout(LekhaniLayoutType.AVRO)
         assertEquals(NumberSymbolsLayout.phoneDialpadLayout, dialpadLayout)
+        controller.isPhoneDialpadMode = false
+
+        // 7. Strict PIN-only mode
+        controller.isPinOnlyFieldMode = true
+        assertEquals(NumberSymbolsLayout.pinOnlyNumpadLayout, controller.resolveNumberSymbolsLayout(LekhaniLayoutType.AVRO))
+        controller.isPinOnlyFieldMode = false
+
+        // 8. Date/Time mode
+        controller.isDateTimeFieldMode = true
+        assertEquals(NumberSymbolsLayout.dateTimeNumpadLayout, controller.resolveNumberSymbolsLayout(LekhaniLayoutType.AVRO))
     }
 
     @Test
@@ -53,6 +63,8 @@ class KeyboardModeControllerTest {
             isMoreSymbolsMode = true
             isNumericFieldMode = true
             isPhoneDialpadMode = true
+            isPinOnlyFieldMode = true
+            isDateTimeFieldMode = true
             previousLayoutBeforeNumeric = LekhaniLayoutType.PROBAHO
         }
 
@@ -63,6 +75,8 @@ class KeyboardModeControllerTest {
         assertFalse(controller.isMoreSymbolsMode)
         assertFalse(controller.isNumericFieldMode)
         assertFalse(controller.isPhoneDialpadMode)
+        assertFalse(controller.isPinOnlyFieldMode)
+        assertFalse(controller.isDateTimeFieldMode)
     }
 
     @Test

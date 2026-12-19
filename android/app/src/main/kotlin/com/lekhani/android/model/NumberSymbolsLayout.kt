@@ -294,35 +294,35 @@ object NumberSymbolsLayout {
     val phoneDialpadLayout: KeyboardLayout = KeyboardLayout(
         name = "Phone Dialpad",
         rows = listOf(
-            // Row 1: 1, 2, 3, ⌫
+            // Row 1: 1, 2 (ABC), 3 (DEF), ⌫
             listOf(
                 Ch("1", desc = "1"),
-                Ch("2", desc = "2"),
-                Ch("3", desc = "3"),
+                Key("2", hintLabel = "ABC", action = KeyAction.Character("2"), contentDesc = "2 A B C"),
+                Key("3", hintLabel = "DEF", action = KeyAction.Character("3"), contentDesc = "3 D E F"),
                 Key(
                     label = "⌫", shiftedLabel = "⌫",
                     action = KeyAction.Backspace, shiftedAction = KeyAction.Backspace,
                     widthWeight = 1.0f, contentDesc = "Backspace",
                 ),
             ),
-            // Row 2: 4, 5, 6, -
+            // Row 2: 4 (GHI), 5 (JKL), 6 (MNO), -
             listOf(
-                Ch("4", desc = "4"),
-                Ch("5", desc = "5"),
-                Ch("6", desc = "6"),
+                Key("4", hintLabel = "GHI", action = KeyAction.Character("4"), contentDesc = "4 G H I"),
+                Key("5", hintLabel = "JKL", action = KeyAction.Character("5"), contentDesc = "5 J K L"),
+                Key("6", hintLabel = "MNO", action = KeyAction.Character("6"), contentDesc = "6 M N O"),
                 Ch("-", desc = "Minus"),
             ),
-            // Row 3: 7, 8, 9, +
+            // Row 3: 7 (PQRS), 8 (TUV), 9 (WXYZ), +
             listOf(
-                Ch("7", desc = "7"),
-                Ch("8", desc = "8"),
-                Ch("9", desc = "9"),
+                Key("7", hintLabel = "PQRS", action = KeyAction.Character("7"), contentDesc = "7 P Q R S"),
+                Key("8", hintLabel = "TUV", action = KeyAction.Character("8"), contentDesc = "8 T U V"),
+                Key("9", hintLabel = "WXYZ", action = KeyAction.Character("9"), contentDesc = "9 W X Y Z"),
                 Ch("+", desc = "Plus"),
             ),
-            // Row 4: *, 0, #, ↵
+            // Row 4: *, 0 (+), #, ↵
             listOf(
                 Ch("*", desc = "Star"),
-                Ch("0", desc = "0"),
+                Key("0", shiftedLabel = "+", hintLabel = "+", action = KeyAction.Character("0"), longPressAction = KeyAction.Character("+"), contentDesc = "0, hold for plus"),
                 Ch("#", desc = "Pound"),
                 Key(
                     label = "↵", shiftedLabel = "↵",
@@ -340,22 +340,17 @@ object NumberSymbolsLayout {
             Key(
                 label = ",", shiftedLabel = ",",
                 action = KeyAction.Character(","), shiftedAction = KeyAction.Character(","),
-                widthWeight = 0.8f, contentDesc = "Pause",
+                widthWeight = 1.0f, contentDesc = "Pause",
             ),
             Key(
                 label = "Space", shiftedLabel = "Space",
                 action = KeyAction.Space, shiftedAction = KeyAction.Space,
-                widthWeight = 1.4f, contentDesc = "Space",
+                widthWeight = 1.0f, contentDesc = "Space",
             ),
             Key(
                 label = ";", shiftedLabel = ";",
                 action = KeyAction.Character(";"), shiftedAction = KeyAction.Character(";"),
-                widthWeight = 0.8f, contentDesc = "Wait",
-            ),
-            Key(
-                label = "১২৩", shiftedLabel = "১২৩",
-                action = KeyAction.ToggleBengaliDigits, shiftedAction = KeyAction.ToggleBengaliDigits,
-                widthWeight = 1.0f, contentDesc = "Switch to Bengali digits",
+                widthWeight = 1.0f, contentDesc = "Wait",
             ),
         ),
     )
@@ -410,17 +405,12 @@ object NumberSymbolsLayout {
             Key(
                 label = "?123", shiftedLabel = "?123",
                 action = KeyAction.SwitchNumeric, shiftedAction = KeyAction.SwitchNumeric,
-                widthWeight = 0.8f, contentDesc = "Switch to symbols",
+                widthWeight = 1.0f, contentDesc = "Switch to symbols",
             ),
             Key(
                 label = "Space", shiftedLabel = "Space",
                 action = KeyAction.Space, shiftedAction = KeyAction.Space,
-                widthWeight = 1.4f, contentDesc = "Space",
-            ),
-            Key(
-                label = ")", shiftedLabel = ")",
-                action = KeyAction.Character(")"), shiftedAction = KeyAction.Character(")"),
-                widthWeight = 0.8f, contentDesc = "Close parenthesis",
+                widthWeight = 1.0f, contentDesc = "Space",
             ),
             Key(
                 label = "১২৩", shiftedLabel = "১২৩",
@@ -459,11 +449,11 @@ object NumberSymbolsLayout {
                 Ch("৯", desc = "৯"),
                 Ch("+", desc = "Plus"),
             ),
-            // Row 4: ., ০, ।, ↵
+            // Row 4: ., ০, ,, ↵ (hold , for ।)
             listOf(
                 Ch(".", desc = "Period"),
                 Ch("০", desc = "০"),
-                Ch("।", desc = "Dari"),
+                Key(",", shiftedLabel = "।", hintLabel = "।", action = KeyAction.Character(","), longPressAction = KeyAction.Character("।"), contentDesc = "Comma, hold for Dari"),
                 Key(
                     label = "↵", shiftedLabel = "↵",
                     action = KeyAction.Enter, shiftedAction = KeyAction.Enter,
@@ -480,22 +470,127 @@ object NumberSymbolsLayout {
             Key(
                 label = "?123", shiftedLabel = "?123",
                 action = KeyAction.SwitchNumeric, shiftedAction = KeyAction.SwitchNumeric,
-                widthWeight = 0.8f, contentDesc = "Switch to symbols",
+                widthWeight = 1.0f, contentDesc = "Switch to symbols",
             ),
             Key(
                 label = "স্পেস", shiftedLabel = "স্পেস",
                 action = KeyAction.Space, shiftedAction = KeyAction.Space,
-                widthWeight = 1.4f, contentDesc = "Space",
-            ),
-            Key(
-                label = ",", shiftedLabel = ",",
-                action = KeyAction.Character(","), shiftedAction = KeyAction.Character(","),
-                widthWeight = 0.8f, contentDesc = "Comma",
+                widthWeight = 1.0f, contentDesc = "Space",
             ),
             Key(
                 label = "123", shiftedLabel = "123",
                 action = KeyAction.ToggleBengaliDigits, shiftedAction = KeyAction.ToggleBengaliDigits,
                 widthWeight = 1.0f, contentDesc = "Switch to English digits",
+            ),
+        ),
+    )
+
+    /** Strict 4-row PIN/OTP numeric keypad (ASCII digits only, no punctuation or Bengali digit trap) */
+    val pinOnlyNumpadLayout: KeyboardLayout = KeyboardLayout(
+        name = "PIN Pad",
+        rows = listOf(
+            listOf(
+                Ch("1", desc = "1"),
+                Ch("2", desc = "2"),
+                Ch("3", desc = "3"),
+                Key(
+                    label = "⌫", shiftedLabel = "⌫",
+                    action = KeyAction.Backspace, shiftedAction = KeyAction.Backspace,
+                    widthWeight = 1.0f, contentDesc = "Backspace",
+                ),
+            ),
+            listOf(
+                Ch("4", desc = "4"),
+                Ch("5", desc = "5"),
+                Ch("6", desc = "6"),
+                Key(
+                    label = "◀", shiftedLabel = "◀",
+                    action = KeyAction.CursorLeft, shiftedAction = KeyAction.CursorLeft,
+                    widthWeight = 1.0f, contentDesc = "Cursor left",
+                ),
+            ),
+            listOf(
+                Ch("7", desc = "7"),
+                Ch("8", desc = "8"),
+                Ch("9", desc = "9"),
+                Key(
+                    label = "▶", shiftedLabel = "▶",
+                    action = KeyAction.CursorRight, shiftedAction = KeyAction.CursorRight,
+                    widthWeight = 1.0f, contentDesc = "Cursor right",
+                ),
+            ),
+        ),
+        spacebarRow = listOf(
+            Key(
+                label = "ABC", shiftedLabel = "ABC",
+                action = KeyAction.SwitchAlpha, shiftedAction = KeyAction.SwitchAlpha,
+                widthWeight = 1.0f, contentDesc = "Switch to text keyboard",
+            ),
+            Key(
+                label = "0", shiftedLabel = "0",
+                action = KeyAction.Character("0"), shiftedAction = KeyAction.Character("0"),
+                widthWeight = 2.0f, contentDesc = "0",
+            ),
+            Key(
+                label = "↵", shiftedLabel = "↵",
+                action = KeyAction.Enter, shiftedAction = KeyAction.Enter,
+                widthWeight = 1.0f, contentDesc = "Done",
+            ),
+        ),
+    )
+
+    /** Dedicated 4-column Date/Time keypad for TYPE_CLASS_DATETIME */
+    val dateTimeNumpadLayout: KeyboardLayout = KeyboardLayout(
+        name = "Date & Time Pad",
+        rows = listOf(
+            listOf(
+                Ch("1", desc = "1"),
+                Ch("2", desc = "2"),
+                Ch("3", desc = "3"),
+                Key(
+                    label = "⌫", shiftedLabel = "⌫",
+                    action = KeyAction.Backspace, shiftedAction = KeyAction.Backspace,
+                    widthWeight = 1.0f, contentDesc = "Backspace",
+                ),
+            ),
+            listOf(
+                Ch("4", desc = "4"),
+                Ch("5", desc = "5"),
+                Ch("6", desc = "6"),
+                Ch("/", desc = "Slash"),
+            ),
+            listOf(
+                Ch("7", desc = "7"),
+                Ch("8", desc = "8"),
+                Ch("9", desc = "9"),
+                Ch(":", desc = "Colon"),
+            ),
+            listOf(
+                Ch("-", desc = "Dash"),
+                Ch("0", desc = "0"),
+                Ch(".", desc = "Period"),
+                Key(
+                    label = "↵", shiftedLabel = "↵",
+                    action = KeyAction.Enter, shiftedAction = KeyAction.Enter,
+                    widthWeight = 1.0f, contentDesc = "Enter",
+                ),
+            ),
+        ),
+        spacebarRow = listOf(
+            Key(
+                label = "ABC", shiftedLabel = "ABC",
+                action = KeyAction.SwitchAlpha, shiftedAction = KeyAction.SwitchAlpha,
+                widthWeight = 1.0f, contentDesc = "Switch to text keyboard",
+            ),
+            Key(
+                label = "?123", shiftedLabel = "?123",
+                action = KeyAction.SwitchNumeric, shiftedAction = KeyAction.SwitchNumeric,
+                widthWeight = 1.0f, contentDesc = "Switch to symbols",
+            ),
+            Key(
+                label = "Space", shiftedLabel = "Space",
+                action = KeyAction.Space, shiftedAction = KeyAction.Space,
+                widthWeight = 2.0f, contentDesc = "Space",
             ),
         ),
     )
@@ -531,13 +626,13 @@ object NumberSymbolsLayout {
         layout == bengaliNumericLayout ||
         layout == englishNumericLayout ||
         layout == moreSymbolsLayout ||
-        layout == phoneDialpadLayout ||
-        layout == numpadPinLayout ||
-        layout == bengaliNumpadPinLayout
+        isNumpadLayout(layout)
 
     fun isNumpadLayout(layout: KeyboardLayout?): Boolean =
         layout == phoneDialpadLayout ||
         layout == numpadPinLayout ||
-        layout == bengaliNumpadPinLayout
+        layout == bengaliNumpadPinLayout ||
+        layout == pinOnlyNumpadLayout ||
+        layout == dateTimeNumpadLayout
 }
 

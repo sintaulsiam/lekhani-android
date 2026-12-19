@@ -215,6 +215,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
         override val isBottomRowKeyEmoji: Boolean get() = this@KeyboardCanvasView.isBottomRowKeyEmoji
         override val layoutType: com.lekhani.android.ffi.LekhaniLayoutType get() = this@KeyboardCanvasView.layoutType
         override val isClassicVariant: Boolean get() = this@KeyboardCanvasView.isClassicVariant
+        override val isNumpad: Boolean get() = this@KeyboardCanvasView.isNumpadLayout()
         override val spacebarSwipeMode: KeyboardPreferences.SpacebarSwipeMode get() = this@KeyboardCanvasView.spacebarSwipeMode
         override val enabledLayoutsCount: Int get() = this@KeyboardCanvasView.enabledLayoutsCount
         override val showKeyBorders: Boolean get() = this@KeyboardCanvasView.showKeyBorders
@@ -264,6 +265,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
         override val isCapsLock: Boolean get() = this@KeyboardCanvasView.isCapsLock
         override val isBottomRowKeyEmoji: Boolean get() = this@KeyboardCanvasView.isBottomRowKeyEmoji
         override val layoutType: com.lekhani.android.ffi.LekhaniLayoutType get() = this@KeyboardCanvasView.layoutType
+        override val isNumpad: Boolean get() = this@KeyboardCanvasView.isNumpadLayout()
         override val spacebarSwipeMode: KeyboardPreferences.SpacebarSwipeMode get() = this@KeyboardCanvasView.spacebarSwipeMode
         override val swipeToDeleteEnabled: Boolean get() = this@KeyboardCanvasView.swipeToDeleteEnabled
         override val swipeUpFlickEnabled: Boolean get() = this@KeyboardCanvasView.swipeUpFlickEnabled

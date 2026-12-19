@@ -34,6 +34,7 @@ class TouchGestureDispatcher(
         val isCapsLock: Boolean
         val isBottomRowKeyEmoji: Boolean
         val layoutType: LekhaniLayoutType
+        val isNumpad: Boolean
         val spacebarSwipeMode: KeyboardPreferences.SpacebarSwipeMode
         val swipeToDeleteEnabled: Boolean
         val swipeUpFlickEnabled: Boolean
@@ -544,8 +545,8 @@ class TouchGestureDispatcher(
                         }
                     }
 
-                    // Spacebar layout swipe detection (active when spacebarSwipeMode == LAYOUT_SWITCH)
-                    if (key.action == KeyAction.Space && host.spacebarSwipeMode == KeyboardPreferences.SpacebarSwipeMode.LAYOUT_SWITCH &&
+                    // Spacebar layout swipe detection (active when spacebarSwipeMode == LAYOUT_SWITCH, disabled on numpad)
+                    if (key.action == KeyAction.Space && !host.isNumpad && host.spacebarSwipeMode == KeyboardPreferences.SpacebarSwipeMode.LAYOUT_SWITCH &&
                         !isSpaceSwiping && !isSpaceCursorMoving && !isLongPressTriggered) {
                         val dx = curX - spaceTouchStartX
                         val dy = curY - spaceTouchStartY

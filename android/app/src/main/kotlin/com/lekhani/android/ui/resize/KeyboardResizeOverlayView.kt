@@ -43,14 +43,13 @@ import com.lekhani.android.theme.KeyboardTheme
 import kotlin.math.roundToInt
 
 /**
- * Visual interactive keyboard height & bottom clearance adjuster overlay.
+ * Visual interactive keyboard height adjuster overlay.
  *
  * Provides:
  * 1. Tactile draggable handle bar to adjust keyboard height smoothly in real time at 120 FPS.
  * 2. Step increment/decrement buttons ([-5%], [+5%]).
- * 3. Quick bottom clearance presets (0dp, 8dp, 14dp, 20dp).
- * 4. Quick reset button to restore optimal default scale and bottom clearance.
- * 5. Confirmation commit [Check] and cancel [Close] buttons.
+ * 3. Quick reset button to restore optimal default scale and bottom clearance.
+ * 4. Confirmation commit [Check] and cancel [Close] buttons.
  */
 @Composable
 fun KeyboardResizeOverlayView(
@@ -242,7 +241,7 @@ fun KeyboardResizeOverlayView(
                 contentAlignment = Alignment.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    val onAccent = if (accent.luminance() > 0.5f) Color(0xFF111111) else Color.White
+                    val onAccent = if (accent.luminance() > 0.40f) Color(0xFF0F172A) else Color.White
                     Icon(
                         imageVector = Icons.Filled.Check,
                         contentDescription = if (isEnglish) "Done" else "সম্পন্ন",
@@ -255,46 +254,6 @@ fun KeyboardResizeOverlayView(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = onAccent,
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        // ── Bottom Space Preset Chips Row ───────────────────────────────────
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(
-                text = if (isEnglish) "Bottom:" else "নিচে:",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                color = dimText,
-                modifier = Modifier.padding(end = 2.dp),
-            )
-            val chinPresets = listOf(0f to "0dp", 8f to "8dp", 14f to "14dp", 20f to "20dp")
-            chinPresets.forEach { (cVal, cLabel) ->
-                val isSel = Math.abs(chin - cVal) < 1.0f
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(26.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(if (isSel) accent.copy(alpha = 0.25f) else cardBg)
-                        .clickable {
-                            chin = cVal
-                            onChinLiveChange(cVal)
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = cLabel,
-                        fontSize = 11.sp,
-                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
-                        color = if (isSel) accent else textColor,
                     )
                 }
             }
