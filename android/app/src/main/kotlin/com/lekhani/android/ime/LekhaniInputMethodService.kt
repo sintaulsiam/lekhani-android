@@ -279,6 +279,7 @@ class LekhaniInputMethodService : InputMethodService() {
      */
     private var preeditShadow: String = ""
     private var lastComposingMutationTimeMs: Long = 0L
+    private var lastInputWasHardwareKey: Boolean = false
     private var currentSelStart: Int = -1
     private var currentSelEnd: Int = -1
     private var editorSelectionAnchor: Int = -1
@@ -1352,6 +1353,7 @@ class LekhaniInputMethodService : InputMethodService() {
     // ── Internal key dispatch ─────────────────────────────────────────────────
 
     private fun handleKeyAction(key: Key, action: KeyAction) {
+        lastInputWasHardwareKey = false
         if (_candidateState.value is CandidateStripState.Selection) {
             _candidateState.value = CandidateStripState.Empty
             updateCandidatesVisibility()
@@ -3126,9 +3128,8 @@ class LekhaniInputMethodService : InputMethodService() {
         val currentLayout = session.getLayout()
         val isPhoneticOrEnglish = currentLayout == LekhaniLayoutType.AVRO ||
             currentLayout == LekhaniLayoutType.ENGLISH
-        val isHardwareKeyboard = resources.configuration.keyboard == android.content.res.Configuration.KEYBOARD_QWERTY
         val autoCommitAllowed = keyboardPrefs.spacebarAutocompleteEnabled &&
-            !isHardwareKeyboard &&
+            !lastInputWasHardwareKey &&
             (currentLayout != LekhaniLayoutType.ENGLISH || keyboardPrefs.isAutocorrectActive(LekhaniLayoutType.ENGLISH))
         val chosenForSpace = if (autoCommitAllowed && activePrimary != null && !activePrimary.startsWith("=") && isPhoneticOrEnglish) {
             activePrimary
