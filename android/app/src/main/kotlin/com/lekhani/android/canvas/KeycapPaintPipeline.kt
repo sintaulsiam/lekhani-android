@@ -148,6 +148,19 @@ class KeycapPaintPipeline(
         strokeWidth = 1.2f
         color = 0x55FFFFFF
     }
+    private val specularRimMatrix = Matrix()
+    private val specularTopRimShader = LinearGradient(
+        0f, 0f, 0f, 1f,
+        intArrayOf(0xFFFFFFFF.toInt(), 0x00FFFFFF),
+        floatArrayOf(0f, 0.45f),
+        Shader.TileMode.CLAMP,
+    )
+    private val specularBottomRimShader = LinearGradient(
+        0f, 0f, 0f, 1f,
+        intArrayOf(0x00000000, 0xFF000000.toInt()),
+        floatArrayOf(0.55f, 1f),
+        Shader.TileMode.CLAMP,
+    )
     private val mechanicalDishPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
         color = 0x16FFFFFF
@@ -1035,35 +1048,11 @@ class KeycapPaintPipeline(
                     canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, frostedSheenPaint)
                     surfaceGrainPaint.alpha = if (isFrosted) 26 else 42
                     canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, surfaceGrainPaint)
-                    specularEdgePaint.color = if (isFrosted) 0x42FFFFFF else 0x70FFFFFF
-                    specularEdgePaint.strokeWidth = 1.0f * density
-                    canvas.drawLine(
-                        drawBounds.left + keyCorner,
-                        drawBounds.top + 0.8f * density,
-                        drawBounds.right - keyCorner,
-                        drawBounds.top + 0.8f * density,
-                        specularEdgePaint,
-                    )
-                    specularEdgePaint.color = if (isFrosted) 0x1EFFFFFF else 0x38FFFFFF
-                    canvas.drawLine(
-                        drawBounds.left + 0.8f * density,
-                        drawBounds.top + keyCorner,
-                        drawBounds.left + 0.8f * density,
-                        drawBounds.bottom - keyCorner,
-                        specularEdgePaint,
-                    )
-                    specularEdgePaint.color = 0x55FFFFFF
+                    drawCurvedTopRim(canvas, drawBounds, keyCorner, density, alpha = if (isFrosted) 0x42 else 0x62, strokeDp = 1.0f)
                 }
                 KeySurfaceStyle.LIQUID_CRYSTAL -> {
                     canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, liquidCrystalPaint)
-                    specularEdgePaint.strokeWidth = 1.0f * density
-                    canvas.drawLine(
-                        drawBounds.left + keyCorner,
-                        drawBounds.top + 0.8f * density,
-                        drawBounds.right - keyCorner,
-                        drawBounds.top + 0.8f * density,
-                        specularEdgePaint,
-                    )
+                    drawCurvedTopRim(canvas, drawBounds, keyCorner, density, alpha = 0x55, strokeDp = 1.0f)
                 }
                 KeySurfaceStyle.CRAYON_SKETCH -> {
                     surfaceGrainPaint.alpha = 180
@@ -1086,16 +1075,7 @@ class KeycapPaintPipeline(
                     if (scratchRect.width() > 4f && scratchRect.height() > 4f) {
                         canvas.drawRoundRect(scratchRect, (keyCorner - 1.5f).coerceAtLeast(2f), (keyCorner - 1.5f).coerceAtLeast(2f), mechanicalDishPaint)
                     }
-                    specularEdgePaint.color = 0x2EFFFFFF
-                    specularEdgePaint.strokeWidth = 1.0f * density
-                    canvas.drawLine(
-                        drawBounds.left + keyCorner,
-                        drawBounds.top + 0.9f * density,
-                        drawBounds.right - keyCorner,
-                        drawBounds.top + 0.9f * density,
-                        specularEdgePaint,
-                    )
-                    specularEdgePaint.color = 0x55FFFFFF
+                    drawCurvedTopRim(canvas, drawBounds, keyCorner, density, alpha = 0x2E, strokeDp = 1.0f)
                 }
                 KeySurfaceStyle.E_INK_PAPER -> {
                     surfaceGrainPaint.alpha = 135
@@ -1103,25 +1083,8 @@ class KeycapPaintPipeline(
                 }
                 KeySurfaceStyle.BRUTALIST -> Unit
                 KeySurfaceStyle.CLAYMORPHIC -> {
-                    specularEdgePaint.color = 0x70FFFFFF
-                    specularEdgePaint.strokeWidth = 1.8f * density
-                    canvas.drawLine(
-                        drawBounds.left + keyCorner * 0.65f,
-                        drawBounds.top + 1.3f * density,
-                        drawBounds.right - keyCorner * 0.65f,
-                        drawBounds.top + 1.3f * density,
-                        specularEdgePaint,
-                    )
-                    specularEdgePaint.color = 0x22000000
-                    specularEdgePaint.strokeWidth = 1.6f * density
-                    canvas.drawLine(
-                        drawBounds.left + keyCorner * 0.65f,
-                        drawBounds.bottom - 1.3f * density,
-                        drawBounds.right - keyCorner * 0.65f,
-                        drawBounds.bottom - 1.3f * density,
-                        specularEdgePaint,
-                    )
-                    specularEdgePaint.color = 0x55FFFFFF
+                    drawCurvedTopRim(canvas, drawBounds, keyCorner, density, alpha = 0x6A, strokeDp = 1.6f, insetDp = 1.1f)
+                    drawCurvedBottomShade(canvas, drawBounds, keyCorner, density, alpha = 0x20, strokeDp = 1.4f, insetDp = 1.1f)
                 }
                 KeySurfaceStyle.DOT_MATRIX -> {
                     if (key.action == KeyAction.Space) {
@@ -1139,16 +1102,7 @@ class KeycapPaintPipeline(
                 }
                 KeySurfaceStyle.BRUSHED_METAL -> {
                     canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, brushedMetalPaint)
-                    specularEdgePaint.color = 0x42FFFFFF
-                    specularEdgePaint.strokeWidth = 0.9f * density
-                    canvas.drawLine(
-                        drawBounds.left + keyCorner,
-                        drawBounds.top + 0.8f * density,
-                        drawBounds.right - keyCorner,
-                        drawBounds.top + 0.8f * density,
-                        specularEdgePaint,
-                    )
-                    specularEdgePaint.color = 0x55FFFFFF
+                    drawCurvedTopRim(canvas, drawBounds, keyCorner, density, alpha = 0x3C, strokeDp = 0.9f)
                 }
                 KeySurfaceStyle.LIQUID_CHROME -> {
                     val hScale = (drawBounds.height() / 120f).coerceAtLeast(0.1f)
@@ -1156,6 +1110,7 @@ class KeycapPaintPipeline(
                     liquidChromeMatrix.postTranslate(0f, drawBounds.top)
                     liquidChromeShader.setLocalMatrix(liquidChromeMatrix)
                     canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, liquidChromePaint)
+                    specularEdgePaint.shader = null
                     specularEdgePaint.color = 0x45FFFFFF
                     specularEdgePaint.strokeWidth = 1.0f * density
                     scratchRect.set(
@@ -1180,6 +1135,7 @@ class KeycapPaintPipeline(
                 }
                 KeySurfaceStyle.SYNTHWAVE_GRID -> Unit
                 KeySurfaceStyle.TYPEWRITER -> {
+                    specularEdgePaint.shader = null
                     specularEdgePaint.color = 0xAAA39E93.toInt()
                     specularEdgePaint.strokeWidth = 2.0f * density
                     scratchRect.set(
@@ -1207,31 +1163,20 @@ class KeycapPaintPipeline(
                     if (host.themeBackdropBitmap == null) {
                         dragonScalePaint.alpha = if (activeTheme.isDark) 170 else 130
                         canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, dragonScalePaint)
-                        specularEdgePaint.color = if (activeTheme.isDark) 0x26FFFFFF else 0x45FFFFFF
-                        specularEdgePaint.strokeWidth = 0.9f * density
-                        canvas.drawLine(
-                            drawBounds.left + keyCorner,
-                            drawBounds.top + 0.8f * density,
-                            drawBounds.right - keyCorner,
-                            drawBounds.top + 0.8f * density,
-                            specularEdgePaint,
+                        drawCurvedTopRim(
+                            canvas,
+                            drawBounds,
+                            keyCorner,
+                            density,
+                            alpha = if (activeTheme.isDark) 0x26 else 0x45,
+                            strokeDp = 0.9f,
                         )
-                        specularEdgePaint.color = 0x55FFFFFF
                     }
                 }
                 KeySurfaceStyle.TOPO_CONTOUR,
                 KeySurfaceStyle.ALPONA_NAKSHA,
                 KeySurfaceStyle.CONSTELLATION_DRIFT -> {
-                    specularEdgePaint.color = 0x2EFFFFFF
-                    specularEdgePaint.strokeWidth = 0.9f * density
-                    canvas.drawLine(
-                        drawBounds.left + keyCorner,
-                        drawBounds.top + 0.8f * density,
-                        drawBounds.right - keyCorner,
-                        drawBounds.top + 0.8f * density,
-                        specularEdgePaint,
-                    )
-                    specularEdgePaint.color = 0x55FFFFFF
+                    drawCurvedTopRim(canvas, drawBounds, keyCorner, density, alpha = 0x2E, strokeDp = 0.9f)
                 }
                 KeySurfaceStyle.RETRO_PIXEL, KeySurfaceStyle.STANDARD -> Unit
             }
@@ -1527,6 +1472,56 @@ class KeycapPaintPipeline(
             scratchRect.set(pad, pad, host.width - pad, host.height - pad)
             canvas.drawRoundRect(scratchRect, 10f * density, 10f * density, resizeGuidePaint)
         }
+    }
+
+    private fun drawCurvedTopRim(
+        canvas: Canvas,
+        bounds: RectF,
+        keyCorner: Float,
+        density: Float,
+        alpha: Int,
+        strokeDp: Float,
+        insetDp: Float = 0.7f,
+    ) {
+        val inset = insetDp * density
+        val h = bounds.height()
+        if (h <= inset * 2f) return
+        specularRimMatrix.setScale(1f, h)
+        specularRimMatrix.postTranslate(0f, bounds.top)
+        specularTopRimShader.setLocalMatrix(specularRimMatrix)
+        specularEdgePaint.shader = specularTopRimShader
+        specularEdgePaint.alpha = alpha
+        specularEdgePaint.strokeWidth = strokeDp * density
+        scratchRect.set(bounds.left + inset, bounds.top + inset, bounds.right - inset, bounds.bottom - inset)
+        val innerCorner = (keyCorner - inset).coerceAtLeast(1.5f * density)
+        canvas.drawRoundRect(scratchRect, innerCorner, innerCorner, specularEdgePaint)
+        specularEdgePaint.shader = null
+        specularEdgePaint.color = 0x55FFFFFF
+    }
+
+    private fun drawCurvedBottomShade(
+        canvas: Canvas,
+        bounds: RectF,
+        keyCorner: Float,
+        density: Float,
+        alpha: Int,
+        strokeDp: Float,
+        insetDp: Float = 1.0f,
+    ) {
+        val inset = insetDp * density
+        val h = bounds.height()
+        if (h <= inset * 2f) return
+        specularRimMatrix.setScale(1f, h)
+        specularRimMatrix.postTranslate(0f, bounds.top)
+        specularBottomRimShader.setLocalMatrix(specularRimMatrix)
+        specularEdgePaint.shader = specularBottomRimShader
+        specularEdgePaint.alpha = alpha
+        specularEdgePaint.strokeWidth = strokeDp * density
+        scratchRect.set(bounds.left + inset, bounds.top + inset, bounds.right - inset, bounds.bottom - inset)
+        val innerCorner = (keyCorner - inset).coerceAtLeast(1.5f * density)
+        canvas.drawRoundRect(scratchRect, innerCorner, innerCorner, specularEdgePaint)
+        specularEdgePaint.shader = null
+        specularEdgePaint.color = 0x55FFFFFF
     }
 
     private fun drawCoverBitmap(canvas: Canvas, bmp: Bitmap, alpha: Int, host: Host) {

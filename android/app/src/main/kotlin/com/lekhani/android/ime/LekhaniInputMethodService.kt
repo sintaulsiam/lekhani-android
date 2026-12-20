@@ -4281,6 +4281,46 @@ class LekhaniInputMethodService : InputMethodService() {
         return Triple(reservedLeft, reservedRight, reservedBottom)
     }
 
+    /**
+     * On Android 13–15+ with `config_imeDrawsImeNavBar=true`, `InputMethodService` draws the
+     * collapse chevron and IME-switcher globe inside `NavigationBarFrame` (typically `48dp`),
+     * which is taller than `WindowInsets.Type.navigationBars().bottom` (`24dp` gesture pill).
+     * Measure it directly inside `DecorView` when it overlaps `root` so bottom keys never collide.
+     */
+    private fun findImeNavBarOverlayBottomPx(root: View): Int {
+        val decor = window?.window?.decorView as? ViewGroup ?: return 0
+        val rootLoc = IntArray(2)
+        val childLoc = IntArray(2)
+        root.getLocationInWindow(rootLoc)
+        val rootBottomInWin = rootLoc[1] + root.height
+        return findNavBarFrameHeight(decor, depth = 0, rootBottomInWin = rootBottomInWin, rootHasHeight = root.height > 0, childLoc = childLoc)
+    }
+
+    private fun findNavBarFrameHeight(
+        group: ViewGroup,
+        depth: Int,
+        rootBottomInWin: Int,
+        rootHasHeight: Boolean,
+        childLoc: IntArray,
+    ): Int {
+        if (depth > 2) return 0
+        var maxH = 0
+        for (i in 0 until group.childCount) {
+            val child = group.getChildAt(i)
+            if (child.visibility != View.VISIBLE) continue
+            if (child.height > 0 && child.javaClass.simpleName == "NavigationBarFrame") {
+                child.getLocationInWindow(childLoc)
+                val overlapsRoot = !rootHasHeight || childLoc[1] < rootBottomInWin
+                if (overlapsRoot) {
+                    maxH = maxOf(maxH, child.height)
+                }
+            } else if (child is ViewGroup) {
+                maxH = maxOf(maxH, findNavBarFrameHeight(child, depth + 1, rootBottomInWin, rootHasHeight, childLoc))
+            }
+        }
+        return maxH
+    }
+
     private fun updateNavBarInsets(windowInsets: WindowInsetsCompat) {
         val root = rootInputContainer ?: return
         val navAndCutout = windowInsets.getInsets(
@@ -4289,9 +4329,13 @@ class LekhaniInputMethodService : InputMethodService() {
         val tappableBottom = windowInsets.getInsets(WindowInsetsCompat.Type.tappableElement()).bottom
         val newThreeButtonNav = tappableBottom > 0
         val (reservedLeft, reservedRight, reservedBottom) = computeFrameworkReservedInsets(root)
+        val imeNavBarOverlayBottom = findImeNavBarOverlayBottomPx(root)
         val newLeft = (navAndCutout.left - reservedLeft).coerceAtLeast(0)
         val newRight = (navAndCutout.right - reservedRight).coerceAtLeast(0)
-        val newBottom = (navAndCutout.bottom - reservedBottom).coerceAtLeast(0)
+        val newBottom = maxOf(
+            (navAndCutout.bottom - reservedBottom).coerceAtLeast(0),
+            imeNavBarOverlayBottom,
+        )
 
         if (lastNavBarLeftInset != newLeft ||
             lastNavBarRightInset != newRight ||
