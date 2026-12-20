@@ -8,9 +8,12 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,6 +39,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
@@ -48,9 +52,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,15 +59,24 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.lekhani.android.theme.ChromaMode
 import com.lekhani.android.theme.ChromaStyle
 import com.lekhani.android.theme.KeySurfaceStyle
@@ -109,9 +119,11 @@ private enum class LightModeChoice(val labelEn: String, val labelBn: String) {
 
 /**
  * ThemeEditorScreen
- * Full-screen, focused theme creator with:
- * - Pinned live interactive keyboard preview (tap any key to trigger a ripple)
- * - 4 clean tabs: Colors, Shape, Light, Info (no giant scroll wall)
+ * Full-screen Material 3 theme editor with:
+ * - Pinned live preview rendering real 3D/material shaders and smart tap-to-pick
+ * - 2D HSV saturation/value pad + Hue rainbow bar + Alpha bar + Hex + curated swatches
+ * - Subtle "Base: <name>" template switcher + one-tap Reset
+ * - 4 calm tabs: Colors, Shape, Light, Info
  */
 @Composable
 fun ThemeEditorScreen(
@@ -126,6 +138,9 @@ fun ThemeEditorScreen(
 
     var showBasePicker by remember { mutableStateOf(false) }
     var activeTab by remember { mutableStateOf(EditorTab.COLORS) }
+    var baseLabelEn by remember { mutableStateOf(initialTheme.nameEnglish.removeSuffix(" Copy")) }
+    var baseLabelBn by remember { mutableStateOf(initialTheme.nameBengali.removeSuffix(" কপি")) }
+
     var nameEnglish by remember { mutableStateOf(initialTheme.nameEnglish) }
     var nameBengali by remember { mutableStateOf(initialTheme.nameBengali) }
     var author by remember { mutableStateOf(initialTheme.author) }
@@ -174,7 +189,7 @@ fun ThemeEditorScreen(
     var lastTappedXRatio by remember { mutableFloatStateOf(-1f) }
     var tapCount by remember { mutableIntStateOf(0) }
 
-    fun applyBaseTheme(source: KeyboardTheme) {
+    fun applyThemeValues(source: KeyboardTheme, updateBaseName: Boolean) {
         bgColor = source.backgroundColor
         keyColor = source.keyNormalColor
         shiftColor = source.keyShiftColor
@@ -202,6 +217,10 @@ fun ThemeEditorScreen(
             chromaMode = source.chromaMode
         }
         chromaStyle = source.chromaStyle
+        if (updateBaseName) {
+            baseLabelEn = source.nameEnglish
+            baseLabelBn = source.nameBengali
+        }
         lastTappedXRatio = -1f
     }
 
@@ -250,6 +269,23 @@ fun ThemeEditorScreen(
         )
     }
 
+    val hasEdits = bgColor != initialTheme.backgroundColor ||
+        keyColor != initialTheme.keyNormalColor ||
+        shiftColor != initialTheme.keyShiftColor ||
+        spaceColor != initialTheme.keySpaceColor ||
+        specialColor != initialTheme.keyHasantaColor ||
+        borderColor != initialTheme.keyBorderColor ||
+        labelColor != initialTheme.labelColor ||
+        labelDimColor != initialTheme.labelDimColor ||
+        accentColor != initialTheme.accentColor ||
+        rippleColor != initialTheme.rippleColor ||
+        glideStrokeColor != initialTheme.glideStrokeColor ||
+        glideGlowColor != initialTheme.glideGlowColor ||
+        surfaceStyle != initialTheme.surfaceStyle ||
+        abs(cornerRadiusScale - initialTheme.cornerRadiusScale) > 0.01f ||
+        abs(borderWidthDp - initialTheme.borderWidthDp) > 0.01f ||
+        (lightChoice != LightModeChoice.STATIC) != initialTheme.isRgbChroma
+
     val activeColorInt = when (activeToken) {
         ColorToken.BACKGROUND -> bgColor
         ColorToken.KEY -> keyColor
@@ -282,10 +318,36 @@ fun ThemeEditorScreen(
         }
     }
 
+    // Track HSV state per active token so dragging along S/V=0 doesn't jump Hue
+    val hsvScratch = remember { FloatArray(3) }
+    var hue by remember(activeToken) {
+        android.graphics.Color.colorToHSV(activeColorInt, hsvScratch)
+        mutableFloatStateOf(hsvScratch[0])
+    }
+    var sat by remember(activeToken) {
+        android.graphics.Color.colorToHSV(activeColorInt, hsvScratch)
+        mutableFloatStateOf(hsvScratch[1])
+    }
+    var value by remember(activeToken) {
+        android.graphics.Color.colorToHSV(activeColorInt, hsvScratch)
+        mutableFloatStateOf(hsvScratch[2])
+    }
+    var alpha by remember(activeToken) {
+        mutableFloatStateOf(((activeColorInt ushr 24) and 0xFF) / 255f)
+    }
+
     var hexText by remember { mutableStateOf(ThemeSchema.formatColorHex(activeColorInt)) }
     var hexError by remember { mutableStateOf(false) }
 
     LaunchedEffect(activeToken, activeColorInt) {
+        val currentRebuilt = hsvToArgb(alpha, hue, sat, value)
+        if (currentRebuilt != activeColorInt) {
+            android.graphics.Color.colorToHSV(activeColorInt, hsvScratch)
+            hue = hsvScratch[0]
+            sat = hsvScratch[1]
+            value = hsvScratch[2]
+            alpha = ((activeColorInt ushr 24) and 0xFF) / 255f
+        }
         if (ThemeSchema.parseColorHex(hexText) != activeColorInt) {
             hexText = ThemeSchema.formatColorHex(activeColorInt)
             hexError = false
@@ -307,6 +369,13 @@ fun ThemeEditorScreen(
         ThemeContrastUtils.contrastRatio(labelColor, keyColor)
     }
     val isContrastOk = contrast >= 4.5
+    val previewThemeSnapshot = remember(
+        bgColor, keyColor, shiftColor, spaceColor, specialColor, borderColor,
+        labelColor, labelDimColor, accentColor, surfaceStyle, lightChoice, chromaMode, chromaStyle,
+        cornerRadiusScale, borderWidthDp, rippleHueStep,
+    ) {
+        buildCurrentTheme()
+    }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -317,7 +386,7 @@ fun ThemeEditorScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -337,25 +406,28 @@ fun ThemeEditorScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    IconButton(onClick = { showBasePicker = true }) {
-                        Icon(
-                            imageVector = Icons.Filled.Palette,
-                            contentDescription = if (isEnglish) "Start from theme" else "থিম থেকে শুরু করুন",
-                            modifier = Modifier.size(20.dp),
-                        )
+                    if (hasEdits) {
+                        IconButton(onClick = { applyThemeValues(initialTheme, updateBaseName = true) }) {
+                            Icon(
+                                imageVector = Icons.Filled.RestartAlt,
+                                contentDescription = if (isEnglish) "Reset changes" else "রিসেট",
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     }
-                    IconButton(onClick = { onShare(buildCurrentTheme()) }) {
+                    IconButton(onClick = { onShare(previewThemeSnapshot) }) {
                         Icon(
                             imageVector = Icons.Filled.Share,
                             contentDescription = if (isEnglish) "Share" else "শেয়ার",
                             modifier = Modifier.size(20.dp),
                         )
                     }
+                    Spacer(modifier = Modifier.width(2.dp))
                     Button(
-                        onClick = { onSave(buildCurrentTheme()) },
+                        onClick = { onSave(previewThemeSnapshot) },
                         shape = CircleShape,
-                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp),
-                        modifier = Modifier.height(36.dp),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
+                        modifier = Modifier.height(34.dp),
                     ) {
                         Text(
                             text = if (isEnglish) "Save" else "সেভ",
@@ -363,21 +435,13 @@ fun ThemeEditorScreen(
                             fontWeight = FontWeight.SemiBold,
                         )
                     }
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                 }
             }
 
-            // ── Pinned Live Interactive Preview ────────────────────────────
+            // ── Pinned Live Material Preview (Tap to pick token / ripple) ──
             PinnedKeyboardPreview(
-                bgColor = bgColor,
-                keyColor = keyColor,
-                shiftColor = shiftColor,
-                spaceColor = spaceColor,
-                specialColor = specialColor,
-                borderColor = borderColor,
-                labelColor = labelColor,
-                labelDimColor = labelDimColor,
-                accentColor = accentColor,
+                theme = previewThemeSnapshot,
                 lightChoice = lightChoice,
                 chromaMode = chromaMode,
                 chromaStyle = chromaStyle,
@@ -388,18 +452,108 @@ fun ThemeEditorScreen(
                 tapXRatio = lastTappedXRatio,
                 tapCount = tapCount,
                 isEnglish = isEnglish,
-                onKeyTap = { xRatio ->
-                    lastTappedXRatio = xRatio
-                    tapCount++
+                onTokenTap = { token, xRatio ->
+                    if (activeTab == EditorTab.COLORS) {
+                        activeToken = token
+                    } else {
+                        lastTappedXRatio = xRatio
+                        tapCount++
+                    }
                 },
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
             )
 
-            // ── Clean 4-Tab Bar ────────────────────────────────────────────
+            // ── Base Switcher Chip + Live Contrast Pill ────────────────────
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                    .padding(horizontal = 14.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable { showBasePicker = true },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Palette,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Text(
+                            text = if (isEnglish) "Base: $baseLabelEn" else "বেস: $baseLabelBn",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
+                val badgeColor = if (isContrastOk) Color(0xFF15803D) else Color(0xFFC2410C)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(badgeColor.copy(alpha = 0.12f))
+                            .padding(horizontal = 9.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (isContrastOk) Icons.Filled.Check else Icons.Filled.Warning,
+                            contentDescription = null,
+                            tint = badgeColor,
+                            modifier = Modifier.size(12.dp),
+                        )
+                        Text(
+                            text = "${String.format(Locale.US, "%.1f", contrast)}:1",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = badgeColor,
+                        )
+                    }
+                    if (!isContrastOk) {
+                        Surface(
+                            onClick = {
+                                val w = ThemeContrastUtils.contrastRatio(0xFFFFFFFF.toInt(), keyColor)
+                                val bl = ThemeContrastUtils.contrastRatio(0xFF000000.toInt(), keyColor)
+                                labelColor = if (w >= bl) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()
+                            },
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Icon(Icons.Filled.Bolt, contentDescription = null, modifier = Modifier.size(12.dp))
+                                Text(if (isEnglish) "Fix" else "ঠিক", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ── Clean 4-Tab Segmented Bar ──────────────────────────────────
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceContainerLow)
                     .padding(4.dp),
@@ -411,10 +565,7 @@ fun ThemeEditorScreen(
                         modifier = Modifier
                             .weight(1f)
                             .clip(CircleShape)
-                            .background(
-                                if (selected) MaterialTheme.colorScheme.surface
-                                else Color.Transparent
-                            )
+                            .background(if (selected) MaterialTheme.colorScheme.surface else Color.Transparent)
                             .clickable { activeTab = tab }
                             .padding(vertical = 8.dp),
                         contentAlignment = Alignment.Center,
@@ -436,70 +587,124 @@ fun ThemeEditorScreen(
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when (activeTab) {
                     EditorTab.COLORS -> {
-                        // Scrollable single-row token strip with live swatch dots
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            ColorToken.values().forEach { token ->
-                                val selected = activeToken == token
-                                val tokColor = Color(
-                                    when (token) {
-                                        ColorToken.BACKGROUND -> bgColor
-                                        ColorToken.KEY -> keyColor
-                                        ColorToken.SHIFT -> shiftColor
-                                        ColorToken.SPACE -> spaceColor
-                                        ColorToken.SPECIAL -> specialColor
-                                        ColorToken.BORDER -> borderColor
-                                        ColorToken.TEXT -> labelColor
-                                        ColorToken.DIM_TEXT -> labelDimColor
-                                        ColorToken.ACCENT -> accentColor
-                                        ColorToken.RIPPLE -> rippleColor
-                                        ColorToken.GLIDE -> glideStrokeColor
-                                        ColorToken.GLOW -> glideGlowColor
-                                    }
-                                )
-                                Surface(
-                                    shape = CircleShape,
-                                    color = if (selected) MaterialTheme.colorScheme.primaryContainer
-                                    else MaterialTheme.colorScheme.surfaceContainerLow,
-                                    border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .clickable { activeToken = token },
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        // Token strip with subtle edge fade
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(end = 18.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                ColorToken.values().forEach { token ->
+                                    val selected = activeToken == token
+                                    val tokColor = Color(
+                                        when (token) {
+                                            ColorToken.BACKGROUND -> bgColor
+                                            ColorToken.KEY -> keyColor
+                                            ColorToken.SHIFT -> shiftColor
+                                            ColorToken.SPACE -> spaceColor
+                                            ColorToken.SPECIAL -> specialColor
+                                            ColorToken.BORDER -> borderColor
+                                            ColorToken.TEXT -> labelColor
+                                            ColorToken.DIM_TEXT -> labelDimColor
+                                            ColorToken.ACCENT -> accentColor
+                                            ColorToken.RIPPLE -> rippleColor
+                                            ColorToken.GLIDE -> glideStrokeColor
+                                            ColorToken.GLOW -> glideGlowColor
+                                        }
+                                    )
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                                        else MaterialTheme.colorScheme.surfaceContainerLow,
+                                        border = if (selected) BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary) else null,
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .clickable { activeToken = token },
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(12.dp)
-                                                .clip(CircleShape)
-                                                .background(tokColor)
-                                                .border(0.7.dp, Color.Gray.copy(alpha = 0.45f), CircleShape)
-                                        )
-                                        Text(
-                                            text = if (isEnglish) token.labelEn else token.labelBn,
-                                            fontSize = 12.sp,
-                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(11.dp)
+                                                    .clip(CircleShape)
+                                                    .background(tokColor)
+                                                    .border(0.7.dp, Color.Gray.copy(alpha = 0.45f), CircleShape)
+                                            )
+                                            Text(
+                                                text = if (isEnglish) token.labelEn else token.labelBn,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
                                     }
                                 }
                             }
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.CenterEnd)
+                                    .width(22.dp)
+                                    .height(30.dp)
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(Color.Transparent, MaterialTheme.colorScheme.background)
+                                        )
+                                    )
+                            )
                         }
 
-                        // Hex row
+                        // Real 2D HSV Saturation / Value Pad
+                        SaturationValuePad(
+                            hue = hue,
+                            sat = sat,
+                            value = value,
+                            onChange = { newS, newV ->
+                                sat = newS
+                                value = newV
+                                updateActiveColor(hsvToArgb(alpha, hue, newS, newV))
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(150.dp),
+                        )
+
+                        // Hue Spectrum Bar
+                        HueSliderBar(
+                            hue = hue,
+                            onChange = { newH ->
+                                hue = newH
+                                updateActiveColor(hsvToArgb(alpha, newH, sat, value))
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(22.dp),
+                        )
+
+                        // Opacity / Alpha Bar
+                        AlphaSliderBar(
+                            baseColor = hsvToArgb(1f, hue, sat, value),
+                            alpha = alpha,
+                            onChange = { newA ->
+                                alpha = newA
+                                updateActiveColor(hsvToArgb(newA, hue, sat, value))
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(18.dp),
+                        )
+
+                        // Active Swatch + Hex Input
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -533,62 +738,53 @@ fun ThemeEditorScreen(
                             )
                         }
 
-                        // RGBA sliders
-                        val a = (activeColorInt ushr 24) and 0xFF
-                        val r = (activeColorInt ushr 16) and 0xFF
-                        val g = (activeColorInt ushr 8) and 0xFF
-                        val b = activeColorInt and 0xFF
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            ChannelSlider("R", r, Color(0xFFEF4444)) { updateActiveColor((a shl 24) or (it shl 16) or (g shl 8) or b) }
-                            ChannelSlider("G", g, Color(0xFF22C55E)) { updateActiveColor((a shl 24) or (r shl 16) or (it shl 8) or b) }
-                            ChannelSlider("B", b, Color(0xFF3B82F6)) { updateActiveColor((a shl 24) or (r shl 16) or (g shl 8) or it) }
-                            ChannelSlider("A", a, MaterialTheme.colorScheme.onSurfaceVariant) { updateActiveColor((it shl 24) or (r shl 16) or (g shl 8) or b) }
-                        }
-
-                        // Quick Palette Row
-                        val quickSwatches = listOf(
+                        // Curated 2-Row Swatches
+                        val curatedSwatches = listOf(
                             0xFF0A0D12.toInt(), 0xFF12151A.toInt(), 0xFF1C2128.toInt(), 0xFF2C3440.toInt(),
-                            0xFF0F172A.toInt(), 0xFF1E293B.toInt(), 0xFF00E5B8.toInt(), 0xFF38BDF8.toInt(),
-                            0xFF2563EB.toInt(), 0xFF8B5CF6.toInt(), 0xFFF472B6.toInt(), 0xFFF59E0B.toInt(),
-                            0xFF10B981.toInt(), 0xFFEF4444.toInt(), 0xFFECEFF4.toInt(), 0xFFFFFFFF.toInt(),
+                            0xFF0F2A4A.toInt(), 0xFF161210.toInt(), 0xFFECEAE4.toInt(), 0xFFFFFFFF.toInt(),
+                            0xFF00E5B8.toInt(), 0xFF38BDF8.toInt(), 0xFF2563EB.toInt(), 0xFF10B981.toInt(),
+                            0xFFFFB000.toInt(), 0xFFEA580C.toInt(), 0xFFD9381E.toInt(), 0xFF8B5CF6.toInt(),
                         )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            quickSwatches.forEach { col ->
-                                val chosen = activeColorInt == col
-                                Box(
-                                    modifier = Modifier
-                                        .size(30.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(col))
-                                        .border(
-                                            width = if (chosen) 2.2.dp else 0.8.dp,
-                                            color = if (chosen) MaterialTheme.colorScheme.primary else Color.Gray.copy(alpha = 0.4f),
-                                            shape = CircleShape,
-                                        )
-                                        .clickable { updateActiveColor(col) },
-                                    contentAlignment = Alignment.Center,
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            curatedSwatches.chunked(8).forEach { row ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
-                                    if (chosen) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Check,
-                                            contentDescription = null,
-                                            tint = ThemeContrastUtils.bestForeground(Color(col)),
-                                            modifier = Modifier.size(14.dp),
-                                        )
+                                    row.forEach { col ->
+                                        val chosen = activeColorInt == col
+                                        Box(
+                                            modifier = Modifier
+                                                .size(30.dp)
+                                                .clip(CircleShape)
+                                                .background(Color(col))
+                                                .border(
+                                                    width = if (chosen) 2.2.dp else 0.8.dp,
+                                                    color = if (chosen) MaterialTheme.colorScheme.primary else Color.Gray.copy(alpha = 0.35f),
+                                                    shape = CircleShape,
+                                                )
+                                                .clickable { updateActiveColor(col) },
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            if (chosen) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Check,
+                                                    contentDescription = null,
+                                                    tint = ThemeContrastUtils.bestForeground(Color(col)),
+                                                    modifier = Modifier.size(14.dp),
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
+                        Spacer(modifier = Modifier.height(6.dp))
                     }
 
                     EditorTab.SHAPE -> {
                         Text(
-                            text = if (isEnglish) "Surface" else "সারফেস",
+                            text = if (isEnglish) "Surface Material" else "সারফেস ম্যাটেরিয়াল",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -604,6 +800,7 @@ fun ThemeEditorScreen(
                                     shape = CircleShape,
                                     color = if (selected) MaterialTheme.colorScheme.primaryContainer
                                     else MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
                                     modifier = Modifier
                                         .clip(CircleShape)
                                         .clickable { surfaceStyle = sStyle },
@@ -648,6 +845,7 @@ fun ThemeEditorScreen(
                                     shape = CircleShape,
                                     color = if (selected) MaterialTheme.colorScheme.primaryContainer
                                     else MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
                                     modifier = Modifier
                                         .weight(1f)
                                         .clip(CircleShape)
@@ -681,7 +879,7 @@ fun ThemeEditorScreen(
                                 )
                                 MinimalSlider(
                                     label = if (isEnglish) "Duration" else "সময়",
-                                    valueText = "${rippleDurationMs} ms",
+                                    valueText = "$rippleDurationMs ms",
                                     value = rippleDurationMs.toFloat(),
                                     range = 180f..1000f,
                                     onChange = { rippleDurationMs = it.toInt() },
@@ -731,7 +929,6 @@ fun ThemeEditorScreen(
                                             }
                                         }
                                 }
-
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -799,55 +996,6 @@ fun ThemeEditorScreen(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
                         )
-
-                        // Contrast status pill
-                        val badgeColor = if (isContrastOk) Color(0xFF15803D) else Color(0xFFC2410C)
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(badgeColor.copy(alpha = 0.12f))
-                                    .padding(horizontal = 10.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Icon(
-                                    imageVector = if (isContrastOk) Icons.Filled.Check else Icons.Filled.Warning,
-                                    contentDescription = null,
-                                    tint = badgeColor,
-                                    modifier = Modifier.size(13.dp),
-                                )
-                                Text(
-                                    text = "${String.format(Locale.US, "%.1f", contrast)}:1",
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = badgeColor,
-                                )
-                            }
-                            if (!isContrastOk) {
-                                Surface(
-                                    onClick = {
-                                        val w = ThemeContrastUtils.contrastRatio(0xFFFFFFFF.toInt(), keyColor)
-                                        val bl = ThemeContrastUtils.contrastRatio(0xFF000000.toInt(), keyColor)
-                                        labelColor = if (w >= bl) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()
-                                    },
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                    ) {
-                                        Icon(Icons.Filled.Bolt, contentDescription = null, modifier = Modifier.size(13.dp))
-                                        Text(if (isEnglish) "Fix" else "ঠিক করুন", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
             }
@@ -858,11 +1006,316 @@ fun ThemeEditorScreen(
                 themes = baseThemes,
                 isEnglish = isEnglish,
                 onPick = { chosen ->
-                    applyBaseTheme(chosen)
+                    applyThemeValues(chosen, updateBaseName = true)
                     showBasePicker = false
                 },
                 onDismiss = { showBasePicker = false },
             )
+        }
+    }
+}
+
+@Composable
+private fun SaturationValuePad(
+    hue: Float,
+    sat: Float,
+    value: Float,
+    onChange: (Float, Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val hueColor = remember(hue) { Color.hsv(hue.coerceIn(0f, 360f), 1f, 1f) }
+    val currentOnChange by rememberUpdatedState(onChange)
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .border(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), shape)
+            .pointerInput(Unit) {
+                detectTapGestures { pos ->
+                    val s = (pos.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    val v = (1f - pos.y / size.height.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    currentOnChange(s, v)
+                }
+            }
+            .pointerInput(Unit) {
+                detectDragGestures { change, _ ->
+                    change.consume()
+                    val s = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    val v = (1f - change.position.y / size.height.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    currentOnChange(s, v)
+                }
+            }
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawRect(Brush.horizontalGradient(listOf(Color.White, hueColor)))
+            drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
+            val cx = sat.coerceIn(0f, 1f) * size.width
+            val cy = (1f - value.coerceIn(0f, 1f)) * size.height
+            drawCircle(Color.Black.copy(alpha = 0.35f), radius = 10.dp.toPx(), center = Offset(cx, cy))
+            drawCircle(Color.White, radius = 8.5.dp.toPx(), center = Offset(cx, cy), style = Stroke(2.2.dp.toPx()))
+        }
+    }
+}
+
+@Composable
+private fun HueSliderBar(
+    hue: Float,
+    onChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val currentOnChange by rememberUpdatedState(onChange)
+    val spectrum = remember {
+        listOf(
+            Color.Red,
+            Color.Yellow,
+            Color.Green,
+            Color.Cyan,
+            Color.Blue,
+            Color.Magenta,
+            Color.Red,
+        )
+    }
+    Box(
+        modifier = modifier
+            .clip(CircleShape)
+            .border(0.6.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), CircleShape)
+            .pointerInput(Unit) {
+                detectTapGestures { pos ->
+                    currentOnChange(((pos.x / size.width.coerceAtLeast(1)) * 360f).coerceIn(0f, 360f))
+                }
+            }
+            .pointerInput(Unit) {
+                detectDragGestures { change, _ ->
+                    change.consume()
+                    currentOnChange(((change.position.x / size.width.coerceAtLeast(1)) * 360f).coerceIn(0f, 360f))
+                }
+            }
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawRoundRect(Brush.horizontalGradient(spectrum), cornerRadius = CornerRadius(size.height / 2f))
+            val cx = ((hue.coerceIn(0f, 360f) / 360f) * size.width)
+                .coerceIn(size.height / 2f, (size.width - size.height / 2f).coerceAtLeast(size.height / 2f))
+            drawCircle(Color.White, radius = (size.height * 0.44f), center = Offset(cx, size.height / 2f), style = Stroke(2.4.dp.toPx()))
+        }
+    }
+}
+
+@Composable
+private fun AlphaSliderBar(
+    baseColor: Int,
+    alpha: Float,
+    onChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val currentOnChange by rememberUpdatedState(onChange)
+    val solid = Color(baseColor or 0xFF000000.toInt())
+    Box(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(Color(0xFFDDE1E6))
+            .border(0.6.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), CircleShape)
+            .pointerInput(Unit) {
+                detectTapGestures { pos ->
+                    currentOnChange((pos.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f))
+                }
+            }
+            .pointerInput(Unit) {
+                detectDragGestures { change, _ ->
+                    change.consume()
+                    currentOnChange((change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f))
+                }
+            }
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawRoundRect(
+                brush = Brush.horizontalGradient(listOf(solid.copy(alpha = 0f), solid)),
+                cornerRadius = CornerRadius(size.height / 2f),
+            )
+            val cx = (alpha.coerceIn(0f, 1f) * size.width)
+                .coerceIn(size.height / 2f, (size.width - size.height / 2f).coerceAtLeast(size.height / 2f))
+            drawCircle(Color.White, radius = (size.height * 0.42f), center = Offset(cx, size.height / 2f), style = Stroke(2.2.dp.toPx()))
+        }
+    }
+}
+
+@Composable
+private fun PinnedKeyboardPreview(
+    theme: KeyboardTheme,
+    lightChoice: LightModeChoice,
+    chromaMode: ChromaMode,
+    chromaStyle: ChromaStyle,
+    cornerRadiusScale: Float,
+    borderWidthDp: Float,
+    rippleHueStep: Float,
+    phase: Float,
+    tapXRatio: Float,
+    tapCount: Int,
+    isEnglish: Boolean,
+    onTokenTap: (ColorToken, Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val baseCorner = previewKeyCorner(theme.surfaceStyle, 6.dp)
+    val keyCorner = (baseCorner.value * cornerRadiusScale).coerceIn(2f, 13f).dp
+    val borderDp = borderWidthDp.coerceIn(0f, 3f).dp
+    val shape = RoundedCornerShape(keyCorner)
+    val rippleHue = (185f + tapCount * rippleHueStep) % 360f
+
+    fun keyBorder(xRatio: Float, isSpace: Boolean = false, isAction: Boolean = false): Modifier {
+        return when (lightChoice) {
+            LightModeChoice.STATIC -> {
+                val styleBorder = previewKeyBorder(theme, isSpace = isSpace, isAction = isAction)
+                when {
+                    theme.surfaceStyle == KeySurfaceStyle.NEUMORPHIC -> Modifier
+                    borderDp > 0.dp -> Modifier.border(borderDp, styleBorder?.brush ?: androidx.compose.ui.graphics.SolidColor(Color(theme.keyBorderColor)), shape)
+                    else -> Modifier
+                }
+            }
+            LightModeChoice.REACTIVE -> {
+                val active = tapXRatio >= 0f && abs(xRatio - tapXRatio) < 0.22f
+                if (active) {
+                    val waveColor = if (rippleHueStep <= 0.01f) Color(theme.accentColor)
+                    else Color.hsv(rippleHue, 0.85f, 0.96f)
+                    Modifier.border(1.5.dp, waveColor, shape)
+                } else if (borderDp > 0.dp) {
+                    Modifier.border(borderDp, Color(theme.keyBorderColor), shape)
+                } else Modifier
+            }
+            LightModeChoice.AMBIENT -> {
+                if (chromaStyle == ChromaStyle.CLEAN_MINIMAL) {
+                    if (borderDp > 0.dp) Modifier.border(borderDp, Color(theme.keyBorderColor).copy(alpha = 0.5f), shape) else Modifier
+                } else {
+                    val w = if (chromaStyle == ChromaStyle.AMBIENT_BREATHE) 0.9.dp else 1.4.dp
+                    Modifier.border(w, Color(ThemeChromaUtils.getColorAtPhase(chromaMode, phase, xRatio)), shape)
+                }
+            }
+        }
+    }
+
+    val r1 = if (isEnglish) listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p")
+    else listOf("দ", "ূ", "ী", "র", "ট", "এ", "ু", "ি", "ও", "প")
+    val r2 = if (isEnglish) listOf("a", "s", "d", "f", "g", "h", "j", "k", "l")
+    else listOf("া", "স", "ড", "ত", "গ", "হ", "জ", "ক", "ল")
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(theme.backgroundColor))
+            .border(
+                width = 1.dp,
+                color = if (lightChoice == LightModeChoice.AMBIENT) {
+                    Color(ThemeChromaUtils.getColorAtPhase(chromaMode, phase, 0.5f)).copy(alpha = 0.55f)
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                },
+                shape = RoundedCornerShape(16.dp),
+            )
+            .clickable { onTokenTap(ColorToken.BACKGROUND, 0.5f) },
+    ) {
+        ThemeBackdropPreviewLayer(
+            theme = theme,
+            cornerRadius = 16.dp,
+            modifier = Modifier.matchParentSize(),
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                r1.forEachIndexed { idx, ch ->
+                    val x = idx.toFloat() / (r1.size - 1).coerceAtLeast(1)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(34.dp)
+                            .clip(shape)
+                            .background(previewKeyBrush(theme, Color(theme.keyNormalColor)))
+                            .then(keyBorder(x))
+                            .clickable { onTokenTap(ColorToken.KEY, x) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(ch, color = Color(theme.labelColor), fontSize = 13.sp)
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                r2.forEachIndexed { idx, ch ->
+                    val x = idx.toFloat() / (r2.size - 1).coerceAtLeast(1)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(34.dp)
+                            .clip(shape)
+                            .background(previewKeyBrush(theme, Color(theme.keyNormalColor)))
+                            .then(keyBorder(x))
+                            .clickable { onTokenTap(ColorToken.KEY, x) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(ch, color = Color(theme.labelColor), fontSize = 13.sp)
+                    }
+                }
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(
+                    modifier = Modifier
+                        .weight(1.4f)
+                        .height(34.dp)
+                        .clip(shape)
+                        .background(previewKeyBrush(theme, Color(theme.keyShiftColor)))
+                        .then(keyBorder(0.05f, isAction = true))
+                        .clickable { onTokenTap(ColorToken.SHIFT, 0.05f) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("?123", color = Color(theme.labelDimColor), fontSize = 10.5.sp)
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(3.8f)
+                        .height(34.dp)
+                        .clip(shape)
+                        .background(previewKeyBrush(theme, Color(theme.keySpaceColor)))
+                        .then(keyBorder(0.5f, isSpace = true))
+                        .clickable { onTokenTap(ColorToken.SPACE, 0.5f) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(if (isEnglish) "Space" else "স্পেস", color = Color(theme.labelColor), fontSize = 11.sp)
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1.0f)
+                        .height(34.dp)
+                        .clip(shape)
+                        .background(previewKeyBrush(theme, Color(theme.keyHasantaColor)))
+                        .then(keyBorder(0.8f))
+                        .clickable { onTokenTap(ColorToken.SPECIAL, 0.8f) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(if (isEnglish) "." else "।", color = Color(theme.accentColor), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1.4f)
+                        .height(34.dp)
+                        .clip(shape)
+                        .background(previewKeyBrush(theme, Color(theme.accentColor)))
+                        .clickable { onTokenTap(ColorToken.ACCENT, 0.95f) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "↵",
+                        color = ThemeContrastUtils.bestForeground(Color(theme.accentColor)),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
         }
     }
 }
@@ -875,7 +1328,7 @@ private fun BaseThemePickerDialog(
     onDismiss: () -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
-    var tone by remember { mutableIntStateOf(0) } // 0=All, 1=Dark, 2=Light
+    var tone by remember { mutableIntStateOf(0) }
     val filtered = remember(themes, query, tone) {
         val q = query.trim().lowercase(Locale.US)
         themes.filter { t ->
@@ -912,7 +1365,6 @@ private fun BaseThemePickerDialog(
                     text = if (isEnglish) "Start from theme" else "থিম বেছে নিন",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                 )
-
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
@@ -922,7 +1374,6 @@ private fun BaseThemePickerDialog(
                     shape = CircleShape,
                     modifier = Modifier.fillMaxWidth(),
                 )
-
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(
                         0 to (if (isEnglish) "All" else "সব"),
@@ -949,7 +1400,6 @@ private fun BaseThemePickerDialog(
                         }
                     }
                 }
-
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1003,7 +1453,6 @@ private fun BaseThemePickerDialog(
                         }
                     }
                 }
-
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     OutlinedButton(onClick = onDismiss, shape = CircleShape) {
                         Text(if (isEnglish) "Cancel" else "বাতিল")
@@ -1015,208 +1464,6 @@ private fun BaseThemePickerDialog(
 }
 
 @Composable
-private fun PinnedKeyboardPreview(
-    bgColor: Int,
-    keyColor: Int,
-    shiftColor: Int,
-    spaceColor: Int,
-    specialColor: Int,
-    borderColor: Int,
-    labelColor: Int,
-    labelDimColor: Int,
-    accentColor: Int,
-    lightChoice: LightModeChoice,
-    chromaMode: ChromaMode,
-    chromaStyle: ChromaStyle,
-    cornerRadiusScale: Float,
-    borderWidthDp: Float,
-    rippleHueStep: Float,
-    phase: Float,
-    tapXRatio: Float,
-    tapCount: Int,
-    isEnglish: Boolean,
-    onKeyTap: (Float) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val keyCorner = (6f * cornerRadiusScale).coerceIn(2f, 13f).dp
-    val borderDp = borderWidthDp.coerceIn(0f, 3f).dp
-    val shape = RoundedCornerShape(keyCorner)
-    val rippleHue = (185f + tapCount * rippleHueStep) % 360f
-
-    fun keyBorder(xRatio: Float): Modifier {
-        return when (lightChoice) {
-            LightModeChoice.STATIC -> if (borderDp > 0.dp) Modifier.border(borderDp, Color(borderColor), shape) else Modifier
-            LightModeChoice.REACTIVE -> {
-                val active = tapXRatio >= 0f && abs(xRatio - tapXRatio) < 0.22f
-                if (active) {
-                    val waveColor = if (rippleHueStep <= 0.01f) Color(accentColor)
-                    else Color.hsv(rippleHue, 0.85f, 0.96f)
-                    Modifier.border(1.5.dp, waveColor, shape)
-                } else if (borderDp > 0.dp) {
-                    Modifier.border(borderDp, Color(borderColor), shape)
-                } else Modifier
-            }
-            LightModeChoice.AMBIENT -> {
-                if (chromaStyle == ChromaStyle.CLEAN_MINIMAL) {
-                    if (borderDp > 0.dp) Modifier.border(borderDp, Color(borderColor).copy(alpha = 0.5f), shape) else Modifier
-                } else {
-                    val w = if (chromaStyle == ChromaStyle.AMBIENT_BREATHE) 0.9.dp else 1.4.dp
-                    Modifier.border(w, Color(ThemeChromaUtils.getColorAtPhase(chromaMode, phase, xRatio)), shape)
-                }
-            }
-        }
-    }
-
-    val r1 = if (isEnglish) listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p")
-    else listOf("দ", "ূ", "ী", "র", "ট", "এ", "ু", "ি", "ও", "প")
-    val r2 = if (isEnglish) listOf("a", "s", "d", "f", "g", "h", "j", "k", "l")
-    else listOf("া", "স", "ড", "ত", "গ", "হ", "জ", "ক", "ল")
-
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = Color(bgColor),
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (lightChoice == LightModeChoice.AMBIENT) {
-                Color(ThemeChromaUtils.getColorAtPhase(chromaMode, phase, 0.5f)).copy(alpha = 0.55f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-            }
-        ),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                r1.forEachIndexed { idx, ch ->
-                    val x = idx.toFloat() / (r1.size - 1).coerceAtLeast(1)
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(34.dp)
-                            .clip(shape)
-                            .background(Color(keyColor))
-                            .then(keyBorder(x))
-                            .clickable { onKeyTap(x) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(ch, color = Color(labelColor), fontSize = 13.sp)
-                    }
-                }
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                r2.forEachIndexed { idx, ch ->
-                    val x = idx.toFloat() / (r2.size - 1).coerceAtLeast(1)
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(34.dp)
-                            .clip(shape)
-                            .background(Color(keyColor))
-                            .then(keyBorder(x))
-                            .clickable { onKeyTap(x) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(ch, color = Color(labelColor), fontSize = 13.sp)
-                    }
-                }
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(
-                    modifier = Modifier
-                        .weight(1.4f)
-                        .height(34.dp)
-                        .clip(shape)
-                        .background(Color(shiftColor))
-                        .then(keyBorder(0.05f))
-                        .clickable { onKeyTap(0.05f) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("?123", color = Color(labelDimColor), fontSize = 10.5.sp)
-                }
-                Box(
-                    modifier = Modifier
-                        .weight(3.8f)
-                        .height(34.dp)
-                        .clip(shape)
-                        .background(Color(spaceColor))
-                        .then(keyBorder(0.5f))
-                        .clickable { onKeyTap(0.5f) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(if (isEnglish) "Space" else "স্পেস", color = Color(labelColor), fontSize = 11.sp)
-                }
-                Box(
-                    modifier = Modifier
-                        .weight(1.0f)
-                        .height(34.dp)
-                        .clip(shape)
-                        .background(Color(specialColor))
-                        .then(keyBorder(0.8f))
-                        .clickable { onKeyTap(0.8f) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(if (isEnglish) "." else "।", color = Color(accentColor), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                }
-                Box(
-                    modifier = Modifier
-                        .weight(1.4f)
-                        .height(34.dp)
-                        .clip(shape)
-                        .background(Color(accentColor))
-                        .clickable { onKeyTap(0.95f) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "↵",
-                        color = ThemeContrastUtils.bestForeground(Color(accentColor)),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ChannelSlider(label: String, value: Int, tint: Color, onChange: (Int) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace),
-            color = tint,
-            modifier = Modifier.width(12.dp),
-        )
-        Slider(
-            value = value.toFloat(),
-            onValueChange = { onChange(it.toInt().coerceIn(0, 255)) },
-            valueRange = 0f..255f,
-            modifier = Modifier.weight(1f).height(26.dp),
-        )
-        Text(
-            text = value.toString().padStart(3, ' '),
-            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(26.dp),
-        )
-    }
-}
-
-@Composable
 private fun MinimalSlider(
     label: String,
     valueText: String,
@@ -1224,7 +1471,7 @@ private fun MinimalSlider(
     range: ClosedFloatingPointRange<Float>,
     onChange: (Float) -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1241,7 +1488,15 @@ private fun MinimalSlider(
             value = value.coerceIn(range.start, range.endInclusive),
             onValueChange = onChange,
             valueRange = range,
-            modifier = Modifier.fillMaxWidth().height(28.dp),
+            modifier = Modifier.fillMaxWidth().height(36.dp),
         )
     }
+}
+
+private fun hsvToArgb(alpha: Float, hue: Float, sat: Float, value: Float): Int {
+    val a = (alpha.coerceIn(0f, 1f) * 255f).toInt().coerceIn(0, 255)
+    val rgb = android.graphics.Color.HSVToColor(
+        floatArrayOf(hue.coerceIn(0f, 360f), sat.coerceIn(0f, 1f), value.coerceIn(0f, 1f))
+    )
+    return (a shl 24) or (rgb and 0x00FFFFFF)
 }
