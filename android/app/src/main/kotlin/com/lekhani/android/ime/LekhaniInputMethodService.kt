@@ -195,6 +195,15 @@ class LekhaniInputMethodService : InputMethodService() {
     private val _inputViewModeFlow by lazy {
         MutableStateFlow(InputViewMode.KEYBOARD)
     }
+    private val _phoneticClassicFlow = MutableStateFlow(false)
+    private val _phoneticModeApplicableFlow = MutableStateFlow(true)
+
+    private fun syncPhoneticModeState(layout: LekhaniLayoutType) {
+        val applicable = layout == LekhaniLayoutType.AVRO || layout == LekhaniLayoutType.LPS_PHONETIC
+        val isClassic = applicable && keyboardPrefs.isPhoneticClassicActive(layout)
+        _phoneticModeApplicableFlow.value = applicable
+        _phoneticClassicFlow.value = isClassic
+    }
 
     /** Persists long-press blacklisted candidates to Device Protected Storage. */
     private val blacklist: CandidateBlacklist by lazy { CandidateBlacklist(this) }
@@ -726,6 +735,7 @@ class LekhaniInputMethodService : InputMethodService() {
                     com.lekhani.android.ffi.PhoneticEngineMode.SMART
                 }
             )
+            syncPhoneticModeState(l)
             l
         } else {
             getSavedLayout()
@@ -965,7 +975,15 @@ class LekhaniInputMethodService : InputMethodService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        session.setPureAvroMode(keyboardPrefs.pureAvroMode)
+        if (isEngineReady) {
+            val curLayout = session.getLayout()
+            val curClassic = keyboardPrefs.isPhoneticClassicActive(curLayout)
+            session.setPhoneticMode(
+                if (curClassic) com.lekhani.android.ffi.PhoneticEngineMode.CLASSIC
+                else com.lekhani.android.ffi.PhoneticEngineMode.SMART
+            )
+            syncPhoneticModeState(curLayout)
+        }
         val activeTheme = ThemeRegistry.resolveTheme(this, keyboardPrefs.themeId)
         _themeFlow.value = activeTheme
         keyboardView?.applyTheme(activeTheme)
@@ -1088,6 +1106,8 @@ class LekhaniInputMethodService : InputMethodService() {
                 val currentTheme by _themeFlow.collectAsState()
                 val currentTools by _toolsFlow.collectAsState()
                 val currentMode by _inputViewModeFlow.collectAsState()
+                val isPhoneticClassic by _phoneticClassicFlow.collectAsState()
+                val isPhoneticApplicable by _phoneticModeApplicableFlow.collectAsState()
                 Box {
                     CandidateStripView(
                         stateFlow = candidateState,
@@ -1130,6 +1150,8 @@ class LekhaniInputMethodService : InputMethodService() {
                         activeTools = currentTools,
                         isEnglish = (keyboardPrefs.uiLanguage == "en"),
                         isToolsMenuOpen = (currentMode == InputViewMode.TOOLS_MENU),
+                        isPhoneticClassicActive = isPhoneticClassic,
+                        isPhoneticModeApplicable = isPhoneticApplicable,
                         onToolClick = { tool ->
                             candidateStripComposeView?.let { feedbackManager.onKeyFeedback(it) }
                             handleToolbarToolClick(tool)
@@ -3668,6 +3690,7 @@ class LekhaniInputMethodService : InputMethodService() {
                     com.lekhani.android.ffi.PhoneticEngineMode.SMART
                 }
             )
+            syncPhoneticModeState(layout)
         }
         updateCandidatesVisibility()
     }
@@ -3929,28 +3952,29 @@ class LekhaniInputMethodService : InputMethodService() {
             }
             KeyboardPreferences.ToolbarTool.PHONETIC_MODE -> {
                 val curLayout = session.getLayout()
-                when (curLayout) {
-                    LekhaniLayoutType.LPS_PHONETIC -> {
-                        keyboardPrefs.lpsClassicMode = !keyboardPrefs.lpsClassicMode
+                if (curLayout != LekhaniLayoutType.LPS_PHONETIC && curLayout != LekhaniLayoutType.AVRO) {
+                    val msg = if (keyboardPrefs.uiLanguage == "en") {
+                        "Classic/Smart mode applies to Avro & Lekhani Phonetic"
+                    } else {
+                        "ক্লাসিক/স্মার্ট মোড অভ্র ও লেখনী ফোনেটিকে প্রযোজ্য"
                     }
-                    LekhaniLayoutType.AVRO -> {
-                        keyboardPrefs.pureAvroMode = !keyboardPrefs.pureAvroMode
-                    }
-                    else -> {
-                        val msg = if (keyboardPrefs.uiLanguage == "en") {
-                            "Classic/Smart mode applies to Avro & Lekhani Phonetic"
-                        } else {
-                            "ক্লাসিক/স্মার্ট মোড অভ্র ও লেখনী ফোনেটিকে প্রযোজ্য"
-                        }
-                        android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).show()
-                        return
-                    }
+                    android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).show()
+                    return
                 }
-                val nowClassic = keyboardPrefs.isPhoneticClassicActive(curLayout)
+                val wasClassic = keyboardPrefs.isPhoneticClassicActive(curLayout)
+                val nowClassic = !wasClassic
+                // Always clear dedicated Classic slot override so toggling from it cleanly reaches Smart
+                keyboardPrefs.activeClassicVariant = false
+                when (curLayout) {
+                    LekhaniLayoutType.LPS_PHONETIC -> keyboardPrefs.lpsClassicMode = nowClassic
+                    LekhaniLayoutType.AVRO -> keyboardPrefs.pureAvroMode = nowClassic
+                    else -> Unit
+                }
                 session.setPhoneticMode(
                     if (nowClassic) com.lekhani.android.ffi.PhoneticEngineMode.CLASSIC
                     else com.lekhani.android.ffi.PhoneticEngineMode.SMART
                 )
+                syncPhoneticModeState(curLayout)
                 keyboardView?.setClassicVariant(nowClassic)
                 updateCandidatesVisibility()
                 val label = if (keyboardPrefs.uiLanguage == "en") {

@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Search
@@ -291,6 +292,8 @@ internal fun ToolbarContent(
     theme: KeyboardTheme,
     isEnglish: Boolean = false,
     isToolsMenuOpen: Boolean = false,
+    isPhoneticClassicActive: Boolean = false,
+    isPhoneticModeApplicable: Boolean = true,
 ) {
     val scrollState = rememberScrollState()
     val iconTint = stripForegroundColor(theme).copy(alpha = 0.85f)
@@ -355,6 +358,27 @@ internal fun ToolbarContent(
                 horizontalArrangement = if (needsScroll) Arrangement.spacedBy(4.dp) else Arrangement.SpaceEvenly,
             ) {
                 for (tool in tools) {
+                    val isPhoneticToggle = tool == KeyboardPreferences.ToolbarTool.PHONETIC_MODE
+                    val showClassicBadge = isPhoneticToggle && isPhoneticModeApplicable && isPhoneticClassicActive
+                    val resolvedIcon = if (isPhoneticToggle && isPhoneticModeApplicable && !isPhoneticClassicActive) {
+                        Icons.Filled.AutoAwesome
+                    } else {
+                        tool.iconVector
+                    }
+                    val resolvedTint = when {
+                        isPhoneticToggle && !isPhoneticModeApplicable -> iconTint.copy(alpha = 0.30f)
+                        showClassicBadge -> gridTint
+                        else -> iconTint
+                    }
+                    val resolvedDesc = when {
+                        isPhoneticToggle && !isPhoneticModeApplicable ->
+                            if (isEnglish) "Classic/Smart (Avro & Lekhani Phonetic only)" else "ক্লাসিক/স্মার্ট (শুধু অভ্র ও লেখনী ফোনেটিক)"
+                        isPhoneticToggle && isPhoneticClassicActive ->
+                            if (isEnglish) "Classic Mode (tap for Smart)" else "ক্লাসিক মোড (স্মার্ট করতে ট্যাপ করুন)"
+                        isPhoneticToggle ->
+                            if (isEnglish) "Smart Mode (tap for Classic)" else "স্মার্ট মোড (ক্লাসিক করতে ট্যাপ করুন)"
+                        else -> if (isEnglish) tool.titleEnglish else tool.titleBengali
+                    }
                     Box(
                         modifier = (if (needsScroll) Modifier.width(44.dp) else Modifier.weight(1f))
                             .fillMaxHeight()
@@ -362,12 +386,22 @@ internal fun ToolbarContent(
                             .clickable { onToolClick?.invoke(tool) },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = tool.iconVector,
-                            contentDescription = if (isEnglish) tool.titleEnglish else tool.titleBengali,
-                            modifier = Modifier.size(20.dp),
-                            tint = iconTint
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(
+                                    if (showClassicBadge) gridTint.copy(alpha = 0.16f) else Color.Transparent
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = resolvedIcon,
+                                contentDescription = resolvedDesc,
+                                modifier = Modifier.size(20.dp),
+                                tint = resolvedTint
+                            )
+                        }
                     }
                 }
             }

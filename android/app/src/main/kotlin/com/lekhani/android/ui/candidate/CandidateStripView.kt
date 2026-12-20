@@ -158,6 +158,8 @@ fun CandidateStripView(
     activeTools: List<KeyboardPreferences.ToolbarTool> = KeyboardPreferences.DEFAULT_TOOL_LIST,
     isEnglish: Boolean = false,
     isToolsMenuOpen: Boolean = false,
+    isPhoneticClassicActive: Boolean = false,
+    isPhoneticModeApplicable: Boolean = true,
     onToolClick: ((KeyboardPreferences.ToolbarTool) -> Unit)? = null,
     onOpenToolsMenu: (() -> Unit)? = null,
     onEmojiSearchClose: (() -> Unit)? = null,
@@ -322,6 +324,8 @@ fun CandidateStripView(
                                 theme = theme,
                                 isEnglish = isEnglish,
                                 isToolsMenuOpen = isToolsMenuOpen,
+                                isPhoneticClassicActive = isPhoneticClassicActive,
+                                isPhoneticModeApplicable = isPhoneticModeApplicable,
                             )
                         }
                     }
@@ -475,6 +479,8 @@ fun CandidateStripView(
                                 theme = theme,
                                 isEnglish = isEnglish,
                                 isToolsMenuOpen = isToolsMenuOpen,
+                                isPhoneticClassicActive = isPhoneticClassicActive,
+                                isPhoneticModeApplicable = isPhoneticModeApplicable,
                             )
                         }
                     }
