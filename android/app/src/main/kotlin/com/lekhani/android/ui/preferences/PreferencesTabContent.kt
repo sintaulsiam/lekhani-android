@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Gesture
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Palette
@@ -263,8 +264,8 @@ fun PreferencesTabContent(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // ── Compact Borderless Search Pill (matches Home & Vocabulary) ────────
         Surface(
@@ -464,50 +465,50 @@ fun PreferencesTabContent(
                         Triple(KeyboardPreferences.AppThemeMode.SYSTEM, Icons.Filled.BrightnessAuto, if (isEnglish) "System" else "সিস্টেম"),
                         Triple(KeyboardPreferences.AppThemeMode.LIGHT, Icons.Filled.LightMode, if (isEnglish) "Light" else "লাইট"),
                         Triple(KeyboardPreferences.AppThemeMode.DARK, Icons.Filled.DarkMode, if (isEnglish) "Dark" else "ডার্ক"),
-                        Triple(KeyboardPreferences.AppThemeMode.MATCH_KEYBOARD, Icons.Filled.Palette, if (isEnglish) "Sync Keyboard" else "কীবোর্ড সিঙ্ক"),
+                        Triple(KeyboardPreferences.AppThemeMode.MATCH_KEYBOARD, Icons.Filled.Palette, if (isEnglish) "Sync" else "সিঙ্ক"),
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        modes.chunked(2).forEach { pair ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        modes.forEach { (mode, icon, title) ->
+                            val isSel = appThemeMode == mode
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        appThemeMode = mode
+                                        prefs.appThemeMode = mode
+                                        onAppThemeModeChanged?.invoke(mode)
+                                    },
+                                shape = CircleShape,
+                                color = if (isSel) MaterialTheme.colorScheme.surface else androidx.compose.ui.graphics.Color.Transparent,
                             ) {
-                                pair.forEach { (mode, icon, title) ->
-                                    val isSel = appThemeMode == mode
-                                    Surface(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(CircleShape)
-                                            .clickable {
-                                                appThemeMode = mode
-                                                prefs.appThemeMode = mode
-                                                onAppThemeModeChanged?.invoke(mode)
-                                            },
-                                        shape = CircleShape,
-                                        color = if (isSel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.Center,
-                                        ) {
-                                            Icon(
-                                                imageVector = icon,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(15.dp),
-                                                tint = if (isSel) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(
-                                                text = title,
-                                                fontSize = 12.sp,
-                                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (isSel) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                                                maxLines = 1,
-                                                softWrap = false,
-                                            )
-                                        }
-                                    }
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp),
+                                        tint = if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = title,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (isSel) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
                                 }
                             }
                         }
@@ -529,7 +530,7 @@ fun PreferencesTabContent(
                         prefs.candidateStripEnabled = it
                     }
                 )
-                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f))
                 SettingsSwitchRow(
                     title = if (isEnglish) "Auto-Correction" else "স্বয়ংক্রিয় বানান সংশোধন",
                     checked = autocorrectEnabled,
@@ -538,7 +539,7 @@ fun PreferencesTabContent(
                         prefs.autocorrectEnabled = it
                     }
                 )
-                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f))
                 SettingsSwitchRow(
                     title = if (isEnglish) "Next-Word Prediction" else "পরবর্তী শব্দের অনুমান",
                     checked = nextWordPredictionEnabled,
@@ -547,7 +548,7 @@ fun PreferencesTabContent(
                         prefs.nextWordPredictionEnabled = it
                     }
                 )
-                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f))
                 SettingsSwitchRow(
                     title = if (isEnglish) "Spacebar Autocomplete" else "স্পেসবারে স্বয়ংক্রিয় শব্দ নির্বাচন",
                     subtitle = if (isEnglish) "Spacebar inserts top suggestion" else "স্পেসবার চাপলে প্রথম সাজেশন নির্বাচন হবে",
@@ -557,7 +558,7 @@ fun PreferencesTabContent(
                         prefs.spacebarAutocompleteEnabled = it
                     }
                 )
-                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f))
                 SettingsSwitchRow(
                     title = if (isEnglish) "Auto-Learn Words" else "নতুন শব্দ শেখা",
                     subtitle = if (isEnglish) "Remember frequently typed words locally" else "ঘনঘন টাইপ করা শব্দগুলো মনে রাখবে",
@@ -567,7 +568,7 @@ fun PreferencesTabContent(
                         prefs.autoLearnWordsEnabled = it
                     }
                 )
-                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f))
                 SettingsSwitchRow(
                     title = if (isEnglish) "Code Shield" else "কোড শিল্ড",
                     subtitle = if (isEnglish) "Pause suggestions in code, URLs, and passwords" else "কোড, ইউআরএল ও পাসওয়ার্ডে সাজেশন বন্ধ রাখবে",
@@ -580,8 +581,8 @@ fun PreferencesTabContent(
             }
 
             SettingsSectionCard(
-                title = if (isEnglish) "Numbers, Punctuation & Glide" else "সংখ্যা, যতিচিহ্ন ও গ্লাইড",
-                icon = Icons.Filled.Keyboard
+                title = if (isEnglish) "Input & Punctuation" else "ইনপুট ও যতিচিহ্ন",
+                icon = Icons.Filled.Dialpad
             ) {
                 SettingsSwitchRow(
                     title = if (isEnglish) "Dedicated Number Row" else "স্বতন্ত্র সংখ্যা সারি",
@@ -591,7 +592,7 @@ fun PreferencesTabContent(
                         prefs.showDedicatedNumberRow = it
                     }
                 )
-                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f))
                 SettingsSwitchRow(
                     title = if (isEnglish) "Auto-Switch to Numeric Pad" else "স্বয়ংক্রিয় নম্বর প্যাড",
                     subtitle = if (isEnglish) "Show numeric pad for phone and PIN fields" else "ফোন নম্বর বা পিন ফিল্ডে নম্বর প্যাড দেখাবে",
@@ -601,7 +602,7 @@ fun PreferencesTabContent(
                         prefs.autoSwitchNumpad = it
                     }
                 )
-                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f))
                 SettingsSwitchRow(
                     title = if (isEnglish) "Smart Punctuation Spacing" else "যতিচিহ্নে স্বয়ংক্রিয় স্পেস",
                     checked = smartPunctuationSpacing,
@@ -610,17 +611,16 @@ fun PreferencesTabContent(
                         prefs.smartPunctuationSpacing = it
                     }
                 )
-                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f))
                 SettingsSwitchRow(
                     title = if (isEnglish) "Double Space Dari\u00A0(।)" else "ডাবল স্পেসে দাঁড়ি\u00A0(।)",
-                    subtitle = if (isEnglish) "Double-tap space to insert Dari\u00A0(।)" else "টানা দুইবার স্পেস চাপলে দাঁড়ি\u00A0(।) বসবে",
                     checked = doubleSpaceDari,
                     onCheckedChange = {
                         doubleSpaceDari = it
                         prefs.doubleSpaceDariEnabled = it
                     }
                 )
-                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f))
                 SettingsSwitchRow(
                     title = if (isEnglish) "Glide Typing" else "গ্লাইড টাইপিং",
                     subtitle = if (isEnglish) "Slide finger across letters to type (English)" else "আঙুল টেনে ইংরেজি শব্দ লিখুন",
@@ -649,7 +649,7 @@ fun PreferencesTabContent(
                         prefs.smartInitialKarEnabled = it
                     }
                 )
-                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f))
                 SettingsSwitchRow(
                     title = if (isEnglish) "Conjunct Suggestions on Hasanta" else "হসন্ত চাপলে যুক্তবর্ণ সাজেশন",
                     subtitle = if (isEnglish) "Show valid conjuncts when pressing Hasanta\u00A0(্)"
@@ -660,7 +660,7 @@ fun PreferencesTabContent(
                         prefs.hasantaConjunctsEnabled = it
                     }
                 )
-                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f))
                 SettingsSwitchRow(
                     title = if (isEnglish) "Double-Tap for Conjuncts" else "ডাবল ট্যাপে দ্বিত্ব যুক্তবর্ণ",
                     subtitle = if (isEnglish) "Quickly double-tap consonant to form conjunct\u00A0(ত x 2 → ত্ত)"
@@ -671,7 +671,7 @@ fun PreferencesTabContent(
                         prefs.geminateDoubleTapEnabled = it
                     }
                 )
-                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f))
                 SettingsSwitchRow(
                     title = if (isEnglish) "Hasanta Vibration Feedback" else "হসন্ত চাপলে হ্যাপটিক ভাইব্রেশন",
                     subtitle = if (isEnglish) "Distinct tactile tick feedback when pressing Hasanta\u00A0(্)"

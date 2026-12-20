@@ -1387,46 +1387,13 @@ private fun LayoutsTabContent(
         )
     }
 
-    if (showResetLayoutsDialog) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { showResetLayoutsDialog = false },
-            title = {
-                Text(if (isEnglish) "Reset Layout Order?" else "লেআউট ক্রম রিসেট করবেন?")
-            },
-            text = {
-                Text(
-                    if (isEnglish) {
-                        "Restore the default enabled layouts and switch back to the default active layout."
-                    } else {
-                        "ডিফল্ট সক্রিয় লেআউট এবং ক্রম পুনরুদ্ধার করা হবে।"
-                    }
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showResetLayoutsDialog = false
-                        resetToDefaultLayoutOrder()
-                    }
-                ) {
-                    Text(if (isEnglish) "Reset" else "রিসেট করুন")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showResetLayoutsDialog = false }) {
-                    Text(if (isEnglish) "Cancel" else "বাতিল")
-                }
-            }
-        )
-    }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
-            .padding(horizontal = 18.dp, vertical = 18.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // ── Status & Activation ─────────────────────────────────────────────────
         if (isEnabled && isDefault) {
@@ -1472,6 +1439,36 @@ private fun LayoutsTabContent(
                             text = if (isEnglish) "Switch" else "বদলান",
                             fontSize = 11.5.sp
                         )
+                    }
+                }
+            }
+        } else if (isEnabled && !isDefault) {
+            // Step 1 already complete — keep it to one slim row
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text(
+                            text = if (isEnglish) "Set as default keyboard" else "ডিফল্ট কীবোর্ড নির্বাচন করুন",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                        )
+                    }
+                    Button(
+                        onClick = onOpenImePicker,
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                        modifier = Modifier.height(34.dp)
+                    ) {
+                        Text(if (isEnglish) "Select" else "নির্বাচন", fontSize = 12.5.sp)
                     }
                 }
             }
@@ -1622,32 +1619,15 @@ private fun LayoutsTabContent(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (isEnglish) "Keyboard Layouts" else "কীবোর্ড লেআউট",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                )
-                Text(
-                    text = if (isEnglish) "Tap gear to customize" else "গিয়ারে ট্যাপ করে সাজান",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = if (isEnglish) "Layouts" else "লেআউট",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(
-                    onClick = { showResetLayoutsDialog = true },
-                    shape = CircleShape,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    modifier = Modifier.height(34.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.RestartAlt,
-                        contentDescription = if (isEnglish) "Reset layout order" else "লেআউট রিসেট করুন",
-                        modifier = Modifier.size(15.dp)
-                    )
-                }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilledTonalButton(
                     onClick = onOpenTestTyping,
                     shape = CircleShape,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                     modifier = Modifier.height(34.dp),
                 ) {
                     Text(
@@ -1655,27 +1635,23 @@ private fun LayoutsTabContent(
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
                     )
                 }
-                FilledTonalButton(
+                Button(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onOpenLayoutFlow()
                     },
                     shape = CircleShape,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                     modifier = Modifier.height(34.dp),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Edit,
                         contentDescription = null,
-                        modifier = Modifier.size(13.dp)
+                        modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(5.dp))
                     Text(
-                        text = if (isEnglish) "Edit Flow" else "ফ্লো সাজান",
+                        text = if (isEnglish) "Order" else "ক্রম",
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
                     )
                 }
@@ -1709,7 +1685,10 @@ private fun LayoutsTabContent(
                         Surface(
                             shape = RoundedCornerShape(topStart = topR, topEnd = topR, bottomStart = botR, bottomEnd = botR),
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(topStart = topR, topEnd = topR, bottomStart = botR, bottomEnd = botR))
+                                .clickable { onOpenLayoutConfig(type) }
                         ) {
                             Row(
                                 modifier = Modifier
@@ -1718,7 +1697,10 @@ private fun LayoutsTabContent(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
                                         Text(
                                             text = title,
                                             style = MaterialTheme.typography.bodyMedium.copy(
@@ -1727,13 +1709,20 @@ private fun LayoutsTabContent(
                                             )
                                         )
                                         if (isHome) {
-                                            Text(
-                                                text = if (isEnglish) "  ·  Active" else "  ·  সক্রিয়",
-                                                style = MaterialTheme.typography.labelMedium.copy(
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                    fontWeight = FontWeight.SemiBold
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = MaterialTheme.colorScheme.primaryContainer,
+                                            ) {
+                                                Text(
+                                                    text = if (isEnglish) "Active" else "সক্রিয়",
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        fontSize = 10.sp,
+                                                    ),
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                                 )
-                                            )
+                                            }
                                         }
                                     }
                                     Text(
@@ -1795,22 +1784,17 @@ private fun LayoutsTabContent(
                                 }
 
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(
-                                        onClick = { onOpenLayoutConfig(type) },
-                                        modifier = Modifier.size(36.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Settings,
-                                            contentDescription = if (isEnglish) "Settings for $title" else "$title সেটিংস",
-                                            tint = if (isChecked) {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
-                                            },
-                                            modifier = Modifier.size(19.dp)
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                        contentDescription = if (isEnglish) "Settings for $title" else "$title সেটিংস",
+                                        tint = if (isChecked) {
+                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                                        },
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
                                     LekhaniSwitch(
                                         checked = isChecked,
                                         enabled = !isChecked || enabledLayouts.size > 1,
@@ -1825,16 +1809,34 @@ private fun LayoutsTabContent(
         }
 
         LayoutCardGroup(
-            groupTitle = if (isEnglish) "ENABLED IN SWITCHER" else "সুইচারে সক্রিয়",
+            groupTitle = if (isEnglish) "Active Layouts" else "সক্রিয় লেআউট",
             titleColor = MaterialTheme.colorScheme.primary,
             list = enabledSorted
         )
 
         LayoutCardGroup(
-            groupTitle = if (isEnglish) "MORE LAYOUTS" else "অন্যান্য লেআউট",
+            groupTitle = if (isEnglish) "More Layouts" else "অন্যান্য লেআউট",
             titleColor = MaterialTheme.colorScheme.onSurfaceVariant,
             list = disabledSorted
         )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            TextButton(onClick = { showResetLayoutsDialog = true }) {
+                Icon(
+                    imageVector = Icons.Filled.RestartAlt,
+                    contentDescription = null,
+                    modifier = Modifier.size(15.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (isEnglish) "Reset layout order" else "লেআউট ক্রম রিসেট করুন",
+                    fontSize = 12.sp,
+                )
+            }
+        }
 
         // Collapsible Optional Classic Slots
         val kbPrefs = remember { KeyboardPreferences.get(context) }
