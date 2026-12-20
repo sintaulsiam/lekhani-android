@@ -82,6 +82,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -1018,12 +1019,17 @@ private fun LpsChipsGroup(
     theme: KeyboardTheme,
     modifier: Modifier = Modifier,
 ) {
+    val actionableChips = remember(chips) {
+        chips.filter { c -> c.siblings.any { it != c.active } }.asReversed()
+    }
+    var selectedOffset by remember(actionableChips) { mutableIntStateOf(0) }
+    val safeOffset = if (actionableChips.isNotEmpty()) selectedOffset % actionableChips.size else 0
+    val targetChip = actionableChips.getOrNull(safeOffset)
     Row(
         modifier = modifier.padding(horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        val targetChip = chips.lastOrNull { c -> c.siblings.any { it != c.active } }
         if (targetChip != null) {
             val otherSiblings = targetChip.siblings.filter { it != targetChip.active }
             for (sib in otherSiblings.take(2)) {
@@ -1058,6 +1064,23 @@ private fun LpsChipsGroup(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
+                        )
+                    }
+                }
+            }
+            if (actionableChips.size > 1) {
+                Surface(
+                    onClick = { selectedOffset = (safeOffset + 1) % actionableChips.size },
+                    shape = CircleShape,
+                    color = Color(theme.accentColor).copy(alpha = 0.10f),
+                    modifier = Modifier.size(24.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = "Next ambiguous letter",
+                            tint = Color(theme.accentColor),
+                            modifier = Modifier.size(13.dp),
                         )
                     }
                 }
