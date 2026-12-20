@@ -218,7 +218,9 @@ val RUNTIME_DICTIONARIES = listOf(
     "suffix.json",             //  24 KB – Morphological suffixes
     "rank_weights_v2.json",    //   4 KB – Perceptron rank weights
     "bengali_embeddings.bin",   // 594 KB – 32-D dense semantic word embeddings
-    "english_dict.bin"         // 996 KB – English prefix trie for QWERTY mode
+    "english_dict.bin",        // 996 KB – English prefix trie for QWERTY mode
+    "pragyan_unit_lm.bin",     // 1.4 MB – Order-4 Joint Unit LM (Pragyan decoder)
+    "seq2seq_transliterator_int8.bin" // 144 KB – INT8 Seq2Seq neural transliterator
 )
 
 /** Fixed layout JSON files used by the engine session. */

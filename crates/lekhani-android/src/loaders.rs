@@ -90,6 +90,7 @@ pub fn set_dictionary_directory(path: String) {
                     sugg.ai_context = (*arc_scorer).clone();
                     sugg.ai_predictor = (*arc_pred).clone();
                     sugg.load_seq2seq_from_dir(&dir);
+                    sugg.load_pragyan_from_dir(&dir);
                     if let Some(parent) = dir.parent() {
                         let layout_path = parent.join("layouts/avrophonetic.json");
                         if layout_path.is_file() {
@@ -106,6 +107,7 @@ pub fn set_dictionary_directory(path: String) {
             if let Ok(mut sugg) = sugg_mutex.lock() {
                 sugg.database = (*arc_db).clone();
                 sugg.load_seq2seq_from_dir(&dir);
+                sugg.load_pragyan_from_dir(&dir);
             }
         }
 
@@ -396,6 +398,7 @@ pub fn get_phonetic_suggestion() -> &'static Mutex<lekhani_core::phonetic::Phone
         if let Some(custom_dir) = get_custom_dict_dir() {
             let dict_path = std::path::Path::new(&custom_dir);
             sugg.load_seq2seq_from_dir(dict_path);
+            sugg.load_pragyan_from_dir(dict_path);
             let parent = dict_path.parent();
             if let Some(p) = parent {
                 let layout_path = p.join("layouts/avrophonetic.json");

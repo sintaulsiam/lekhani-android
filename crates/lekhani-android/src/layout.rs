@@ -635,7 +635,7 @@ fn recover_lps_trie_ortho_hits(
 ) -> bool {
     let allow_okar = input_lower.contains('o');
     let allow_ou_kar = input_lower.contains("ou");
-    const MAX_NODES: usize = 256;
+    const MAX_NODES: usize = 192;
     const MAX_FLIPS: u8 = 6;
     const MAX_HITS: usize = 4;
 
@@ -712,16 +712,28 @@ fn recover_lps_trie_ortho_hits(
             buf.truncate(saved);
         }
 
-        // 3. Visarga 'ঃ' when 'হ' precedes a voiceless consonant or ends a word (e.g. অতহপর -> অতঃপর, অধহ -> অধঃ).
+        // 3. Visarga 'ঃ' when 'হ' precedes a consonant (e.g. অতহপর -> অতঃপর, অন্তহগ্রথিত -> অন্তঃগ্রথিত) or ends a word (অধহ -> অধঃ).
         if ch == 'হ'
-            && (next.is_none() || matches!(next, Some('প' | 'ক' | 'ত' | 'স' | 'শ' | 'ছ')))
+            && (next.is_none()
+                || matches!(
+                    next,
+                    Some('প' | 'ক' | 'ত' | 'স' | 'শ' | 'ছ' | 'গ' | 'ন' | 'ব' | 'অ' | 'ম' | 'য' | 'র' | 'ল' | '্')
+                ))
         {
-            buf.push('ঃ');
-            dfs(ctx, chars, idx + 1, flips + 1, buf);
-            buf.truncate(saved);
+            // When 'হ' + '্' precedes 'ন'/'ব'/'গ' (e.g. অন্তহ্‌নাসারন্ধ্র -> অন্তঃনাসারন্ধ্র), skip the spurious hasanta.
+            if next == Some('্') {
+                buf.push('ঃ');
+                dfs(ctx, chars, idx + 2, flips + 1, buf);
+                buf.truncate(saved);
+            } else {
+                buf.push('ঃ');
+                dfs(ctx, chars, idx + 1, flips + 1, buf);
+                buf.truncate(saved);
+            }
         }
 
-        // 3b. Retroflex conjuncts missed when bare 'ত'/'থ'/'ম' follows a sibilant (e.g. অদৃশত -> অদৃষ্ট, অতিসুক্‌ষম -> অতিসূক্ষ্ম).
+        // 3b. Retroflex/geminate/cluster conjuncts missed in bare parses:
+        // অদৃশত -> অদৃষ্ট, অতিসুক্‌ষম -> অতিসূক্ষ্ম, অনুচচ -> অনুচ্চ, অনুদঘাত -> অনুদ্ঘাত, অততরোল -> অট্টরোল.
         if matches!(ch, 'শ' | 'ষ' | 'স') && next == Some('ত') {
             buf.push_str("ষ্ট");
             dfs(ctx, chars, idx + 2, flips + 1, buf);
@@ -740,6 +752,47 @@ fn recover_lps_trie_ortho_hits(
         } else if ch == 'ষ' && next == Some('্') && after == Some('ম') {
             buf.push_str("ষ্ম");
             dfs(ctx, chars, idx + 3, flips + 1, buf);
+            buf.truncate(saved);
+        } else if ch == 'চ' && next == Some('চ') {
+            buf.push_str("চ্চ");
+            dfs(ctx, chars, idx + 2, flips + 1, buf);
+            buf.truncate(saved);
+        } else if ch == 'দ' && next == Some('ঘ') {
+            buf.push_str("দ্ঘ");
+            dfs(ctx, chars, idx + 2, flips + 1, buf);
+            buf.truncate(saved);
+        } else if matches!(ch, 'ত' | 'ট') && matches!(next, Some('ত' | 'ট')) {
+            buf.push_str("ট্ট");
+            dfs(ctx, chars, idx + 2, flips + 1, buf);
+            buf.truncate(saved);
+        } else if ch == 'ং' && next == Some('ক') {
+            buf.push_str("ঙ্ক");
+            dfs(ctx, chars, idx + 2, flips + 1, buf);
+            buf.truncate(saved);
+        } else if ch == 'ঙ' && next == Some('্') && after == Some('ক') {
+            buf.push_str("ংক");
+            dfs(ctx, chars, idx + 3, flips + 1, buf);
+            buf.truncate(saved);
+        }
+
+        // 3c. '্য' + '্য' -> "্যয়" (e.g. অধ্য্যন -> অধ্যয়ন, অত্য্য -> অত্যয়).
+        if ch == '্' && next == Some('য') && after == Some('্') && chars.get(idx + 3) == Some(&'য') {
+            buf.push_str("্যয়");
+            dfs(ctx, chars, idx + 4, flips + 1, buf);
+            buf.truncate(saved);
+        }
+
+        // 3d. Word-initial 'অরি' -> 'অঋ' (e.g. অরিনি -> অঋণী, অরিনাত্মক -> অঋণাত্মক).
+        if idx == 1 && ch == 'র' && next == Some('ি') && chars[0] == 'অ' {
+            buf.push('ঋ');
+            dfs(ctx, chars, idx + 2, flips + 1, buf);
+            buf.truncate(saved);
+        }
+
+        // 3e. 'কখ' / 'খহ' -> 'ক্ষ' (e.g. অকখরকে -> অক্ষরকে, অখহুন্ন -> অক্ষুণ্ণ).
+        if (ch == 'ক' && next == Some('খ')) || (ch == 'খ' && next == Some('হ')) {
+            buf.push_str("ক্ষ");
+            dfs(ctx, chars, idx + 2, flips + 1, buf);
             buf.truncate(saved);
         }
 
@@ -1084,6 +1137,15 @@ pub(crate) fn expand_lps_shift_shortcuts(input: &str) -> std::borrow::Cow<'_, st
 }
 
 pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<String> {
+    resolve_lps_candidates_detailed(state, input).0
+}
+
+/// Single-parse LPS resolver returning `(ranked_candidates, raw_lps_candidates)` so
+/// `LpsStrategy::process_key()` populates `SessionState.lps_cache` without parsing twice.
+pub(crate) fn resolve_lps_candidates_detailed(
+    state: &SessionState,
+    input: &str,
+) -> (Vec<String>, Vec<lekhani_parser::lps::LpsCandidate>) {
     let is_classic = state.phonetic_mode == crate::session_types::PhoneticEngineMode::Classic;
     let has_explicit_operator = input.contains('-')
         || input.contains('`')
@@ -1112,7 +1174,7 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
                 pre_cands.retain(|c| c != input);
             }
             dedup_nfc_in_place(&mut pre_cands);
-            return pre_cands;
+            return (pre_cands, Vec::new());
         }
     }
 
@@ -1123,7 +1185,7 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
     let (lps_cands, _) = engine.parse(parse_input);
     let mut candidates: Vec<String> = Vec::with_capacity(lps_cands.len().min(24) + 4);
     let mut rule_costs: Vec<(String, u32)> = Vec::with_capacity(lps_cands.len().min(24));
-    for c in lps_cands {
+    for c in &lps_cands {
         let norm = crate::probaho::nfc_normalize(&c.text);
         if !norm.is_empty() && !candidates.contains(&norm) {
             candidates.push(norm.clone());
@@ -1141,7 +1203,7 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
             let insert_idx = candidates.len().min(1);
             candidates.insert(insert_idx, input.to_string());
         }
-        return candidates;
+        return (candidates, lps_cands);
     }
 
     if let Some(aliases) =
@@ -1219,6 +1281,8 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
         }
     }
     let mut recovered_inflected: Vec<String> = Vec::new();
+    let mut pragyan_scores: Vec<(String, f64)> = Vec::new();
+    let mut pragyan_top_score: f64 = f64::NEG_INFINITY;
     if crate::avro::common_phonetic_override(&lower).is_none() {
         let char_len = input.chars().count();
         if !has_dict_hit || char_len <= 18 {
@@ -1240,6 +1304,28 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
                 && recover_lps_trie_ortho_hits(&lower, &db, &mut candidates)
             {
                 has_ortho_hit = true;
+            }
+            // Pragyan Order-4 Joint Unit LM beam decoder (shared with Avro, zero duplicate RAM):
+            // recovers real-world Banglish/human spellings that deterministic + ortho DFS miss.
+            if !has_strong_dict_hit && (3..=24).contains(&input.len()) && input.is_ascii() {
+                if let Ok(sugg) = crate::session::get_phonetic_suggestion().try_lock() {
+                    let p_cands = sugg.predict_pragyan_candidates(&lower, 6);
+                    for (pw, ps) in p_cands {
+                        let norm = crate::probaho::nfc_normalize(&pw);
+                        let pw_in_dict = db.is_exact_dictionary_word(&norm)
+                            || db.trie.contains_exact(&norm);
+                        if !norm.is_empty() && (pw_in_dict || (!has_dict_hit && !has_ortho_hit)) {
+                            if ps > pragyan_top_score {
+                                pragyan_top_score = ps;
+                            }
+                            pragyan_scores.push((norm.clone(), ps));
+                            push_unique_nfc(&mut candidates, &norm);
+                            if pw_in_dict {
+                                has_ortho_hit = true;
+                            }
+                        }
+                    }
+                }
             }
             if !has_dict_hit && !has_ortho_hit {
                 let char_len = input.chars().count();
@@ -1475,6 +1561,20 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
                 .as_ref()
                 .map(|s| s.lm().score_candidate(prev2_rank, prev1_rank, &cand))
                 .unwrap_or(0.0);
+            let pragyan_bonus = if pragyan_top_score.is_finite() {
+                pragyan_scores
+                    .iter()
+                    .find(|(w, _)| w == &cand)
+                    .map(|(_, ps)| {
+                        let delta = (*ps - pragyan_top_score).clamp(-6.0, 0.0);
+                        // Give strong preference to the top Pragyan Order-4 beam hypothesis
+                        // while letting exact dict frequency break near-ties.
+                        (1200.0 + delta * 200.0).max(0.0) as i64
+                    })
+                    .unwrap_or(0)
+            } else {
+                0
+            };
             let score = if is_dict {
                 let is_colloq = colloquial_ch_verb.as_deref() == Some(cand.as_str());
                 let feat = compute_lps_rank_features(
@@ -1488,10 +1588,13 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
                     is_colloq,
                     sentence_initial,
                 );
-                // Base dict frequency dominates; RankWeights + LM break ties and personalize ranking.
-                (freq as i64) * 2 + (weights.compute_score(&feat) as i64 / 4) - (cost as i64 * 40)
+                // Base dict frequency + Pragyan beam score dominate; RankWeights + LM break ties.
+                (freq as i64) * 2
+                    + pragyan_bonus * 4
+                    + (weights.compute_score(&feat) as i64 / 4)
+                    - (cost as i64 * 40)
             } else {
-                -(cost as i64 * 40)
+                pragyan_bonus - (cost as i64 * 40)
             };
             keyed.push((cand, (is_alias, is_bo, is_dict, score, !is_spurious_o)));
         }
@@ -1618,7 +1721,7 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
             candidates.insert(insert_idx, input.to_string());
         }
     }
-    candidates
+    (candidates, lps_cands)
 }
 
 impl LayoutStrategy for LpsStrategy {
@@ -1629,11 +1732,8 @@ impl LayoutStrategy for LpsStrategy {
     ) -> Result<TypingResult, LekhaniError> {
         state.composing_buffer.push_str(key);
         let input = state.composing_buffer.clone();
-        let candidates = resolve_lps_candidates(state, &input);
-        // Cache parse results & stack-allocated RankFeatures once per keystroke so
-        // get_lps_letter_chips() avoids re-parsing and select_candidate() trains the perceptron.
-        let expanded = expand_lps_shift_shortcuts(&input);
-        let (raw_cands, _) = get_lps_engine().parse(expanded.as_ref());
+        // Single-parse path: resolves candidates and retains raw LpsCandidates for chip reuse.
+        let (candidates, raw_cands) = resolve_lps_candidates_detailed(state, &input);
         let db = crate::session::get_core_database();
         let primary_ref = candidates.first().cloned().unwrap_or_default();
         let mut features = Vec::with_capacity(candidates.len());
@@ -1718,7 +1818,16 @@ impl LayoutStrategy for LpsStrategy {
         if let Some(cand) = chosen_candidate {
             crate::probaho::nfc_normalize(cand)
         } else {
-            let candidates = self.regenerate_candidates(state, raw);
+            let candidates = state
+                .lps_cache
+                .as_ref()
+                .filter(|c| {
+                    c.input == raw
+                        && c.mode == state.phonetic_mode
+                        && c.is_private == state.is_private_field
+                })
+                .map(|c| c.last_candidates.clone())
+                .unwrap_or_else(|| self.regenerate_candidates(state, raw));
             let top = candidates
                 .first()
                 .cloned()

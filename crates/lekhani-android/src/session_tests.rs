@@ -1985,6 +1985,7 @@ fn test_lps_chips_scoped_strictly_to_lps_layout() {
 }
 
 #[test]
+#[serial]
 fn test_lps_smart_ranking_clitics_and_overrides() {
     crate::avro::set_bilingual_clitic_enabled(true);
     let session = AndroidLekhaniSession::new();
@@ -2017,6 +2018,7 @@ fn test_lps_smart_ranking_clitics_and_overrides() {
             res.candidates
         );
     }
+    crate::avro::set_bilingual_clitic_enabled(false);
 }
 
 #[test]
