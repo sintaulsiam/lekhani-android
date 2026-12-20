@@ -129,7 +129,7 @@ fun ThemeShareDialog(
                 ) {
                     Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (isEnglish) "Share .lekhani-theme.json File" else "থিম ফাইল শেয়ার করুন")
+                    Text(if (isEnglish) "Share File" else "ফাইল শেয়ার করুন")
                 }
 
                 FilledTonalButton(
@@ -147,7 +147,7 @@ fun ThemeShareDialog(
                 ) {
                     Icon(Icons.Filled.Link, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (isEnglish) "Share Compact Link (lekhani://)" else "কমপ্যাক্ট লিংক শেয়ার করুন")
+                    Text(if (isEnglish) "Share Link" else "লিংক শেয়ার করুন")
                 }
 
                 Row(
@@ -478,10 +478,7 @@ fun ThemeImportDialog(
                     value = payloadText,
                     onValueChange = { payloadText = it },
                     label = {
-                        Text(
-                            if (isEnglish) "Paste lekhani:// link or JSON"
-                            else "lekhani:// লিংক অথবা JSON পেস্ট করুন"
-                        )
+                        Text(if (isEnglish) "Link or JSON" else "লিংক বা JSON")
                     },
                     textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                     maxLines = 5,

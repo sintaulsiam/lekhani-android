@@ -429,16 +429,16 @@ internal fun ThemeGridThumbnailCard(
     val cardAccentColor = if (isContinuousChroma) liveChromaColor else Color(theme.accentColor)
     val cardBorderColor = when {
         isPreviewing -> MaterialTheme.colorScheme.primary
-        isSelected -> cardAccentColor
-        isContinuousChroma -> liveChromaColor.copy(alpha = 0.5f)
-        theme.isRgbChroma -> liveChromaColor.copy(alpha = 0.35f)
-        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+        isSelected -> cardAccentColor.copy(alpha = 0.85f)
+        isContinuousChroma -> liveChromaColor.copy(alpha = 0.45f)
+        theme.isRgbChroma -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
     }
     val cardBorderWidth = when {
-        isPreviewing -> 2.5.dp
-        isSelected -> 2.dp
-        isContinuousChroma -> 1.5.dp
-        else -> 1.dp
+        isPreviewing -> 1.8.dp
+        isSelected -> 1.5.dp
+        isContinuousChroma -> 1.2.dp
+        else -> 0.8.dp
     }
 
     Card(
@@ -448,7 +448,7 @@ internal fun ThemeGridThumbnailCard(
             .border(cardBorderWidth, cardBorderColor, RoundedCornerShape(14.dp))
             .clickable(onClick = onSelect),
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
     ) {
         Column(
             modifier = Modifier
@@ -561,23 +561,20 @@ internal fun ThemeGridThumbnailCard(
                                 .background(previewKeyBrush(theme, Color(theme.keySpaceColor)))
                                 .then(if (spaceBorder != null) Modifier.border(spaceBorder, keyShape) else Modifier)
                         )
-                        val isCraftEnter = theme.surfaceStyle != KeySurfaceStyle.STANDARD &&
-                            theme.surfaceStyle != KeySurfaceStyle.DRAGON_SCALE
+                        val isReactive = theme.isRgbChroma && theme.chromaMode == ChromaMode.REACTIVE_RIPPLE
                         Box(
                             modifier = Modifier
                                 .width(22.dp)
                                 .height(16.dp)
                                 .clip(keyShape)
                                 .background(
-                                    if (isCraftEnter) {
-                                        androidx.compose.ui.graphics.SolidColor(
-                                            if (theme.surfaceStyle == KeySurfaceStyle.FROSTED_GLASS)
-                                                cardAccentColor.copy(alpha = 0.55f)
-                                            else
-                                                cardAccentColor
-                                        )
-                                    } else {
-                                        previewKeyBrush(theme, Color(theme.keyShiftColor))
+                                    when {
+                                        theme.surfaceStyle == KeySurfaceStyle.FROSTED_GLASS ->
+                                            androidx.compose.ui.graphics.SolidColor(cardAccentColor.copy(alpha = 0.65f))
+                                        isReactive ->
+                                            androidx.compose.ui.graphics.SolidColor(cardAccentColor.copy(alpha = 0.90f))
+                                        else ->
+                                            androidx.compose.ui.graphics.SolidColor(cardAccentColor)
                                     }
                                 )
                                 .then(if (actionBorder != null) Modifier.border(actionBorder, keyShape) else Modifier)
@@ -631,10 +628,15 @@ internal fun ThemeGridThumbnailCard(
                                     .background(liveChromaColor)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
+                            val modeLabel = if (theme.chromaMode == ChromaMode.REACTIVE_RIPPLE) {
+                                if (isEnglish) "Reactive" else "রিপল"
+                            } else {
+                                if (isEnglish) "Chroma" else "ক্রোমা"
+                            }
                             Text(
-                                text = if (isEnglish) "Chroma" else "ক্রোমা",
+                                text = modeLabel,
                                 fontSize = 10.sp,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontWeight = FontWeight.Medium
                             )
                         } else if (theme.surfaceStyle != KeySurfaceStyle.STANDARD) {
@@ -701,10 +703,10 @@ internal fun ThemePreviewBottomBar(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 12.dp,
-        shadowElevation = 16.dp
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shadowElevation = 12.dp,
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
     ) {
         Column(
             modifier = Modifier

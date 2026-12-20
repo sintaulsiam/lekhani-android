@@ -67,6 +67,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Forest
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
@@ -76,6 +77,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -204,7 +207,8 @@ fun ThemeStudioSheet(
     var wallpaperUri by remember { mutableStateOf(prefs.customWallpaperUri) }
     var wallpaperOpacity by remember { mutableFloatStateOf(prefs.wallpaperOpacity) }
     var wallpaperDim by remember { mutableFloatStateOf(prefs.wallpaperDim) }
-    var showWallpaperPanel by remember { mutableStateOf(wallpaperUri.isNotBlank()) }
+    var showWallpaperPanel by remember { mutableStateOf(false) }
+    var showMoreMenu by remember { mutableStateOf(false) }
     var showSearchBar by remember { mutableStateOf(false) }
     val searchFocusRequester = remember { FocusRequester() }
     val coroutineScope = rememberCoroutineScope()
@@ -350,112 +354,94 @@ fun ThemeStudioSheet(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    FilledTonalButton(
+                    IconButton(
                         onClick = {
                             if (showSearchBar && searchQuery.isNotEmpty()) {
                                 searchQuery = ""
                             }
                             showSearchBar = !showSearchBar
                         },
-                        modifier = Modifier.size(36.dp),
-                        shape = CircleShape,
-                        contentPadding = PaddingValues(0.dp),
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = if (showSearchBar || searchQuery.isNotEmpty())
-                                MaterialTheme.colorScheme.primaryContainer
-                            else
-                                MaterialTheme.colorScheme.surfaceContainerHigh
-                        )
+                        modifier = Modifier.size(38.dp),
                     ) {
                         Icon(
                             imageVector = if (showSearchBar) Icons.Filled.Close else Icons.Filled.Search,
-                            contentDescription = if (isEnglish) "Search themes" else "থিম খুঁজুন",
-                            modifier = Modifier.size(17.dp),
+                            contentDescription = if (isEnglish) "Search" else "খুঁজুন",
+                            modifier = Modifier.size(20.dp),
                             tint = if (showSearchBar || searchQuery.isNotEmpty())
                                 MaterialTheme.colorScheme.primary
                             else
                                 MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    FilledTonalButton(
-                        onClick = { showImportDialog = true },
-                        modifier = Modifier.size(36.dp),
-                        shape = CircleShape,
-                        contentPadding = PaddingValues(0.dp),
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.FileDownload,
-                            contentDescription = if (isEnglish) "Import theme or pack" else "থিম ইমপোর্ট",
-                            modifier = Modifier.size(17.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+
+                    Box {
+                        IconButton(
+                            onClick = { showMoreMenu = true },
+                            modifier = Modifier.size(38.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.MoreVert,
+                                contentDescription = if (isEnglish) "More options" else "আরও অপশন",
+                                modifier = Modifier.size(20.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showMoreMenu,
+                            onDismissRequest = { showMoreMenu = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(if (isEnglish) "Wallpaper" else "ওয়ালপেপার") },
+                                leadingIcon = { Icon(Icons.Filled.Wallpaper, contentDescription = null) },
+                                onClick = {
+                                    showMoreMenu = false
+                                    showWallpaperPanel = !showWallpaperPanel
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(if (isEnglish) "Import theme or pack" else "থিম বা প্যাক ইমপোর্ট") },
+                                leadingIcon = { Icon(Icons.Filled.FileDownload, contentDescription = null) },
+                                onClick = {
+                                    showMoreMenu = false
+                                    showImportDialog = true
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(if (isEnglish) "Share theme pack" else "থিম প্যাক শেয়ার") },
+                                leadingIcon = { Icon(Icons.Filled.CollectionsBookmark, contentDescription = null) },
+                                onClick = {
+                                    showMoreMenu = false
+                                    showPackExportDialog = true
+                                },
+                            )
+                        }
                     }
-                    FilledTonalButton(
-                        onClick = { showPackExportDialog = true },
-                        modifier = Modifier.size(36.dp),
-                        shape = CircleShape,
-                        contentPadding = PaddingValues(0.dp),
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.CollectionsBookmark,
-                            contentDescription = if (isEnglish) "Share theme pack" else "থিম প্যাক শেয়ার",
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    FilledTonalButton(
-                        onClick = { showWallpaperPanel = !showWallpaperPanel },
-                        modifier = Modifier.size(36.dp),
-                        shape = CircleShape,
-                        contentPadding = PaddingValues(0.dp),
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = if (showWallpaperPanel || wallpaperUri.isNotBlank())
-                                MaterialTheme.colorScheme.primaryContainer
-                            else
-                                MaterialTheme.colorScheme.surfaceContainerHigh
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Wallpaper,
-                            contentDescription = if (isEnglish) "Wallpaper" else "ওয়ালপেপার",
-                            modifier = Modifier.size(17.dp),
-                            tint = if (showWallpaperPanel || wallpaperUri.isNotBlank())
-                                MaterialTheme.colorScheme.primary
-                            else
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+
+                    Spacer(modifier = Modifier.width(2.dp))
 
                     Button(
                         onClick = {
-                            // Always start from neutral baseline, not active theme
                             val baseline = ThemeRegistry.THEME_FLOW_TEAL
                             themeToEdit = baseline.copy(
                                 id = "custom_${System.currentTimeMillis()}",
                                 nameBengali = "আমার থিম",
-                                nameEnglish = "My Custom Theme",
+                                nameEnglish = "My Theme",
                                 isCustom = true,
                                 category = ThemeCategory.CUSTOM
                             )
                             showEditorDialog = true
                         },
-                        modifier = Modifier.height(36.dp),
+                        modifier = Modifier.height(34.dp),
                         shape = CircleShape,
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = if (isEnglish) "New" else "নতুন",
-                            fontSize = 12.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -667,57 +653,65 @@ fun ThemeStudioSheet(
                                         .focusRequester(searchFocusRequester)
                                 )
                             }
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(
-                                    onClick = { searchQuery = "" },
-                                    modifier = Modifier.size(22.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Close,
-                                        contentDescription = if (isEnglish) "Clear search" else "মুছুন",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                }
-                            }
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(
+                            onClick = { searchQuery = "" },
+                            modifier = Modifier.size(22.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = if (isEnglish) "Clear search" else "মুছুন",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(14.dp)
+                            )
                         }
                     }
-                    listOf(
-                        0 to (if (isEnglish) "All" else "সব"),
-                        1 to (if (isEnglish) "Dark" else "ডার্ক"),
-                        2 to (if (isEnglish) "Light" else "লাইট"),
-                    ).forEach { (toneId, label) ->
-                        val isToneSel = toneFilter == toneId
-                        Surface(
-                            shape = CircleShape,
-                            color = if (isToneSel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .clickable {
-                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                    toneFilter = toneId
-                                }
-                        ) {
-                            Text(
-                                text = label,
-                                fontSize = 11.5.sp,
-                                fontWeight = if (isToneSel) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isToneSel) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                            )
                         }
                     }
                 }
             }
 
-            // ── Category Filter Chips ─────────────────────────────────────
+            // ── Single Sleek Filter Strip (Tone + Categories) ─────────────
             Box(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
+                listOf(
+                    1 to (if (isEnglish) "Dark" else "ডার্ক"),
+                    2 to (if (isEnglish) "Light" else "লাইট"),
+                ).forEach { (toneId, label) ->
+                    val isToneSel = toneFilter == toneId
+                    Surface(
+                        shape = CircleShape,
+                        color = if (isToneSel) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable {
+                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                toneFilter = if (isToneSel) 0 else toneId
+                            }
+                    ) {
+                        Text(
+                            text = label,
+                            fontSize = 11.5.sp,
+                            fontWeight = if (isToneSel) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (isToneSel) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(18.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                )
+
                 val categories = listOf(
                     ThemeCategory.ALL,
                     ThemeCategory.RGB_CHROMA,
@@ -949,23 +943,37 @@ fun ThemeStudioSheet(
         } // end Box
 
         if (showEditorDialog && themeToEdit != null) {
-            ThemeEditorDialog(
-                initialTheme = themeToEdit!!,
-                isEnglish = isEnglish,
-                onSave = { savedTheme ->
-                    val persisted = customThemeManager.saveCustomTheme(savedTheme)
-                    customThemes = customThemeManager.getAllCustomThemes()
-                    selectedThemeId = persisted.id
-                    prefs.themeId = persisted.id
-                    onThemeChanged?.invoke(persisted.id)
+            androidx.compose.ui.window.Dialog(
+                onDismissRequest = {
                     showEditorDialog = false
                     themeToEdit = null
                 },
-                onDismiss = {
-                    showEditorDialog = false
-                    themeToEdit = null
-                }
-            )
+                properties = androidx.compose.ui.window.DialogProperties(
+                    usePlatformDefaultWidth = false,
+                    decorFitsSystemWindows = true,
+                ),
+            ) {
+                ThemeEditorScreen(
+                    initialTheme = themeToEdit!!,
+                    isEnglish = isEnglish,
+                    onSave = { savedTheme ->
+                        val persisted = customThemeManager.saveCustomTheme(savedTheme)
+                        customThemes = customThemeManager.getAllCustomThemes()
+                        selectedThemeId = persisted.id
+                        prefs.themeId = persisted.id
+                        onThemeChanged?.invoke(persisted.id)
+                        showEditorDialog = false
+                        themeToEdit = null
+                    },
+                    onShare = { draftTheme ->
+                        themeToShare = draftTheme
+                    },
+                    onCancel = {
+                        showEditorDialog = false
+                        themeToEdit = null
+                    },
+                )
+            }
         }
 
         themeToShare?.let { shareTarget ->
