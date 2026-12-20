@@ -418,7 +418,8 @@ internal fun ThemeGridThumbnailCard(
     onDelete: (() -> Unit)? = null,
 ) {
     val isContinuousChroma = theme.isRgbChroma && theme.chromaMode != ChromaMode.REACTIVE_RIPPLE
-    val liveChromaColor = if (theme.isRgbChroma) {
+    val isMonoReactive = theme.isRgbChroma && theme.chromaMode == ChromaMode.REACTIVE_RIPPLE && theme.rippleHueStep <= 0.01f
+    val liveChromaColor = if (theme.isRgbChroma && !isMonoReactive) {
         remember(sharedChromaPhase, theme.chromaMode) {
             computeChromaComposeColor(theme.chromaMode, sharedChromaPhase, 0.5f)
         }

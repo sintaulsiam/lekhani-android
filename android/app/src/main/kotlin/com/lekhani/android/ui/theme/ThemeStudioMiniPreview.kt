@@ -162,7 +162,11 @@ internal fun LiveKeyboardMiniPreview(
             val pulseDist = kotlin.math.abs(xRatio - 0.5f)
             val isRippled = pulseDist < 0.16f && (phase % 0.5f) < 0.30f
             if (isRippled) {
-                val color = computeChromaComposeColor(theme.chromaMode, phase, xRatio)
+                val color = if (theme.rippleHueStep <= 0.01f) {
+                    Color(theme.accentColor)
+                } else {
+                    computeChromaComposeColor(theme.chromaMode, phase, xRatio)
+                }
                 BorderStroke(1.3.dp, color.copy(alpha = 0.9f))
             } else {
                 BorderStroke(0.7.dp, Color(theme.keyBorderColor).copy(alpha = 0.7f))

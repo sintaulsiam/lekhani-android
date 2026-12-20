@@ -190,6 +190,16 @@ object ThemeRegistry {
     const val ID_GLITCH_STATIC = "glitch_static"
     const val ID_STEALTH_RGB = "stealth_rgb"
     const val ID_PEARL_RGB = "pearl_rgb"
+    const val ID_AMBER_PHOSPHOR = "amber_phosphor"
+    const val ID_SUMI_VERMILION = "sumi_vermilion"
+    const val ID_EMERALD_SONAR = "emerald_sonar"
+
+    // Signature Editorial, Hardware & Craft IDs
+    const val ID_RANGEFINDER = "rangefinder"
+    const val ID_BRAUN_STUDIO = "braun_studio"
+    const val ID_BLUEPRINT_DRAFT = "blueprint_draft"
+    const val ID_TERRACOTTA = "terracotta"
+    const val ID_JAMDANI_MUSLIN = "jamdani_muslin"
 
     // High Contrast & Nature IDs
     const val ID_HIGH_CONTRAST = "high_contrast"
@@ -1125,6 +1135,202 @@ object ThemeRegistry {
         category = ThemeCategory.RGB_CHROMA,
     )
 
+    val THEME_AMBER_PHOSPHOR = KeyboardTheme(
+        id = ID_AMBER_PHOSPHOR,
+        nameBengali = "অ্যাম্বার ফসফর",
+        nameEnglish = "Amber Phosphor",
+        backgroundColor = 0xFF0C0A08.toInt(),
+        keyNormalColor = 0xFF17130E.toInt(),
+        keyShiftColor = 0xFF110E0A.toInt(),
+        keySpaceColor = 0xFF1C1711.toInt(),
+        keyHasantaColor = 0xFF211B13.toInt(),
+        keyBorderColor = 0xFF2F261A.toInt(),
+        labelColor = 0xFFF5DEB3.toInt(),
+        labelDimColor = 0xFFB5945B.toInt(),
+        accentColor = 0xFFFFB000.toInt(),
+        rippleColor = 0x40FFB000.toInt(),
+        glideStrokeColor = 0xFFFFB000.toInt(),
+        glideGlowColor = 0x50FFB000.toInt(),
+        isDark = true,
+        isRgbChroma = true,
+        chromaMode = ChromaMode.REACTIVE_RIPPLE,
+        chromaStyle = ChromaStyle.CLEAN_MINIMAL,
+        category = ThemeCategory.RGB_CHROMA,
+        cornerRadiusScale = 0.72f,
+        borderWidthDp = 0.9f,
+        rippleRadiusScale = 1.1f,
+        rippleDurationMs = 520,
+        rippleHueStep = 0f,
+    )
+
+    val THEME_SUMI_VERMILION = KeyboardTheme(
+        id = ID_SUMI_VERMILION,
+        nameBengali = "সুমি ভারমিলিয়ন",
+        nameEnglish = "Sumi & Vermilion",
+        backgroundColor = 0xFFF4EFE6.toInt(),
+        keyNormalColor = 0xFFFBF8F3.toInt(),
+        keyShiftColor = 0xFFE9E2D6.toInt(),
+        keySpaceColor = 0xFFFBF8F3.toInt(),
+        keyHasantaColor = 0xFFEFE6DC.toInt(),
+        keyBorderColor = 0xFFD9CFC0.toInt(),
+        labelColor = 0xFF231F1E.toInt(),
+        labelDimColor = 0xFF706660.toInt(),
+        accentColor = 0xFFD9381E.toInt(),
+        rippleColor = 0x33D9381E.toInt(),
+        glideStrokeColor = 0xFFD9381E.toInt(),
+        glideGlowColor = 0x40D9381E.toInt(),
+        isDark = false,
+        isRgbChroma = true,
+        chromaMode = ChromaMode.REACTIVE_RIPPLE,
+        chromaStyle = ChromaStyle.CLEAN_MINIMAL,
+        category = ThemeCategory.RGB_CHROMA,
+        cornerRadiusScale = 0.85f,
+        borderWidthDp = 0.8f,
+        rippleRadiusScale = 1.05f,
+        rippleDurationMs = 480,
+        rippleHueStep = 0f,
+    )
+
+    val THEME_EMERALD_SONAR = KeyboardTheme(
+        id = ID_EMERALD_SONAR,
+        nameBengali = "এমেরাল্ড সোনার",
+        nameEnglish = "Emerald Sonar",
+        backgroundColor = 0xFF09110E.toInt(),
+        keyNormalColor = 0xFF101C17.toInt(),
+        keyShiftColor = 0xFF0C1612.toInt(),
+        keySpaceColor = 0xFF14241E.toInt(),
+        keyHasantaColor = 0xFF162922.toInt(),
+        keyBorderColor = 0xFF1E372E.toInt(),
+        labelColor = 0xFFDFF5EC.toInt(),
+        labelDimColor = 0xFF7BA494.toInt(),
+        accentColor = 0xFF10B981.toInt(),
+        rippleColor = 0x4010B981.toInt(),
+        glideStrokeColor = 0xFF10B981.toInt(),
+        glideGlowColor = 0x5010B981.toInt(),
+        isDark = true,
+        isRgbChroma = true,
+        chromaMode = ChromaMode.REACTIVE_RIPPLE,
+        chromaStyle = ChromaStyle.CLEAN_MINIMAL,
+        category = ThemeCategory.RGB_CHROMA,
+        cornerRadiusScale = 0.9f,
+        borderWidthDp = 0.9f,
+        rippleRadiusScale = 1.25f,
+        rippleDurationMs = 560,
+        rippleHueStep = 0f,
+    )
+
+    // ── Signature Hardware, Editorial & Craft ─────────────────────────────────
+
+    val THEME_RANGEFINDER = KeyboardTheme(
+        id = ID_RANGEFINDER,
+        nameBengali = "রেঞ্জফাইন্ডার",
+        nameEnglish = "Rangefinder",
+        backgroundColor = 0xFF111111.toInt(),
+        keyNormalColor = 0xFF1C1C1C.toInt(),
+        keyShiftColor = 0xFF161616.toInt(),
+        keySpaceColor = 0xFF212121.toInt(),
+        keyHasantaColor = 0xFF242424.toInt(),
+        keyBorderColor = 0xFF313131.toInt(),
+        labelColor = 0xFFEDEDED.toInt(),
+        labelDimColor = 0xFF8A8A8E.toInt(),
+        accentColor = 0xFFDC2626.toInt(),
+        rippleColor = 0x35DC2626.toInt(),
+        glideStrokeColor = 0xFFDC2626.toInt(),
+        glideGlowColor = 0x45DC2626.toInt(),
+        isDark = true,
+        category = ThemeCategory.CLASSIC,
+        cornerRadiusScale = 0.78f,
+        borderWidthDp = 0.8f,
+    )
+
+    val THEME_BRAUN_STUDIO = KeyboardTheme(
+        id = ID_BRAUN_STUDIO,
+        nameBengali = "ব্রাউন স্টুডিও",
+        nameEnglish = "Braun Studio",
+        backgroundColor = 0xFFECEAE4.toInt(),
+        keyNormalColor = 0xFFF7F5F0.toInt(),
+        keyShiftColor = 0xFFE0DDD5.toInt(),
+        keySpaceColor = 0xFFF7F5F0.toInt(),
+        keyHasantaColor = 0xFFE5E2DA.toInt(),
+        keyBorderColor = 0xFFD0CCC2.toInt(),
+        labelColor = 0xFF232321.toInt(),
+        labelDimColor = 0xFF6B6A64.toInt(),
+        accentColor = 0xFFEA580C.toInt(),
+        rippleColor = 0x30EA580C.toInt(),
+        glideStrokeColor = 0xFFEA580C.toInt(),
+        glideGlowColor = 0x40EA580C.toInt(),
+        isDark = false,
+        category = ThemeCategory.CLASSIC,
+        cornerRadiusScale = 0.68f,
+        borderWidthDp = 0.7f,
+    )
+
+    val THEME_BLUEPRINT_DRAFT = KeyboardTheme(
+        id = ID_BLUEPRINT_DRAFT,
+        nameBengali = "ব্লুপ্রিন্ট ড্রাফট",
+        nameEnglish = "Blueprint Draft",
+        backgroundColor = 0xFF0F2A4A.toInt(),
+        keyNormalColor = 0xFF15375E.toInt(),
+        keyShiftColor = 0xFF102E51.toInt(),
+        keySpaceColor = 0xFF183E6A.toInt(),
+        keyHasantaColor = 0xFF1B4575.toInt(),
+        keyBorderColor = 0x80BAE6FD.toInt(),
+        labelColor = 0xFFF0F9FF.toInt(),
+        labelDimColor = 0xFF93C5FD.toInt(),
+        accentColor = 0xFF38BDF8.toInt(),
+        rippleColor = 0x4038BDF8.toInt(),
+        glideStrokeColor = 0xFF7DD3FC.toInt(),
+        glideGlowColor = 0x5038BDF8.toInt(),
+        isDark = true,
+        category = ThemeCategory.CLASSIC,
+        cornerRadiusScale = 0.55f,
+        borderWidthDp = 0.8f,
+    )
+
+    val THEME_TERRACOTTA = KeyboardTheme(
+        id = ID_TERRACOTTA,
+        nameBengali = "টেরাকোটা",
+        nameEnglish = "Terracotta",
+        backgroundColor = 0xFFF1E5D8.toInt(),
+        keyNormalColor = 0xFFFAF3EB.toInt(),
+        keyShiftColor = 0xFFE5D2BF.toInt(),
+        keySpaceColor = 0xFFFAF3EB.toInt(),
+        keyHasantaColor = 0xFFECD8C6.toInt(),
+        keyBorderColor = 0xFFD9BFA6.toInt(),
+        labelColor = 0xFF2D1A12.toInt(),
+        labelDimColor = 0xFF7A5A4A.toInt(),
+        accentColor = 0xFFB34B26.toInt(),
+        rippleColor = 0x35B34B26.toInt(),
+        glideStrokeColor = 0xFFB34B26.toInt(),
+        glideGlowColor = 0x45B34B26.toInt(),
+        isDark = false,
+        category = ThemeCategory.AESTHETIC,
+        cornerRadiusScale = 0.95f,
+        borderWidthDp = 0.8f,
+    )
+
+    val THEME_JAMDANI_MUSLIN = KeyboardTheme(
+        id = ID_JAMDANI_MUSLIN,
+        nameBengali = "জামদানি মসলিন",
+        nameEnglish = "Jamdani Muslin",
+        backgroundColor = 0xFFF7F4EE.toInt(),
+        keyNormalColor = 0xFFFFFFFF.toInt(),
+        keyShiftColor = 0xFFEAE5DA.toInt(),
+        keySpaceColor = 0xFFFFFFFF.toInt(),
+        keyHasantaColor = 0xFFEDE8DC.toInt(),
+        keyBorderColor = 0x80B48A3E.toInt(),
+        labelColor = 0xFF1E293B.toInt(),
+        labelDimColor = 0xFF64748B.toInt(),
+        accentColor = 0xFF1E3A5F.toInt(),
+        rippleColor = 0x2E1E3A5F.toInt(),
+        glideStrokeColor = 0xFF1E3A5F.toInt(),
+        glideGlowColor = 0x3E1E3A5F.toInt(),
+        isDark = false,
+        category = ThemeCategory.AESTHETIC,
+        cornerRadiusScale = 1.0f,
+        borderWidthDp = 0.7f,
+    )
+
     // ── 5. Contrast & Nature ──────────────────────────────────────────────────
 
     val THEME_HIGH_CONTRAST = KeyboardTheme(
@@ -1719,13 +1925,18 @@ object ThemeRegistry {
         surfaceStyle = KeySurfaceStyle.CONSTELLATION_DRIFT,
     )
     val PRESET_THEMES: List<KeyboardTheme> = listOf(
-        // Classic & Modern  (flagship dark, OLED black, classic blue, light)
+        // Classic & Modern  (flagship dark, OLED black, classic blue, light, hardware & blueprint)
         THEME_FLOW_TEAL,
         THEME_OLED_BLACK,
         THEME_AVRO_BLUE,
         THEME_DAYLIGHT_LIGHT,
+        THEME_RANGEFINDER,
+        THEME_BRAUN_STUDIO,
+        THEME_BLUEPRINT_DRAFT,
 
         // Aesthetic & Pastel  (distinct dark & light moods)
+        THEME_TERRACOTTA,
+        THEME_JAMDANI_MUSLIN,
         THEME_SAKURA_BLOSSOM,
         THEME_LAVENDER_HAZE,
         THEME_MATCHA_MINT,
@@ -1747,6 +1958,9 @@ object ThemeRegistry {
         // RGB Chroma & Dynamic  (distinct animated & reactive modes)
         THEME_STEALTH_RGB,
         THEME_PEARL_RGB,
+        THEME_AMBER_PHOSPHOR,
+        THEME_SUMI_VERMILION,
+        THEME_EMERALD_SONAR,
         THEME_RGB_CHROMA_FLOW,
         THEME_AURORA_BOREALIS,
         THEME_OCEAN_ABYSS,
