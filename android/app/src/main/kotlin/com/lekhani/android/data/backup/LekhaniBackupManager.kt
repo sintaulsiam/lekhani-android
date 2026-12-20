@@ -8,6 +8,8 @@ import com.lekhani.android.data.clipboard.ClipItem
 import com.lekhani.android.data.clipboard.LekhaniClipboardStore
 import com.lekhani.android.data.dictionary.LekhaniDictionaryManager
 import com.lekhani.android.data.settings.KeyboardPreferences
+import com.lekhani.android.theme.CustomThemeManager
+import com.lekhani.android.theme.ThemeSchema
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -130,6 +132,22 @@ object LekhaniBackupManager {
             }
         }
 
+        // 5. Custom Keyboard Themes
+        if (includePreferences) {
+            try {
+                val customThemes = CustomThemeManager.get(context).getAllCustomThemes()
+                if (customThemes.isNotEmpty()) {
+                    val themesArray = JSONArray()
+                    for (t in customThemes) {
+                        themesArray.put(ThemeSchema.encodeThemeObject(t))
+                    }
+                    root.put("customThemes", themesArray)
+                }
+            } catch (e: Exception) {
+                logError("Error packaging custom themes: $e")
+            }
+        }
+
         return root.toString(2)
     }
 
@@ -249,6 +267,31 @@ object LekhaniBackupManager {
                 }
             }
             editor.apply()
+            // Restore custom themes if present in backup
+            val customThemesArr = root.optJSONArray("customThemes")
+            if (customThemesArr != null && customThemesArr.length() > 0) {
+                try {
+                    val manager = CustomThemeManager.get(context)
+                    val parsedThemes = mutableListOf<com.lekhani.android.theme.KeyboardTheme>()
+                    for (i in 0 until customThemesArr.length()) {
+                        val obj = customThemesArr.optJSONObject(i) ?: continue
+                        try {
+                            parsedThemes.add(ThemeSchema.parseThemeObject(obj).theme)
+                        } catch (_: Exception) {
+                            // Isolate individual malformed theme entries
+                        }
+                    }
+                    if (parsedThemes.isNotEmpty()) {
+                        val existingIds = manager.getAllCustomThemes().mapTo(HashSet()) { it.id }
+                        val toImport = parsedThemes.filter { it.id !in existingIds }
+                        if (toImport.isNotEmpty()) {
+                            manager.importThemes(toImport)
+                        }
+                    }
+                } catch (e: Exception) {
+                    logError("Error restoring custom themes: $e")
+                }
+            }
         }
 
         // 4. Restore Pinned Clipboard

@@ -55,10 +55,12 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Forest
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Wallpaper
@@ -693,6 +695,8 @@ internal fun ThemePreviewBottomBar(
     isEnglish: Boolean = false,
     prefs: KeyboardPreferences,
     onApply: () -> Unit,
+    onFork: (() -> Unit)? = null,
+    onShare: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     Surface(
@@ -743,9 +747,33 @@ internal fun ThemePreviewBottomBar(
                     )
                 }
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (onFork != null) {
+                        IconButton(onClick = onFork, modifier = Modifier.size(30.dp)) {
+                            Icon(
+                                imageVector = if (theme.isCustom) Icons.Filled.Edit else Icons.Filled.ContentCopy,
+                                contentDescription = if (theme.isCustom) {
+                                    if (isEnglish) "Edit theme" else "এডিট করুন"
+                                } else {
+                                    if (isEnglish) "Customize copy" else "কপি এডিট করুন"
+                                },
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                    if (onShare != null) {
+                        IconButton(onClick = onShare, modifier = Modifier.size(30.dp)) {
+                            Icon(
+                                imageVector = Icons.Filled.Share,
+                                contentDescription = if (isEnglish) "Share theme" else "শেয়ার করুন",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
                     if (isApplied) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),

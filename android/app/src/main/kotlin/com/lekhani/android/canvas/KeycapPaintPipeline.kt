@@ -390,7 +390,6 @@ class KeycapPaintPipeline(
 
     // Zero-alloc fixed ring buffer for REACTIVE_RIPPLE themes (Stealth RGB / Pearl RGB)
     private val REACTIVE_SLOTS = 6
-    private val REACTIVE_DURATION_MS = 460L
     private val reactiveX = FloatArray(REACTIVE_SLOTS)
     private val reactiveY = FloatArray(REACTIVE_SLOTS)
     private val reactiveStartMs = LongArray(REACTIVE_SLOTS)
@@ -904,6 +903,11 @@ class KeycapPaintPipeline(
         val isReactiveRipple = activeTheme.isRgbChroma && activeTheme.chromaMode == ChromaMode.REACTIVE_RIPPLE
         val isContinuousChroma = activeTheme.isRgbChroma && !isReactiveRipple
         val animatorsEnabled = android.animation.ValueAnimator.areAnimatorsEnabled()
+        val themeCornerScale = activeTheme.cornerRadiusScale.coerceIn(0.4f, 1.8f)
+        val themeBorderDp = activeTheme.borderWidthDp.coerceIn(0f, 3.0f)
+        val reactiveDurMs = activeTheme.rippleDurationMs.coerceIn(180, 1000).toLong()
+        val reactiveRadScale = activeTheme.rippleRadiusScale.coerceIn(0.5f, 1.8f)
+        val reactiveHueIncrement = activeTheme.rippleHueStep.coerceIn(0f, 180f)
 
         val now = SystemClock.uptimeMillis()
         if (isReactiveRipple) {
@@ -913,10 +917,15 @@ class KeycapPaintPipeline(
                 reactiveX[reactiveCursor] = pb.centerX()
                 reactiveY[reactiveCursor] = pb.centerY()
                 reactiveStartMs[reactiveCursor] = now
-                reactiveHue[reactiveCursor] = reactiveHueStep
+                if (reactiveHueIncrement <= 0.01f) {
+                    Color.colorToHSV(activeTheme.accentColor, reactiveHsv)
+                    reactiveHue[reactiveCursor] = reactiveHsv[0]
+                } else {
+                    reactiveHue[reactiveCursor] = reactiveHueStep
+                    reactiveHueStep = (reactiveHueStep + reactiveHueIncrement) % 360f
+                }
                 reactiveIsSpace[reactiveCursor] = pressedResolved.key.action == KeyAction.Space
                 reactiveCursor = (reactiveCursor + 1) % REACTIVE_SLOTS
-                reactiveHueStep = (reactiveHueStep + 48f) % 360f
                 lastReactivePressedIndex = host.pressedKeyIndex
             } else if (host.pressedKeyIndex < 0) {
                 lastReactivePressedIndex = -1
@@ -936,7 +945,7 @@ class KeycapPaintPipeline(
         if (isReactiveRipple && animatorsEnabled) {
             for (s in 0 until REACTIVE_SLOTS) {
                 val st = reactiveStartMs[s]
-                if (st > 0L && (now - st) in 0L until REACTIVE_DURATION_MS) {
+                if (st > 0L && (now - st) in 0L until reactiveDurMs) {
                     hasActiveReactiveRipples = true
                     break
                 }
@@ -1032,7 +1041,7 @@ class KeycapPaintPipeline(
                 else -> keyBgPaint
             }
 
-            val keyCorner = when (activeTheme.surfaceStyle) {
+            val baseKeyCorner = when (activeTheme.surfaceStyle) {
                 KeySurfaceStyle.RETRO_PIXEL, KeySurfaceStyle.BRUTALIST -> 2f * density
                 KeySurfaceStyle.ART_DECO -> 3f * density
                 KeySurfaceStyle.ORIGAMI -> 4f * density
@@ -1048,6 +1057,9 @@ class KeycapPaintPipeline(
                 KeySurfaceStyle.TYPEWRITER -> (bounds.height() * 0.46f).coerceAtLeast(host.keyCornerRadius)
                 else -> host.keyCornerRadius
             }
+            val keyCorner = if (themeCornerScale != 1.0f) {
+                (baseKeyCorner * themeCornerScale).coerceIn(0f, bounds.height() * 0.48f)
+            } else baseKeyCorner
 
             val drawBounds = if (i == host.pressedKeyIndex) {
                 keyDrawRect.set(bounds.left, bounds.top + host.keyShadowLip, bounds.right, bounds.bottom)
@@ -1112,11 +1124,11 @@ class KeycapPaintPipeline(
                         val st = reactiveStartMs[s]
                         if (st <= 0L) continue
                         val elapsed = now - st
-                        if (elapsed !in 0L until REACTIVE_DURATION_MS) continue
-                        val t = elapsed.toFloat() / REACTIVE_DURATION_MS
+                        if (elapsed !in 0L until reactiveDurMs) continue
+                        val t = elapsed.toFloat() / reactiveDurMs
                         val inv = 1f - t
                         val eased = 1f - inv * inv * inv
-                        val maxR = (if (reactiveIsSpace[s]) 338f else 250f) * density
+                        val maxR = (if (reactiveIsSpace[s]) 338f else 250f) * reactiveRadScale * density
                         val waveR = eased * maxR
                         val dist = kotlin.math.hypot(kcx - reactiveX[s], kcy - reactiveY[s])
                         // Ring wave across neighbors + crisp core glow on the originating key
@@ -1125,8 +1137,12 @@ class KeycapPaintPipeline(
                         val strength = maxOf(ringHit * inv, coreHit)
                         if (strength > bestStrength) {
                             bestStrength = strength
-                            // Subtle hue shift across distance makes the wave shimmer organically
-                            bestHue = (reactiveHue[s] + (dist / (320f * density)) * 55f) % 360f
+                            // Subtle hue shift across distance makes the wave shimmer organically (unless monochrome)
+                            bestHue = if (reactiveHueIncrement <= 0.01f) {
+                                reactiveHue[s]
+                            } else {
+                                (reactiveHue[s] + (dist / (320f * density)) * 55f) % 360f
+                            }
                         }
                     }
                     reactiveIntensity = bestStrength.coerceIn(0f, 1f)
@@ -1333,10 +1349,10 @@ class KeycapPaintPipeline(
                     if (reactiveIntensity > 0.03f) {
                         val rimAlpha = (0x55 + (reactiveIntensity * 0xAA).toInt()).coerceIn(0, 255)
                         keyBorderPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(reactiveColor, rimAlpha)
-                        keyBorderPaint.strokeWidth = (1.1f + reactiveIntensity * 1.15f) * density
+                        keyBorderPaint.strokeWidth = (themeBorderDp.coerceAtLeast(1.0f) + reactiveIntensity * 1.15f) * density
                     } else {
                         keyBorderPaint.color = activeTheme.keyBorderColor
-                        keyBorderPaint.strokeWidth = 1.0f * density
+                        keyBorderPaint.strokeWidth = themeBorderDp * density
                     }
                 } else if (isContinuousChroma) {
                     val borderAlpha = if (activeTheme.chromaStyle == ChromaStyle.AMBIENT_BREATHE) {
@@ -1363,9 +1379,9 @@ class KeycapPaintPipeline(
                         }
                     }
                     keyBorderPaint.strokeWidth = if (activeTheme.surfaceStyle == KeySurfaceStyle.BRUTALIST) {
-                        2.0f * density
+                        (themeBorderDp * 2.0f).coerceAtLeast(1.5f) * density
                     } else {
-                        1.0f * density
+                        themeBorderDp * density
                     }
                 }
                 canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, keyBorderPaint)

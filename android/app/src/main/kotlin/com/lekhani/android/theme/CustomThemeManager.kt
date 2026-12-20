@@ -1,16 +1,22 @@
 package com.lekhani.android.theme
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.core.content.FileProvider
 import androidx.core.content.edit
 import org.json.JSONArray
-import org.json.JSONObject
+import java.io.File
+import java.util.Locale
 
 /**
  * CustomThemeManager
- * Manages user-created and duplicated keyboard themes in Device Protected Storage.
- * Ensures zero network usage and 100% on-device offline persistence.
+ * Manages user-created, forked, and imported keyboard themes in Device Protected Storage.
+ * Ensures zero network usage and 100% on-device offline persistence with per-entry fault isolation.
  */
 class CustomThemeManager private constructor(context: Context) {
+
+    private val appContext = context.applicationContext
 
     private val deviceContext = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
         context.createDeviceProtectedStorageContext()
@@ -26,8 +32,13 @@ class CustomThemeManager private constructor(context: Context) {
             val jsonArray = JSONArray(jsonStr)
             val list = mutableListOf<KeyboardTheme>()
             for (i in 0 until jsonArray.length()) {
-                val obj = jsonArray.getJSONObject(i)
-                list.add(KeyboardTheme.fromJson(obj))
+                val obj = jsonArray.optJSONObject(i) ?: continue
+                try {
+                    val parsed = ThemeSchema.parseThemeObject(obj).theme
+                    list.add(if (!parsed.isCustom) parsed.copy(isCustom = true) else parsed)
+                } catch (_: Exception) {
+                    // Isolate corrupted entry so other saved themes remain intact
+                }
             }
             list
         } catch (_: Exception) {
@@ -39,16 +50,47 @@ class CustomThemeManager private constructor(context: Context) {
         return getAllCustomThemes().find { it.id == id }
     }
 
-    fun saveCustomTheme(theme: KeyboardTheme) {
+    fun saveCustomTheme(theme: KeyboardTheme): KeyboardTheme {
         val current = getAllCustomThemes().toMutableList()
-        val index = current.indexOfFirst { it.id == theme.id }
-        val updatedTheme = if (!theme.isCustom) theme.copy(isCustom = true) else theme
-        if (index >= 0) {
-            current[index] = updatedTheme
+        val presetIds = ThemeRegistry.PRESET_THEMES.mapTo(HashSet()) { it.id }
+        val safeTheme = if (theme.id in presetIds || theme.id.isBlank()) {
+            ThemeSchema.mintImportedTheme(theme, existingIds = presetIds + current.map { it.id })
+        } else if (!theme.isCustom) {
+            theme.copy(isCustom = true)
         } else {
-            current.add(0, updatedTheme)
+            theme
+        }
+        val index = current.indexOfFirst { it.id == safeTheme.id }
+        if (index >= 0) {
+            current[index] = safeTheme
+        } else {
+            current.add(0, safeTheme)
         }
         persistThemes(current)
+        return safeTheme
+    }
+
+    /**
+     * Imports one or more themes with collision-free IDs so existing themes and
+     * built-in presets are never overwritten or shadowed.
+     */
+    fun importThemes(themes: List<KeyboardTheme>): List<KeyboardTheme> {
+        if (themes.isEmpty()) return emptyList()
+        val current = getAllCustomThemes().toMutableList()
+        val existingIds = HashSet<String>().apply {
+            ThemeRegistry.PRESET_THEMES.forEach { add(it.id) }
+            current.forEach { add(it.id) }
+        }
+        val imported = mutableListOf<KeyboardTheme>()
+        for (raw in themes) {
+            val minted = ThemeSchema.mintImportedTheme(raw, existingIds)
+            existingIds.add(minted.id)
+            imported.add(minted)
+        }
+        // Prepend imported themes preserving their original order
+        current.addAll(0, imported)
+        persistThemes(current)
+        return imported
     }
 
     fun deleteCustomTheme(id: String) {
@@ -57,21 +99,99 @@ class CustomThemeManager private constructor(context: Context) {
     }
 
     fun duplicateTheme(sourceTheme: KeyboardTheme, newName: String): KeyboardTheme {
-        val newId = "custom_${System.currentTimeMillis()}"
-        val duplicated = sourceTheme.copy(
-            id = newId,
-            nameBengali = newName,
-            nameEnglish = newName,
-            isCustom = true,
+        val current = getAllCustomThemes()
+        val existingIds = HashSet<String>().apply {
+            ThemeRegistry.PRESET_THEMES.forEach { add(it.id) }
+            current.forEach { add(it.id) }
+        }
+        val trimmedName = newName.trim().ifBlank { sourceTheme.nameEnglish }
+        val duplicated = ThemeSchema.mintImportedTheme(
+            sourceTheme.copy(
+                nameBengali = trimmedName,
+                nameEnglish = trimmedName,
+                isCustom = true,
+            ),
+            existingIds = existingIds,
         )
-        saveCustomTheme(duplicated)
-        return duplicated
+        return saveCustomTheme(duplicated)
+    }
+
+    /**
+     * Reads text from a SAF content URI with bounded size protection.
+     */
+    fun readThemePayloadFromUri(uri: Uri): String? {
+        return try {
+            appContext.contentResolver.openInputStream(uri)?.use { stream ->
+                val buf = ByteArray(8192)
+                val out = java.io.ByteArrayOutputStream()
+                var total = 0
+                while (true) {
+                    val read = stream.read(buf)
+                    if (read <= 0) break
+                    total += read
+                    if (total > ThemeSchema.MAX_INPUT_CHARS) return null
+                    out.write(buf, 0, read)
+                }
+                out.toString(Charsets.UTF_8.name())
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Builds an Android Share Intent attaching a `.lekhani-theme.json` or
+     * `.lekhani-theme-pack.json` file via FileProvider (100% offline).
+     */
+    fun createThemeFileShareIntent(
+        payloadJson: String,
+        baseName: String,
+        isPack: Boolean,
+        chooserTitle: String,
+    ): Intent {
+        val safeBase = sanitizeFilename(baseName).ifBlank { if (isPack) "lekhani_pack" else "lekhani_theme" }
+        val ext = if (isPack) ThemeSchema.FILE_EXT_PACK else ThemeSchema.FILE_EXT_SINGLE
+        val dir = File(appContext.cacheDir, "themes").apply { mkdirs() }
+        val file = File(dir, "$safeBase$ext")
+        file.writeText(payloadJson, Charsets.UTF_8)
+
+        val uri = FileProvider.getUriForFile(
+            appContext,
+            "${appContext.packageName}.fileprovider",
+            file,
+        )
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/json"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, "$safeBase$ext")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        return Intent.createChooser(sendIntent, chooserTitle)
+    }
+
+    /**
+     * Builds an Android Share Intent sharing a compact offline `lekhani://` text link.
+     */
+    fun createShareCodeIntent(shareCode: String, title: String, chooserTitle: String): Intent {
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, title)
+            putExtra(Intent.EXTRA_TEXT, shareCode)
+        }
+        return Intent.createChooser(sendIntent, chooserTitle)
+    }
+
+    private fun sanitizeFilename(raw: String): String {
+        return raw.lowercase(Locale.US)
+            .replace(Regex("[^a-z0-9_-]+"), "_")
+            .trim('_')
+            .take(40)
     }
 
     private fun persistThemes(themes: List<KeyboardTheme>) {
         val jsonArray = JSONArray()
         for (theme in themes) {
-            jsonArray.put(theme.toJson())
+            jsonArray.put(ThemeSchema.encodeThemeObject(theme))
         }
         prefs.edit { putString(KEY_CUSTOM_THEMES_JSON, jsonArray.toString()) }
     }

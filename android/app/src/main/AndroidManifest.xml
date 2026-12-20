@@ -102,6 +102,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+            <!-- Offline shareable single theme / theme pack links -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="lekhani" android:host="theme" />
+                <data android:scheme="lekhani" android:host="theme-pack" />
+            </intent-filter>
         </activity>
 
         <!-- ── FileProvider for In-App Updates ─────────────────────────────────

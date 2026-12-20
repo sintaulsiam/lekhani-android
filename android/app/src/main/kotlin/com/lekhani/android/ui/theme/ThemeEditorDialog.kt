@@ -1,10 +1,16 @@
 package com.lekhani.android.ui.theme
 
-import com.lekhani.android.ui.components.LekhaniSwitch
-
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,13 +23,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Animation
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Palette
@@ -31,30 +36,17 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.material.icons.filled.Animation
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Switch
-import com.lekhani.android.theme.ChromaMode
-import com.lekhani.android.theme.ChromaStyle
-import com.lekhani.android.theme.KeySurfaceStyle
-import com.lekhani.android.theme.ThemeCategory
-import com.lekhani.android.theme.ThemeChromaUtils
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,18 +55,32 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.lekhani.android.theme.ChromaMode
+import com.lekhani.android.theme.ChromaStyle
+import com.lekhani.android.theme.KeySurfaceStyle
 import com.lekhani.android.theme.KeyboardTheme
+import com.lekhani.android.theme.ThemeCategory
+import com.lekhani.android.theme.ThemeChromaUtils
+import com.lekhani.android.theme.ThemeContrastUtils
+import com.lekhani.android.theme.ThemeSchema
+import com.lekhani.android.ui.components.LekhaniSwitch
+import java.util.Locale
+import kotlin.math.abs
 
 /**
  * ThemeEditorDialog
- * Interactive Material 3 theme customizer with real-time mini-keyboard canvas preview,
- * color swatches, WCAG 2.1 AA luminance contrast checker, and direct local persistence.
+ * Interactive Material 3 theme customizer with:
+ * - Real-time mini-keyboard preview (honors corner radius, border width, and REACTIVE_RIPPLE)
+ * - All 12 color tokens with swatches, RGB sliders, and direct #AARRGGBB hex input
+ * - Author & description metadata for shareable theme packages
+ * - Creative shape & reactive ripple tuning (monochrome pulse or multi-hue RGB wave)
+ * - WCAG 2.1 AA contrast badge with one-tap auto-fix
  */
 @Composable
 fun ThemeEditorDialog(
@@ -83,19 +89,84 @@ fun ThemeEditorDialog(
     onSave: (KeyboardTheme) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var themeName by remember { mutableStateOf(if (isEnglish) initialTheme.nameEnglish else initialTheme.nameBengali) }
+    var nameEnglish by remember { mutableStateOf(initialTheme.nameEnglish) }
+    var nameBengali by remember { mutableStateOf(initialTheme.nameBengali) }
+    var author by remember { mutableStateOf(initialTheme.author) }
+    var description by remember { mutableStateOf(initialTheme.description) }
+
     var bgColor by remember { mutableIntStateOf(initialTheme.backgroundColor) }
     var keyColor by remember { mutableIntStateOf(initialTheme.keyNormalColor) }
-    var labelColor by remember { mutableIntStateOf(initialTheme.labelColor) }
-    var accentColor by remember { mutableIntStateOf(initialTheme.accentColor) }
+    var shiftColor by remember { mutableIntStateOf(initialTheme.keyShiftColor) }
     var spaceColor by remember { mutableIntStateOf(initialTheme.keySpaceColor) }
+    var specialColor by remember { mutableIntStateOf(initialTheme.keyHasantaColor) }
+    var borderColor by remember { mutableIntStateOf(initialTheme.keyBorderColor) }
+    var labelColor by remember { mutableIntStateOf(initialTheme.labelColor) }
+    var labelDimColor by remember { mutableIntStateOf(initialTheme.labelDimColor) }
+    var accentColor by remember { mutableIntStateOf(initialTheme.accentColor) }
+    var rippleColor by remember { mutableIntStateOf(initialTheme.rippleColor) }
+    var glideStrokeColor by remember { mutableIntStateOf(initialTheme.glideStrokeColor) }
+    var glideGlowColor by remember { mutableIntStateOf(initialTheme.glideGlowColor) }
+
     var activeColorTarget by remember { mutableStateOf(ColorTarget.BACKGROUND) }
     var isRgbChroma by remember { mutableStateOf(initialTheme.isRgbChroma) }
-    var chromaMode by remember { mutableStateOf(if (initialTheme.chromaMode != ChromaMode.NONE) initialTheme.chromaMode else ChromaMode.RAINBOW_FLOW) }
+    var chromaMode by remember {
+        mutableStateOf(if (initialTheme.chromaMode != ChromaMode.NONE) initialTheme.chromaMode else ChromaMode.RAINBOW_FLOW)
+    }
     var chromaStyle by remember { mutableStateOf(initialTheme.chromaStyle) }
     var surfaceStyle by remember { mutableStateOf(initialTheme.surfaceStyle) }
 
-    // Dynamic Chroma continuous phase animation for preview
+    var cornerRadiusScale by remember { mutableFloatStateOf(initialTheme.cornerRadiusScale) }
+    var borderWidthDp by remember { mutableFloatStateOf(initialTheme.borderWidthDp) }
+    var rippleRadiusScale by remember { mutableFloatStateOf(initialTheme.rippleRadiusScale) }
+    var rippleDurationMs by remember { mutableIntStateOf(initialTheme.rippleDurationMs) }
+    var rippleHueStep by remember { mutableFloatStateOf(initialTheme.rippleHueStep) }
+
+    val activeColorInt = when (activeColorTarget) {
+        ColorTarget.BACKGROUND -> bgColor
+        ColorTarget.KEY -> keyColor
+        ColorTarget.SHIFT -> shiftColor
+        ColorTarget.SPACE -> spaceColor
+        ColorTarget.SPECIAL -> specialColor
+        ColorTarget.BORDER -> borderColor
+        ColorTarget.TEXT -> labelColor
+        ColorTarget.DIM_TEXT -> labelDimColor
+        ColorTarget.ACCENT -> accentColor
+        ColorTarget.RIPPLE -> rippleColor
+        ColorTarget.GLIDE -> glideStrokeColor
+        ColorTarget.GLOW -> glideGlowColor
+    }
+
+    fun applyColorToActiveTarget(colorInt: Int) {
+        when (activeColorTarget) {
+            ColorTarget.BACKGROUND -> bgColor = colorInt
+            ColorTarget.KEY -> keyColor = colorInt
+            ColorTarget.SHIFT -> shiftColor = colorInt
+            ColorTarget.SPACE -> spaceColor = colorInt
+            ColorTarget.SPECIAL -> specialColor = colorInt
+            ColorTarget.BORDER -> borderColor = colorInt
+            ColorTarget.TEXT -> labelColor = colorInt
+            ColorTarget.DIM_TEXT -> labelDimColor = colorInt
+            ColorTarget.ACCENT -> accentColor = colorInt
+            ColorTarget.RIPPLE -> rippleColor = colorInt
+            ColorTarget.GLIDE -> glideStrokeColor = colorInt
+            ColorTarget.GLOW -> glideGlowColor = colorInt
+        }
+    }
+
+    var hexInput by remember { mutableStateOf(ThemeSchema.formatColorHex(activeColorInt)) }
+    var hexError by remember { mutableStateOf(false) }
+
+    LaunchedEffect(activeColorTarget, activeColorInt) {
+        val formatted = ThemeSchema.formatColorHex(activeColorInt)
+        if (ThemeSchema.parseColorHex(hexInput) != activeColorInt) {
+            hexInput = formatted
+            hexError = false
+        }
+    }
+
+    val isReactiveRipple = isRgbChroma && chromaMode == ChromaMode.REACTIVE_RIPPLE
+    val isContinuousChroma = isRgbChroma && !isReactiveRipple
+
     val infiniteTransition = rememberInfiniteTransition(label = "DialogChroma")
     val phase by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -107,11 +178,12 @@ fun ThemeEditorDialog(
         label = "DialogChromaPhase"
     )
 
-    // WCAG 2.1 Luminance Contrast Ratio
     val textContrast = remember(labelColor, keyColor) {
-        com.lekhani.android.theme.ThemeContrastUtils.contrastRatio(labelColor, keyColor)
+        ThemeContrastUtils.contrastRatio(labelColor, keyColor)
     }
     val isContrastPass = textContrast >= 4.5
+    val previewCorner = (6f * cornerRadiusScale).coerceIn(2f, 12f).dp
+    val previewBorderDp = borderWidthDp.coerceIn(0f, 3f).dp
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -152,23 +224,49 @@ fun ThemeEditorDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
-                // Theme Name Input
+                // Theme Name & Metadata
                 OutlinedTextField(
-                    value = themeName,
-                    onValueChange = { themeName = it },
+                    value = if (isEnglish) nameEnglish else nameBengali,
+                    onValueChange = {
+                        if (isEnglish) nameEnglish = it else nameBengali = it
+                    },
                     label = { Text(if (isEnglish) "Theme Name" else "থিমের নাম") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
                 )
 
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = author,
+                        onValueChange = { author = it },
+                        label = { Text(if (isEnglish) "Author (optional)" else "নির্মাতা (ঐচ্ছিক)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { description = it },
+                        label = { Text(if (isEnglish) "Note (optional)" else "বিবরণ (ঐচ্ছিক)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1.2f),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // ── Live Mini-Keyboard Canvas Preview ─────────────────────────
+                // ── Live Mini-Keyboard Preview ────────────────────────────────
                 Text(
-                    text = if (isEnglish) "Live Interactive Preview" else "লাইভ কীবোর্ড প্রিভিউ",
+                    text = if (isEnglish) "Live Preview" else "লাইভ কীবোর্ড প্রিভিউ",
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -178,10 +276,10 @@ fun ThemeEditorDialog(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = Color(bgColor)),
-                    border = if (isRgbChroma) {
-                        androidx.compose.foundation.BorderStroke(1.5.dp, Color(ThemeChromaUtils.getColorAtPhase(chromaMode, phase, 0.5f)))
+                    border = if (isContinuousChroma) {
+                        BorderStroke(1.5.dp, Color(ThemeChromaUtils.getColorAtPhase(chromaMode, phase, 0.5f)))
                     } else {
-                        androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        BorderStroke(1.dp, Color(borderColor).copy(alpha = 0.6f))
                     }
                 ) {
                     Column(
@@ -190,103 +288,84 @@ fun ThemeEditorDialog(
                             .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        // Preview Row 1
-                        val shouldDrawPreviewBorder = if (isRgbChroma) chromaStyle != ChromaStyle.CLEAN_MINIMAL else false
-                        val previewBorderWidth = if (chromaStyle == ChromaStyle.AMBIENT_BREATHE) 0.8.dp else 1.4.dp
+                        fun keyBorderModifier(xRatio: Float): Modifier {
+                            return when {
+                                isReactiveRipple -> {
+                                    val isRippled = abs(xRatio - 0.5f) < 0.16f && (phase % 0.5f) < 0.30f
+                                    if (isRippled) {
+                                        val c = if (rippleHueStep <= 0.01f) Color(accentColor)
+                                        else Color(ThemeChromaUtils.getColorAtPhase(chromaMode, phase, xRatio))
+                                        Modifier.border(1.5.dp, c, RoundedCornerShape(previewCorner))
+                                    } else if (previewBorderDp > 0.dp) {
+                                        Modifier.border(previewBorderDp, Color(borderColor), RoundedCornerShape(previewCorner))
+                                    } else Modifier
+                                }
+                                isContinuousChroma && chromaStyle != ChromaStyle.CLEAN_MINIMAL -> {
+                                    val w = if (chromaStyle == ChromaStyle.AMBIENT_BREATHE) 0.9.dp else 1.4.dp
+                                    Modifier.border(w, Color(ThemeChromaUtils.getColorAtPhase(chromaMode, phase, xRatio)), RoundedCornerShape(previewCorner))
+                                }
+                                previewBorderDp > 0.dp -> {
+                                    Modifier.border(previewBorderDp, Color(borderColor), RoundedCornerShape(previewCorner))
+                                }
+                                else -> Modifier
+                            }
+                        }
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            val r1 = listOf("আ", "ো", "ী", "প", "ব", "ম", "দ", "ল")
-                            r1.forEachIndexed { colIdx, char ->
+                        val r1 = listOf("আ", "ো", "ী", "প", "ব", "ম", "দ", "ল")
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            r1.forEachIndexed { colIdx, ch ->
                                 val xRatio = colIdx.toFloat() / (r1.size - 1).toFloat()
-                                val borderModifier = if (shouldDrawPreviewBorder) {
-                                    Modifier.border(
-                                        previewBorderWidth,
-                                        Color(ThemeChromaUtils.getColorAtPhase(chromaMode, phase, xRatio)),
-                                        RoundedCornerShape(6.dp)
-                                    )
-                                } else Modifier
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(28.dp)
-                                        .clip(RoundedCornerShape(6.dp))
+                                        .clip(RoundedCornerShape(previewCorner))
                                         .background(Color(keyColor))
-                                        .then(borderModifier),
+                                        .then(keyBorderModifier(xRatio)),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text(char, color = Color(labelColor), fontSize = 12.sp)
+                                    Text(ch, color = Color(labelColor), fontSize = 12.sp)
                                 }
                             }
                         }
 
-                        // Preview Row 2
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            val r2 = listOf("অ", "া", "ি", "র", "ত", "ন", "স", "ক")
-                            r2.forEachIndexed { colIdx, char ->
+                        val r2 = listOf("অ", "া", "ি", "র", "ত", "ন", "স", "ক")
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            r2.forEachIndexed { colIdx, ch ->
                                 val xRatio = colIdx.toFloat() / (r2.size - 1).toFloat()
-                                val borderModifier = if (shouldDrawPreviewBorder) {
-                                    Modifier.border(
-                                        previewBorderWidth,
-                                        Color(ThemeChromaUtils.getColorAtPhase(chromaMode, phase, xRatio)),
-                                        RoundedCornerShape(6.dp)
-                                    )
-                                } else Modifier
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(28.dp)
-                                        .clip(RoundedCornerShape(6.dp))
+                                        .clip(RoundedCornerShape(previewCorner))
                                         .background(Color(keyColor))
-                                        .then(borderModifier),
+                                        .then(keyBorderModifier(xRatio)),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text(char, color = Color(labelColor), fontSize = 12.sp)
+                                    Text(ch, color = Color(labelColor), fontSize = 12.sp)
                                 }
                             }
                         }
 
-                        // Preview Row 3 (Spacebar row)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            val shiftBorderModifier = if (isRgbChroma) {
-                                Modifier.border(1.4.dp, Color(ThemeChromaUtils.getColorAtPhase(chromaMode, phase, 0f)), RoundedCornerShape(6.dp))
-                            } else Modifier
-                            val spaceBorderModifier = if (isRgbChroma) {
-                                Modifier.border(1.4.dp, Color(ThemeChromaUtils.getColorAtPhase(chromaMode, phase, 0.5f)), RoundedCornerShape(6.dp))
-                            } else Modifier
-                            val hasantaBorderModifier = if (isRgbChroma) {
-                                Modifier.border(1.4.dp, Color(ThemeChromaUtils.getColorAtPhase(chromaMode, phase, 0.75f)), RoundedCornerShape(6.dp))
-                            } else Modifier
-                            val enterBorderModifier = if (isRgbChroma) {
-                                Modifier.border(1.4.dp, Color(ThemeChromaUtils.getColorAtPhase(chromaMode, phase, 1.0f)), RoundedCornerShape(6.dp))
-                            } else Modifier
-
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Box(
                                 modifier = Modifier
                                     .weight(1.3f)
                                     .height(28.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(Color(keyColor))
-                                    .then(shiftBorderModifier),
+                                    .clip(RoundedCornerShape(previewCorner))
+                                    .background(Color(shiftColor))
+                                    .then(keyBorderModifier(0.05f)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("?123", color = Color(labelColor), fontSize = 10.sp)
+                                Text("?123", color = Color(labelDimColor), fontSize = 10.sp)
                             }
                             Box(
                                 modifier = Modifier
                                     .weight(3.5f)
                                     .height(28.dp)
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .clip(RoundedCornerShape(previewCorner))
                                     .background(Color(spaceColor))
-                                    .then(spaceBorderModifier),
+                                    .then(keyBorderModifier(0.5f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(if (isEnglish) "Space" else "স্পেস", color = Color(labelColor), fontSize = 10.sp)
@@ -295,9 +374,9 @@ fun ThemeEditorDialog(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(28.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(Color(accentColor).copy(alpha = 0.35f))
-                                    .then(hasantaBorderModifier),
+                                    .clip(RoundedCornerShape(previewCorner))
+                                    .background(Color(specialColor))
+                                    .then(keyBorderModifier(0.78f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -311,16 +390,22 @@ fun ThemeEditorDialog(
                                 modifier = Modifier
                                     .weight(1.3f)
                                     .height(28.dp)
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .clip(RoundedCornerShape(previewCorner))
                                     .background(Color(accentColor))
-                                    .then(enterBorderModifier),
+                                    .then(
+                                        if (isContinuousChroma) Modifier.border(
+                                            1.4.dp,
+                                            Color(ThemeChromaUtils.getColorAtPhase(chromaMode, phase, 1f)),
+                                            RoundedCornerShape(previewCorner)
+                                        ) else Modifier
+                                    ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    "↵",
-                                    color = com.lekhani.android.theme.ThemeContrastUtils.bestForeground(Color(accentColor)),
+                                    text = "↵",
+                                    color = ThemeContrastUtils.bestForeground(Color(accentColor)),
                                     fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
                         }
@@ -350,8 +435,11 @@ fun ThemeEditorDialog(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = if (isContrastPass) "WCAG AA Passed (${String.format("%.1f", textContrast)}:1)"
-                                   else "Low Contrast (${String.format("%.1f", textContrast)}:1)",
+                            text = if (isContrastPass) {
+                                "WCAG AA Passed (${String.format(Locale.US, "%.1f", textContrast)}:1)"
+                            } else {
+                                "Low Contrast (${String.format(Locale.US, "%.1f", textContrast)}:1)"
+                            },
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = badgeColor
@@ -361,9 +449,9 @@ fun ThemeEditorDialog(
                         Spacer(modifier = Modifier.width(6.dp))
                         Surface(
                             onClick = {
-                                val whiteContrast = com.lekhani.android.theme.ThemeContrastUtils.contrastRatio(0xFFFFFFFF.toInt(), keyColor)
-                                val blackContrast = com.lekhani.android.theme.ThemeContrastUtils.contrastRatio(0xFF000000.toInt(), keyColor)
-                                labelColor = if (whiteContrast >= blackContrast) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()
+                                val whiteC = ThemeContrastUtils.contrastRatio(0xFFFFFFFF.toInt(), keyColor)
+                                val blackC = ThemeContrastUtils.contrastRatio(0xFF000000.toInt(), keyColor)
+                                labelColor = if (whiteC >= blackC) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()
                             },
                             shape = RoundedCornerShape(8.dp),
                             color = MaterialTheme.colorScheme.primaryContainer
@@ -387,22 +475,222 @@ fun ThemeEditorDialog(
                                 )
                             }
                         }
-                    } else {
-                        Spacer(modifier = Modifier.width(8.dp))
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // ── Color Target Selector (All 12 Tokens) ─────────────────────
+                Text(
+                    text = if (isEnglish) "Color Token (12 editable)" else "রঙ নির্বাচন (১২টি টোকেন)",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    ColorTarget.values().forEach { target ->
+                        val isSelected = activeColorTarget == target
+                        val swatchColor = Color(
+                            when (target) {
+                                ColorTarget.BACKGROUND -> bgColor
+                                ColorTarget.KEY -> keyColor
+                                ColorTarget.SHIFT -> shiftColor
+                                ColorTarget.SPACE -> spaceColor
+                                ColorTarget.SPECIAL -> specialColor
+                                ColorTarget.BORDER -> borderColor
+                                ColorTarget.TEXT -> labelColor
+                                ColorTarget.DIM_TEXT -> labelDimColor
+                                ColorTarget.ACCENT -> accentColor
+                                ColorTarget.RIPPLE -> rippleColor
+                                ColorTarget.GLIDE -> glideStrokeColor
+                                ColorTarget.GLOW -> glideGlowColor
+                            }
+                        )
+                        Row(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(
+                                    if (isSelected) MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.surfaceContainerHigh
+                                )
+                                .border(
+                                    width = if (isSelected) 1.5.dp else 1.dp,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                                    shape = CircleShape
+                                )
+                                .clickable { activeColorTarget = target }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(11.dp)
+                                    .clip(CircleShape)
+                                    .background(swatchColor)
+                                    .border(0.8.dp, Color.Gray.copy(alpha = 0.5f), CircleShape)
+                            )
+                            Text(
+                                text = if (isEnglish) target.labelEn else target.labelBn,
+                                fontSize = 11.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // ── Hex Input + RGB Sliders ───────────────────────────────────
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(activeColorInt))
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp))
+                    )
+                    OutlinedTextField(
+                        value = hexInput,
+                        onValueChange = { raw ->
+                            hexInput = raw
+                            val parsed = ThemeSchema.parseColorHex(raw)
+                            if (parsed != null) {
+                                hexError = false
+                                applyColorToActiveTarget(parsed)
+                            } else {
+                                hexError = raw.isNotBlank()
+                            }
+                        },
+                        label = { Text(if (isEnglish) "Hex (#AARRGGBB or #RRGGBB)" else "হেক্স কোড") },
+                        isError = hexError,
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                val alphaChannel = (activeColorInt ushr 24) and 0xFF
+                val redChannel = (activeColorInt ushr 16) and 0xFF
+                val greenChannel = (activeColorInt ushr 8) and 0xFF
+                val blueChannel = activeColorInt and 0xFF
+
+                ColorChannelSlider("R", redChannel, Color(0xFFEF4444)) { newR ->
+                    applyColorToActiveTarget((alphaChannel shl 24) or (newR shl 16) or (greenChannel shl 8) or blueChannel)
+                }
+                ColorChannelSlider("G", greenChannel, Color(0xFF22C55E)) { newG ->
+                    applyColorToActiveTarget((alphaChannel shl 24) or (redChannel shl 16) or (newG shl 8) or blueChannel)
+                }
+                ColorChannelSlider("B", blueChannel, Color(0xFF3B82F6)) { newB ->
+                    applyColorToActiveTarget((alphaChannel shl 24) or (redChannel shl 16) or (greenChannel shl 8) or newB)
+                }
+                ColorChannelSlider("A", alphaChannel, MaterialTheme.colorScheme.onSurfaceVariant) { newA ->
+                    applyColorToActiveTarget((newA shl 24) or (redChannel shl 16) or (greenChannel shl 8) or blueChannel)
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Quick Swatches
+                val swatches = listOf(
+                    0xFF0A111E.toInt(), 0xFF12151A.toInt(), 0xFF000000.toInt(), 0xFF1C2128.toInt(),
+                    0xFF0A1410.toInt(), 0xFF0F172A.toInt(), 0xFF2C3440.toInt(), 0xFF1E293B.toInt(),
+                    0xFF00E5B8.toInt(), 0xFF00E676.toInt(), 0xFF38BDF8.toInt(), 0xFF2563EB.toInt(),
+                    0xFFF48FB1.toInt(), 0xFFFF9100.toInt(), 0xFFCFBCFF.toInt(), 0xFFFFD700.toInt(),
+                    0xFFFFFFFF.toInt(), 0xFFECEFF4.toInt(), 0xFFFAF6F2.toInt(), 0xFF8C97A8.toInt(),
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    swatches.chunked(5).forEach { row ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            row.forEach { colorInt ->
+                                val isChosen = activeColorInt == colorInt
+                                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(30.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(colorInt))
+                                            .border(
+                                                width = if (isChosen) 2.2.dp else 1.dp,
+                                                color = if (isChosen) MaterialTheme.colorScheme.primary else Color.Gray.copy(alpha = 0.4f),
+                                                shape = CircleShape
+                                            )
+                                            .clickable { applyColorToActiveTarget(colorInt) },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (isChosen) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = ThemeContrastUtils.bestForeground(Color(colorInt)),
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // ── Key Shape & Border Tuning ─────────────────────────────────
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
                         Text(
-                            text = if (isEnglish) "Clear text legibility" else "স্পষ্ট পাঠযোগ্যতা",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = if (isEnglish) "Key Shape & Border" else "কী শেপ ও বর্ডার",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        LabeledFloatSlider(
+                            label = if (isEnglish) "Corner Roundness" else "কোণার গোলাকারতা",
+                            valueText = "${String.format(Locale.US, "%.2f", cornerRadiusScale)}x",
+                            value = cornerRadiusScale,
+                            range = 0.4f..1.8f,
+                            onChange = { cornerRadiusScale = it }
+                        )
+                        LabeledFloatSlider(
+                            label = if (isEnglish) "Border Width" else "বর্ডার পুরুত্ব",
+                            valueText = "${String.format(Locale.US, "%.1f", borderWidthDp)} dp",
+                            value = borderWidthDp,
+                            range = 0f..3.0f,
+                            onChange = { borderWidthDp = it }
                         )
                     }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // ── Dynamic RGB Chroma Settings ───────────────────────────────
+                // ── Dynamic RGB / Reactive Ripple Settings ────────────────────
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
@@ -418,18 +706,19 @@ fun ThemeEditorDialog(
                                 Icon(
                                     imageVector = Icons.Filled.Animation,
                                     contentDescription = null,
-                                    tint = if (isRgbChroma) Color(ThemeChromaUtils.getColorAtPhase(chromaMode, phase, 0.5f)) else MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(22.dp)
+                                    tint = if (isRgbChroma) Color(ThemeChromaUtils.getColorAtPhase(chromaMode, phase, 0.5f))
+                                    else MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Column {
                                     Text(
-                                        text = if (isEnglish) "120 FPS Dynamic RGB Chroma" else "১২০ এফপিএস আরজিবি ডাইনামিক ক্রোমা",
+                                        text = if (isEnglish) "Dynamic / Reactive Lighting" else "ডাইনামিক / রিঅ্যাক্টিভ লাইটিং",
                                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = if (isEnglish) "Live dynamic chromatic lighting wave" else "কীবোর্ডে লাইভ কালার-শিফটিং অ্যানিমেশন",
+                                        text = if (isEnglish) "RGB wave or calm reactive tap ripple" else "আরজিবি ওয়েভ অথবা ট্যাপ রিপল",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -443,12 +732,6 @@ fun ThemeEditorDialog(
 
                         if (isRgbChroma) {
                             Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = if (isEnglish) "Chroma Animation Mode" else "ক্রোমা অ্যানিমেশন প্যাটার্ন",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -460,7 +743,8 @@ fun ThemeEditorDialog(
                                     val modePreviewColor = Color(ThemeChromaUtils.getColorAtPhase(mode, phase, 0.5f))
                                     Surface(
                                         shape = CircleShape,
-                                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
+                                        else MaterialTheme.colorScheme.surfaceContainerHigh,
                                         modifier = Modifier
                                             .clip(CircleShape)
                                             .clickable { chromaMode = mode }
@@ -472,50 +756,72 @@ fun ThemeEditorDialog(
                                         ) {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(10.dp)
+                                                    .size(9.dp)
                                                     .clip(CircleShape)
                                                     .background(modePreviewColor)
                                             )
                                             Text(
                                                 text = if (isEnglish) mode.titleEnglish else mode.titleBengali,
-                                                fontSize = 12.sp,
+                                                fontSize = 11.sp,
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                                                else MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                     }
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = if (isEnglish) "Chroma Visual Style" else "ভিজ্যুয়াল ডিজাইন স্টাইল",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                ChromaStyle.values().forEach { style ->
-                                    val isSelected = chromaStyle == style
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .clickable { chromaStyle = style }
-                                    ) {
-                                        Text(
-                                            text = if (isEnglish) style.titleEnglish else style.titleBengali,
-                                            fontSize = 12.sp,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                                        )
+                            if (chromaMode == ChromaMode.REACTIVE_RIPPLE) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                LabeledFloatSlider(
+                                    label = if (isEnglish) "Ripple Radius" else "রিপল ব্যাসার্ধ",
+                                    valueText = "${String.format(Locale.US, "%.2f", rippleRadiusScale)}x",
+                                    value = rippleRadiusScale,
+                                    range = 0.5f..1.8f,
+                                    onChange = { rippleRadiusScale = it }
+                                )
+                                LabeledFloatSlider(
+                                    label = if (isEnglish) "Ripple Duration" else "রিপল সময়",
+                                    valueText = "${rippleDurationMs}ms",
+                                    value = rippleDurationMs.toFloat(),
+                                    range = 180f..1000f,
+                                    onChange = { rippleDurationMs = it.toInt() }
+                                )
+                                LabeledFloatSlider(
+                                    label = if (isEnglish) "Color Shift (0° = Accent)" else "রঙ পরিবর্তন (০° = একক)",
+                                    valueText = "${rippleHueStep.toInt()}°",
+                                    value = rippleHueStep,
+                                    range = 0f..120f,
+                                    onChange = { rippleHueStep = it }
+                                )
+                            } else {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    ChromaStyle.values().forEach { style ->
+                                        val isSelected = chromaStyle == style
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
+                                            else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .clickable { chromaStyle = style }
+                                        ) {
+                                            Text(
+                                                text = if (isEnglish) style.titleEnglish else style.titleBengali,
+                                                fontSize = 11.sp,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -542,190 +848,69 @@ fun ThemeEditorDialog(
                         val isSelected = surfaceStyle == sStyle
                         Surface(
                             shape = CircleShape,
-                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceContainerLow,
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .clickable { surfaceStyle = sStyle }
                         ) {
                             Text(
                                 text = if (isEnglish) sStyle.titleEnglish else sStyle.titleBengali,
-                                fontSize = 12.sp,
+                                fontSize = 11.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                             )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(18.dp))
 
-                // Color Target Selector Tabs
-                Text(
-                    text = if (isEnglish) "Customize Color Property" else "রং পরিবর্তন করুন",
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-
-                @OptIn(ExperimentalLayoutApi::class)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    ColorTarget.values().forEach { target ->
-                        val isSelected = activeColorTarget == target
-                        val title = when (target) {
-                            ColorTarget.BACKGROUND -> if (isEnglish) "Background" else "ব্যাকগ্রাউন্ড"
-                            ColorTarget.KEY -> if (isEnglish) "Buttons" else "কী-বাটন"
-                            ColorTarget.TEXT -> if (isEnglish) "Text Label" else "অক্ষরের রঙ"
-                            ColorTarget.ACCENT -> if (isEnglish) "Accent" else "অ্যাকসেন্ট"
-                            ColorTarget.SPACE -> if (isEnglish) "Spacebar" else "স্পেসবার"
-                        }
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
-                                .border(
-                                    width = if (isSelected) 1.5.dp else 1.dp,
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                                    shape = CircleShape
-                                )
-                                .clickable { activeColorTarget = target }
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                text = title,
-                                fontSize = 12.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Palette Swatches for Active Target
-                val swatches = listOf(
-                    0xFF0A111E.toInt(), 0xFF121212.toInt(), 0xFF000000.toInt(), 0xFF181419.toInt(),
-                    0xFF0A1410.toInt(), 0xFF0F172A.toInt(), 0xFF17130E.toInt(), 0xFF1E293B.toInt(),
-                    0xFF241E26.toInt(), 0xFF12241C.toInt(), 0xFF2D241E.toInt(), 0xFF00E5B8.toInt(),
-                    0xFF00E676.toInt(), 0xFF64B5F6.toInt(), 0xFF38BDF8.toInt(), 0xFFF48FB1.toInt(),
-                    0xFFFF9100.toInt(), 0xFFCFBCFF.toInt(), 0xFFFFD700.toInt(), 0xFFFFFFFF.toInt(),
-                    0xFFF7F9FA.toInt(), 0xFFF3ECE4.toInt(), 0xFFFAF6F2.toInt(), 0xFF94A3B8.toInt()
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (isEnglish) "Select Color Swatch" else "কালার সোয়াচ নির্বাচন করুন",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-
-                // Swatch Grid (6 columns for crisp circular proportions on all screen widths)
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    swatches.chunked(6).forEach { row ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            row.forEach { colorInt ->
-                                val isChosen = when (activeColorTarget) {
-                                    ColorTarget.BACKGROUND -> bgColor == colorInt
-                                    ColorTarget.KEY -> keyColor == colorInt
-                                    ColorTarget.TEXT -> labelColor == colorInt
-                                    ColorTarget.ACCENT -> accentColor == colorInt
-                                    ColorTarget.SPACE -> spaceColor == colorInt
-                                }
-                                Box(
-                                    modifier = Modifier.weight(1f),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(34.dp)
-                                            .clip(CircleShape)
-                                            .background(Color(colorInt))
-                                            .border(
-                                                width = if (isChosen) 2.5.dp else 1.dp,
-                                                color = if (isChosen) MaterialTheme.colorScheme.primary else Color.Gray.copy(alpha = 0.4f),
-                                                shape = CircleShape
-                                            )
-                                            .clickable {
-                                                when (activeColorTarget) {
-                                                    ColorTarget.BACKGROUND -> bgColor = colorInt
-                                                    ColorTarget.KEY -> keyColor = colorInt
-                                                    ColorTarget.TEXT -> labelColor = colorInt
-                                                    ColorTarget.ACCENT -> accentColor = colorInt
-                                                    ColorTarget.SPACE -> spaceColor = colorInt
-                                                }
-                                            },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        if (isChosen) {
-                                            Icon(
-                                                imageVector = Icons.Default.Check,
-                                                contentDescription = null,
-                                                tint = com.lekhani.android.theme.ThemeContrastUtils.bestForeground(Color(colorInt)),
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                // Action Buttons (Cancel / Save)
+                // Actions
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
                 ) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        shape = CircleShape
-                    ) {
+                    OutlinedButton(onClick = onDismiss, shape = CircleShape) {
                         Text(if (isEnglish) "Cancel" else "বাতিল")
                     }
                     Button(
                         onClick = {
-                            val isDark = com.lekhani.android.theme.ThemeContrastUtils.isDarkColor(bgColor)
+                            val isDark = ThemeContrastUtils.isDarkColor(bgColor)
+                            val safeEn = nameEnglish.trim().ifBlank { nameBengali.trim().ifBlank { "Custom Theme" } }
+                            val safeBn = nameBengali.trim().ifBlank { safeEn }
                             val finalTheme = initialTheme.copy(
                                 id = if (initialTheme.isCustom) initialTheme.id else "custom_${System.currentTimeMillis()}",
-                                nameBengali = themeName.ifBlank { "কাস্টম থিম" },
-                                nameEnglish = themeName.ifBlank { "Custom Theme" },
+                                nameEnglish = safeEn,
+                                nameBengali = safeBn,
+                                author = author.trim(),
+                                description = description.trim(),
                                 backgroundColor = bgColor,
                                 keyNormalColor = keyColor,
-                                keyShiftColor = keyColor,
+                                keyShiftColor = shiftColor,
                                 keySpaceColor = spaceColor,
-                                keyHasantaColor = accentColor,
-                                keyBorderColor = if (isRgbChroma) 0xFF00E5FF.toInt() else if (isDark) 0x33FFFFFF else 0x22000000,
+                                keyHasantaColor = specialColor,
+                                keyBorderColor = borderColor,
                                 labelColor = labelColor,
-                                labelDimColor = if (isDark) 0xFFA0AEC0.toInt() else 0xFF718096.toInt(),
+                                labelDimColor = labelDimColor,
                                 accentColor = accentColor,
-                                rippleColor = (accentColor and 0x00FFFFFF) or 0x40000000,
-                                glideStrokeColor = accentColor,
-                                glideGlowColor = (accentColor and 0x00FFFFFF) or 0x40000000,
+                                rippleColor = rippleColor,
+                                glideStrokeColor = glideStrokeColor,
+                                glideGlowColor = glideGlowColor,
                                 isDark = isDark,
                                 isCustom = true,
                                 isRgbChroma = isRgbChroma,
                                 chromaMode = if (isRgbChroma) chromaMode else ChromaMode.NONE,
                                 chromaStyle = if (isRgbChroma) chromaStyle else ChromaStyle.FULL_BORDER,
                                 surfaceStyle = surfaceStyle,
-                                category = if (isRgbChroma) ThemeCategory.RGB_CHROMA else ThemeCategory.CUSTOM,
+                                category = ThemeCategory.CUSTOM,
+                                cornerRadiusScale = cornerRadiusScale,
+                                borderWidthDp = borderWidthDp,
+                                rippleRadiusScale = rippleRadiusScale,
+                                rippleDurationMs = rippleDurationMs,
+                                rippleHueStep = rippleHueStep,
                             )
                             onSave(finalTheme)
                         },
@@ -739,10 +924,88 @@ fun ThemeEditorDialog(
     }
 }
 
-private enum class ColorTarget {
-    BACKGROUND,
-    KEY,
-    TEXT,
-    ACCENT,
-    SPACE,
+@Composable
+private fun ColorChannelSlider(
+    channelLabel: String,
+    value: Int,
+    accent: Color,
+    onValueChange: (Int) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = channelLabel,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace),
+            color = accent,
+            modifier = Modifier.width(14.dp)
+        )
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { onValueChange(it.toInt().coerceIn(0, 255)) },
+            valueRange = 0f..255f,
+            modifier = Modifier
+                .weight(1f)
+                .height(26.dp)
+        )
+        Text(
+            text = value.toString().padStart(3, ' '),
+            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(26.dp)
+        )
+    }
+}
+
+@Composable
+private fun LabeledFloatSlider(
+    label: String,
+    valueText: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onChange: (Float) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = valueText,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace),
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        Slider(
+            value = value.coerceIn(range.start, range.endInclusive),
+            onValueChange = onChange,
+            valueRange = range,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(26.dp)
+        )
+    }
+}
+
+private enum class ColorTarget(val labelEn: String, val labelBn: String) {
+    BACKGROUND("BG", "ব্যাকগ্রাউন্ড"),
+    KEY("Key", "কী"),
+    SHIFT("Shift", "শিফট"),
+    SPACE("Space", "স্পেস"),
+    SPECIAL("Special", "বিশেষ"),
+    BORDER("Border", "বর্ডার"),
+    TEXT("Text", "টেক্সট"),
+    DIM_TEXT("Subtext", "হালকা"),
+    ACCENT("Accent", "অ্যাকসেন্ট"),
+    RIPPLE("Ripple", "রিপল"),
+    GLIDE("Glide", "গ্লাইড"),
+    GLOW("Glow", "গ্লো"),
 }

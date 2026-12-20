@@ -61,8 +61,10 @@ import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CollectionsBookmark
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Forest
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Palette
@@ -155,6 +157,8 @@ fun ThemeStudioSheet(
     onAppThemeModeChanged: ((KeyboardPreferences.AppThemeMode) -> Unit)? = null,
     onClose: () -> Unit,
     showBackButton: Boolean = false,
+    pendingImportPayload: String? = null,
+    onConsumePendingImport: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -162,6 +166,36 @@ fun ThemeStudioSheet(
     var customThemes by remember { mutableStateOf(customThemeManager.getAllCustomThemes()) }
     var themeToEdit by remember { mutableStateOf<KeyboardTheme?>(null) }
     var showEditorDialog by remember { mutableStateOf(false) }
+    var themeToShare by remember { mutableStateOf<KeyboardTheme?>(null) }
+    var showPackExportDialog by remember { mutableStateOf(false) }
+    var showImportDialog by remember { mutableStateOf(false) }
+    var importPayloadDraft by remember { mutableStateOf("") }
+
+    androidx.compose.runtime.LaunchedEffect(pendingImportPayload) {
+        if (!pendingImportPayload.isNullOrBlank()) {
+            importPayloadDraft = pendingImportPayload
+            showImportDialog = true
+            onConsumePendingImport?.invoke()
+        }
+    }
+
+    val themeFilePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            val payload = customThemeManager.readThemePayloadFromUri(uri)
+            if (payload != null) {
+                importPayloadDraft = payload
+                showImportDialog = true
+            } else {
+                android.widget.Toast.makeText(
+                    context,
+                    if (isEnglish) "Could not read theme file" else "থিম ফাইলটি পড়া যায়নি",
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+    }
 
     var selectedThemeId by remember { mutableStateOf(prefs.themeId) }
     var selectedCategory by remember { mutableStateOf(ThemeCategory.ALL) }
@@ -346,10 +380,42 @@ fun ThemeStudioSheet(
                         )
                     }
                     FilledTonalButton(
-                        onClick = { showWallpaperPanel = !showWallpaperPanel },
-                        modifier = Modifier.height(36.dp),
+                        onClick = { showImportDialog = true },
+                        modifier = Modifier.size(36.dp),
                         shape = CircleShape,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        contentPadding = PaddingValues(0.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.FileDownload,
+                            contentDescription = if (isEnglish) "Import theme or pack" else "থিম ইমপোর্ট",
+                            modifier = Modifier.size(17.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    FilledTonalButton(
+                        onClick = { showPackExportDialog = true },
+                        modifier = Modifier.size(36.dp),
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(0.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.CollectionsBookmark,
+                            contentDescription = if (isEnglish) "Share theme pack" else "থিম প্যাক শেয়ার",
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    FilledTonalButton(
+                        onClick = { showWallpaperPanel = !showWallpaperPanel },
+                        modifier = Modifier.size(36.dp),
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(0.dp),
                         colors = ButtonDefaults.filledTonalButtonColors(
                             containerColor = if (showWallpaperPanel || wallpaperUri.isNotBlank())
                                 MaterialTheme.colorScheme.primaryContainer
@@ -359,18 +425,12 @@ fun ThemeStudioSheet(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Wallpaper,
-                            contentDescription = null,
-                            modifier = Modifier.size(15.dp),
+                            contentDescription = if (isEnglish) "Wallpaper" else "ওয়ালপেপার",
+                            modifier = Modifier.size(17.dp),
                             tint = if (showWallpaperPanel || wallpaperUri.isNotBlank())
                                 MaterialTheme.colorScheme.primary
                             else
                                 MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = if (isEnglish) "Wallpaper" else "ওয়ালপেপার",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
                         )
                     }
 
@@ -864,6 +924,24 @@ fun ThemeStudioSheet(
                             onThemeChanged?.invoke(theme.id)
                             previewThemeId = null
                         },
+                        onFork = {
+                            themeToEdit = if (theme.isCustom) {
+                                theme
+                            } else {
+                                theme.copy(
+                                    id = "custom_${System.currentTimeMillis()}",
+                                    nameEnglish = "${theme.nameEnglish} Copy",
+                                    nameBengali = "${theme.nameBengali} কপি",
+                                    isCustom = true,
+                                    category = ThemeCategory.CUSTOM,
+                                )
+                            }
+                            previewThemeId = null
+                            showEditorDialog = true
+                        },
+                        onShare = {
+                            themeToShare = theme
+                        },
                         onDismiss = { previewThemeId = null }
                     )
                 }
@@ -875,11 +953,11 @@ fun ThemeStudioSheet(
                 initialTheme = themeToEdit!!,
                 isEnglish = isEnglish,
                 onSave = { savedTheme ->
-                    customThemeManager.saveCustomTheme(savedTheme)
+                    val persisted = customThemeManager.saveCustomTheme(savedTheme)
                     customThemes = customThemeManager.getAllCustomThemes()
-                    selectedThemeId = savedTheme.id
-                    prefs.themeId = savedTheme.id
-                    onThemeChanged?.invoke(savedTheme.id)
+                    selectedThemeId = persisted.id
+                    prefs.themeId = persisted.id
+                    onThemeChanged?.invoke(persisted.id)
                     showEditorDialog = false
                     themeToEdit = null
                 },
@@ -887,6 +965,56 @@ fun ThemeStudioSheet(
                     showEditorDialog = false
                     themeToEdit = null
                 }
+            )
+        }
+
+        themeToShare?.let { shareTarget ->
+            ThemeShareDialog(
+                theme = shareTarget,
+                isEnglish = isEnglish,
+                onDismiss = { themeToShare = null },
+            )
+        }
+
+        if (showPackExportDialog) {
+            ThemePackExportDialog(
+                availableThemes = customThemes + allPresetThemes,
+                initialSelectedIds = customThemes.take(10).mapTo(HashSet()) { it.id },
+                isEnglish = isEnglish,
+                onDismiss = { showPackExportDialog = false },
+            )
+        }
+
+        if (showImportDialog) {
+            ThemeImportDialog(
+                initialPayload = importPayloadDraft,
+                isEnglish = isEnglish,
+                onPickFile = {
+                    themeFilePickerLauncher.launch("*/*")
+                },
+                onImportThemes = { themesToImport, applyFirst ->
+                    val imported = customThemeManager.importThemes(themesToImport)
+                    customThemes = customThemeManager.getAllCustomThemes()
+                    if (applyFirst && imported.isNotEmpty()) {
+                        val first = imported.first()
+                        selectedThemeId = first.id
+                        prefs.themeId = first.id
+                        onThemeChanged?.invoke(first.id)
+                    }
+                    val count = imported.size
+                    android.widget.Toast.makeText(
+                        context,
+                        if (isEnglish) "Imported $count theme${if (count == 1) "" else "s"}"
+                        else "$count টি থিম ইমপোর্ট হয়েছে",
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                    showImportDialog = false
+                    importPayloadDraft = ""
+                },
+                onDismiss = {
+                    showImportDialog = false
+                    importPayloadDraft = ""
+                },
             )
         }
     }

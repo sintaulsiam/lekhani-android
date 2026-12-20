@@ -114,81 +114,22 @@ data class KeyboardTheme(
     val chromaStyle: ChromaStyle = ChromaStyle.FULL_BORDER,
     val category: ThemeCategory = ThemeCategory.CLASSIC,
     val surfaceStyle: KeySurfaceStyle = KeySurfaceStyle.STANDARD,
+    val author: String = "",
+    val description: String = "",
+    val tags: List<String> = emptyList(),
+    val schemaVersion: Int = ThemeSchema.CURRENT_VERSION,
+    val cornerRadiusScale: Float = 1.0f,
+    val borderWidthDp: Float = 1.0f,
+    val rippleRadiusScale: Float = 1.0f,
+    val rippleDurationMs: Int = 460,
+    val rippleHueStep: Float = 48f,
+    val extensionsJson: String = "",
 ) {
-    fun toJson(): org.json.JSONObject {
-        val json = org.json.JSONObject()
-        json.put("id", id)
-        json.put("nameBengali", nameBengali)
-        json.put("nameEnglish", nameEnglish)
-        json.put("backgroundColor", backgroundColor)
-        json.put("keyNormalColor", keyNormalColor)
-        json.put("keyShiftColor", keyShiftColor)
-        json.put("keySpaceColor", keySpaceColor)
-        json.put("keyHasantaColor", keyHasantaColor)
-        json.put("keyBorderColor", keyBorderColor)
-        json.put("labelColor", labelColor)
-        json.put("labelDimColor", labelDimColor)
-        json.put("accentColor", accentColor)
-        json.put("rippleColor", rippleColor)
-        json.put("glideStrokeColor", glideStrokeColor)
-        json.put("glideGlowColor", glideGlowColor)
-        json.put("isDark", isDark)
-        json.put("isCustom", isCustom)
-        json.put("isRgbChroma", isRgbChroma)
-        json.put("chromaMode", chromaMode.name)
-        json.put("chromaStyle", chromaStyle.name)
-        json.put("category", category.name)
-        json.put("surfaceStyle", surfaceStyle.name)
-        return json
-    }
+    fun toJson(): org.json.JSONObject = ThemeSchema.encodeThemeObject(this)
 
     companion object {
         fun fromJson(json: org.json.JSONObject): KeyboardTheme {
-            val cat = try {
-                ThemeCategory.valueOf(json.optString("category", ThemeCategory.CUSTOM.name))
-            } catch (_: Exception) {
-                ThemeCategory.CUSTOM
-            }
-            val isChroma = json.optBoolean("isRgbChroma", false)
-            val cMode = try {
-                ChromaMode.valueOf(json.optString("chromaMode", if (isChroma) ChromaMode.RAINBOW_FLOW.name else ChromaMode.NONE.name))
-            } catch (_: Exception) {
-                if (isChroma) ChromaMode.RAINBOW_FLOW else ChromaMode.NONE
-            }
-            val cStyle = try {
-                ChromaStyle.valueOf(json.optString("chromaStyle", ChromaStyle.FULL_BORDER.name))
-            } catch (_: Exception) {
-                ChromaStyle.FULL_BORDER
-            }
-            val sStyle = try {
-                KeySurfaceStyle.valueOf(json.optString("surfaceStyle", KeySurfaceStyle.STANDARD.name))
-            } catch (_: Exception) {
-                KeySurfaceStyle.STANDARD
-            }
-            return KeyboardTheme(
-                id = json.getString("id"),
-                nameBengali = json.optString("nameBengali", "কাস্টম থিম"),
-                nameEnglish = json.optString("nameEnglish", "Custom Theme"),
-                backgroundColor = json.getInt("backgroundColor"),
-                keyNormalColor = json.getInt("keyNormalColor"),
-                keyShiftColor = json.getInt("keyShiftColor"),
-                keySpaceColor = json.getInt("keySpaceColor"),
-                keyHasantaColor = json.getInt("keyHasantaColor"),
-                keyBorderColor = json.getInt("keyBorderColor"),
-                labelColor = json.getInt("labelColor"),
-                labelDimColor = json.getInt("labelDimColor"),
-                accentColor = json.getInt("accentColor"),
-                rippleColor = json.optInt("rippleColor", 0x4000E5B8),
-                glideStrokeColor = json.optInt("glideStrokeColor", 0xFF00E5B8.toInt()),
-                glideGlowColor = json.optInt("glideGlowColor", 0x4000E5B8),
-                isDark = json.optBoolean("isDark", true),
-                isCustom = json.optBoolean("isCustom", true),
-                isRgbChroma = isChroma,
-                chromaMode = cMode,
-                chromaStyle = cStyle,
-                category = cat,
-                surfaceStyle = sStyle,
-            )
+            return ThemeSchema.parseThemeObject(json).theme
         }
     }
 }

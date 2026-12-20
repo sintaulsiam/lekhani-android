@@ -183,6 +183,15 @@ class LekhaniSettingsActivity : ComponentActivity() {
     private val requestedTabState = mutableStateOf(0)
     private val requestedOpenDictionaryState = mutableStateOf(false)
     private val requestedOpenBackupState = mutableStateOf(false)
+    private val pendingThemeImportState = mutableStateOf<String?>(null)
+
+    private fun handleThemeShareIntent(intent: Intent?) {
+        val dataStr = intent?.data?.toString() ?: return
+        if (com.lekhani.android.theme.ThemeSchema.isShareLink(dataStr)) {
+            pendingThemeImportState.value = dataStr
+            requestedTabState.value = 2
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -203,12 +212,14 @@ class LekhaniSettingsActivity : ComponentActivity() {
         if (intent?.getBooleanExtra(EXTRA_OPEN_BACKUP, false) == true) {
             requestedOpenBackupState.value = true
         }
+        handleThemeShareIntent(intent)
 
         setContent {
             val context = LocalContext.current
             val currentTab by requestedTabState
             val openDictionaryReq by requestedOpenDictionaryState
             val openBackupReq by requestedOpenBackupState
+            val pendingThemeImport by pendingThemeImportState
             val keyboardPrefs = remember { KeyboardPreferences.get(context) }
             var currentThemeId by remember { mutableStateOf(keyboardPrefs.themeId) }
             var currentAppThemeMode by remember { mutableStateOf(keyboardPrefs.appThemeMode) }
@@ -229,6 +240,8 @@ class LekhaniSettingsActivity : ComponentActivity() {
                         initialTab = currentTab,
                         initialOpenDictionary = openDictionaryReq,
                         initialOpenBackup = openBackupReq,
+                        pendingThemeImportPayload = pendingThemeImport,
+                        onConsumePendingThemeImport = { pendingThemeImportState.value = null },
                         onThemeChanged = { newThemeId ->
                             currentThemeId = newThemeId
                         },
@@ -271,6 +284,7 @@ class LekhaniSettingsActivity : ComponentActivity() {
         if (intent.getBooleanExtra(EXTRA_OPEN_BACKUP, false)) {
             requestedOpenBackupState.value = true
         }
+        handleThemeShareIntent(intent)
     }
 
 
@@ -281,6 +295,8 @@ fun LekhaniSettingsScreen(
     initialTab: Int = 0,
     initialOpenDictionary: Boolean = false,
     initialOpenBackup: Boolean = false,
+    pendingThemeImportPayload: String? = null,
+    onConsumePendingThemeImport: () -> Unit = {},
     onThemeChanged: (String) -> Unit = {},
     onAppThemeModeChanged: (KeyboardPreferences.AppThemeMode) -> Unit = {},
     onOpenImeSettings: () -> Unit = {},
@@ -661,7 +677,9 @@ fun LekhaniSettingsScreen(
                     isEnglish = isEnglish,
                     onThemeChanged = onThemeChanged,
                     onAppThemeModeChanged = onAppThemeModeChanged,
-                    onClose = { selectedTab = 0 }
+                    onClose = { selectedTab = 0 },
+                    pendingImportPayload = pendingThemeImportPayload,
+                    onConsumePendingImport = onConsumePendingThemeImport,
                 )
                 3 -> PreferencesTabContent(
                     prefs = keyboardPrefs,
