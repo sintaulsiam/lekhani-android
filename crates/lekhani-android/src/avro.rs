@@ -598,7 +598,9 @@ pub(crate) fn try_shared_phonetic_prestages(
         if !conv.is_empty() && !cands.contains(&conv) {
             cands.push(conv);
         }
-        cands.push(input.to_string());
+        if !cands.iter().any(|c| c == input) {
+            cands.push(input.to_string());
+        }
         return Some((rep, cands));
     }
     None
@@ -909,13 +911,8 @@ pub(crate) fn repeated_vowel_candidate(input: &str) -> Option<String> {
 }
 
 pub(crate) fn common_phonetic_override(lower: &str) -> Option<&'static str> {
-    match lower {
-        "chinho" => Some("চিহ্ন"),
-        "attotag" | "attotyag" | "atmotag" | "atmotyag" => Some("আত্মত্যাগ"),
-        "boishishto" | "boishishtyo" => Some("বৈশিষ্ট্য"),
-        "shwadhinota" | "swadhinota" => Some("স্বাধীনতা"),
-        _ => None,
-    }
+    lekhani_core::phonetic::PhoneticDatabase::lookup_common_phonetic_override(lower)
+        .and_then(|entries| entries.first().copied())
 }
 
 fn normalize_phonetic_consonant(ch: char) -> Option<char> {
@@ -1027,6 +1024,8 @@ pub(crate) fn resolve_avro_candidates(
     let has_candidate_memory = remembered_choice.is_some();
 
     if !is_avro_special_fastpath(raw) && candidates.len() > 1 {
+        // PhoneticSuggestion already runs left-context LM scoring with WYSIWYG honorific guards;
+        // only run the extra bidirectional rescorer when right-side cursor context is present.
         if !context_words.is_empty() && right_word.is_some() {
             let scorer = crate::session::get_context_scorer();
             scorer.rank_candidates_in_place_bidirectional(
@@ -1057,15 +1056,24 @@ pub(crate) fn resolve_avro_candidates(
             && !has_override_word(raw)
             && !has_override_inflected;
 
+        // Single explicit PromotionAuthority ladder (highest wins):
+        // ExplicitIntent / OOV-distant > LearnedMemory > ContextualOverride > CommonOverride > Heuristic
+        use lekhani_core::phonetic::contextual_rules::PromotionAuthority;
         let is_contextual_rule_winner =
-            crate::avro_helpers::apply_shared_contextual_homophone_winner(
+            crate::avro_helpers::apply_shared_contextual_homophone_winner_with_right(
                 raw,
                 context_words,
+                right_word,
                 has_explicit_avro_intent(raw),
                 &mut candidates,
             );
+        let mut authority = if is_contextual_rule_winner {
+            PromotionAuthority::ContextualOverride
+        } else {
+            PromotionAuthority::None
+        };
 
-        if !is_contextual_rule_winner
+        if !authority.is_protected()
             && (has_explicit_avro_intent(raw)
                 || (!has_override_inflected
                     && (is_oov_gibberish || (is_top_distant && !has_candidate_memory))))
@@ -1075,23 +1083,32 @@ pub(crate) fn resolve_avro_candidates(
                     let cand = candidates.remove(pos);
                     candidates.insert(0, cand);
                 }
+                if has_explicit_avro_intent(raw) {
+                    authority = PromotionAuthority::ExplicitInflection;
+                }
             }
-        } else if let Some(ref pref) = remembered_choice {
-            if let Some(pos) = candidates.iter().position(|c| c == pref) {
-                let cand = candidates.remove(pos);
-                candidates.insert(0, cand);
+        } else if !authority.is_protected() {
+            if let Some(ref pref) = remembered_choice {
+                if let Some(pos) = candidates.iter().position(|c| c == pref) {
+                    let cand = candidates.remove(pos);
+                    candidates.insert(0, cand);
+                    authority = PromotionAuthority::ReadingContext;
+                }
+            } else {
+                prioritize_common_or_override_candidate_with_context(
+                    raw,
+                    &mut candidates,
+                    !context_words.is_empty(),
+                );
+                if has_override_inflected {
+                    authority = PromotionAuthority::ExplicitInflection;
+                }
             }
-        } else if !is_contextual_rule_winner {
-            prioritize_common_or_override_candidate_with_context(
-                raw,
-                &mut candidates,
-                !context_words.is_empty(),
-            );
         }
 
         let is_acronym_or_tech = is_common_tech_acronym(raw) || raw == "NaN" || raw == "Infinity";
         let is_english_oov_codeswitch = !is_acronym_or_tech
-            && !is_contextual_rule_winner
+            && !authority.is_protected()
             && raw.len() >= 4
             && raw.is_ascii()
             && raw.bytes().all(|b| b.is_ascii_alphabetic())
@@ -1154,6 +1171,7 @@ pub(crate) fn resolve_avro_candidates(
             let freq_top = db.get_frequency(top);
             let is_archaic_preedit = freq_preedit == 0 && freq_top > 0;
 
+            const STRONG_CONTEXT_LM_DELTA: f32 = 2.0;
             let has_strong_context_preference = {
                 let scorer = crate::session::get_context_scorer();
                 let prev1 = context_words.last().copied();
@@ -1164,10 +1182,10 @@ pub(crate) fn resolve_avro_candidates(
                 };
                 let lm_top = scorer.lm().score_candidate(prev2, prev1, top);
                 let lm_pre = scorer.lm().score_candidate(prev2, prev1, &preedit);
-                (lm_top - lm_pre) >= 2.0
+                (lm_top - lm_pre) >= STRONG_CONTEXT_LM_DELTA
             };
 
-            if !is_contextual_rule_winner
+            if !authority.is_protected()
                 && !is_english_oov_codeswitch
                 && !has_candidate_memory
                 && !is_explicit_common
@@ -1189,7 +1207,7 @@ pub(crate) fn resolve_avro_candidates(
                 }
             }
 
-            if !has_override && !is_contextual_rule_winner {
+            if !has_override && !authority.is_protected() {
                 let def_pure = get_avro_parser().convert(raw);
                 let def_nfc = crate::probaho::nfc_normalize_cow(&def_pure);
                 if let Some(pos) = candidates
@@ -1256,7 +1274,8 @@ impl crate::layout::LayoutStrategy for AvroStrategy {
     ) -> Result<crate::session::TypingResult, crate::error::LekhaniError> {
         state.composing_buffer.push_str(key);
         if state.pure_avro_mode {
-            let (preedit, candidates) = resolve_classic_avro_candidates(&state.composing_buffer);
+            let (preedit, candidates) =
+                resolve_classic_avro_candidates_with_privacy(&state.composing_buffer, state.is_private_field);
             let len = unicode_segmentation::UnicodeSegmentation::graphemes(preedit.as_str(), true)
                 .count() as u32;
             return Ok(crate::session::TypingResult {
@@ -1312,7 +1331,7 @@ impl crate::layout::LayoutStrategy for AvroStrategy {
         input: &str,
     ) -> Vec<String> {
         if state.pure_avro_mode {
-            return resolve_classic_avro_candidates(input).1;
+            return resolve_classic_avro_candidates_with_privacy(input, state.is_private_field).1;
         }
         let mut words_buf = [""; 16];
         let count = state.fill_context_words(&mut words_buf);
@@ -1326,7 +1345,17 @@ impl crate::layout::LayoutStrategy for AvroStrategy {
 /// Deterministic Avro Classic candidate builder:
 /// keeps the literal Avro parse locked at Slot 0 (zero AI / zero autocorrect)
 /// while populating Slots 1..5 with static dictionary alternatives & completions.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn resolve_classic_avro_candidates(raw: &str) -> (String, Vec<String>) {
+    resolve_classic_avro_candidates_with_privacy(raw, false)
+}
+
+/// Privacy-aware Avro Classic candidate builder matching LPS Classic parity
+/// (places verbatim Latin fallback at Slot 1 unless inside a private/incognito field).
+pub(crate) fn resolve_classic_avro_candidates_with_privacy(
+    raw: &str,
+    is_private_field: bool,
+) -> (String, Vec<String>) {
     let parser = get_avro_parser();
     let preedit = crate::probaho::nfc_normalize(&parser.convert(raw));
     let mut candidates = Vec::with_capacity(6);
@@ -1346,8 +1375,12 @@ pub(crate) fn resolve_classic_avro_candidates(raw: &str) -> (String, Vec<String>
         }
     };
 
-    if let Some(alias) = common_phonetic_override(&lower) {
-        push_extra(alias);
+    if let Some(aliases) =
+        lekhani_core::phonetic::PhoneticDatabase::lookup_common_phonetic_override(&lower)
+    {
+        for &alias in aliases {
+            push_extra(alias);
+        }
     }
     if let Some(ov) = db
         .lookup_override(raw)
@@ -1384,6 +1417,10 @@ pub(crate) fn resolve_classic_avro_candidates(raw: &str) -> (String, Vec<String>
     extras.sort_by_key(|a| std::cmp::Reverse(a.1));
     for (w, _) in extras.into_iter().take(5) {
         candidates.push(w);
+    }
+    if !is_private_field && !raw.is_empty() && !candidates.iter().any(|c| c == raw) {
+        let insert_idx = candidates.len().min(1);
+        candidates.insert(insert_idx, raw.to_string());
     }
     (preedit, candidates)
 }

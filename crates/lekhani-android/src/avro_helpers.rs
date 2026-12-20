@@ -409,21 +409,23 @@ pub fn collapse_elongation(input: &str) -> Option<String> {
     }
 }
 
-/// Applies shared contextual homophone disambiguation rules and promotes any winner to Slot 0.
+/// Bidirectional contextual homophone disambiguation accepting an optional following word (`right_word`).
 /// Returns `true` when a contextual rule promoted a candidate (shared across Avro and LPS).
-pub(crate) fn apply_shared_contextual_homophone_winner(
+pub(crate) fn apply_shared_contextual_homophone_winner_with_right(
     raw: &str,
     context_words: &[&str],
+    right_word: Option<&str>,
     has_explicit_intent: bool,
     candidates: &mut Vec<String>,
 ) -> bool {
-    if context_words.is_empty() && raw.is_empty() {
+    if context_words.is_empty() && right_word.is_none() && raw.is_empty() {
         return false;
     }
     let mut ctx_probe = Vec::with_capacity(1);
-    lekhani_core::phonetic::contextual_rules::apply_contextual_homophone_rules(
+    lekhani_core::phonetic::contextual_rules::apply_contextual_homophone_rules_with_right(
         raw,
         context_words,
+        right_word,
         "",
         "",
         false,

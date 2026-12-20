@@ -46,6 +46,18 @@ impl CommitAction {
     }
 }
 
+/// Cached LPS parse, ranked candidates, and RankFeatures for the active composing buffer.
+/// Eliminates duplicate parses in `get_lps_letter_chips()` and enables online perceptron
+/// updates in `select_candidate()` for LPS.
+pub(crate) struct LpsParseCache {
+    pub(crate) input: String,
+    pub(crate) mode: PhoneticEngineMode,
+    pub(crate) is_private: bool,
+    pub(crate) last_candidates: Vec<String>,
+    pub(crate) last_raw_cands: Vec<lekhani_parser::lps::LpsCandidate>,
+    pub(crate) last_features: Vec<lekhani_core::phonetic::ranking::RankFeatures>,
+}
+
 pub(crate) struct SessionState {
     pub(crate) layout: LekhaniLayoutType,
     /// Raw composing buffer.  Always kept as valid Unicode; grapheme operations
@@ -88,6 +100,8 @@ pub(crate) struct SessionState {
     pub(crate) phonetic_mode: PhoneticEngineMode,
     /// Bayesian dampener for retro-corrections
     pub(crate) retro_dampener: RetroDampener,
+    /// Per-keystroke LPS parse/feature cache (invalidated on context, mode, layout, commit, reset)
+    pub(crate) lps_cache: Option<LpsParseCache>,
 }
 
 impl SessionState {
@@ -354,14 +368,22 @@ impl Default for AndroidLekhaniSession {
 }
 
 fn build_lps_chips_for_input(input: &str, ranked: &[String]) -> Vec<LpsLetterChipItem> {
+    let engine = crate::layout::get_lps_engine();
+    let expanded = crate::layout::expand_lps_shift_shortcuts(input);
+    let (cands, _) = engine.parse(expanded.as_ref());
+    build_lps_chips_from_parsed(input, ranked, &cands)
+}
+
+fn build_lps_chips_from_parsed(
+    input: &str,
+    ranked: &[String],
+    cands: &[lekhani_parser::lps::LpsCandidate],
+) -> Vec<LpsLetterChipItem> {
     let top_text = ranked
         .first()
         .map(String::as_str)
         .filter(|s| !s.is_empty() && !s.is_ascii())
         .unwrap_or("");
-    let engine = crate::layout::get_lps_engine();
-    let expanded = crate::layout::expand_lps_shift_shortcuts(input);
-    let (cands, _) = engine.parse(expanded.as_ref());
     let db = get_core_database();
     let selected = cands
         .iter()
@@ -411,7 +433,10 @@ fn build_lps_chips_for_input(input: &str, ranked: &[String]) -> Vec<LpsLetterChi
             Some('া' | 'ি' | 'ী' | 'ু' | 'ূ' | 'ৃ' | 'ে' | 'ৈ' | 'ো' | 'ৌ' | '্')
         );
         let can_add_okar = has_latin_o && is_cons && next_is_bare_or_end;
-        let can_add_yaphola = is_cons && matches!(next_ch, Some('া' | 'ে'));
+        let can_add_yaphola = is_cons
+            && (matches!(next_ch, Some('া' | 'ে'))
+                || next_ch.is_none()
+                || (next_ch == Some('ো') && idx + 2 == base_chars.len()));
 
         if ortho.is_empty() && !can_add_okar && !can_add_yaphola {
             continue;
@@ -485,26 +510,31 @@ fn build_lps_chips_for_input(input: &str, ranked: &[String]) -> Vec<LpsLetterChi
 
     let mut scored_items: Vec<(i64, bool, usize, LpsLetterChipItem)> = raw_positions
         .into_iter()
-        .filter_map(|(idx, active, mut siblings)| {
+        .filter_map(|(idx, active, siblings)| {
             if siblings.len() <= 1 || idx >= base_chars.len() {
                 return None;
             }
-            siblings.sort_by(|a, b| {
-                let a_act = *a == active;
-                let b_act = *b == active;
-                let (a_rank, a_freq) = score_variant(idx, a);
-                let (b_rank, b_freq) = score_variant(idx, b);
-                b_act
-                    .cmp(&a_act)
-                    .then_with(|| a_rank.cmp(&b_rank))
-                    .then_with(|| b_freq.cmp(&a_freq))
+            // Precompute (rank_pos, freq_score) once per sibling to avoid repeated trie scans in sort_by.
+            let mut scored_sibs: Vec<(String, bool, usize, i64)> = siblings
+                .into_iter()
+                .map(|s| {
+                    let is_act = s == active;
+                    let (rpos, fscore) = score_variant(idx, &s);
+                    (s, is_act, rpos, fscore)
+                })
+                .collect();
+            scored_sibs.sort_by(|a, b| {
+                b.1.cmp(&a.1)
+                    .then_with(|| a.2.cmp(&b.2))
+                    .then_with(|| b.3.cmp(&a.3))
             });
-            let best_alt_freq = siblings
+            let best_alt_freq = scored_sibs
                 .iter()
-                .filter(|s| **s != active)
-                .map(|s| score_variant(idx, s).1)
+                .filter(|(_, is_act, _, _)| !*is_act)
+                .map(|(_, _, _, f)| *f)
                 .max()
                 .unwrap_or(0);
+            let sorted_siblings: Vec<String> = scored_sibs.into_iter().map(|(s, _, _, _)| s).collect();
             let has_valid = best_alt_freq > 0;
             Some((
                 best_alt_freq,
@@ -513,7 +543,7 @@ fn build_lps_chips_for_input(input: &str, ranked: &[String]) -> Vec<LpsLetterChi
                 LpsLetterChipItem {
                     char_index: idx as u32,
                     active,
-                    siblings,
+                    siblings: sorted_siblings,
                 },
             ))
         })
@@ -569,6 +599,7 @@ impl AndroidLekhaniSession {
                 pure_avro_mode: false,
                 phonetic_mode: PhoneticEngineMode::Smart,
                 retro_dampener: RetroDampener::default(),
+                lps_cache: None,
             }),
         }
     }
@@ -583,6 +614,7 @@ impl AndroidLekhaniSession {
             state.composing_buffer.clear();
             state.pending_touch_samples.clear();
             state.last_consonant_tap = None;
+            state.lps_cache = None;
         }
     }
 
@@ -599,6 +631,18 @@ impl AndroidLekhaniSession {
         if let Ok(state) = self.state.lock() {
             if state.layout == LekhaniLayoutType::LpsPhonetic && !state.composing_buffer.is_empty()
             {
+                if let Some(ref cache) = state.lps_cache {
+                    if cache.input == state.composing_buffer
+                        && cache.mode == state.phonetic_mode
+                        && cache.is_private == state.is_private_field
+                    {
+                        return build_lps_chips_from_parsed(
+                            &cache.input,
+                            &cache.last_candidates,
+                            &cache.last_raw_cands,
+                        );
+                    }
+                }
                 let ranked = crate::layout::resolve_lps_candidates(&state, &state.composing_buffer);
                 return build_lps_chips_for_input(&state.composing_buffer, &ranked);
             }
@@ -802,6 +846,7 @@ impl AndroidLekhaniSession {
             } else {
                 PhoneticEngineMode::Smart
             };
+            state.lps_cache = None;
         }
     }
 
@@ -815,6 +860,7 @@ impl AndroidLekhaniSession {
         if let Ok(mut state) = self.state.lock() {
             state.phonetic_mode = mode;
             state.pure_avro_mode = mode == PhoneticEngineMode::Classic;
+            state.lps_cache = None;
         }
     }
 
@@ -858,6 +904,7 @@ impl AndroidLekhaniSession {
             }
             state.surrounding_context_len = state.surrounding_context.chars().count();
             state.rebuild_context_spans();
+            state.lps_cache = None;
         }
     }
 
@@ -876,6 +923,7 @@ impl AndroidLekhaniSession {
             } else {
                 state.right_context = context;
             }
+            state.lps_cache = None;
         }
     }
 
@@ -1847,6 +1895,7 @@ impl AndroidLekhaniSession {
         }
 
         let typed_buffer = std::mem::take(&mut state.composing_buffer);
+        let lps_cache_snap = state.lps_cache.take();
         state.composing_buffer = String::with_capacity(64);
         state.pending_touch_samples.clear();
         state.last_consonant_tap = None;
@@ -1864,8 +1913,26 @@ impl AndroidLekhaniSession {
             && !state.is_classic_mode()
             && state.layout != LekhaniLayoutType::English
         {
-            let sugg_mutex = get_phonetic_suggestion();
-            let (chosen_feat, rejected_feat) = {
+            let (chosen_feat, rejected_feat) = if state.layout == LekhaniLayoutType::LpsPhonetic {
+                lps_cache_snap
+                    .as_ref()
+                    .and_then(|cache| {
+                        let idx = cache
+                            .last_candidates
+                            .iter()
+                            .position(|c| c == &normalized)?;
+                        if idx > 0 {
+                            Some((
+                                cache.last_features.get(idx).copied(),
+                                cache.last_features.first().copied(),
+                            ))
+                        } else {
+                            None
+                        }
+                    })
+                    .unwrap_or((None, None))
+            } else {
+                let sugg_mutex = get_phonetic_suggestion();
                 let sugg = match sugg_mutex.lock() {
                     Ok(g) => g,
                     Err(p) => p.into_inner(),
@@ -1982,6 +2049,7 @@ impl AndroidLekhaniSession {
             state.is_private_field = false;
             state.last_commit_action = None;
             state.last_consonant_tap = None;
+            state.lps_cache = None;
         }
     }
 

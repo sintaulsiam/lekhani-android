@@ -313,8 +313,13 @@ fn main() {
     let mut dict_hit_any = 0usize;
     let mut latencies_us: Vec<u64> = Vec::with_capacity(groups.len());
 
+    let max_run = std::env::var("AVRO_AUDIT_MAX")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .unwrap_or(groups.len());
+
     let t_all = Instant::now();
-    for (grp, input, expected) in &groups {
+    for (grp, input, expected) in groups.iter().take(max_run) {
         let t0 = Instant::now();
         let (preedit, cands) = transliterate_avro(input);
         latencies_us.push(t0.elapsed().as_micros() as u64);

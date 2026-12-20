@@ -197,6 +197,23 @@ pub(crate) fn lps_ortho_alts(ch: char) -> &'static [char] {
 }
 
 #[inline]
+fn dedup_nfc_in_place(candidates: &mut Vec<String>) {
+    let mut i = 0;
+    while i < candidates.len() {
+        let norm = crate::probaho::nfc_normalize(&candidates[i]);
+        let is_dup = norm.is_empty() || candidates[..i].iter().any(|prev| prev == &norm);
+        if is_dup {
+            candidates.remove(i);
+        } else {
+            if candidates[i] != norm {
+                candidates[i] = norm;
+            }
+            i += 1;
+        }
+    }
+}
+
+#[inline]
 fn record_ortho_probe(
     s: String,
     db: &lekhani_core::PhoneticDatabase,
@@ -204,14 +221,15 @@ fn record_ortho_probe(
     hits: &mut Vec<(String, u32)>,
     one_flip_seeds: Option<&mut Vec<Vec<char>>>,
 ) {
-    if db.is_exact_dictionary_word(&s) || db.trie.contains_exact(&s) {
-        if !candidates.contains(&s) && !hits.iter().any(|(w, _)| w == &s) {
-            let freq = db.get_frequency(&s);
-            hits.push((s, freq));
+    let norm = crate::probaho::nfc_normalize(&s);
+    if db.is_exact_dictionary_word(&norm) || db.trie.contains_exact(&norm) {
+        if !candidates.contains(&norm) && !hits.iter().any(|(w, _)| w == &norm) {
+            let freq = db.get_frequency(&norm);
+            hits.push((norm, freq));
         }
     } else if let Some(seeds) = one_flip_seeds {
         if seeds.len() < 24 {
-            seeds.push(s.chars().collect());
+            seeds.push(norm.chars().collect());
         }
     }
 }
@@ -238,13 +256,36 @@ fn recover_lps_orthographic_dict_hits(
             continue;
         }
         if base.contains('ৃ') {
-            record_ortho_probe(
-                base.replace('ৃ', "্রি"),
-                db,
-                candidates,
-                &mut hits,
-                Some(&mut one_flip_seeds),
-            );
+            // Probe replacing one 'ৃ' at a time first (e.g. অকৃতৃমরূপ -> অকৃত্রিমরূপ, not অক্রিত্রিমরূপ).
+            let ri_chars: Vec<char> = base.chars().collect();
+            let mut ri_count = 0usize;
+            for (idx, &ch) in ri_chars.iter().enumerate() {
+                if ch == 'ৃ' {
+                    ri_count += 1;
+                    let mut probe = Vec::with_capacity(ri_chars.len() + 2);
+                    probe.extend_from_slice(&ri_chars[..idx]);
+                    probe.push('্');
+                    probe.push('র');
+                    probe.push('ি');
+                    probe.extend_from_slice(&ri_chars[idx + 1..]);
+                    record_ortho_probe(
+                        probe.iter().collect(),
+                        db,
+                        candidates,
+                        &mut hits,
+                        Some(&mut one_flip_seeds),
+                    );
+                }
+            }
+            if ri_count > 1 {
+                record_ortho_probe(
+                    base.replace('ৃ', "্রি"),
+                    db,
+                    candidates,
+                    &mut hits,
+                    Some(&mut one_flip_seeds),
+                );
+            }
         }
         if base.matches('ন').count() >= 2 {
             record_ortho_probe(
@@ -343,6 +384,21 @@ fn recover_lps_orthographic_dict_hits(
                     Some(&mut one_flip_seeds),
                 );
             }
+            // Probe visarga ('ঃ') when 'হ' precedes a voiceless consonant (e.g. অতহপর -> অতঃপর).
+            if ch == 'হ'
+                && idx + 1 < chars.len()
+                && matches!(chars[idx + 1], 'প' | 'ক' | 'ত' | 'স' | 'শ' | 'ছ')
+            {
+                let mut probe = chars.clone();
+                probe[idx] = 'ঃ';
+                record_ortho_probe(
+                    probe.iter().collect(),
+                    db,
+                    candidates,
+                    &mut hits,
+                    Some(&mut one_flip_seeds),
+                );
+            }
             // Probe inserting য-ফলা ('্য') after a consonant (e.g. বাপার -> ব্যাপার, ববহার -> ব্যবহার).
             if is_bengali_consonant(ch)
                 && idx + 1 < chars.len()
@@ -375,6 +431,34 @@ fn recover_lps_orthographic_dict_hits(
                         Some(&mut one_flip_seeds),
                     );
                 }
+            }
+            // Probe word-final য-ফলা ('্য') after a bare consonant (e.g. অবশ -> অবশ্য).
+            if is_bengali_consonant(ch) && idx + 1 == chars.len() {
+                let mut probe = Vec::with_capacity(chars.len() + 2);
+                probe.extend_from_slice(&chars[..=idx]);
+                probe.push('্');
+                probe.push('য');
+                record_ortho_probe(
+                    probe.iter().collect(),
+                    db,
+                    candidates,
+                    &mut hits,
+                    Some(&mut one_flip_seeds),
+                );
+            }
+            // Probe replacing word-final 'ো' with '্য' (e.g. অবশো -> অবশ্য).
+            if is_bengali_consonant(ch) && idx + 2 == chars.len() && chars[idx + 1] == 'ো' {
+                let mut probe = Vec::with_capacity(chars.len() + 1);
+                probe.extend_from_slice(&chars[..=idx]);
+                probe.push('্');
+                probe.push('য');
+                record_ortho_probe(
+                    probe.iter().collect(),
+                    db,
+                    candidates,
+                    &mut hits,
+                    Some(&mut one_flip_seeds),
+                );
             }
             // Probe রেফ ('র্') when 'র' precedes a bare consonant (e.g. করম -> কর্ম).
             if ch == 'র' && idx + 1 < chars.len() && is_bengali_consonant(chars[idx + 1]) {
@@ -537,6 +621,251 @@ fn recover_lps_orthographic_dict_hits(
         }
     }
     recovered_inflected
+}
+
+/// Zero-parse trie-guided backtracking DFS for orthographic recovery.
+/// Unlike fixed 1-flip/2-flip loops, pruning against `db.trie.has_prefix` finds
+/// valid dictionary words with 3-6 simultaneous ambiguous characters (`ি/ী`, `ু/ূ`,
+/// `ন/ণ`, `ত/ট/ৎ`, `থ/ঠ`, `দ/ড`, `ধ/ঢ`, `শ/ষ/স`, `র/ড়`, `জ/য`, `হ/ঃ`, `ৃ/্রি`,
+/// `উ/ৌ`, `ঙ্গ/ংগ`, and missing `ো`-kar) in microseconds.
+fn recover_lps_trie_ortho_hits(
+    input_lower: &str,
+    db: &lekhani_core::PhoneticDatabase,
+    candidates: &mut Vec<String>,
+) -> bool {
+    let allow_okar = input_lower.contains('o');
+    let allow_ou_kar = input_lower.contains("ou");
+    const MAX_NODES: usize = 256;
+    const MAX_FLIPS: u8 = 6;
+    const MAX_HITS: usize = 4;
+
+    struct DfsCtx<'a> {
+        db: &'a lekhani_core::PhoneticDatabase,
+        existing: &'a [String],
+        hits: Vec<(String, u32, u8)>,
+        nodes: usize,
+        allow_okar: bool,
+        allow_ou_kar: bool,
+    }
+
+    fn dfs(ctx: &mut DfsCtx<'_>, chars: &[char], idx: usize, flips: u8, buf: &mut String) {
+        if ctx.nodes >= MAX_NODES || ctx.hits.len() >= MAX_HITS {
+            return;
+        }
+        ctx.nodes += 1;
+        if !buf.is_empty() && !ctx.db.trie.has_prefix(buf) {
+            return;
+        }
+        if idx == chars.len() {
+            if flips > 0 && (ctx.db.is_exact_dictionary_word(buf) || ctx.db.trie.contains_exact(buf))
+            {
+                let norm = crate::probaho::nfc_normalize(buf);
+                if !ctx.existing.contains(&norm) && !ctx.hits.iter().any(|(w, _, _)| w == &norm) {
+                    let freq = ctx.db.get_frequency(&norm);
+                    ctx.hits.push((norm, freq, flips));
+                }
+            }
+            return;
+        }
+
+        let ch = chars[idx];
+        let next = chars.get(idx + 1).copied();
+        let after = chars.get(idx + 2).copied();
+        let saved = buf.len();
+
+        // 1. Original character (0 flip cost) — try first for lowest-cost matches.
+        buf.push(ch);
+        dfs(ctx, chars, idx + 1, flips, buf);
+        // Optional 'ো' insertion after a bare consonant when input contains 'o'.
+        if flips < MAX_FLIPS
+            && ctx.allow_okar
+            && is_bengali_consonant(ch)
+            && !matches!(
+                next,
+                Some('া' | 'ি' | 'ী' | 'ু' | 'ূ' | 'ৃ' | 'ে' | 'ৈ' | 'ো' | 'ৌ' | '্')
+            )
+        {
+            buf.push('ো');
+            dfs(ctx, chars, idx + 1, flips + 1, buf);
+        }
+        buf.truncate(saved);
+
+        if flips >= MAX_FLIPS || ctx.nodes >= MAX_NODES || ctx.hits.len() >= MAX_HITS {
+            return;
+        }
+
+        // 2. Single-char orthographic siblings (ি/ী, ু/ূ, ন/ণ, ত/ট/ৎ, থ/ঠ, দ/ড, ধ/ঢ, শ/ষ/স, র/ড়, জ/য, ং/ঙ).
+        for &alt in lps_ortho_alts(ch) {
+            buf.push(alt);
+            dfs(ctx, chars, idx + 1, flips + 1, buf);
+            if flips + 1 < MAX_FLIPS
+                && ctx.allow_okar
+                && is_bengali_consonant(alt)
+                && !matches!(
+                    next,
+                    Some('া' | 'ি' | 'ী' | 'ু' | 'ূ' | 'ৃ' | 'ে' | 'ৈ' | 'ো' | 'ৌ' | '্')
+                )
+            {
+                buf.push('ো');
+                dfs(ctx, chars, idx + 1, flips + 2, buf);
+            }
+            buf.truncate(saved);
+        }
+
+        // 3. Visarga 'ঃ' when 'হ' precedes a voiceless consonant or ends a word (e.g. অতহপর -> অতঃপর, অধহ -> অধঃ).
+        if ch == 'হ'
+            && (next.is_none() || matches!(next, Some('প' | 'ক' | 'ত' | 'স' | 'শ' | 'ছ')))
+        {
+            buf.push('ঃ');
+            dfs(ctx, chars, idx + 1, flips + 1, buf);
+            buf.truncate(saved);
+        }
+
+        // 3b. Retroflex conjuncts missed when bare 'ত'/'থ'/'ম' follows a sibilant (e.g. অদৃশত -> অদৃষ্ট, অতিসুক্‌ষম -> অতিসূক্ষ্ম).
+        if matches!(ch, 'শ' | 'ষ' | 'স') && next == Some('ত') {
+            buf.push_str("ষ্ট");
+            dfs(ctx, chars, idx + 2, flips + 1, buf);
+            buf.truncate(saved);
+            buf.push_str("স্ত");
+            dfs(ctx, chars, idx + 2, flips + 1, buf);
+            buf.truncate(saved);
+        } else if matches!(ch, 'শ' | 'ষ' | 'স') && next == Some('থ') {
+            buf.push_str("ষ্ঠ");
+            dfs(ctx, chars, idx + 2, flips + 1, buf);
+            buf.truncate(saved);
+        } else if ch == 'ষ' && next == Some('ম') {
+            buf.push_str("ষ্ম");
+            dfs(ctx, chars, idx + 2, flips + 1, buf);
+            buf.truncate(saved);
+        } else if ch == 'ষ' && next == Some('্') && after == Some('ম') {
+            buf.push_str("ষ্ম");
+            dfs(ctx, chars, idx + 3, flips + 1, buf);
+            buf.truncate(saved);
+        }
+
+        // 4. 'ৃ' -> "্রি" (e.g. অকৃতৃমরূপ -> অকৃত্রিমরূপ, অগ্নিহতৃ -> অগ্নিহোত্রী).
+        if ch == 'ৃ' {
+            buf.push_str("্রি");
+            dfs(ctx, chars, idx + 1, flips + 1, buf);
+            buf.truncate(saved);
+            buf.push_str("্রী");
+            dfs(ctx, chars, idx + 1, flips + 1, buf);
+            buf.truncate(saved);
+        }
+
+        // 5. 'উ'/'ু' -> 'ৌ' when input contains "ou" (e.g. অক্ষউহিনি -> অক্ষৌহিণী, অগউরবর্ন -> অগৌরবর্ণ).
+        if ctx.allow_ou_kar && matches!(ch, 'উ' | 'ু') {
+            buf.push('ৌ');
+            dfs(ctx, chars, idx + 1, flips + 1, buf);
+            buf.truncate(saved);
+        }
+
+        // 6. 'ঙ্গ' -> 'ংগ' (e.g. অঙ্গসঙ্গথন -> অঙ্গসংগঠন).
+        if ch == 'ঙ' && next == Some('্') && after == Some('গ') {
+            buf.push_str("ংগ");
+            dfs(ctx, chars, idx + 3, flips + 1, buf);
+            buf.truncate(saved);
+        }
+
+        // 7. 'খ' -> 'ক্ষ' / 'ক্ষ' -> 'খ'.
+        if ch == 'খ' {
+            buf.push_str("ক্ষ");
+            dfs(ctx, chars, idx + 1, flips + 1, buf);
+            buf.truncate(saved);
+        } else if ch == 'ক' && next == Some('্') && after == Some('ষ') {
+            buf.push('খ');
+            dfs(ctx, chars, idx + 3, flips + 1, buf);
+            buf.truncate(saved);
+        }
+    }
+
+    let mut ctx = DfsCtx {
+        db,
+        existing: candidates,
+        hits: Vec::with_capacity(MAX_HITS),
+        nodes: 0,
+        allow_okar,
+        allow_ou_kar,
+    };
+
+    for base in candidates.iter().take(2) {
+        if base.is_ascii() {
+            continue;
+        }
+        let chars: Vec<char> = base.chars().collect();
+        if chars.len() < 3 || chars.len() > 24 {
+            continue;
+        }
+        let mut buf = String::with_capacity(base.len() + 8);
+        dfs(&mut ctx, &chars, 0, 0, &mut buf);
+        if ctx.hits.len() >= MAX_HITS || ctx.nodes >= MAX_NODES {
+            break;
+        }
+    }
+
+    if ctx.hits.is_empty() {
+        return false;
+    }
+    ctx.hits
+        .sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.2.cmp(&b.2)));
+    for (w, _, _) in ctx.hits.into_iter().take(3) {
+        candidates.push(w);
+    }
+    true
+}
+
+/// Computes an 80-byte stack-allocated `RankFeatures` vector for an LPS candidate so LPS
+/// shares the pretrained `rank_weights_v2.json` weights and online perceptron updates with Avro.
+#[inline]
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn compute_lps_rank_features(
+    cand: &str,
+    primary_text: &str,
+    rule_cost: u32,
+    is_dict: bool,
+    freq: u32,
+    lm_logp: f32,
+    is_user_favored: bool,
+    is_colloquial: bool,
+    sentence_initial: bool,
+) -> lekhani_core::phonetic::ranking::RankFeatures {
+    let norm_freq = if freq > 0 {
+        ((freq as f32).log2() / 16.0).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let lm_norm = ((lm_logp + 6.0) / 6.0).clamp(0.0, 1.0);
+    let dist = lekhani_core::phonetic::ranking::grapheme_edit_distance(primary_text, cand) as f32;
+    let max_g = primary_text.chars().count().max(cand.chars().count()).max(1) as f32;
+    let sim = (1.0 - dist / max_g).clamp(0.0, 1.0);
+    let len_pen = -((cand.chars().count() as f32 - primary_text.chars().count() as f32).abs()
+        / max_g);
+    let is_exact = if is_dict && cand == primary_text && rule_cost == 0 {
+        1.0
+    } else {
+        0.0
+    };
+    let source_w = if is_dict {
+        0.85
+    } else {
+        (0.5 - (rule_cost as f32 * 0.1)).clamp(0.1, 0.5)
+    };
+    lekhani_core::phonetic::ranking::RankFeatures {
+        is_in_dict: if is_dict { 1.0 } else { 0.0 },
+        normalized_freq: norm_freq,
+        is_high_freq: if freq >= 8000 { 1.0 } else { 0.0 },
+        lm_score: lm_norm,
+        is_exact_phonetic: is_exact,
+        phonetic_similarity: sim,
+        avro_native_anchor: if is_dict && rule_cost == 0 { 0.5 } else { 0.0 },
+        length_penalty: len_pen,
+        source_weight: source_w,
+        user_favored: if is_user_favored { 1.0 } else { 0.0 },
+        context_lm_score: lm_norm,
+        is_colloquial: if is_colloquial { 1.0 } else { 0.0 },
+        sentence_initial: if sentence_initial { 1.0 } else { 0.0 },
+        ..lekhani_core::phonetic::ranking::RankFeatures::default()
+    }
 }
 
 fn recover_lps_typo_candidates(
@@ -782,6 +1111,7 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
             if state.is_private_field {
                 pre_cands.retain(|c| c != input);
             }
+            dedup_nfc_in_place(&mut pre_cands);
             return pre_cands;
         }
     }
@@ -814,8 +1144,12 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
         return candidates;
     }
 
-    if let Some(alias) = crate::avro::common_phonetic_override(&lower) {
-        promote_unique_nfc(&mut candidates, alias);
+    if let Some(aliases) =
+        lekhani_core::phonetic::PhoneticDatabase::lookup_common_phonetic_override(&lower)
+    {
+        for &alias in aliases.iter().rev() {
+            promote_unique_nfc(&mut candidates, alias);
+        }
     }
     let autocorrect_hit = db
         .autocorrect
@@ -862,6 +1196,12 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
     let mut has_dict_hit = candidates
         .iter()
         .any(|c| db.is_exact_dictionary_word(c) || db.trie.contains_exact(c));
+    let top_dict_freq = candidates
+        .first()
+        .filter(|c| db.is_exact_dictionary_word(c) || db.trie.contains_exact(c))
+        .map(|c| db.get_frequency(c))
+        .unwrap_or(0);
+    let has_strong_dict_hit = has_dict_hit && top_dict_freq >= 500;
     if !has_dict_hit && input.len() >= 4 && input.is_ascii() {
         if let Some(primary) = candidates.first().cloned() {
             let primary_g =
@@ -881,18 +1221,26 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
     let mut recovered_inflected: Vec<String> = Vec::new();
     if crate::avro::common_phonetic_override(&lower).is_none() {
         let char_len = input.chars().count();
-        if !has_dict_hit || char_len <= 10 {
+        if !has_dict_hit || char_len <= 18 {
             recovered_inflected = recover_lps_orthographic_dict_hits(
                 &db,
                 &mut candidates,
-                !is_classic && !has_dict_hit,
+                !is_classic && !has_strong_dict_hit,
                 is_classic,
             );
         }
         if !is_classic {
-            let has_ortho_hit = candidates
+            let mut has_ortho_hit = candidates
                 .iter()
                 .any(|c| db.is_exact_dictionary_word(c) || db.trie.contains_exact(c));
+            // Bounded trie-guided multi-flip DFS when 1/2-flip ortho recovery missed (handles
+            // 3-6 simultaneous ambiguous chars in long Bengali compounds in microseconds).
+            if !has_dict_hit
+                && !has_ortho_hit
+                && recover_lps_trie_ortho_hits(&lower, &db, &mut candidates)
+            {
+                has_ortho_hit = true;
+            }
             if !has_dict_hit && !has_ortho_hit {
                 let char_len = input.chars().count();
                 let has_prefix = char_len >= 4
@@ -901,6 +1249,15 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
                         .take(4)
                         .any(|s| !s.is_ascii() && !db.trie.find_prefix_entries(s, 1).is_empty());
                 if !has_prefix {
+                    // Reuse the already-loaded INT8 Seq2Seq transducer for OOV/colloquial fallback.
+                    if (3..=10).contains(&char_len) && input.is_ascii() {
+                        let ref_primary = candidates.first().cloned().unwrap_or_default();
+                        if let Ok(mut sugg) = crate::session::get_phonetic_suggestion().try_lock() {
+                            for s2s_w in sugg.predict_seq2seq_oov(&lower, &ref_primary, 2) {
+                                push_unique_nfc(&mut candidates, &s2s_w);
+                            }
+                        }
+                    }
                     if (5..=11).contains(&char_len) {
                         let primary_has_hasanta =
                             candidates.first().is_some_and(|c| c.contains('্'));
@@ -1066,76 +1423,130 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
                 .map(|(_, c)| *c as i64)
                 .unwrap_or(2)
         };
-        let lps_score = |cand: &str, is_dict: bool| -> i64 {
-            let freq = db.get_frequency(cand) as i64;
-            let cost_pen = rule_cost_of(cand) * 40;
-            let base = if is_dict { 10_000 + freq } else { 0 };
-            base - cost_pen
-        };
-        // In Classic mode, keep Slot 0 strictly deterministic and sort only Slots 1..N.
-        let sort_slice = if is_classic {
-            &mut candidates[1..]
+        let weights = db
+            .learner
+            .read()
+            .map(|l| l.rank_weights)
+            .unwrap_or_default();
+        let primary_ref = candidates.first().cloned().unwrap_or_default();
+        let mut words_buf_rank = [""; 16];
+        let ctx_count_rank = state.fill_context_words(&mut words_buf_rank);
+        let prev1_rank = if ctx_count_rank > 0 {
+            Some(words_buf_rank[ctx_count_rank - 1])
         } else {
-            &mut candidates[..]
+            None
         };
-        sort_slice.sort_by(|a, b| {
-            let a_alias = alias_match == Some(a.as_str())
-                || autocorrect_hit.as_deref() == Some(a.as_str())
-                || override_top.as_deref() == Some(a.as_str())
-                || colloquial_ch_verb.as_deref() == Some(a.as_str())
-                || shorthand_top.as_deref() == Some(a.as_str());
-            let b_alias = alias_match == Some(b.as_str())
-                || autocorrect_hit.as_deref() == Some(b.as_str())
-                || override_top.as_deref() == Some(b.as_str())
-                || colloquial_ch_verb.as_deref() == Some(b.as_str())
-                || shorthand_top.as_deref() == Some(b.as_str());
-            let a_dict = db.is_exact_dictionary_word(a)
-                || db.trie.contains_exact(a)
-                || recovered_inflected.iter().any(|r| r == a);
-            let b_dict = db.is_exact_dictionary_word(b)
-                || db.trie.contains_exact(b)
-                || recovered_inflected.iter().any(|r| r == b);
-            let a_bo = prefers_trailing_bo
-                && a.ends_with("বো")
-                && (a_dict
-                    || a.strip_suffix('ো').is_some_and(|st| {
+        let prev2_rank = if ctx_count_rank >= 2 {
+            Some(words_buf_rank[ctx_count_rank - 2])
+        } else {
+            None
+        };
+        let sentence_initial = ctx_count_rank == 0
+            || prev1_rank.is_some_and(|w| w.ends_with('।') || w.ends_with('?') || w.ends_with('!'));
+        let scorer_ref = if !is_classic && ctx_count_rank > 0 {
+            Some(crate::session::get_context_scorer())
+        } else {
+            None
+        };
+        // Precompute sort keys once per candidate (zero redundant DB/LM/edit-distance calls inside sort_by).
+        let start_idx = if is_classic { 1 } else { 0 };
+        type LpsSortKey = (bool, bool, bool, i64, bool);
+        let mut keyed: Vec<(String, LpsSortKey)> =
+            Vec::with_capacity(candidates.len().saturating_sub(start_idx));
+        for cand in candidates.drain(start_idx..) {
+            let is_alias = alias_match == Some(cand.as_str())
+                || autocorrect_hit.as_deref() == Some(cand.as_str())
+                || override_top.as_deref() == Some(cand.as_str())
+                || colloquial_ch_verb.as_deref() == Some(cand.as_str())
+                || shorthand_top.as_deref() == Some(cand.as_str());
+            let is_dict = db.is_exact_dictionary_word(&cand)
+                || db.trie.contains_exact(&cand)
+                || recovered_inflected.iter().any(|r| r == &cand);
+            let is_bo = prefers_trailing_bo
+                && cand.ends_with("বো")
+                && (is_dict
+                    || cand.strip_suffix('ো').is_some_and(|st| {
                         db.is_exact_dictionary_word(st) || db.trie.contains_exact(st)
                     }));
-            let b_bo = prefers_trailing_bo
-                && b.ends_with("বো")
-                && (b_dict
-                    || b.strip_suffix('ো').is_some_and(|st| {
-                        db.is_exact_dictionary_word(st) || db.trie.contains_exact(st)
-                    }));
-            let a_spurious_o = !a_dict && has_split_geminate_o(a);
-            let b_spurious_o = !b_dict && has_split_geminate_o(b);
-            b_alias
-                .cmp(&a_alias)
-                .then_with(|| b_bo.cmp(&a_bo))
-                .then_with(|| lps_score(b, b_dict).cmp(&lps_score(a, a_dict)))
-                .then_with(|| a_spurious_o.cmp(&b_spurious_o))
+            let is_spurious_o = !is_dict && has_split_geminate_o(&cand);
+            let cost = rule_cost_of(&cand).max(0) as u32;
+            let freq = if is_dict { db.get_frequency(&cand) } else { 0 };
+            let lm_logp = scorer_ref
+                .as_ref()
+                .map(|s| s.lm().score_candidate(prev2_rank, prev1_rank, &cand))
+                .unwrap_or(0.0);
+            let score = if is_dict {
+                let is_colloq = colloquial_ch_verb.as_deref() == Some(cand.as_str());
+                let feat = compute_lps_rank_features(
+                    &cand,
+                    &primary_ref,
+                    cost,
+                    true,
+                    freq,
+                    lm_logp,
+                    false,
+                    is_colloq,
+                    sentence_initial,
+                );
+                // Base dict frequency dominates; RankWeights + LM break ties and personalize ranking.
+                (freq as i64) * 2 + (weights.compute_score(&feat) as i64 / 4) - (cost as i64 * 40)
+            } else {
+                -(cost as i64 * 40)
+            };
+            keyed.push((cand, (is_alias, is_bo, is_dict, score, !is_spurious_o)));
+        }
+        keyed.sort_by(|(_, ka), (_, kb)| {
+            kb.0.cmp(&ka.0)
+                .then_with(|| kb.1.cmp(&ka.1))
+                .then_with(|| kb.2.cmp(&ka.2))
+                .then_with(|| kb.3.cmp(&ka.3))
+                .then_with(|| kb.4.cmp(&ka.4))
         });
+        for (cand, _) in keyed {
+            candidates.push(cand);
+        }
     }
 
-    // Contextual homophone rules + Bidirectional Pragyan AI / OOV neural scoring
+    // Contextual homophone rules + Anvaya honorific concordance + Bidirectional Pragyan AI
     // Run on exact-length candidates BEFORE prefix completions so longer completions
     // never outrank shorter exact-length homophones (e.g. ভাসা vs ভাষাবিদ).
-    if !is_classic && candidates.len() > 1 {
+    if !is_classic && !candidates.is_empty() {
         let mut words_buf = [""; 16];
         let count = state.fill_context_words(&mut words_buf);
         let context_words = &words_buf[..count];
         let right_word = state.right_context.split_whitespace().next();
 
+        // Anvaya honorific verb concordance parity with Avro (e.g. আপনি + koren/koro -> করবেন/করুন).
         if count > 0 {
-            crate::avro_helpers::apply_shared_contextual_homophone_winner(
+            let anvaya_state = lekhani_ai::AnvayaAgreementEngine::extract_state(context_words);
+            if let Some(concordant) = lekhani_ai::AnvayaAgreementEngine::synthesize_concordant_verb(
+                &lower,
+                anvaya_state.honorific_tier,
+            ) {
+                let norm_conc = crate::probaho::nfc_normalize(concordant);
+                let introduced_untyped_continuous = (norm_conc.ends_with("রছো")
+                    || norm_conc.ends_with("রছেন"))
+                    && !lower.contains("ch");
+                if !introduced_untyped_continuous
+                    && (db.is_exact_dictionary_word(&norm_conc)
+                        || db.trie.contains_exact(&norm_conc))
+                {
+                    promote_unique_nfc(&mut candidates, &norm_conc);
+                }
+            }
+        }
+
+        if count > 0 || right_word.is_some() {
+            crate::avro_helpers::apply_shared_contextual_homophone_winner_with_right(
                 input,
                 context_words,
+                right_word,
                 false,
                 &mut candidates,
             );
         }
 
-        if count > 0 || right_word.is_some() {
+        if (count > 0 || right_word.is_some()) && candidates.len() > 1 {
             let scorer = crate::session::get_context_scorer();
             scorer.rank_candidates_in_place_bidirectional(
                 context_words,
@@ -1175,6 +1586,7 @@ pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<S
         }
     }
 
+    dedup_nfc_in_place(&mut candidates);
     // Cap Bengali candidates to top 6 and place verbatim Latin input at Slot 0 for acronyms /
     // OOV recognized English words (matching Avro), or Slot 1 otherwise.
     if candidates.len() > 6 {
@@ -1216,7 +1628,73 @@ impl LayoutStrategy for LpsStrategy {
         state: &mut SessionState,
     ) -> Result<TypingResult, LekhaniError> {
         state.composing_buffer.push_str(key);
-        let candidates = resolve_lps_candidates(state, &state.composing_buffer);
+        let input = state.composing_buffer.clone();
+        let candidates = resolve_lps_candidates(state, &input);
+        // Cache parse results & stack-allocated RankFeatures once per keystroke so
+        // get_lps_letter_chips() avoids re-parsing and select_candidate() trains the perceptron.
+        let expanded = expand_lps_shift_shortcuts(&input);
+        let (raw_cands, _) = get_lps_engine().parse(expanded.as_ref());
+        let db = crate::session::get_core_database();
+        let primary_ref = candidates.first().cloned().unwrap_or_default();
+        let mut features = Vec::with_capacity(candidates.len());
+        let mut words_buf = [""; 16];
+        let ctx_count = state.fill_context_words(&mut words_buf);
+        let prev1 = if ctx_count > 0 {
+            Some(words_buf[ctx_count - 1])
+        } else {
+            None
+        };
+        let prev2 = if ctx_count >= 2 {
+            Some(words_buf[ctx_count - 2])
+        } else {
+            None
+        };
+        let sentence_initial = ctx_count == 0
+            || prev1.is_some_and(|w| w.ends_with('।') || w.ends_with('?') || w.ends_with('!'));
+        let scorer = if state.phonetic_mode != crate::session_types::PhoneticEngineMode::Classic
+            && ctx_count > 0
+        {
+            Some(crate::session::get_context_scorer())
+        } else {
+            None
+        };
+        for cand in &candidates {
+            let is_dict =
+                !cand.is_ascii() && (db.is_exact_dictionary_word(cand) || db.trie.contains_exact(cand));
+            let freq = if is_dict { db.get_frequency(cand) } else { 0 };
+            let lm_logp = if is_dict {
+                scorer
+                    .as_ref()
+                    .map(|s| s.lm().score_candidate(prev2, prev1, cand))
+                    .unwrap_or(0.0)
+            } else {
+                0.0
+            };
+            let cost = raw_cands
+                .iter()
+                .find(|rc| crate::probaho::nfc_normalize(&rc.text) == *cand)
+                .map(|rc| rc.rule_cost)
+                .unwrap_or(2);
+            features.push(compute_lps_rank_features(
+                cand,
+                &primary_ref,
+                cost,
+                is_dict,
+                freq,
+                lm_logp,
+                false,
+                false,
+                sentence_initial,
+            ));
+        }
+        state.lps_cache = Some(crate::session::LpsParseCache {
+            input,
+            mode: state.phonetic_mode,
+            is_private: state.is_private_field,
+            last_candidates: candidates.clone(),
+            last_raw_cands: raw_cands,
+            last_features: features,
+        });
         let preedit = candidates
             .first()
             .cloned()

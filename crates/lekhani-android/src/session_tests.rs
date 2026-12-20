@@ -2492,3 +2492,112 @@ fn test_lps_inflected_stem_and_conjunct_recovery() {
         );
     }
 }
+
+#[test]
+fn test_lps_obosho_and_curated_overrides_preserve_alternate() {
+    let session = AndroidLekhaniSession::new();
+    session.set_layout(LekhaniLayoutType::LpsPhonetic);
+    session.set_phonetic_mode(PhoneticEngineMode::Smart);
+
+    let res = session.process_key("obosho".into()).unwrap();
+    assert_eq!(res.preedit, "অবশ্য", "obosho got {:?}", res.candidates);
+    assert!(
+        res.candidates.iter().any(|c| c == "অবশ"),
+        "Expected 'অবশ' to remain reachable for 'obosho', got {:?}",
+        res.candidates
+    );
+
+    for (input, expected) in [
+        ("oboshoi", "অবশ্যই"),
+        ("obosso", "অবশ্য"),
+        ("obossoi", "অবশ্যই"),
+        ("oboshsho", "অবশ্য"),
+        ("oboshyo", "অবশ্য"),
+        ("otohpor", "অতঃপর"),
+    ] {
+        session.reset();
+        let r = session.process_key(input.into()).unwrap();
+        assert_eq!(
+            r.preedit, expected,
+            "Expected '{expected}' at Slot 0 for '{input}', got {:?}",
+            r.candidates
+        );
+    }
+}
+
+#[test]
+fn test_lps_trie_ortho_recovery_and_zero_duplicates() {
+    let session = AndroidLekhaniSession::new();
+    session.set_layout(LekhaniLayoutType::LpsPhonetic);
+    session.set_phonetic_mode(PhoneticEngineMode::Smart);
+
+    for (input, expected) in [
+        ("okritrimorup", "অকৃত্রিমরূপ"),
+        ("onggosonggothon", "অঙ্গসংগঠন"),
+        ("otomata", "অটোমাটা"),
+        ("otometed", "অটোমেটেড"),
+        ("odit", "অডিট"),
+        ("okshouhini", "অক্ষৌহিণী"),
+        ("ogouroborn", "অগৌরবর্ণ"),
+        ("odhoh", "অধঃ"),
+    ] {
+        session.reset();
+        let r = session.process_key(input.into()).unwrap();
+        let uniq: std::collections::HashSet<&String> = r.candidates.iter().collect();
+        assert_eq!(
+            uniq.len(),
+            r.candidates.len(),
+            "Duplicate candidates for '{input}': {:?}",
+            r.candidates
+        );
+        assert!(
+            r.candidates.iter().any(|c| c == expected),
+            "Expected '{expected}' for '{input}', got {:?}",
+            r.candidates
+        );
+    }
+}
+
+#[test]
+fn test_lps_cache_and_avro_classic_parity() {
+    let session = AndroidLekhaniSession::new();
+    session.set_layout(LekhaniLayoutType::LpsPhonetic);
+    session.set_phonetic_mode(PhoneticEngineMode::Smart);
+
+    let res = session.process_key("bapar".into()).unwrap();
+    let chips = session.get_lps_letter_chips();
+    assert!(!chips.is_empty(), "Expected cached LPS chips for 'bapar'");
+    assert!(!res.candidates.is_empty());
+
+    // Avro Classic keeps literal parse at Slot 0 and places verbatim Latin at Slot 1 (non-private)
+    let (pre_pub, cands_pub) =
+        crate::avro::resolve_classic_avro_candidates_with_privacy("ami", false);
+    assert_eq!(pre_pub, "আমি");
+    assert_eq!(cands_pub.first().map(String::as_str), Some("আমি"));
+    assert_eq!(cands_pub.get(1).map(String::as_str), Some("ami"));
+
+    // Private field omits verbatim Latin fallback from Slot 1
+    let (_, cands_priv) = crate::avro::resolve_classic_avro_candidates_with_privacy("ami", true);
+    assert_eq!(cands_priv.first().map(String::as_str), Some("আমি"));
+    assert!(!cands_priv.iter().any(|c| c == "ami"));
+}
+
+#[test]
+fn test_bundled_gru_v2_matches_vocab_size() {
+    let assets_dir =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../android/app/src/main/assets/dictionaries");
+    let gru_path = assets_dir.join("bengali_gru_v2.bin");
+    let vocab_path = assets_dir.join("bengali_vocab_v2.json");
+    assert!(gru_path.is_file(), "Missing bengali_gru_v2.bin");
+    assert!(vocab_path.is_file(), "Missing bengali_vocab_v2.json");
+
+    let model = lekhani_neural::MicroGruModel::load_binary(&gru_path)
+        .expect("Failed to load bengali_gru_v2.bin");
+    let vocab = lekhani_neural::BpeVocabulary::load_json(&vocab_path)
+        .expect("Failed to load bengali_vocab_v2.json");
+    assert_eq!(
+        model.vocab_size(),
+        vocab.len(),
+        "GRU vocab_size mismatch — would silently fall back to zero-initialized model!"
+    );
+}
