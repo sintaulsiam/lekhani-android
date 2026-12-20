@@ -534,7 +534,8 @@ fn build_lps_chips_from_parsed(
                 .map(|(_, _, _, f)| *f)
                 .max()
                 .unwrap_or(0);
-            let sorted_siblings: Vec<String> = scored_sibs.into_iter().map(|(s, _, _, _)| s).collect();
+            let sorted_siblings: Vec<String> =
+                scored_sibs.into_iter().map(|(s, _, _, _)| s).collect();
             let has_valid = best_alt_freq > 0;
             Some((
                 best_alt_freq,
@@ -1073,8 +1074,7 @@ impl AndroidLekhaniSession {
         );
         let is_common_delim = matches!(
             key.as_str(),
-            "। "
-                | "।"
+            "। " | "।"
                 | "॥"
                 | ","
                 | ";"
@@ -1103,13 +1103,30 @@ impl AndroidLekhaniSession {
                     || ('\u{09E6}'..='\u{09EF}').contains(&c)
                     || matches!(
                         c,
-                        '/' | '+' | '-' | '\'' | '`' | '^' | '\\' | '@' | '#' | '$' | '%' | '&'
-                            | '*' | '=' | '_' | '~' | '|' | '৳' | '€' | '£' | '¥' | '₹'
+                        '/' | '+'
+                            | '-'
+                            | '\''
+                            | '`'
+                            | '^'
+                            | '\\'
+                            | '@'
+                            | '#'
+                            | '$'
+                            | '%'
+                            | '&'
+                            | '*'
+                            | '='
+                            | '_'
+                            | '~'
+                            | '|'
+                            | '৳'
+                            | '€'
+                            | '£'
+                            | '¥'
+                            | '₹'
                     )
             });
-        let is_punct = (is_common_delim
-            || (key == ":" && !is_phonetic)
-            || is_fixed_bn_non_letter)
+        let is_punct = (is_common_delim || (key == ":" && !is_phonetic) || is_fixed_bn_non_letter)
             && !is_decimal_dot_in_flight
             && !is_url_email_sep_in_flight;
 

@@ -502,8 +502,7 @@ fn regenerate_fixed_candidates(state: &crate::session::SessionState, input: &str
             cands.push(norm_word.into_owned());
         }
     }
-    if (!state.surrounding_context.is_empty() || !state.right_context.is_empty())
-        && cands.len() > 1
+    if (!state.surrounding_context.is_empty() || !state.right_context.is_empty()) && cands.len() > 1
     {
         let mut words_buf = [""; 16];
         let count = crate::session::get_context_words(&state.surrounding_context, &mut words_buf);

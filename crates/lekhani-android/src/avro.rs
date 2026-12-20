@@ -1274,8 +1274,10 @@ impl crate::layout::LayoutStrategy for AvroStrategy {
     ) -> Result<crate::session::TypingResult, crate::error::LekhaniError> {
         state.composing_buffer.push_str(key);
         if state.pure_avro_mode {
-            let (preedit, candidates) =
-                resolve_classic_avro_candidates_with_privacy(&state.composing_buffer, state.is_private_field);
+            let (preedit, candidates) = resolve_classic_avro_candidates_with_privacy(
+                &state.composing_buffer,
+                state.is_private_field,
+            );
             let len = unicode_segmentation::UnicodeSegmentation::graphemes(preedit.as_str(), true)
                 .count() as u32;
             return Ok(crate::session::TypingResult {

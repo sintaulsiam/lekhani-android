@@ -67,8 +67,8 @@ impl BucketStats {
         let exp_nfc = nfc_normalize(expected);
         let top = cands.first().map(|s| nfc_normalize(s)).unwrap_or_default();
         let top_ok = top == exp_nfc;
-        let attested_ok = top_ok
-            || attested.is_some_and(|list| list.iter().any(|w| nfc_normalize(w) == top));
+        let attested_ok =
+            top_ok || attested.is_some_and(|list| list.iter().any(|w| nfc_normalize(w) == top));
         if attested_ok {
             self.any_attested_top1 += 1;
         }
@@ -269,10 +269,9 @@ fn eval_mode(
 fn main() {
     let use_test = std::env::args().any(|a| a == "--test");
     let custom_dir = std::env::var("LEKHANI_DICT_DIR").ok();
-    let dict_dir = custom_dir
-        .as_deref()
-        .map(Path::new)
-        .unwrap_or_else(|| Path::new("/mnt/data/lekhani-android/android/app/src/main/assets/dictionaries"));
+    let dict_dir = custom_dir.as_deref().map(Path::new).unwrap_or_else(|| {
+        Path::new("/mnt/data/lekhani-android/android/app/src/main/assets/dictionaries")
+    });
     if dict_dir.exists() {
         set_dictionary_directory(dict_dir.to_string_lossy().to_string());
     }
@@ -287,7 +286,26 @@ fn main() {
     let ctx_text = fs::read_to_string(eval_dir.join("contextual_eval_200.json")).unwrap();
     let ctx_file: CtxEvalFile = serde_json::from_str(&ctx_text).unwrap();
 
-    println!("Evaluating split={split} ({} rows), gold={}, ctx={}", translit_rows.len(), gold_rows.len(), ctx_file.cases.len());
-    eval_mode("LPS Smart", true, &translit_rows, &attested, &gold_rows, &ctx_file.cases);
-    eval_mode("Avro Smart", false, &translit_rows, &attested, &gold_rows, &ctx_file.cases);
+    println!(
+        "Evaluating split={split} ({} rows), gold={}, ctx={}",
+        translit_rows.len(),
+        gold_rows.len(),
+        ctx_file.cases.len()
+    );
+    eval_mode(
+        "LPS Smart",
+        true,
+        &translit_rows,
+        &attested,
+        &gold_rows,
+        &ctx_file.cases,
+    );
+    eval_mode(
+        "Avro Smart",
+        false,
+        &translit_rows,
+        &attested,
+        &gold_rows,
+        &ctx_file.cases,
+    );
 }

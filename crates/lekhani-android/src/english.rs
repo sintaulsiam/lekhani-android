@@ -737,7 +737,11 @@ fn get_english_candidates_with_trie_and_context(
             // Promote top correction to Slot 0 only when the input is lowercase OOV,
             // has no contraction match, is not Banglish, and is not an expressive elongation.
             // 3-letter words require a stricter frequency threshold to avoid false overrides.
-            let min_promote_freq = if lower_buffer.len() >= 4 { 5_000 } else { 15_000 };
+            let min_promote_freq = if lower_buffer.len() >= 4 {
+                5_000
+            } else {
+                15_000
+            };
             if !is_exact_in_trie
                 && contraction_match.is_none()
                 && lower_buffer.len() >= 3

@@ -657,7 +657,8 @@ fn recover_lps_trie_ortho_hits(
             return;
         }
         if idx == chars.len() {
-            if flips > 0 && (ctx.db.is_exact_dictionary_word(buf) || ctx.db.trie.contains_exact(buf))
+            if flips > 0
+                && (ctx.db.is_exact_dictionary_word(buf) || ctx.db.trie.contains_exact(buf))
             {
                 let norm = crate::probaho::nfc_normalize(buf);
                 if !ctx.existing.contains(&norm) && !ctx.hits.iter().any(|(w, _, _)| w == &norm) {
@@ -717,7 +718,22 @@ fn recover_lps_trie_ortho_hits(
             && (next.is_none()
                 || matches!(
                     next,
-                    Some('প' | 'ক' | 'ত' | 'স' | 'শ' | 'ছ' | 'গ' | 'ন' | 'ব' | 'অ' | 'ম' | 'য' | 'র' | 'ল' | '্')
+                    Some(
+                        'প' | 'ক'
+                            | 'ত'
+                            | 'স'
+                            | 'শ'
+                            | 'ছ'
+                            | 'গ'
+                            | 'ন'
+                            | 'ব'
+                            | 'অ'
+                            | 'ম'
+                            | 'য'
+                            | 'র'
+                            | 'ল'
+                            | '্'
+                    )
                 ))
         {
             // When 'হ' + '্' precedes 'ন'/'ব'/'গ' (e.g. অন্তহ্‌নাসারন্ধ্র -> অন্তঃনাসারন্ধ্র), skip the spurious hasanta.
@@ -776,7 +792,8 @@ fn recover_lps_trie_ortho_hits(
         }
 
         // 3c. '্য' + '্য' -> "্যয়" (e.g. অধ্য্যন -> অধ্যয়ন, অত্য্য -> অত্যয়).
-        if ch == '্' && next == Some('য') && after == Some('্') && chars.get(idx + 3) == Some(&'য') {
+        if ch == '্' && next == Some('য') && after == Some('্') && chars.get(idx + 3) == Some(&'য')
+        {
             buf.push_str("্যয়");
             dfs(ctx, chars, idx + 4, flips + 1, buf);
             buf.truncate(saved);
@@ -889,10 +906,14 @@ pub(crate) fn compute_lps_rank_features(
     };
     let lm_norm = ((lm_logp + 6.0) / 6.0).clamp(0.0, 1.0);
     let dist = lekhani_core::phonetic::ranking::grapheme_edit_distance(primary_text, cand) as f32;
-    let max_g = primary_text.chars().count().max(cand.chars().count()).max(1) as f32;
+    let max_g = primary_text
+        .chars()
+        .count()
+        .max(cand.chars().count())
+        .max(1) as f32;
     let sim = (1.0 - dist / max_g).clamp(0.0, 1.0);
-    let len_pen = -((cand.chars().count() as f32 - primary_text.chars().count() as f32).abs()
-        / max_g);
+    let len_pen =
+        -((cand.chars().count() as f32 - primary_text.chars().count() as f32).abs() / max_g);
     let is_exact = if is_dict && cand == primary_text && rule_cost == 0 {
         1.0
     } else {
@@ -1312,8 +1333,8 @@ pub(crate) fn resolve_lps_candidates_detailed(
                     let p_cands = sugg.predict_pragyan_candidates(&lower, 6);
                     for (pw, ps) in p_cands {
                         let norm = crate::probaho::nfc_normalize(&pw);
-                        let pw_in_dict = db.is_exact_dictionary_word(&norm)
-                            || db.trie.contains_exact(&norm);
+                        let pw_in_dict =
+                            db.is_exact_dictionary_word(&norm) || db.trie.contains_exact(&norm);
                         if !norm.is_empty() && (pw_in_dict || (!has_dict_hit && !has_ortho_hit)) {
                             if ps > pragyan_top_score {
                                 pragyan_top_score = ps;
@@ -1589,9 +1610,7 @@ pub(crate) fn resolve_lps_candidates_detailed(
                     sentence_initial,
                 );
                 // Base dict frequency + Pragyan beam score dominate; RankWeights + LM break ties.
-                (freq as i64) * 2
-                    + pragyan_bonus * 4
-                    + (weights.compute_score(&feat) as i64 / 4)
+                (freq as i64) * 2 + pragyan_bonus * 4 + (weights.compute_score(&feat) as i64 / 4)
                     - (cost as i64 * 40)
             } else {
                 pragyan_bonus - (cost as i64 * 40)
@@ -1759,8 +1778,8 @@ impl LayoutStrategy for LpsStrategy {
             None
         };
         for cand in &candidates {
-            let is_dict =
-                !cand.is_ascii() && (db.is_exact_dictionary_word(cand) || db.trie.contains_exact(cand));
+            let is_dict = !cand.is_ascii()
+                && (db.is_exact_dictionary_word(cand) || db.trie.contains_exact(cand));
             let freq = if is_dict { db.get_frequency(cand) } else { 0 };
             let lm_logp = if is_dict {
                 scorer
