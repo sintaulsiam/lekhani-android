@@ -268,7 +268,11 @@ fn eval_mode(
 
 fn main() {
     let use_test = std::env::args().any(|a| a == "--test");
-    let dict_dir = Path::new("/mnt/data/lekhani-android/android/app/src/main/assets/dictionaries");
+    let custom_dir = std::env::var("LEKHANI_DICT_DIR").ok();
+    let dict_dir = custom_dir
+        .as_deref()
+        .map(Path::new)
+        .unwrap_or_else(|| Path::new("/mnt/data/lekhani-android/android/app/src/main/assets/dictionaries"));
     if dict_dir.exists() {
         set_dictionary_directory(dict_dir.to_string_lossy().to_string());
     }
