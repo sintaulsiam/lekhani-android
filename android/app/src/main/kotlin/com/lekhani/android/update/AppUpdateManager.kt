@@ -84,6 +84,11 @@ object AppUpdateManager {
             }
 
             val responseCode = connection.responseCode
+            if (responseCode == HttpURLConnection.HTTP_FORBIDDEN) {
+                return@withContext Result.failure(
+                    IllegalStateException("GitHub API rate limit reached (HTTP 403). Try again later or open Releases in browser.")
+                )
+            }
             if (responseCode != HttpURLConnection.HTTP_OK) {
                 return@withContext Result.failure(
                     IllegalStateException("GitHub API returned HTTP $responseCode")
@@ -262,6 +267,12 @@ object AppUpdateManager {
             val finalConn = connection ?: return@withContext Result.failure(
                 IllegalStateException("Failed to establish download connection")
             )
+            val downloadStatus = finalConn.responseCode
+            if (downloadStatus != HttpURLConnection.HTTP_OK) {
+                return@withContext Result.failure(
+                    IllegalStateException("Download failed with HTTP $downloadStatus")
+                )
+            }
 
             val contentLength = finalConn.contentLengthLong.takeIf { it > 0 } ?: info.fileSize
             inputStream = finalConn.inputStream
@@ -313,9 +324,12 @@ object AppUpdateManager {
 
             if (archiveInfo.packageName != context.packageName) {
                 targetFile.delete()
-                return@withContext Result.failure(
-                    SecurityException("Security verification failed: package name ${archiveInfo.packageName} does not match ${context.packageName}")
-                )
+                val msg = if (context.packageName.endsWith(".debug") && archiveInfo.packageName == "com.lekhani.android") {
+                    "Cannot install release APK over a debug build (${context.packageName}). Install the release APK manually."
+                } else {
+                    "Security verification failed: package name ${archiveInfo.packageName} does not match ${context.packageName}"
+                }
+                return@withContext Result.failure(SecurityException(msg))
             }
 
             Result.success(targetFile)

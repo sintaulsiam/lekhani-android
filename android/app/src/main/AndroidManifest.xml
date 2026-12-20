@@ -2,7 +2,8 @@
 <!--
     AndroidManifest.xml — Lekhani Keyboard
     Architecture & Security Policies:
-      1. android.permission.INTERNET is NEVER declared here. Zero network access.
+      1. android.permission.INTERNET is strictly limited to user-initiated
+         on-demand update checks and static offline asset downloads. Zero telemetry.
       2. directBootAware="true" — keyboard must work on the lockscreen before
          device decryption (Device Protected Storage for prefs).
       3. onEvaluateFullscreenMode() returns false — suppressed in Kotlin, but
@@ -14,6 +15,8 @@
          ONLY declare what is strictly necessary.
          INTERNET is strictly limited to user-initiated on-demand update checks & asset downloads.
     ──────────────────────────────────────────────────────────────────────── -->
+    <!-- Strictly limited to user-initiated update checks & static offline asset downloads -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Vibration for haptic key feedback -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Audio recording for 100% on-device offline voice typing (Phase 5) -->
