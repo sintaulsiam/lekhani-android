@@ -81,7 +81,11 @@ enum class KeySurfaceStyle(val titleBengali: String, val titleEnglish: String) {
     AURORA_BLOBS("অরোরা ব্লবস", "Aurora Blobs"),
     TOPO_CONTOUR("টপো কন্ট্যুর", "Topo Contour"),
     ALPONA_NAKSHA("আলপনা নকশা", "Alpona Naksha"),
-    CONSTELLATION_DRIFT("নক্ষত্রপুঞ্জ", "Constellation Drift");
+    CONSTELLATION_DRIFT("নক্ষত্রপুঞ্জ", "Constellation Drift"),
+    NEUMORPHIC("নিউমরফিক", "Neumorphic"),
+    CERAMIC("সিরামিক", "Ceramic"),
+    ACRYLIC_BLOCK("অ্যাক্রিলিক", "Acrylic Block"),
+    ANODIZED_CNC("সিএনসি মেটাল", "Anodized CNC");
 }
 
 /**
@@ -200,6 +204,18 @@ object ThemeRegistry {
     const val ID_BLUEPRINT_DRAFT = "blueprint_draft"
     const val ID_TERRACOTTA = "terracotta"
     const val ID_JAMDANI_MUSLIN = "jamdani_muslin"
+
+    // 3D Sculpted & Clean Minimalist IDs
+    const val ID_NEUMORPHIC_LIGHT = "neumorphic_light"
+    const val ID_NEUMORPHIC_DARK = "neumorphic_dark"
+    const val ID_CERAMIC_IVORY = "ceramic_ivory"
+    const val ID_SMOKED_ACRYLIC = "smoked_acrylic"
+    const val ID_ANODIZED_SILVER = "anodized_silver"
+    const val ID_WALNUT_BRASS = "walnut_brass"
+    const val ID_ESPRESSO = "espresso"
+    const val ID_MATCHA_SLATE = "matcha_slate"
+    const val ID_NORDIC_LINEN = "nordic_linen"
+    const val ID_TWILIGHT_INDIGO = "twilight_indigo"
 
     // High Contrast & Nature IDs
     const val ID_HIGH_CONTRAST = "high_contrast"
@@ -1331,6 +1347,234 @@ object ThemeRegistry {
         borderWidthDp = 0.7f,
     )
 
+    // ── 3D Sculpted Keycaps & Clean Minimalist ────────────────────────────────
+
+    val THEME_NEUMORPHIC_LIGHT = KeyboardTheme(
+        id = ID_NEUMORPHIC_LIGHT,
+        nameBengali = "নিউমরফিক লাইট",
+        nameEnglish = "Neumorphic Light",
+        backgroundColor = 0xFFE6E9EF.toInt(),
+        keyNormalColor = 0xFFE6E9EF.toInt(),
+        keyShiftColor = 0xFFDDE1E8.toInt(),
+        keySpaceColor = 0xFFE6E9EF.toInt(),
+        keyHasantaColor = 0xFFDDE1E8.toInt(),
+        keyBorderColor = 0x00FFFFFF,
+        labelColor = 0xFF2B313C.toInt(),
+        labelDimColor = 0xFF6B7485.toInt(),
+        accentColor = 0xFF334155.toInt(),
+        rippleColor = 0x28334155.toInt(),
+        glideStrokeColor = 0xFF334155.toInt(),
+        glideGlowColor = 0x35334155.toInt(),
+        isDark = false,
+        category = ThemeCategory.MATERIALS,
+        surfaceStyle = KeySurfaceStyle.NEUMORPHIC,
+        cornerRadiusScale = 1.2f,
+        borderWidthDp = 0f,
+    )
+
+    val THEME_NEUMORPHIC_DARK = KeyboardTheme(
+        id = ID_NEUMORPHIC_DARK,
+        nameBengali = "নিউমরফিক ডার্ক",
+        nameEnglish = "Neumorphic Dark",
+        backgroundColor = 0xFF23272F.toInt(),
+        keyNormalColor = 0xFF23272F.toInt(),
+        keyShiftColor = 0xFF1E2229.toInt(),
+        keySpaceColor = 0xFF23272F.toInt(),
+        keyHasantaColor = 0xFF292E37.toInt(),
+        keyBorderColor = 0x00FFFFFF,
+        labelColor = 0xFFE4E8F0.toInt(),
+        labelDimColor = 0xFF8C96A8.toInt(),
+        accentColor = 0xFF38BDF8.toInt(),
+        rippleColor = 0x3038BDF8.toInt(),
+        glideStrokeColor = 0xFF38BDF8.toInt(),
+        glideGlowColor = 0x4038BDF8.toInt(),
+        isDark = true,
+        category = ThemeCategory.MATERIALS,
+        surfaceStyle = KeySurfaceStyle.NEUMORPHIC,
+        cornerRadiusScale = 1.2f,
+        borderWidthDp = 0f,
+    )
+
+    val THEME_CERAMIC_IVORY = KeyboardTheme(
+        id = ID_CERAMIC_IVORY,
+        nameBengali = "সিরামিক আইভরি",
+        nameEnglish = "Ceramic Ivory",
+        backgroundColor = 0xFFEBE8E2.toInt(),
+        keyNormalColor = 0xFFFAF9F6.toInt(),
+        keyShiftColor = 0xFFDFDBD3.toInt(),
+        keySpaceColor = 0xFFFAF9F6.toInt(),
+        keyHasantaColor = 0xFFECE8E0.toInt(),
+        keyBorderColor = 0xFFD4CEC2.toInt(),
+        labelColor = 0xFF1F242D.toInt(),
+        labelDimColor = 0xFF69707D.toInt(),
+        accentColor = 0xFF1D4ED8.toInt(),
+        rippleColor = 0x2E1D4ED8.toInt(),
+        glideStrokeColor = 0xFF1D4ED8.toInt(),
+        glideGlowColor = 0x3E1D4ED8.toInt(),
+        isDark = false,
+        category = ThemeCategory.MATERIALS,
+        surfaceStyle = KeySurfaceStyle.CERAMIC,
+        cornerRadiusScale = 1.3f,
+        borderWidthDp = 0.6f,
+    )
+
+    val THEME_SMOKED_ACRYLIC = KeyboardTheme(
+        id = ID_SMOKED_ACRYLIC,
+        nameBengali = "স্মোকড অ্যাক্রিলিক",
+        nameEnglish = "Smoked Acrylic",
+        backgroundColor = 0xFF0E131B.toInt(),
+        keyNormalColor = 0xFF212B3B.toInt(),
+        keyShiftColor = 0xFF192230.toInt(),
+        keySpaceColor = 0xFF263244.toInt(),
+        keyHasantaColor = 0xFF29364A.toInt(),
+        keyBorderColor = 0x5594A3B8.toInt(),
+        labelColor = 0xFFF1F5F9.toInt(),
+        labelDimColor = 0xFF94A3B8.toInt(),
+        accentColor = 0xFF38BDF8.toInt(),
+        rippleColor = 0x3838BDF8.toInt(),
+        glideStrokeColor = 0xFF38BDF8.toInt(),
+        glideGlowColor = 0x4838BDF8.toInt(),
+        isDark = true,
+        category = ThemeCategory.MATERIALS,
+        surfaceStyle = KeySurfaceStyle.ACRYLIC_BLOCK,
+        cornerRadiusScale = 0.9f,
+        borderWidthDp = 0.9f,
+    )
+
+    val THEME_ANODIZED_SILVER = KeyboardTheme(
+        id = ID_ANODIZED_SILVER,
+        nameBengali = "অ্যানোডাইজড সিলভার",
+        nameEnglish = "Anodized Silver",
+        backgroundColor = 0xFFD4D8DF.toInt(),
+        keyNormalColor = 0xFFECEFF4.toInt(),
+        keyShiftColor = 0xFFC5CBD4.toInt(),
+        keySpaceColor = 0xFFF1F4F8.toInt(),
+        keyHasantaColor = 0xFFDEE2E8.toInt(),
+        keyBorderColor = 0xFFAAB2BE.toInt(),
+        labelColor = 0xFF1E232B.toInt(),
+        labelDimColor = 0xFF5D6573.toInt(),
+        accentColor = 0xFF1F2937.toInt(),
+        rippleColor = 0x2A1F2937.toInt(),
+        glideStrokeColor = 0xFF1F2937.toInt(),
+        glideGlowColor = 0x381F2937.toInt(),
+        isDark = false,
+        category = ThemeCategory.MATERIALS,
+        surfaceStyle = KeySurfaceStyle.ANODIZED_CNC,
+        cornerRadiusScale = 0.78f,
+        borderWidthDp = 0.8f,
+    )
+
+    val THEME_WALNUT_BRASS = KeyboardTheme(
+        id = ID_WALNUT_BRASS,
+        nameBengali = "ওয়ালনাট ও পিতল",
+        nameEnglish = "Walnut & Brass",
+        backgroundColor = 0xFF17120E.toInt(),
+        keyNormalColor = 0xFF2B211A.toInt(),
+        keyShiftColor = 0xFF211914.toInt(),
+        keySpaceColor = 0xFF31261E.toInt(),
+        keyHasantaColor = 0xFF382B22.toInt(),
+        keyBorderColor = 0x55C9A45C.toInt(),
+        labelColor = 0xFFF3E9D7.toInt(),
+        labelDimColor = 0xFFB89E72.toInt(),
+        accentColor = 0xFFC9A45C.toInt(),
+        rippleColor = 0x35C9A45C.toInt(),
+        glideStrokeColor = 0xFFC9A45C.toInt(),
+        glideGlowColor = 0x45C9A45C.toInt(),
+        isDark = true,
+        category = ThemeCategory.MATERIALS,
+        surfaceStyle = KeySurfaceStyle.ANODIZED_CNC,
+        cornerRadiusScale = 0.82f,
+        borderWidthDp = 0.8f,
+    )
+
+    val THEME_ESPRESSO = KeyboardTheme(
+        id = ID_ESPRESSO,
+        nameBengali = "এসপ্রেসো",
+        nameEnglish = "Espresso",
+        backgroundColor = 0xFF161210.toInt(),
+        keyNormalColor = 0xFF231C19.toInt(),
+        keyShiftColor = 0xFF1C1614.toInt(),
+        keySpaceColor = 0xFF29211D.toInt(),
+        keyHasantaColor = 0xFF2E2520.toInt(),
+        keyBorderColor = 0xFF3A2F29.toInt(),
+        labelColor = 0xFFEFE6DC.toInt(),
+        labelDimColor = 0xFFA59384.toInt(),
+        accentColor = 0xFFD08B55.toInt(),
+        rippleColor = 0x35D08B55.toInt(),
+        glideStrokeColor = 0xFFD08B55.toInt(),
+        glideGlowColor = 0x45D08B55.toInt(),
+        isDark = true,
+        category = ThemeCategory.AESTHETIC,
+        cornerRadiusScale = 0.95f,
+        borderWidthDp = 0.7f,
+    )
+
+    val THEME_MATCHA_SLATE = KeyboardTheme(
+        id = ID_MATCHA_SLATE,
+        nameBengali = "মাচা স্লেট",
+        nameEnglish = "Matcha Slate",
+        backgroundColor = 0xFF131816.toInt(),
+        keyNormalColor = 0xFF1E2623.toInt(),
+        keyShiftColor = 0xFF181F1C.toInt(),
+        keySpaceColor = 0xFF232C28.toInt(),
+        keyHasantaColor = 0xFF28332E.toInt(),
+        keyBorderColor = 0xFF32403A.toInt(),
+        labelColor = 0xFFE4ECE8.toInt(),
+        labelDimColor = 0xFF8CA096.toInt(),
+        accentColor = 0xFF7CA995.toInt(),
+        rippleColor = 0x357CA995.toInt(),
+        glideStrokeColor = 0xFF7CA995.toInt(),
+        glideGlowColor = 0x457CA995.toInt(),
+        isDark = true,
+        category = ThemeCategory.CONTRAST_NATURE,
+        cornerRadiusScale = 0.95f,
+        borderWidthDp = 0.7f,
+    )
+
+    val THEME_NORDIC_LINEN = KeyboardTheme(
+        id = ID_NORDIC_LINEN,
+        nameBengali = "নর্ডিক লিনেন",
+        nameEnglish = "Nordic Linen",
+        backgroundColor = 0xFFEDECE8.toInt(),
+        keyNormalColor = 0xFFFAF9F7.toInt(),
+        keyShiftColor = 0xFFE2E0DA.toInt(),
+        keySpaceColor = 0xFFFAF9F7.toInt(),
+        keyHasantaColor = 0xFFE6E4DE.toInt(),
+        keyBorderColor = 0xFFD6D3CB.toInt(),
+        labelColor = 0xFF222831.toInt(),
+        labelDimColor = 0xFF646E7A.toInt(),
+        accentColor = 0xFF3B5B78.toInt(),
+        rippleColor = 0x2C3B5B78.toInt(),
+        glideStrokeColor = 0xFF3B5B78.toInt(),
+        glideGlowColor = 0x3C3B5B78.toInt(),
+        isDark = false,
+        category = ThemeCategory.AESTHETIC,
+        cornerRadiusScale = 1.0f,
+        borderWidthDp = 0.7f,
+    )
+
+    val THEME_TWILIGHT_INDIGO = KeyboardTheme(
+        id = ID_TWILIGHT_INDIGO,
+        nameBengali = "সন্ধ্যা ইন্ডিগো",
+        nameEnglish = "Twilight Indigo",
+        backgroundColor = 0xFF131726.toInt(),
+        keyNormalColor = 0xFF1D2338.toInt(),
+        keyShiftColor = 0xFF181D2F.toInt(),
+        keySpaceColor = 0xFF222942.toInt(),
+        keyHasantaColor = 0xFF272F4B.toInt(),
+        keyBorderColor = 0xFF323C5E.toInt(),
+        labelColor = 0xFFE2E8F8.toInt(),
+        labelDimColor = 0xFF8E9BBF.toInt(),
+        accentColor = 0xFFE89D72.toInt(),
+        rippleColor = 0x35E89D72.toInt(),
+        glideStrokeColor = 0xFFE89D72.toInt(),
+        glideGlowColor = 0x45E89D72.toInt(),
+        isDark = true,
+        category = ThemeCategory.AESTHETIC,
+        cornerRadiusScale = 1.05f,
+        borderWidthDp = 0.7f,
+    )
+
     // ── 5. Contrast & Nature ──────────────────────────────────────────────────
 
     val THEME_HIGH_CONTRAST = KeyboardTheme(
@@ -1937,6 +2181,9 @@ object ThemeRegistry {
         // Aesthetic & Pastel  (distinct dark & light moods)
         THEME_TERRACOTTA,
         THEME_JAMDANI_MUSLIN,
+        THEME_NORDIC_LINEN,
+        THEME_ESPRESSO,
+        THEME_TWILIGHT_INDIGO,
         THEME_SAKURA_BLOSSOM,
         THEME_LAVENDER_HAZE,
         THEME_MATCHA_MINT,
@@ -1974,6 +2221,12 @@ object ThemeRegistry {
         THEME_SOLAR_ECLIPSE,
 
         // Surface Materials & Textures  (all unique 3D/material/dragon shaders)
+        THEME_NEUMORPHIC_LIGHT,
+        THEME_NEUMORPHIC_DARK,
+        THEME_CERAMIC_IVORY,
+        THEME_SMOKED_ACRYLIC,
+        THEME_ANODIZED_SILVER,
+        THEME_WALNUT_BRASS,
         THEME_FROSTED_GLASS,
         THEME_LIQUID_CRYSTAL,
         THEME_CRAYON_SKETCH,
@@ -2000,6 +2253,7 @@ object ThemeRegistry {
         // Contrast & Nature
         THEME_HIGH_CONTRAST,
         THEME_FOREST_EMERALD,
+        THEME_MATCHA_SLATE,
     )
 
     /**

@@ -12,7 +12,7 @@ class ThemeRegistryTest {
     fun testPresetThemesIntegrity() {
         val presets = ThemeRegistry.PRESET_THEMES
         assertTrue(presets.isNotEmpty())
-        assertEquals(64, presets.size)
+        assertEquals(74, presets.size)
 
         val signatureIds = listOf(
             ThemeRegistry.ID_AMBER_PHOSPHOR,
@@ -43,7 +43,7 @@ class ThemeRegistryTest {
         assertEquals(ChromaMode.REACTIVE_RIPPLE, KeyboardTheme.fromJson(pearlRgb.toJson()).chromaMode)
 
         val materials = presets.filter { it.category == ThemeCategory.MATERIALS }
-        assertEquals(22, materials.size)
+        assertEquals(28, materials.size)
         for (mat in materials) {
             val roundTrip = KeyboardTheme.fromJson(mat.toJson())
             assertEquals(mat.surfaceStyle, roundTrip.surfaceStyle)

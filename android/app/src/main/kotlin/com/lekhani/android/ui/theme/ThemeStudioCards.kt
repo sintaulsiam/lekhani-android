@@ -358,6 +358,7 @@ internal fun previewKeyCorner(surfaceStyle: KeySurfaceStyle, baseDp: androidx.co
         KeySurfaceStyle.RETRO_PIXEL, KeySurfaceStyle.BRUTALIST -> 1.dp
         KeySurfaceStyle.ART_DECO, KeySurfaceStyle.ORIGAMI -> 2.dp
         KeySurfaceStyle.CLAYMORPHIC, KeySurfaceStyle.TYPEWRITER, KeySurfaceStyle.DOT_MATRIX -> (baseDp * 2.2f)
+        KeySurfaceStyle.NEUMORPHIC, KeySurfaceStyle.CERAMIC -> (baseDp * 1.45f)
         else -> baseDp
     }
 
@@ -383,6 +384,34 @@ internal fun previewKeyBrush(theme: KeyboardTheme, baseColor: Color): androidx.c
                 androidx.compose.ui.graphics.lerp(baseColor, Color.Black, 0.18f),
             )
         )
+        KeySurfaceStyle.CERAMIC -> androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = 0.98f),
+                baseColor,
+                androidx.compose.ui.graphics.lerp(baseColor, Color.Black, 0.08f),
+            )
+        )
+        KeySurfaceStyle.NEUMORPHIC -> androidx.compose.ui.graphics.Brush.linearGradient(
+            listOf(
+                androidx.compose.ui.graphics.lerp(baseColor, Color.White, if (theme.isDark) 0.08f else 0.35f),
+                baseColor,
+                androidx.compose.ui.graphics.lerp(baseColor, Color.Black, if (theme.isDark) 0.28f else 0.09f),
+            )
+        )
+        KeySurfaceStyle.ACRYLIC_BLOCK -> androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(
+                androidx.compose.ui.graphics.lerp(baseColor, Color.White, 0.16f),
+                baseColor,
+                androidx.compose.ui.graphics.lerp(baseColor, Color.Black, 0.35f),
+            )
+        )
+        KeySurfaceStyle.ANODIZED_CNC -> androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(
+                androidx.compose.ui.graphics.lerp(baseColor, Color.White, if (theme.isDark) 0.08f else 0.22f),
+                baseColor,
+                androidx.compose.ui.graphics.lerp(baseColor, Color.Black, if (theme.isDark) 0.16f else 0.08f),
+            )
+        )
         else -> androidx.compose.ui.graphics.SolidColor(baseColor)
     }
 
@@ -402,6 +431,9 @@ internal fun previewKeyBorder(theme: KeyboardTheme, isSpace: Boolean, isAction: 
             }
         )
         KeySurfaceStyle.ART_DECO -> BorderStroke(0.6.dp, Color(theme.accentColor).copy(alpha = 0.65f))
+        KeySurfaceStyle.NEUMORPHIC -> null
+        KeySurfaceStyle.ACRYLIC_BLOCK -> BorderStroke(0.7.dp, Color(0x66CBD5E1))
+        KeySurfaceStyle.ANODIZED_CNC -> BorderStroke(0.6.dp, Color(theme.keyBorderColor).copy(alpha = 0.65f))
         else -> BorderStroke(0.5.dp, Color(theme.keyBorderColor).copy(alpha = 0.35f))
     }
 

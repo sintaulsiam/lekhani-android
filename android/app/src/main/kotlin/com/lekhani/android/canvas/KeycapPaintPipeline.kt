@@ -280,6 +280,46 @@ class KeycapPaintPipeline(
     private val rgbUnderglowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
+    // ── Pre-allocated 3D Keycap Shaders (Neumorphic / Ceramic / Acrylic / CNC) ──
+    private val neuLightHighlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = 0xCCFFFFFF.toInt()
+    }
+    private val neuLightShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = 0x42A3B1C6
+    }
+    private val neuDarkHighlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = 0x24FFFFFF
+    }
+    private val neuDarkShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = 0x99080A0E.toInt()
+    }
+    private val ceramicGlossMatrix = Matrix()
+    private val ceramicGlossShader = LinearGradient(
+        0f, 0f, 0f, 100f,
+        intArrayOf(0x38FFFFFF, 0x0AFFFFFF, 0x00000000, 0x16000000),
+        floatArrayOf(0f, 0.28f, 0.65f, 1f),
+        Shader.TileMode.CLAMP,
+    )
+    private val ceramicGlossPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
+        style = Paint.Style.FILL
+        shader = ceramicGlossShader
+    }
+    private val ceramicPillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = 0x62FFFFFF
+    }
+    private val acrylicWallPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = 0xFF0A1220.toInt()
+    }
+    private val acrylicRimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = 0x55E2F1FF
+    }
     // ── Pre-allocated Aurora Blobs (120 FPS zero-alloc liquid gradients) ──────
     private val auroraBlobMatrix = Matrix()
     private val auroraBlobPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
@@ -1073,6 +1113,23 @@ class KeycapPaintPipeline(
                     val off = 2.2f * density
                     scratchRect.set(bounds.left + off, bounds.top + off, bounds.right + off, bounds.bottom - host.keyShadowLip + off)
                     canvas.drawRoundRect(scratchRect, keyCorner, keyCorner, brutalistShadowPaint)
+                } else if (activeTheme.surfaceStyle == KeySurfaceStyle.NEUMORPHIC) {
+                    val off = 2.4f * density
+                    val hlPaint = if (activeTheme.isDark) neuDarkHighlightPaint else neuLightHighlightPaint
+                    val shPaint = if (activeTheme.isDark) neuDarkShadowPaint else neuLightShadowPaint
+                    scratchRect.set(bounds.left - off * 0.7f, bounds.top - off * 0.7f, bounds.right - off * 0.5f, bounds.bottom - host.keyShadowLip - off * 0.5f)
+                    canvas.drawRoundRect(scratchRect, keyCorner, keyCorner, hlPaint)
+                    scratchRect.set(bounds.left + off * 0.6f, bounds.top + off * 0.75f, bounds.right + off * 0.7f, bounds.bottom - host.keyShadowLip + off * 0.85f)
+                    canvas.drawRoundRect(scratchRect, keyCorner, keyCorner, shPaint)
+                } else if (activeTheme.surfaceStyle == KeySurfaceStyle.ACRYLIC_BLOCK) {
+                    // Thick 3D translucent lower wall/skirt
+                    acrylicWallPaint.color = androidx.core.graphics.ColorUtils.blendARGB(bgPaint.color, 0xFF000000.toInt(), 0.48f)
+                    scratchRect.set(bounds.left, bounds.top + 3.2f * density, bounds.right, bounds.bottom + 0.6f * density)
+                    canvas.drawRoundRect(scratchRect, keyCorner, keyCorner, acrylicWallPaint)
+                } else if (activeTheme.surfaceStyle == KeySurfaceStyle.ANODIZED_CNC) {
+                    // Milled recessed aluminum deck well
+                    scratchRect.set(bounds.left - 1.1f * density, bounds.top - 1.1f * density, bounds.right + 1.1f * density, bounds.bottom + 1.0f * density)
+                    canvas.drawRoundRect(scratchRect, keyCorner + 1.1f * density, keyCorner + 1.1f * density, keyWellPaint)
                 } else if (activeTheme.surfaceStyle == KeySurfaceStyle.ORIGAMI) {
                     val off = 1.8f * density
                     scratchRect.set(bounds.left + off, bounds.top + host.keyShadowLip + 0.5f * density, bounds.right + off, bounds.bottom + 0.5f * density)
@@ -1316,6 +1373,52 @@ class KeycapPaintPipeline(
                 KeySurfaceStyle.CONSTELLATION_DRIFT -> {
                     drawCurvedTopRim(canvas, drawBounds, keyCorner, density, alpha = 0x2E, strokeDp = 0.9f)
                 }
+                KeySurfaceStyle.NEUMORPHIC -> {
+                    // Soft subtle pillow top rim (zero hard border)
+                    drawCurvedTopRim(
+                        canvas,
+                        drawBounds,
+                        keyCorner,
+                        density,
+                        alpha = if (activeTheme.isDark) 0x20 else 0x80,
+                        strokeDp = 0.9f,
+                    )
+                }
+                KeySurfaceStyle.CERAMIC -> {
+                    val hScale = (drawBounds.height() / 100f).coerceAtLeast(0.1f)
+                    ceramicGlossMatrix.setScale(1f, hScale)
+                    ceramicGlossMatrix.postTranslate(0f, drawBounds.top)
+                    ceramicGlossShader.setLocalMatrix(ceramicGlossMatrix)
+                    canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, ceramicGlossPaint)
+                    // Curved porcelain top specular pill reflection
+                    val pillInset = (drawBounds.width() * 0.20f).coerceAtLeast(5f * density)
+                    val pillTop = drawBounds.top + 1.8f * density
+                    val pillH = 2.4f * density
+                    ceramicPillPaint.color = if (activeTheme.isDark) 0x28FFFFFF else 0x72FFFFFF
+                    scratchRect.set(drawBounds.left + pillInset, pillTop, drawBounds.right - pillInset, pillTop + pillH)
+                    canvas.drawRoundRect(scratchRect, pillH, pillH, ceramicPillPaint)
+                }
+                KeySurfaceStyle.ACRYLIC_BLOCK -> {
+                    // Inner bright refraction bevel on thick 3D acrylic face
+                    acrylicRimPaint.strokeWidth = 1.0f * density
+                    acrylicRimPaint.color = if (activeTheme.isDark) 0x48E2F1FF else 0x88FFFFFF.toInt()
+                    val inset = 1.1f * density
+                    scratchRect.set(drawBounds.left + inset, drawBounds.top + inset, drawBounds.right - inset, drawBounds.bottom - inset)
+                    canvas.drawRoundRect(scratchRect, (keyCorner - inset).coerceAtLeast(2f), (keyCorner - inset).coerceAtLeast(2f), acrylicRimPaint)
+                    drawCurvedTopRim(canvas, drawBounds, keyCorner, density, alpha = 0x52, strokeDp = 1.0f)
+                }
+                KeySurfaceStyle.ANODIZED_CNC -> {
+                    // Chamfered top-lit CNC metallic lip
+                    canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, brushedMetalPaint)
+                    drawCurvedTopRim(
+                        canvas,
+                        drawBounds,
+                        keyCorner,
+                        density,
+                        alpha = if (activeTheme.isDark) 0x42 else 0x90,
+                        strokeDp = 1.05f,
+                    )
+                }
                 KeySurfaceStyle.RETRO_PIXEL, KeySurfaceStyle.STANDARD -> Unit
             }
 
@@ -1340,6 +1443,7 @@ class KeycapPaintPipeline(
                 activeTheme.surfaceStyle == KeySurfaceStyle.DRAGON_SCALE && host.themeBackdropBitmap != null -> {
                     key.action == KeyAction.Space
                 }
+                activeTheme.surfaceStyle == KeySurfaceStyle.NEUMORPHIC -> false
                 activeTheme.surfaceStyle != KeySurfaceStyle.STANDARD -> true
                 else -> host.showKeyBorders
             }
