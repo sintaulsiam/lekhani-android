@@ -12,7 +12,18 @@ class ThemeRegistryTest {
     fun testPresetThemesIntegrity() {
         val presets = ThemeRegistry.PRESET_THEMES
         assertTrue(presets.isNotEmpty())
-        assertEquals(54, presets.size)
+        assertEquals(56, presets.size)
+
+        val stealthRgb = ThemeRegistry.PRESET_THEMES.firstOrNull { it.id == ThemeRegistry.ID_STEALTH_RGB }
+        val pearlRgb = ThemeRegistry.PRESET_THEMES.firstOrNull { it.id == ThemeRegistry.ID_PEARL_RGB }
+        assertNotNull(stealthRgb)
+        assertNotNull(pearlRgb)
+        assertEquals(ChromaMode.REACTIVE_RIPPLE, stealthRgb!!.chromaMode)
+        assertEquals(ChromaMode.REACTIVE_RIPPLE, pearlRgb!!.chromaMode)
+        assertTrue(stealthRgb.isDark)
+        assertFalse(pearlRgb.isDark)
+        assertEquals(ChromaMode.REACTIVE_RIPPLE, KeyboardTheme.fromJson(stealthRgb.toJson()).chromaMode)
+        assertEquals(ChromaMode.REACTIVE_RIPPLE, KeyboardTheme.fromJson(pearlRgb.toJson()).chromaMode)
 
         val materials = presets.filter { it.category == ThemeCategory.MATERIALS }
         assertEquals(22, materials.size)
@@ -105,7 +116,7 @@ class ThemeRegistryTest {
 
         // Dynamic RGB Chroma themes
         val chromaThemes = presets.filter { it.category == ThemeCategory.RGB_CHROMA }
-        assertEquals(11, chromaThemes.size)
+        assertEquals(13, chromaThemes.size)
         for (ct in chromaThemes) {
             assertTrue("Chroma theme ${ct.id} must have isRgbChroma = true", ct.isRgbChroma)
             assertTrue("Chroma theme ${ct.id} must have non-NONE chromaMode", ct.chromaMode != ChromaMode.NONE)

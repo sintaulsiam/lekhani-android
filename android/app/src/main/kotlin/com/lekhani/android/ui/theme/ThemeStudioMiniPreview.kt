@@ -128,6 +128,9 @@ internal fun LiveKeyboardMiniPreview(
         label = "PhaseAnim"
     )
 
+    val isReactiveRipple = theme.isRgbChroma && theme.chromaMode == ChromaMode.REACTIVE_RIPPLE
+    val isContinuousChroma = theme.isRgbChroma && !isReactiveRipple
+
     val animatedBorderColor = if (theme.isRgbChroma) {
         remember(phase, theme.chromaMode) {
             computeChromaComposeColor(theme.chromaMode, phase, 0.5f)
@@ -136,7 +139,7 @@ internal fun LiveKeyboardMiniPreview(
         Color(theme.keyBorderColor)
     }
 
-    val liveAccentColor = if (theme.isRgbChroma) animatedBorderColor else Color(theme.accentColor)
+    val liveAccentColor = if (isContinuousChroma) animatedBorderColor else Color(theme.accentColor)
 
     // Load custom wallpaper if active in preferences
     val wallpaperBitmap = remember(prefs.customWallpaperUri) {
@@ -154,7 +157,17 @@ internal fun LiveKeyboardMiniPreview(
 
     // Border calculator matching KeyboardCanvasView exactly
     fun getKeyBorder(xRatio: Float, isSpaceOrEnter: Boolean, isShiftOrAction: Boolean = false): BorderStroke? {
-        return if (theme.isRgbChroma) {
+        return if (isReactiveRipple) {
+            // Calm normal keys at rest with a subtle pulsing ripple on one center key in the preview
+            val pulseDist = kotlin.math.abs(xRatio - 0.5f)
+            val isRippled = pulseDist < 0.16f && (phase % 0.5f) < 0.30f
+            if (isRippled) {
+                val color = computeChromaComposeColor(theme.chromaMode, phase, xRatio)
+                BorderStroke(1.3.dp, color.copy(alpha = 0.9f))
+            } else {
+                BorderStroke(0.7.dp, Color(theme.keyBorderColor).copy(alpha = 0.7f))
+            }
+        } else if (isContinuousChroma) {
             when (theme.chromaStyle) {
                 ChromaStyle.FULL_BORDER -> {
                     val color = computeChromaComposeColor(theme.chromaMode, phase, xRatio)
@@ -184,7 +197,7 @@ internal fun LiveKeyboardMiniPreview(
         colors = CardDefaults.cardColors(containerColor = Color(theme.backgroundColor)),
         border = BorderStroke(
             width = 1.dp,
-            color = if (theme.isRgbChroma) {
+            color = if (isContinuousChroma) {
                 liveAccentColor.copy(alpha = 0.6f)
             } else {
                 Color(theme.keyBorderColor).copy(alpha = 0.35f)
@@ -304,7 +317,7 @@ internal fun LiveKeyboardMiniPreview(
                     }
 
                     // Primary center-glowing candidate
-                    val primaryBg = if (theme.isRgbChroma) animatedBorderColor else Color(theme.accentColor)
+                    val primaryBg = if (isContinuousChroma) animatedBorderColor else Color(theme.accentColor)
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(5.dp))

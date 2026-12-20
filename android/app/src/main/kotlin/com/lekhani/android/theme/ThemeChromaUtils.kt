@@ -33,6 +33,7 @@ object ThemeChromaUtils {
         ChromaMode.NORDIC_AURORA -> 4600L
         ChromaMode.BIOLUMINESCENCE -> 4200L
         ChromaMode.GLITCH_STATIC -> 2200L
+        ChromaMode.REACTIVE_RIPPLE -> 3400L
         ChromaMode.NONE -> 3600L
     }
 
@@ -172,6 +173,11 @@ object ThemeChromaUtils {
                 }
                 hsv[1] = 0.95f
                 hsv[2] = 1.0f
+            }
+            ChromaMode.REACTIVE_RIPPLE -> {
+                hsv[0] = ((phase * 360f + xRatio * 140f) % 360f + 360f) % 360f
+                hsv[1] = 0.88f
+                hsv[2] = 0.96f
             }
             ChromaMode.NONE -> {
                 hsv[0] = 0f

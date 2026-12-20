@@ -42,7 +42,8 @@ enum class ChromaMode(val titleBengali: String, val titleEnglish: String) {
     FROST_NEBULA("ফ্রস্ট নেবুলা", "Frost Nebula"),
     NORDIC_AURORA("নর্ডিক অরোরা", "Nordic Aurora"),
     BIOLUMINESCENCE("বায়োলুমিনেসেন্স", "Bioluminescence"),
-    GLITCH_STATIC("গ্লিচ স্ট্যাটিক", "Glitch Static");
+    GLITCH_STATIC("গ্লিচ স্ট্যাটিক", "Glitch Static"),
+    REACTIVE_RIPPLE("রিঅ্যাক্টিভ রিপল", "Reactive Ripple");
 }
 
 /**
@@ -246,6 +247,8 @@ object ThemeRegistry {
     const val ID_NORDIC_LIGHTS = "nordic_lights"
     const val ID_BIOLUMINESCENCE = "bioluminescence"
     const val ID_GLITCH_STATIC = "glitch_static"
+    const val ID_STEALTH_RGB = "stealth_rgb"
+    const val ID_PEARL_RGB = "pearl_rgb"
 
     // High Contrast & Nature IDs
     const val ID_HIGH_CONTRAST = "high_contrast"
@@ -1135,6 +1138,52 @@ object ThemeRegistry {
         category = ThemeCategory.RGB_CHROMA,
     )
 
+    val THEME_STEALTH_RGB = KeyboardTheme(
+        id = ID_STEALTH_RGB,
+        nameBengali = "স্টেলথ আরজিবি",
+        nameEnglish = "Stealth RGB",
+        backgroundColor = 0xFF12151A.toInt(),
+        keyNormalColor = 0xFF1C2128.toInt(),
+        keyShiftColor = 0xFF161A20.toInt(),
+        keySpaceColor = 0xFF212730.toInt(),
+        keyHasantaColor = 0xFF232A35.toInt(),
+        keyBorderColor = 0xFF2C3440.toInt(),
+        labelColor = 0xFFE8ECF2.toInt(),
+        labelDimColor = 0xFF8C97A8.toInt(),
+        accentColor = 0xFF38BDF8.toInt(),
+        rippleColor = 0x4038BDF8.toInt(),
+        glideStrokeColor = 0xFF38BDF8.toInt(),
+        glideGlowColor = 0x5038BDF8.toInt(),
+        isDark = true,
+        isRgbChroma = true,
+        chromaMode = ChromaMode.REACTIVE_RIPPLE,
+        chromaStyle = ChromaStyle.CLEAN_MINIMAL,
+        category = ThemeCategory.RGB_CHROMA,
+    )
+
+    val THEME_PEARL_RGB = KeyboardTheme(
+        id = ID_PEARL_RGB,
+        nameBengali = "পার্ল আরজিবি",
+        nameEnglish = "Pearl RGB",
+        backgroundColor = 0xFFECEFF4.toInt(),
+        keyNormalColor = 0xFFFFFFFF.toInt(),
+        keyShiftColor = 0xFFDFE5EE.toInt(),
+        keySpaceColor = 0xFFFFFFFF.toInt(),
+        keyHasantaColor = 0xFFE3E8F0.toInt(),
+        keyBorderColor = 0xFFCFD7E3.toInt(),
+        labelColor = 0xFF181D26.toInt(),
+        labelDimColor = 0xFF5D687A.toInt(),
+        accentColor = 0xFF2563EB.toInt(),
+        rippleColor = 0x302563EB.toInt(),
+        glideStrokeColor = 0xFF2563EB.toInt(),
+        glideGlowColor = 0x402563EB.toInt(),
+        isDark = false,
+        isRgbChroma = true,
+        chromaMode = ChromaMode.REACTIVE_RIPPLE,
+        chromaStyle = ChromaStyle.CLEAN_MINIMAL,
+        category = ThemeCategory.RGB_CHROMA,
+    )
+
     // ── 5. Contrast & Nature ──────────────────────────────────────────────────
 
     val THEME_HIGH_CONTRAST = KeyboardTheme(
@@ -1754,7 +1803,9 @@ object ThemeRegistry {
         THEME_MATRIX_GREEN,
         THEME_CRIMSON_VOID,
 
-        // RGB Chroma & Dynamic  (11 distinct animated modes & styles)
+        // RGB Chroma & Dynamic  (distinct animated & reactive modes)
+        THEME_STEALTH_RGB,
+        THEME_PEARL_RGB,
         THEME_RGB_CHROMA_FLOW,
         THEME_AURORA_BOREALIS,
         THEME_OCEAN_ABYSS,

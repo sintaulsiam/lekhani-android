@@ -683,7 +683,8 @@ private fun CandidatePill(
         append(", long-press to remove from suggestions")
     }
 
-    val liveChromaColor = if (theme.isRgbChroma && item.isPrimary) {
+    val isContinuousChroma = theme.isRgbChroma && theme.chromaMode != com.lekhani.android.theme.ChromaMode.REACTIVE_RIPPLE
+    val liveChromaColor = if (isContinuousChroma && item.isPrimary) {
         val duration = ThemeChromaUtils.getCycleDuration(theme.chromaMode).toInt()
         val infiniteTransition = rememberInfiniteTransition(label = "PillChroma")
         val phase by infiniteTransition.animateFloat(
@@ -708,18 +709,18 @@ private fun CandidatePill(
 
     val pillBorder = when {
         item.isVerbatimPreview -> BorderStroke(1.dp, Color(theme.labelColor).copy(alpha = 0.28f))
-        theme.isRgbChroma && item.isPrimary -> BorderStroke(1.2.dp, primaryBg.copy(alpha = 0.85f))
+        isContinuousChroma && item.isPrimary -> BorderStroke(1.2.dp, primaryBg.copy(alpha = 0.85f))
         item.isPrimary -> BorderStroke(1.2.dp, primaryBg.copy(alpha = 0.80f))
         else -> null
     }
 
     val pillBg = when {
-        item.isPrimary -> if (theme.isRgbChroma) primaryBg else primaryBg.copy(alpha = 0.18f)
+        item.isPrimary -> if (isContinuousChroma) primaryBg else primaryBg.copy(alpha = 0.18f)
         else -> secondaryBg
     }
 
     val itemTextColor = when {
-        item.isPrimary -> if (theme.isRgbChroma) primaryText else if (theme.isDark) Color(0xFFFFFFFF) else Color(0xFF000000)
+        item.isPrimary -> if (isContinuousChroma) primaryText else if (theme.isDark) Color(0xFFFFFFFF) else Color(0xFF000000)
         item.isVerbatimPreview -> normalText.copy(alpha = 0.88f)
         else -> normalText
     }

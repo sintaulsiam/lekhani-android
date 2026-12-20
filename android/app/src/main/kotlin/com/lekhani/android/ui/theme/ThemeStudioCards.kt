@@ -415,6 +415,7 @@ internal fun ThemeGridThumbnailCard(
     onEdit: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
 ) {
+    val isContinuousChroma = theme.isRgbChroma && theme.chromaMode != ChromaMode.REACTIVE_RIPPLE
     val liveChromaColor = if (theme.isRgbChroma) {
         remember(sharedChromaPhase, theme.chromaMode) {
             computeChromaComposeColor(theme.chromaMode, sharedChromaPhase, 0.5f)
@@ -423,17 +424,18 @@ internal fun ThemeGridThumbnailCard(
         Color(theme.accentColor)
     }
 
-    val cardAccentColor = if (theme.isRgbChroma) liveChromaColor else Color(theme.accentColor)
+    val cardAccentColor = if (isContinuousChroma) liveChromaColor else Color(theme.accentColor)
     val cardBorderColor = when {
         isPreviewing -> MaterialTheme.colorScheme.primary
         isSelected -> cardAccentColor
-        theme.isRgbChroma -> liveChromaColor.copy(alpha = 0.5f)
+        isContinuousChroma -> liveChromaColor.copy(alpha = 0.5f)
+        theme.isRgbChroma -> liveChromaColor.copy(alpha = 0.35f)
         else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
     }
     val cardBorderWidth = when {
         isPreviewing -> 2.5.dp
         isSelected -> 2.dp
-        theme.isRgbChroma -> 1.5.dp
+        isContinuousChroma -> 1.5.dp
         else -> 1.dp
     }
 
