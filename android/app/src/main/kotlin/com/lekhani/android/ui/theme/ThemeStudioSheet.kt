@@ -423,11 +423,13 @@ fun ThemeStudioSheet(
 
                     Button(
                         onClick = {
-                            val baseline = ThemeRegistry.THEME_FLOW_TEAL
+                            val baseline = customThemes.firstOrNull { it.id == selectedThemeId }
+                                ?: allPresetThemes.firstOrNull { it.id == selectedThemeId }
+                                ?: ThemeRegistry.THEME_FLOW_TEAL
                             themeToEdit = baseline.copy(
                                 id = "custom_${System.currentTimeMillis()}",
-                                nameBengali = "আমার থিম",
-                                nameEnglish = "My Theme",
+                                nameBengali = "${baseline.nameBengali} কপি",
+                                nameEnglish = "${baseline.nameEnglish} Copy",
                                 isCustom = true,
                                 category = ThemeCategory.CUSTOM
                             )
@@ -955,6 +957,7 @@ fun ThemeStudioSheet(
             ) {
                 ThemeEditorScreen(
                     initialTheme = themeToEdit!!,
+                    baseThemes = customThemes + allPresetThemes,
                     isEnglish = isEnglish,
                     onSave = { savedTheme ->
                         val persisted = customThemeManager.saveCustomTheme(savedTheme)

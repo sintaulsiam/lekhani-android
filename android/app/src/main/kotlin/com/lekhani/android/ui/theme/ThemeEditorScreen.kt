@@ -21,9 +21,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,16 +35,22 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,6 +74,7 @@ import com.lekhani.android.theme.KeyboardTheme
 import com.lekhani.android.theme.ThemeCategory
 import com.lekhani.android.theme.ThemeChromaUtils
 import com.lekhani.android.theme.ThemeContrastUtils
+import com.lekhani.android.theme.ThemeRegistry
 import com.lekhani.android.theme.ThemeSchema
 import java.util.Locale
 import kotlin.math.abs
@@ -106,6 +116,7 @@ private enum class LightModeChoice(val labelEn: String, val labelBn: String) {
 @Composable
 fun ThemeEditorScreen(
     initialTheme: KeyboardTheme,
+    baseThemes: List<KeyboardTheme> = ThemeRegistry.PRESET_THEMES,
     isEnglish: Boolean = false,
     onSave: (KeyboardTheme) -> Unit,
     onShare: (KeyboardTheme) -> Unit,
@@ -113,6 +124,7 @@ fun ThemeEditorScreen(
 ) {
     BackHandler(onBack = onCancel)
 
+    var showBasePicker by remember { mutableStateOf(false) }
     var activeTab by remember { mutableStateOf(EditorTab.COLORS) }
     var nameEnglish by remember { mutableStateOf(initialTheme.nameEnglish) }
     var nameBengali by remember { mutableStateOf(initialTheme.nameBengali) }
@@ -161,6 +173,37 @@ fun ThemeEditorScreen(
 
     var lastTappedXRatio by remember { mutableFloatStateOf(-1f) }
     var tapCount by remember { mutableIntStateOf(0) }
+
+    fun applyBaseTheme(source: KeyboardTheme) {
+        bgColor = source.backgroundColor
+        keyColor = source.keyNormalColor
+        shiftColor = source.keyShiftColor
+        spaceColor = source.keySpaceColor
+        specialColor = source.keyHasantaColor
+        borderColor = source.keyBorderColor
+        labelColor = source.labelColor
+        labelDimColor = source.labelDimColor
+        accentColor = source.accentColor
+        rippleColor = source.rippleColor
+        glideStrokeColor = source.glideStrokeColor
+        glideGlowColor = source.glideGlowColor
+        surfaceStyle = source.surfaceStyle
+        cornerRadiusScale = source.cornerRadiusScale
+        borderWidthDp = source.borderWidthDp
+        rippleRadiusScale = source.rippleRadiusScale
+        rippleDurationMs = source.rippleDurationMs
+        rippleHueStep = source.rippleHueStep
+        lightChoice = when {
+            !source.isRgbChroma -> LightModeChoice.STATIC
+            source.chromaMode == ChromaMode.REACTIVE_RIPPLE -> LightModeChoice.REACTIVE
+            else -> LightModeChoice.AMBIENT
+        }
+        if (source.chromaMode != ChromaMode.NONE && source.chromaMode != ChromaMode.REACTIVE_RIPPLE) {
+            chromaMode = source.chromaMode
+        }
+        chromaStyle = source.chromaStyle
+        lastTappedXRatio = -1f
+    }
 
     fun buildCurrentTheme(): KeyboardTheme {
         val isDark = ThemeContrastUtils.isDarkColor(bgColor)
@@ -292,8 +335,15 @@ fun ThemeEditorScreen(
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
+                    IconButton(onClick = { showBasePicker = true }) {
+                        Icon(
+                            imageVector = Icons.Filled.Palette,
+                            contentDescription = if (isEnglish) "Start from theme" else "থিম থেকে শুরু করুন",
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                     IconButton(onClick = { onShare(buildCurrentTheme()) }) {
                         Icon(
                             imageVector = Icons.Filled.Share,
@@ -798,6 +848,165 @@ fun ThemeEditorScreen(
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        if (showBasePicker) {
+            BaseThemePickerDialog(
+                themes = baseThemes,
+                isEnglish = isEnglish,
+                onPick = { chosen ->
+                    applyBaseTheme(chosen)
+                    showBasePicker = false
+                },
+                onDismiss = { showBasePicker = false },
+            )
+        }
+    }
+}
+
+@Composable
+private fun BaseThemePickerDialog(
+    themes: List<KeyboardTheme>,
+    isEnglish: Boolean,
+    onPick: (KeyboardTheme) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    var tone by remember { mutableIntStateOf(0) } // 0=All, 1=Dark, 2=Light
+    val filtered = remember(themes, query, tone) {
+        val q = query.trim().lowercase(Locale.US)
+        themes.filter { t ->
+            val toneOk = when (tone) {
+                1 -> t.isDark
+                2 -> !t.isDark
+                else -> true
+            }
+            val match = q.isEmpty() ||
+                t.nameEnglish.lowercase(Locale.US).contains(q) ||
+                t.nameBengali.lowercase(Locale.US).contains(q)
+            toneOk && match
+        }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .clip(RoundedCornerShape(24.dp)),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 6.dp,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = if (isEnglish) "Start from theme" else "থিম বেছে নিন",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                )
+
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text(if (isEnglish) "Search..." else "খুঁজুন...") },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    singleLine = true,
+                    shape = CircleShape,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(
+                        0 to (if (isEnglish) "All" else "সব"),
+                        1 to (if (isEnglish) "Dark" else "ডার্ক"),
+                        2 to (if (isEnglish) "Light" else "লাইট"),
+                    ).forEach { (id, label) ->
+                        val selected = tone == id
+                        Surface(
+                            shape = CircleShape,
+                            color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable { tone = id },
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 12.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
+                }
+
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 320.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    items(filtered, key = { "${if (it.isCustom) "c" else "p"}_${it.id}" }) { theme ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                .clickable { onPick(theme) }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy((-4).dp)) {
+                                listOf(
+                                    theme.backgroundColor,
+                                    theme.keyNormalColor,
+                                    theme.accentColor,
+                                    theme.labelColor,
+                                ).forEach { argb ->
+                                    Box(
+                                        modifier = Modifier
+                                            .size(16.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(argb))
+                                            .border(1.dp, MaterialTheme.colorScheme.surface, CircleShape),
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (isEnglish) theme.nameEnglish else theme.nameBengali,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = buildString {
+                                        append(if (theme.isDark) "Dark" else "Light")
+                                        if (theme.isCustom) append(" • Custom")
+                                        else if (theme.surfaceStyle != KeySurfaceStyle.STANDARD) append(" • ${theme.surfaceStyle.titleEnglish}")
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    OutlinedButton(onClick = onDismiss, shape = CircleShape) {
+                        Text(if (isEnglish) "Cancel" else "বাতিল")
                     }
                 }
             }
