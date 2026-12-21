@@ -16,6 +16,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -96,6 +97,7 @@ fun OnboardingWizard(
     var imeStatus by remember { mutableStateOf(queryImeStatus(context)) }
 
     var selectedPrimaryLayout by remember { mutableStateOf(LekhaniLayoutType.LPS_PHONETIC) }
+    var extraEnabledLayouts by remember { mutableStateOf(setOf(LekhaniLayoutType.ENGLISH)) }
     var useClassicMode by remember { mutableStateOf(keyboardPrefs.isLowRamDevice) }
     var selectedThemeId by remember { mutableStateOf(keyboardPrefs.themeId) }
     var selectedHeightScale by remember { mutableStateOf(keyboardPrefs.heightScale) }
@@ -139,14 +141,10 @@ fun OnboardingWizard(
     fun applyAndFinish() {
         val dpsPrefs = context.createDeviceProtectedStorageContext()
             .getSharedPreferences("lekhani_device_prefs", Context.MODE_PRIVATE)
-        val baseEnabled = mutableListOf(selectedPrimaryLayout)
-        if (selectedPrimaryLayout != LekhaniLayoutType.AVRO && selectedPrimaryLayout != LekhaniLayoutType.LPS_PHONETIC) {
-            baseEnabled.add(LekhaniLayoutType.LPS_PHONETIC)
-        }
-        baseEnabled.add(LekhaniLayoutType.ENGLISH)
+        val baseEnabled = (listOf(selectedPrimaryLayout) + extraEnabledLayouts.toList()).distinct()
 
         dpsPrefs.edit()
-            .putString(LayoutRegistry.PREF_ENABLED_LAYOUTS, LayoutRegistry.serializeEnabledLayouts(baseEnabled.distinct()))
+            .putString(LayoutRegistry.PREF_ENABLED_LAYOUTS, LayoutRegistry.serializeEnabledLayouts(baseEnabled))
             .putString(LayoutRegistry.PREF_ACTIVE_LAYOUT, selectedPrimaryLayout.name)
             .apply()
 
@@ -260,7 +258,18 @@ fun OnboardingWizard(
                             2 -> StepLayoutAndMode(
                                 isEnglish = isEnglish,
                                 selectedLayout = selectedPrimaryLayout,
-                                onSelectLayout = { selectedPrimaryLayout = it },
+                                onSelectLayout = { picked ->
+                                    selectedPrimaryLayout = picked
+                                    extraEnabledLayouts = extraEnabledLayouts - picked
+                                },
+                                extraEnabledLayouts = extraEnabledLayouts,
+                                onToggleExtraLayout = { layout ->
+                                    extraEnabledLayouts = if (layout in extraEnabledLayouts) {
+                                        extraEnabledLayouts - layout
+                                    } else {
+                                        extraEnabledLayouts + layout
+                                    }
+                                },
                                 useClassicMode = useClassicMode,
                                 onToggleClassic = { useClassicMode = it }
                             )
@@ -581,6 +590,8 @@ private fun StepLayoutAndMode(
     isEnglish: Boolean,
     selectedLayout: LekhaniLayoutType,
     onSelectLayout: (LekhaniLayoutType) -> Unit,
+    extraEnabledLayouts: Set<LekhaniLayoutType>,
+    onToggleExtraLayout: (LekhaniLayoutType) -> Unit,
     useClassicMode: Boolean,
     onToggleClassic: (Boolean) -> Unit,
 ) {
@@ -731,6 +742,64 @@ private fun StepLayoutAndMode(
                                 )
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    // Optional extra layouts to include in the spacebar switcher
+    val secondaryChoices = (listOf(LekhaniLayoutType.ENGLISH) + layoutOptions)
+        .filter { it != selectedLayout }
+        .distinct()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = if (isEnglish) "Also enable in switcher" else "সুইচারে আরও যোগ করুন",
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            secondaryChoices.forEach { layout ->
+                val isOn = layout in extraEnabledLayouts
+                val chipLabel = if (isEnglish) {
+                    LayoutRegistry.getEnglishName(layout)
+                } else {
+                    LayoutRegistry.getBengaliName(layout)
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = if (isOn) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = if (isOn) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable { onToggleExtraLayout(layout) },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (isOn) {
+                            Icon(
+                                imageVector = Icons.Filled.CheckCircle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                        Text(
+                            text = chipLabel,
+                            fontSize = 12.sp,
+                            fontWeight = if (isOn) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (isOn) MaterialTheme.colorScheme.onPrimaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
