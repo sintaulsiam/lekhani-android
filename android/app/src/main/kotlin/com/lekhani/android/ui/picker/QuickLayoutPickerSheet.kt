@@ -3,8 +3,7 @@ package com.lekhani.android.ui.picker
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,9 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EditNote
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,17 +36,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.lekhani.android.ffi.LekhaniLayoutType
 import com.lekhani.android.model.LayoutRegistry
 import com.lekhani.android.theme.KeyboardTheme
 import com.lekhani.android.theme.ThemeContrastUtils
 
 /**
  * QuickLayoutPickerSheet
- * Material 3 Expressive Quick Layout Picker displayed directly within the IME window
- * when spacebar is long-pressed. Replaces the legacy Android AlertDialog.
+ * Compact 2-column layout switcher displayed inside the exact keyboard bounds
+ * when the spacebar is long-pressed — shows all enabled layouts at once with zero clipping.
  */
 @Composable
 fun QuickLayoutPickerSheet(
@@ -68,6 +64,10 @@ fun QuickLayoutPickerSheet(
         enter = fadeIn(),
         exit = fadeOut(),
     ) {
+        val fgColor = Color(theme.labelColor)
+        val accentColor = Color(theme.accentColor)
+        val keySurface = Color(theme.keyNormalColor)
+
         Surface(
             modifier = Modifier
                 .fillMaxSize()
@@ -76,159 +76,169 @@ fun QuickLayoutPickerSheet(
                     indication = null,
                     onClick = {},
                 ),
-            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
             color = Color(theme.backgroundColor),
-            tonalElevation = 8.dp
         ) {
             Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            ) {
+                // Single-line compact header
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = if (isEnglish) "Layouts" else "লেআউট",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = fgColor,
+                    )
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        // Drag Handle
-                        Box(
+                        Surface(
+                            shape = CircleShape,
+                            color = keySurface,
+                            border = BorderStroke(0.6.dp, fgColor.copy(alpha = 0.14f)),
                             modifier = Modifier
-                                .align(Alignment.CenterHorizontally)
-                                .size(width = 36.dp, height = 4.dp)
                                 .clip(CircleShape)
-                                .background(Color(theme.labelColor).copy(alpha = 0.25f))
-                        )
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        // Title Bar
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                                .clickable(onClick = onOpenTextEditor),
                         ) {
-                            Column {
-                                Text(
-                                    text = if (isEnglish) "Select Keyboard Layout" else "কীবোর্ড লেআউট নির্বাচন",
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(theme.labelColor)
-                                )
-                                Text(
-                                    text = if (isEnglish) "Choose active input mode" else "ইনপুট মোড বাছাই করুন",
-                                    fontSize = 12.sp,
-                                    color = Color(theme.labelColor).copy(alpha = 0.6f)
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .clickable(onClick = onDismiss),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "Close",
-                                    tint = Color(theme.labelColor).copy(alpha = 0.7f),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        // Layout List
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            enabledSlots.forEach { slot ->
-                                val isSelected = (slot == currentSlot)
-                                val bengaliName = LayoutRegistry.getBengaliName(slot)
-                                val englishName = LayoutRegistry.getEnglishName(slot)
-
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(
-                                            if (isSelected) Color(theme.accentColor).copy(alpha = 0.16f)
-                                            else Color(theme.keyNormalColor).copy(alpha = 0.4f)
-                                        )
-                                        .clickable {
-                                            onSelectSlot(slot)
-                                        }
-                                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        Text(
-                                            text = bengaliName,
-                                            fontSize = 16.sp,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) Color(theme.accentColor) else Color(theme.labelColor)
-                                        )
-                                        Text(
-                                            text = "•  $englishName",
-                                            fontSize = 13.sp,
-                                            color = Color(theme.labelColor).copy(alpha = 0.6f)
-                                        )
-                                    }
-
-                                    if (isSelected) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(24.dp)
-                                                .clip(CircleShape)
-                                                .background(Color(theme.accentColor)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Check,
-                                                contentDescription = "Selected",
-                                                tint = ThemeContrastUtils.bestForeground(Color(theme.accentColor)),
-                                                modifier = Modifier.size(15.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        // Quick Actions
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = {
-                                    onOpenTextEditor()
-                                },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = Color(theme.accentColor)
-                                )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.EditNote,
                                     contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
+                                    tint = accentColor,
+                                    modifier = Modifier.size(15.dp),
                                 )
-                                Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = if (isEnglish) "Text Editor" else "কার্সার ও এডিটর",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold
+                                    text = if (isEnglish) "Editor" else "এডিটর",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = fgColor,
                                 )
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(keySurface)
+                                .clickable(onClick = onDismiss),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = if (isEnglish) "Close" else "বন্ধ করুন",
+                                tint = fgColor.copy(alpha = 0.8f),
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // 2-column compact layout grid (fits 6–8 layouts cleanly without scrolling)
+                val rows = remember(enabledSlots) { enabledSlots.chunked(2) }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    rows.forEach { pair ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        ) {
+                            pair.forEach { slot ->
+                                val isSelected = (slot == currentSlot)
+                                val primaryName = if (isEnglish) {
+                                    LayoutRegistry.getEnglishName(slot)
+                                } else {
+                                    LayoutRegistry.getBengaliName(slot)
+                                }
+                                val secondaryName = if (isEnglish) {
+                                    LayoutRegistry.getBengaliName(slot)
+                                } else {
+                                    LayoutRegistry.getEnglishName(slot)
+                                }
+
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable { onSelectSlot(slot) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isSelected) accentColor.copy(alpha = 0.16f) else keySurface,
+                                    border = if (isSelected) {
+                                        BorderStroke(1.2.dp, accentColor)
+                                    } else {
+                                        BorderStroke(0.6.dp, fgColor.copy(alpha = 0.12f))
+                                    },
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 11.dp, vertical = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = primaryName,
+                                                fontSize = 13.sp,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (isSelected) accentColor else fgColor,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Text(
+                                                text = secondaryName,
+                                                fontSize = 10.5.sp,
+                                                color = fgColor.copy(alpha = 0.58f),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                        if (isSelected) {
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(18.dp)
+                                                    .clip(CircleShape)
+                                                    .background(accentColor),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Check,
+                                                    contentDescription = "Selected",
+                                                    tint = ThemeContrastUtils.bestForeground(accentColor),
+                                                    modifier = Modifier.size(12.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if (pair.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
