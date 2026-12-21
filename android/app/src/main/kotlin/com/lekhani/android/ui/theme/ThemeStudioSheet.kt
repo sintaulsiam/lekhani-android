@@ -863,6 +863,22 @@ fun ThemeStudioSheet(
                                         onThemeChanged?.invoke(themeItem.id)
                                         previewThemeId = null
                                     },
+                                    onFork = if (!themeItem.isCustom) {
+                                        {
+                                            themeToEdit = themeItem.copy(
+                                                id = "custom_${System.currentTimeMillis()}",
+                                                nameEnglish = "${themeItem.nameEnglish} Copy",
+                                                nameBengali = "${themeItem.nameBengali} কপি",
+                                                isCustom = true,
+                                                category = ThemeCategory.CUSTOM,
+                                            )
+                                            previewThemeId = null
+                                            showEditorDialog = true
+                                        }
+                                    } else null,
+                                    onShare = {
+                                        themeToShare = themeItem
+                                    },
                                     onEdit = if (themeItem.isCustom) {
                                         {
                                             themeToEdit = themeItem

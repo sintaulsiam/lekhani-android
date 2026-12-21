@@ -1140,6 +1140,8 @@ object ThemeRegistry {
         chromaMode = ChromaMode.REACTIVE_RIPPLE,
         chromaStyle = ChromaStyle.CLEAN_MINIMAL,
         category = ThemeCategory.RGB_CHROMA,
+        rippleHueStep = 28f,
+        rippleStyle = RippleStyle.BLOOM,
     )
 
     val THEME_PEARL_RGB = KeyboardTheme(
@@ -1163,6 +1165,8 @@ object ThemeRegistry {
         chromaMode = ChromaMode.REACTIVE_RIPPLE,
         chromaStyle = ChromaStyle.CLEAN_MINIMAL,
         category = ThemeCategory.RGB_CHROMA,
+        rippleHueStep = 28f,
+        rippleStyle = RippleStyle.BLOOM,
     )
 
     val THEME_AMBER_PHOSPHOR = KeyboardTheme(
@@ -1191,6 +1195,7 @@ object ThemeRegistry {
         rippleRadiusScale = 1.1f,
         rippleDurationMs = 520,
         rippleHueStep = 0f,
+        rippleStyle = RippleStyle.KEY_FADE,
     )
 
     val THEME_SUMI_VERMILION = KeyboardTheme(
@@ -1219,6 +1224,7 @@ object ThemeRegistry {
         rippleRadiusScale = 1.05f,
         rippleDurationMs = 480,
         rippleHueStep = 0f,
+        rippleStyle = RippleStyle.KEY_FADE,
     )
 
     val THEME_EMERALD_SONAR = KeyboardTheme(
@@ -2320,6 +2326,19 @@ object ThemeRegistry {
         if (custom != null) return custom
 
         return THEME_FLOW_TEAL
+    }
+
+    /**
+     * Resolves a theme and applies any user-selected quick [RippleStyle] override
+     * from [com.lekhani.android.data.settings.KeyboardPreferences.rippleStyleOverride].
+     */
+    fun resolveThemeWithOverrides(context: Context, themeId: String, rippleOverride: String): KeyboardTheme {
+        val base = resolveTheme(context, themeId)
+        if (rippleOverride.isBlank() || !base.isRgbChroma || base.chromaMode != ChromaMode.REACTIVE_RIPPLE) {
+            return base
+        }
+        val parsed = runCatching { RippleStyle.valueOf(rippleOverride) }.getOrNull() ?: return base
+        return if (parsed == base.rippleStyle) base else base.copy(rippleStyle = parsed)
     }
 
     /**

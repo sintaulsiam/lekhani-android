@@ -52,6 +52,14 @@ class KeyboardPreferences private constructor(context: Context) {
         }
         set(value) = prefs.edit().putString(KEY_THEME_ID, value).apply()
 
+    /**
+     * Optional quick override for [com.lekhani.android.theme.RippleStyle] on reactive themes.
+     * Blank string means "use the theme's built-in default".
+     */
+    var rippleStyleOverride: String
+        get() = prefs.getString(KEY_RIPPLE_STYLE_OVERRIDE, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_RIPPLE_STYLE_OVERRIDE, value).apply()
+
     var hasCompletedOnboarding: Boolean
         get() = if (prefs.contains(KEY_ONBOARDING_COMPLETED)) {
             prefs.getBoolean(KEY_ONBOARDING_COMPLETED, false)
@@ -734,6 +742,7 @@ class KeyboardPreferences private constructor(context: Context) {
 
         const val KEY_UI_LANGUAGE = "ui_language"
         const val KEY_THEME_ID = "theme_id"
+        const val KEY_RIPPLE_STYLE_OVERRIDE = "ripple_style_override"
         const val KEY_APP_THEME_MODE = "app_theme_mode"
         const val KEY_CUSTOM_WALLPAPER_URI = "custom_wallpaper_uri"
         const val KEY_WALLPAPER_OPACITY = "custom_wallpaper_opacity"

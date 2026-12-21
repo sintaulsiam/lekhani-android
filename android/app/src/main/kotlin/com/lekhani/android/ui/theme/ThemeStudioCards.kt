@@ -23,10 +23,12 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -68,6 +70,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -103,6 +107,7 @@ import com.lekhani.android.theme.ChromaStyle
 import com.lekhani.android.theme.CustomThemeManager
 import com.lekhani.android.theme.KeySurfaceStyle
 import com.lekhani.android.theme.KeyboardTheme
+import com.lekhani.android.theme.RippleStyle
 import com.lekhani.android.theme.ThemeCategory
 import com.lekhani.android.theme.ThemeChromaUtils
 import com.lekhani.android.theme.ThemeRegistry
@@ -437,6 +442,7 @@ internal fun previewKeyBorder(theme: KeyboardTheme, isSpace: Boolean, isAction: 
         else -> BorderStroke(0.5.dp, Color(theme.keyBorderColor).copy(alpha = 0.35f))
     }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ThemeGridThumbnailCard(
     theme: KeyboardTheme,
@@ -446,9 +452,12 @@ internal fun ThemeGridThumbnailCard(
     sharedChromaPhase: Float = 0f,
     onSelect: () -> Unit,
     onApply: (() -> Unit)? = null,
+    onFork: (() -> Unit)? = null,
+    onShare: (() -> Unit)? = null,
     onEdit: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
 ) {
+    var showContextMenu by remember { mutableStateOf(false) }
     val isContinuousChroma = theme.isRgbChroma && theme.chromaMode != ChromaMode.REACTIVE_RIPPLE
     val isMonoReactive = theme.isRgbChroma && theme.chromaMode == ChromaMode.REACTIVE_RIPPLE && theme.rippleHueStep <= 0.01f
     val liveChromaColor = if (theme.isRgbChroma && !isMonoReactive) {
@@ -474,12 +483,16 @@ internal fun ThemeGridThumbnailCard(
         else -> 0.8.dp
     }
 
+    Box(modifier = Modifier.fillMaxWidth()) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .border(cardBorderWidth, cardBorderColor, RoundedCornerShape(14.dp))
-            .clickable(onClick = onSelect),
+            .combinedClickable(
+                onClick = onSelect,
+                onLongClick = { showContextMenu = true },
+            ),
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
     ) {
@@ -716,6 +729,61 @@ internal fun ThemeGridThumbnailCard(
             }
         }
     }
+    DropdownMenu(
+        expanded = showContextMenu,
+        onDismissRequest = { showContextMenu = false },
+    ) {
+        if (!isSelected && onApply != null) {
+            DropdownMenuItem(
+                text = { Text(if (isEnglish) "Apply" else "সেট করুন") },
+                leadingIcon = { Icon(Icons.Filled.Check, contentDescription = null) },
+                onClick = {
+                    showContextMenu = false
+                    onApply()
+                },
+            )
+        }
+        if (onEdit != null) {
+            DropdownMenuItem(
+                text = { Text(if (isEnglish) "Edit" else "এডিট করুন") },
+                leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                onClick = {
+                    showContextMenu = false
+                    onEdit()
+                },
+            )
+        } else if (onFork != null) {
+            DropdownMenuItem(
+                text = { Text(if (isEnglish) "Customize copy" else "কপি এডিট করুন") },
+                leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
+                onClick = {
+                    showContextMenu = false
+                    onFork()
+                },
+            )
+        }
+        if (onShare != null) {
+            DropdownMenuItem(
+                text = { Text(if (isEnglish) "Share" else "শেয়ার করুন") },
+                leadingIcon = { Icon(Icons.Filled.Share, contentDescription = null) },
+                onClick = {
+                    showContextMenu = false
+                    onShare()
+                },
+            )
+        }
+        if (onDelete != null) {
+            DropdownMenuItem(
+                text = { Text(if (isEnglish) "Delete" else "মুছুন", color = MaterialTheme.colorScheme.error) },
+                leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                onClick = {
+                    showContextMenu = false
+                    onDelete()
+                },
+            )
+        }
+    }
+    }
 }
 
 /**
@@ -859,6 +927,44 @@ internal fun ThemePreviewBottomBar(
 
             // Live interactive mini keyboard preview (authentic 4-row layout)
             LiveKeyboardMiniPreview(theme = theme, isEnglish = isEnglish, prefs = prefs)
+
+            // Quick Ripple Style strip — only shown for reactive ripple themes
+            if (theme.isRgbChroma && theme.chromaMode == ChromaMode.REACTIVE_RIPPLE) {
+                var selectedRippleName by remember(theme.id) {
+                    mutableStateOf(prefs.rippleStyleOverride.ifBlank { theme.rippleStyle.name })
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    RippleStyle.values().forEach { style ->
+                        val active = selectedRippleName == style.name
+                        Surface(
+                            shape = CircleShape,
+                            color = if (active) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = if (active) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable {
+                                    selectedRippleName = style.name
+                                    prefs.rippleStyleOverride = if (style == theme.rippleStyle) "" else style.name
+                                },
+                        ) {
+                            Text(
+                                text = if (isEnglish) style.titleEnglish else style.titleBengali,
+                                fontSize = 11.sp,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (active) MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
+                }
+            }
 
             Spacer(modifier = Modifier.height(2.dp))
         }
