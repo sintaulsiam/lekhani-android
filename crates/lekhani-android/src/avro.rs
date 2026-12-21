@@ -382,7 +382,7 @@ pub struct AvroRequestContext<'a> {
 /// Returns `true` when an ASCII phonetic buffer is too long or resembles keyboard mash /
 /// mixed alphanumeric text, so heavy beam/neural/fuzzy recovery should be skipped immediately.
 pub(crate) fn is_likely_gibberish_or_too_long(input: &str) -> bool {
-    const MAX_HEAVY_LEN: usize = 18;
+    const MAX_HEAVY_LEN: usize = 22;
     if input.len() > MAX_HEAVY_LEN {
         return true;
     }
@@ -412,17 +412,7 @@ pub(crate) fn is_likely_gibberish_or_too_long(input: &str) -> bool {
 }
 
 fn stage_phonetic_engine(ctx: &AvroRequestContext<'_>) -> (String, Vec<String>) {
-    // Per-thread dead-end prefix guard for Avro: once a >= 9-char prefix misses dict and
-    // trie prefix completely, extending it won't magically hit either. Resets on Backspace/Space.
-    thread_local! {
-        static AVRO_DEAD_END_PREFIX: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
-    }
-    let is_dead_end_ext = ctx.lower.len() >= 10
-        && AVRO_DEAD_END_PREFIX.with(|cell| {
-            let dead = cell.borrow();
-            !dead.is_empty() && ctx.lower.starts_with(dead.as_str())
-        });
-    if is_likely_gibberish_or_too_long(ctx.input) || is_dead_end_ext {
+    if is_likely_gibberish_or_too_long(ctx.input) {
         let def_norm = if ctx.def.contains('\u{09BC}') {
             crate::probaho::nfc_normalize(ctx.def)
         } else {
@@ -451,22 +441,6 @@ fn stage_phonetic_engine(ctx: &AvroRequestContext<'_>) -> (String, Vec<String>) 
         };
         sugg.suggest_with_multi_context(ctx.input, ctx.context, false, true, &candidate_memory)
     };
-    if ctx.lower.len() >= 9 {
-        let def_in_trie = !ctx.def.is_empty()
-            && (ctx.db.is_exact_dictionary_word(ctx.def)
-                || !ctx.db.trie.find_prefix_entries(ctx.def, 1).is_empty());
-        if !def_in_trie {
-            AVRO_DEAD_END_PREFIX.with(|cell| {
-                let mut dead = cell.borrow_mut();
-                dead.clear();
-                dead.push_str(ctx.lower);
-            });
-        } else {
-            AVRO_DEAD_END_PREFIX.with(|cell| cell.borrow_mut().clear());
-        }
-    } else {
-        AVRO_DEAD_END_PREFIX.with(|cell| cell.borrow_mut().clear());
-    }
 
     if raw_candidates.is_empty() && !ctx.def.is_empty() {
         raw_candidates.push(ctx.def.to_string());

@@ -1303,19 +1303,7 @@ pub(crate) fn resolve_lps_candidates_detailed(
     let has_strong_dict_hit = has_dict_hit && top_dict_freq >= 500;
     let skip_heavy_recovery =
         input.is_ascii() && crate::avro::is_likely_gibberish_or_too_long(input);
-    // Per-thread dead-end prefix guard: once a >= 9-char prefix misses dict, ortho DFS,
-    // skeleton, Pragyan, Seq2Seq, typo recovery, segmentation, and trie prefix, extending it
-    // won't hit either. Resets automatically on Backspace/Space when `!lower.starts_with(dead)`.
-    thread_local! {
-        static LPS_DEAD_END_PREFIX: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
-    }
-    let is_dead_end_extension = !is_classic
-        && lower.len() >= 10
-        && LPS_DEAD_END_PREFIX.with(|cell| {
-            let dead = cell.borrow();
-            !dead.is_empty() && lower.starts_with(dead.as_str())
-        });
-    let skip_heavy_or_dead = skip_heavy_recovery || is_dead_end_extension;
+    let skip_heavy_or_dead = skip_heavy_recovery;
     if !has_dict_hit && !skip_heavy_or_dead && input.len() >= 4 && input.is_ascii() {
         if let Some(primary) = candidates.first().cloned() {
             let primary_g =
@@ -1438,24 +1426,7 @@ pub(crate) fn resolve_lps_candidates_detailed(
                             push_unique_nfc(&mut candidates, &seg.text);
                         }
                     }
-                    // Record dead-end prefix only when >= 9 chars missed ALL recovery stages.
-                    let any_valid = candidates
-                        .iter()
-                        .any(|c| db.is_exact_dictionary_word(c) || db.trie.contains_exact(c));
-                    if char_len >= 9 && !any_valid {
-                        LPS_DEAD_END_PREFIX.with(|cell| {
-                            let mut dead = cell.borrow_mut();
-                            dead.clear();
-                            dead.push_str(&lower);
-                        });
-                    } else if any_valid {
-                        LPS_DEAD_END_PREFIX.with(|cell| cell.borrow_mut().clear());
-                    }
-                } else {
-                    LPS_DEAD_END_PREFIX.with(|cell| cell.borrow_mut().clear());
                 }
-            } else {
-                LPS_DEAD_END_PREFIX.with(|cell| cell.borrow_mut().clear());
             }
         }
     }
