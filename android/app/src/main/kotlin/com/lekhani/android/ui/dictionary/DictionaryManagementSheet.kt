@@ -83,6 +83,7 @@ fun DictionaryManagementSheet(
     val systemRules = remember { dictManager.getSystemAutocorrectRules(context) }
     var shortcutSubTab by remember { mutableIntStateOf(0) } // 0 = My Shortcuts, 1 = Built-in Typo Rules
     var showAddRuleDialog by remember { mutableStateOf(false) }
+    var editingTrigger by remember { mutableStateOf<String?>(null) }
     var newTriggerInput by remember { mutableStateOf("") }
     var newReplacementInput by remember { mutableStateOf("") }
 
@@ -589,7 +590,15 @@ fun DictionaryManagementSheet(
                             ) {
                                 items(filteredRules, key = { it.first }) { (trigger, replacement) ->
                                     Surface(
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .clickable {
+                                                editingTrigger = trigger
+                                                newTriggerInput = trigger
+                                                newReplacementInput = replacement
+                                                showAddRuleDialog = true
+                                            },
                                         shape = RoundedCornerShape(16.dp),
                                         color = MaterialTheme.colorScheme.surfaceContainerLow
                                     ) {
@@ -886,11 +895,51 @@ fun DictionaryManagementSheet(
         )
     }
 
-    // ── Add Autocorrect Rule Dialog ─────────────────────────────────────
+    // ── Add / Edit Autocorrect Rule Dialog ──────────────────────────────
     if (showAddRuleDialog) {
+        val trimmedTrig = newTriggerInput.trim()
+        val isOverwriting = trimmedTrig.isNotEmpty() &&
+            trimmedTrig != editingTrigger &&
+            autocorrectRules.containsKey(trimmedTrig)
+        val saveRuleAction = {
+            val trig = newTriggerInput.trim()
+            val repl = newReplacementInput.trim()
+            if (trig.isNotEmpty() && repl.isNotEmpty()) {
+                val oldTrig = editingTrigger
+                if (oldTrig != null && oldTrig != trig) {
+                    dictManager.deleteAutocorrectRule(oldTrig)
+                }
+                dictManager.addAutocorrectRule(trig, repl)
+                dictManager.saveAutocorrect(acFile.absolutePath)
+                autocorrectRules = dictManager.getAutocorrectRules()
+                showAddRuleDialog = false
+                editingTrigger = null
+                newTriggerInput = ""
+                newReplacementInput = ""
+                val msg = if (oldTrig != null) {
+                    if (isEnglish) "Shortcut updated: $trig → $repl" else "শর্টকাট আপডেট হয়েছে: $trig → $repl"
+                } else {
+                    if (isEnglish) "Shortcut added: $trig → $repl" else "শর্টকাট যোগ হয়েছে: $trig → $repl"
+                }
+                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            }
+        }
         AlertDialog(
-            onDismissRequest = { showAddRuleDialog = false },
-            title = { Text(if (isEnglish) "Add Shortcut" else "শর্টকাট যোগ করুন") },
+            onDismissRequest = {
+                showAddRuleDialog = false
+                editingTrigger = null
+                newTriggerInput = ""
+                newReplacementInput = ""
+            },
+            title = {
+                Text(
+                    if (editingTrigger != null) {
+                        if (isEnglish) "Edit Shortcut" else "শর্টকাট এডিট করুন"
+                    } else {
+                        if (isEnglish) "Add Shortcut" else "শর্টকাট যোগ করুন"
+                    }
+                )
+            },
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -909,6 +958,14 @@ fun DictionaryManagementSheet(
                         onValueChange = { newTriggerInput = it },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text(if (isEnglish) "Shortcut (e.g. omw)" else "শর্টকাট (যেমন: omw, dh)") },
+                        supportingText = if (isOverwriting) {
+                            {
+                                Text(
+                                    text = if (isEnglish) "Overwrites existing rule" else "বিদ্যমান নিয়মটি পরিবর্তন করবে",
+                                    color = MaterialTheme.colorScheme.tertiary
+                                )
+                            }
+                        } else null,
                         singleLine = true,
                         shape = RoundedCornerShape(10.dp),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
@@ -921,45 +978,25 @@ fun DictionaryManagementSheet(
                         singleLine = true,
                         shape = RoundedCornerShape(10.dp),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(
-                            onDone = {
-                                val trig = newTriggerInput.trim()
-                                val repl = newReplacementInput.trim()
-                                if (trig.isNotEmpty() && repl.isNotEmpty()) {
-                                    dictManager.addAutocorrectRule(trig, repl)
-                                    dictManager.saveAutocorrect(acFile.absolutePath)
-                                    autocorrectRules = dictManager.getAutocorrectRules()
-                                    showAddRuleDialog = false
-                                    newTriggerInput = ""
-                                    newReplacementInput = ""
-                                    Toast.makeText(context, if (isEnglish) "Shortcut added: $trig → $repl" else "শর্টকাট যোগ হয়েছে: $trig → $repl", Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                        )
+                        keyboardActions = KeyboardActions(onDone = { saveRuleAction() })
                     )
                 }
             },
             confirmButton = {
                 Button(
-                    onClick = {
-                        val trig = newTriggerInput.trim()
-                        val repl = newReplacementInput.trim()
-                        if (trig.isNotEmpty() && repl.isNotEmpty()) {
-                            dictManager.addAutocorrectRule(trig, repl)
-                            dictManager.saveAutocorrect(acFile.absolutePath)
-                            autocorrectRules = dictManager.getAutocorrectRules()
-                            showAddRuleDialog = false
-                            newTriggerInput = ""
-                            newReplacementInput = ""
-                            Toast.makeText(context, if (isEnglish) "Shortcut added: $trig → $repl" else "শর্টকাট যোগ হয়েছে: $trig → $repl", Toast.LENGTH_SHORT).show()
-                        }
-                    }
+                    enabled = trimmedTrig.isNotEmpty() && newReplacementInput.trim().isNotEmpty(),
+                    onClick = saveRuleAction
                 ) {
                     Text(if (isEnglish) "Save" else "সংরক্ষণ করুন")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showAddRuleDialog = false }) {
+                TextButton(onClick = {
+                    showAddRuleDialog = false
+                    editingTrigger = null
+                    newTriggerInput = ""
+                    newReplacementInput = ""
+                }) {
                     Text(if (isEnglish) "Cancel" else "বাতিল")
                 }
             }

@@ -197,6 +197,7 @@ class LekhaniInputMethodService : InputMethodService() {
     }
     private val _phoneticClassicFlow = MutableStateFlow(false)
     private val _phoneticModeApplicableFlow = MutableStateFlow(true)
+    private var lastUserAutocorrectMtime = 0L
 
     private fun syncPhoneticModeState(layout: LekhaniLayoutType) {
         val applicable = layout == LekhaniLayoutType.AVRO || layout == LekhaniLayoutType.LPS_PHONETIC
@@ -501,6 +502,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 val acFile = getUserAutocorrectFile()
                 if (acFile.exists()) {
                     val ok = session.loadUserAutocorrect(acFile.absolutePath)
+                    lastUserAutocorrectMtime = acFile.lastModified()
                     Log.i(TAG, "User autocorrect rules loaded ($ok): ${acFile.absolutePath}")
                 }
                 importSystemUserDictionaryIfNeeded()
@@ -714,6 +716,17 @@ class LekhaniInputMethodService : InputMethodService() {
         // Re-apply policy in case the editor info changed after the view appeared,
         // but avoid disruptive layout switches if this is an in-flight restart while typing.
         if (engineReady) {
+            val acFile = getUserAutocorrectFile()
+            val curMtime = if (acFile.exists()) acFile.lastModified() else 0L
+            if (curMtime != lastUserAutocorrectMtime) {
+                lastUserAutocorrectMtime = curMtime
+                try {
+                    session.clearAutocorrectRules()
+                    if (acFile.exists()) {
+                        session.loadUserAutocorrect(acFile.absolutePath)
+                    }
+                } catch (_: Exception) {}
+            }
             if (!restarting || (!session.isComposing() && rawInputBuffer.isEmpty())) {
                 applyInputTypePolicy(info)
             }
