@@ -1285,7 +1285,22 @@ pub(crate) fn resolve_lps_candidates_detailed(
         .map(|c| db.get_frequency(c))
         .unwrap_or(0);
     let has_strong_dict_hit = has_dict_hit && top_dict_freq >= 500;
-    if !has_dict_hit && input.len() >= 4 && input.is_ascii() {
+    let skip_heavy_recovery =
+        input.is_ascii() && crate::avro::is_likely_gibberish_or_too_long(input);
+    // Per-thread dead-end prefix guard: once a >= 9-char prefix misses dict, ortho DFS,
+    // skeleton, Pragyan, Seq2Seq, typo recovery, segmentation, and trie prefix, extending it
+    // won't hit either. Resets automatically on Backspace/Space when `!lower.starts_with(dead)`.
+    thread_local! {
+        static LPS_DEAD_END_PREFIX: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+    }
+    let is_dead_end_extension = !is_classic
+        && lower.len() >= 10
+        && LPS_DEAD_END_PREFIX.with(|cell| {
+            let dead = cell.borrow();
+            !dead.is_empty() && lower.starts_with(dead.as_str())
+        });
+    let skip_heavy_or_dead = skip_heavy_recovery || is_dead_end_extension;
+    if !has_dict_hit && !skip_heavy_or_dead && input.len() >= 4 && input.is_ascii() {
         if let Some(primary) = candidates.first().cloned() {
             let primary_g =
                 unicode_segmentation::UnicodeSegmentation::graphemes(primary.as_str(), true)
@@ -1304,9 +1319,9 @@ pub(crate) fn resolve_lps_candidates_detailed(
     let mut recovered_inflected: Vec<String> = Vec::new();
     let mut pragyan_scores: Vec<(String, f64)> = Vec::new();
     let mut pragyan_top_score: f64 = f64::NEG_INFINITY;
-    if crate::avro::common_phonetic_override(&lower).is_none() {
+    if crate::avro::common_phonetic_override(&lower).is_none() && !skip_heavy_or_dead {
         let char_len = input.chars().count();
-        if !has_dict_hit || char_len <= 18 {
+        if char_len <= 20 {
             recovered_inflected = recover_lps_orthographic_dict_hits(
                 &db,
                 &mut candidates,
@@ -1322,13 +1337,14 @@ pub(crate) fn resolve_lps_candidates_detailed(
             // 3-6 simultaneous ambiguous chars in long Bengali compounds in microseconds).
             if !has_dict_hit
                 && !has_ortho_hit
+                && char_len <= 20
                 && recover_lps_trie_ortho_hits(&lower, &db, &mut candidates)
             {
                 has_ortho_hit = true;
             }
             // Pragyan Order-4 Joint Unit LM beam decoder (shared with Avro, zero duplicate RAM):
             // recovers real-world Banglish/human spellings that deterministic + ortho DFS miss.
-            if !has_strong_dict_hit && (3..=24).contains(&input.len()) && input.is_ascii() {
+            if !has_strong_dict_hit && (3..=22).contains(&input.len()) && input.is_ascii() {
                 if let Ok(sugg) = crate::session::get_phonetic_suggestion().try_lock() {
                     let p_cands = sugg.predict_pragyan_candidates(&lower, 6);
                     for (pw, ps) in p_cands {
@@ -1406,7 +1422,24 @@ pub(crate) fn resolve_lps_candidates_detailed(
                             push_unique_nfc(&mut candidates, &seg.text);
                         }
                     }
+                    // Record dead-end prefix only when >= 9 chars missed ALL recovery stages.
+                    let any_valid = candidates
+                        .iter()
+                        .any(|c| db.is_exact_dictionary_word(c) || db.trie.contains_exact(c));
+                    if char_len >= 9 && !any_valid {
+                        LPS_DEAD_END_PREFIX.with(|cell| {
+                            let mut dead = cell.borrow_mut();
+                            dead.clear();
+                            dead.push_str(&lower);
+                        });
+                    } else if any_valid {
+                        LPS_DEAD_END_PREFIX.with(|cell| cell.borrow_mut().clear());
+                    }
+                } else {
+                    LPS_DEAD_END_PREFIX.with(|cell| cell.borrow_mut().clear());
                 }
+            } else {
+                LPS_DEAD_END_PREFIX.with(|cell| cell.borrow_mut().clear());
             }
         }
     }

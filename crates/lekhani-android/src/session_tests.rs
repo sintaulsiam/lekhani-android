@@ -2603,3 +2603,66 @@ fn test_bundled_gru_v2_matches_vocab_size() {
         "GRU vocab_size mismatch — would silently fall back to zero-initialized model!"
     );
 }
+
+#[test]
+fn test_gibberish_and_long_word_guards_fast_and_safe() {
+    use crate::avro::is_likely_gibberish_or_too_long;
+
+    // Real Bengali words and compounds must NOT be flagged
+    for real in [
+        "bangladesh",
+        "bishwobidyaloy",
+        "okritrimrupe",
+        "shongstha",
+        "swatantrata",
+        "krishnochura",
+        "obosho",
+    ] {
+        assert!(
+            !is_likely_gibberish_or_too_long(real),
+            "Real word '{real}' was falsely flagged as gibberish/too long"
+        );
+    }
+
+    // Long mash, mixed alphanumeric, and 8+ consonant runs MUST be flagged
+    let mash = "adfjoaifjalfjwaojafdsalfdkfjafoawfjakoaidjkagoskdjgap0eigsfjdslf";
+    assert!(is_likely_gibberish_or_too_long(mash));
+    assert!(is_likely_gibberish_or_too_long("gap0eig"));
+    assert!(is_likely_gibberish_or_too_long("bcdfghjkl"));
+    assert!(is_likely_gibberish_or_too_long("abcdefghijklmnopqrstuvw"));
+
+    let session = AndroidLekhaniSession::new();
+    for layout in [LekhaniLayoutType::Avro, LekhaniLayoutType::LpsPhonetic] {
+        session.set_layout(layout);
+        session.set_phonetic_mode(PhoneticEngineMode::Smart);
+        session.reset();
+
+        let start = std::time::Instant::now();
+        let mut last = None;
+        for ch in mash.chars() {
+            last = Some(session.process_key(ch.to_string()).unwrap());
+        }
+        let elapsed_ms = start.elapsed().as_millis();
+        let last = last.unwrap();
+        assert!(!last.preedit.is_empty(), "Expected non-empty echo for {layout:?}");
+        assert!(
+            elapsed_ms < 2500,
+            "64-char gibberish took too long on {layout:?}: {elapsed_ms} ms"
+        );
+    }
+
+    // Spot-check real word accuracy after gibberish reset
+    session.set_layout(LekhaniLayoutType::LpsPhonetic);
+    session.reset();
+    let mut res = None;
+    for ch in "bangladesh".chars() {
+        res = Some(session.process_key(ch.to_string()).unwrap());
+    }
+    let res = res.unwrap();
+    assert!(
+        res.candidates.iter().any(|c| c == "বাংলাদেশ") || res.preedit == "বাংলাদেশ",
+        "Expected 'বাংলাদেশ' after gibberish reset, got preedit='{}', cands={:?}",
+        res.preedit,
+        res.candidates
+    );
+}

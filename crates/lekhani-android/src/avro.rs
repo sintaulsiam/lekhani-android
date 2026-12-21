@@ -379,7 +379,55 @@ pub struct AvroRequestContext<'a> {
     pub is_explicit_common: bool,
 }
 
+/// Returns `true` when an ASCII phonetic buffer is too long or resembles keyboard mash /
+/// mixed alphanumeric text, so heavy beam/neural/fuzzy recovery should be skipped immediately.
+pub(crate) fn is_likely_gibberish_or_too_long(input: &str) -> bool {
+    const MAX_HEAVY_LEN: usize = 22;
+    if input.len() > MAX_HEAVY_LEN {
+        return true;
+    }
+    let mut has_alpha = false;
+    let mut has_digit = false;
+    let mut consonant_run = 0u8;
+    for b in input.bytes() {
+        if b.is_ascii_digit() {
+            has_digit = true;
+            consonant_run = 0;
+        } else if b.is_ascii_alphabetic() {
+            has_alpha = true;
+            let low = b.to_ascii_lowercase();
+            if matches!(low, b'a' | b'e' | b'i' | b'o' | b'u' | b'y') {
+                consonant_run = 0;
+            } else {
+                consonant_run = consonant_run.saturating_add(1);
+                if consonant_run >= 8 {
+                    return true;
+                }
+            }
+        } else {
+            consonant_run = 0;
+        }
+    }
+    has_alpha && has_digit
+}
+
 fn stage_phonetic_engine(ctx: &AvroRequestContext<'_>) -> (String, Vec<String>) {
+    if is_likely_gibberish_or_too_long(ctx.input) {
+        let def_norm = if ctx.def.contains('\u{09BC}') {
+            crate::probaho::nfc_normalize(ctx.def)
+        } else {
+            ctx.def.to_string()
+        };
+        let mut cands = Vec::with_capacity(2);
+        if !def_norm.is_empty() {
+            cands.push(def_norm.clone());
+        }
+        if !ctx.input.is_empty() && !cands.iter().any(|c| c == ctx.input) {
+            cands.push(ctx.input.to_string());
+        }
+        return (def_norm, cands);
+    }
+
     let mut candidate_memory = HashMap::new();
     if let Some(ref choice) = ctx.remembered_choice {
         candidate_memory.insert(ctx.input.to_string(), choice.clone());
@@ -1400,7 +1448,7 @@ pub(crate) fn resolve_classic_avro_candidates_with_privacy(
             push_extra(&w);
         }
     }
-    if raw.len() >= 3 && raw.is_ascii() {
+    if raw.len() >= 3 && raw.is_ascii() && !is_likely_gibberish_or_too_long(raw) {
         let primary_g =
             unicode_segmentation::UnicodeSegmentation::graphemes(preedit.as_str(), true).count();
         let max_ed = if primary_g >= 5 { 2 } else { 1 };
