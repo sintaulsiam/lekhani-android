@@ -161,14 +161,23 @@ val cargoBuild = tasks.register<Exec>("cargoBuild") {
     workingDir = rootDir.parentFile
 
     val isRelease = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
-    val cmd = mutableListOf(
-        "cargo", "ndk",
-        "-t", "arm64-v8a",
-        "-t", "armeabi-v7a",
-        "-t", "x86_64",
-        "-o", "android/app/src/main/jniLibs",
-        "build",
-        "-p", "lekhani-android"
+    val requestedAbis = (project.findProperty("lekhaniAbis") as? String)
+        ?.split(',')
+        ?.map { it.trim() }
+        ?.filter { it.isNotEmpty() }
+        ?.takeIf { it.isNotEmpty() }
+        ?: listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+    val cmd = mutableListOf("cargo", "ndk")
+    requestedAbis.forEach { abi ->
+        cmd.add("-t")
+        cmd.add(abi)
+    }
+    cmd.addAll(
+        listOf(
+            "-o", "android/app/src/main/jniLibs",
+            "build",
+            "-p", "lekhani-android",
+        )
     )
     if (isRelease) {
         cmd.add("--release")
@@ -267,14 +276,16 @@ val copyLekhaniAssets = tasks.register<Copy>("copyLekhaniAssets") {
     // Destination is the canonical assets staging dir
     into(file("src/main/assets"))
 
+    // Capture File handles at configuration time for Gradle configuration-cache compatibility.
+    val staleAssetFiles = listOf(
+        file("src/main/assets/dictionaries/phonetic_overrides.json"),
+        file("src/main/assets/layouts/Avro_Easy.json"),
+        file("src/main/assets/layouts/Borno.json"),
+        file("src/main/assets/layouts/Munir_Optima.json"),
+        file("src/main/assets/layouts/Unijoy.json"),
+    )
     doFirst {
-        project.delete(
-            file("src/main/assets/dictionaries/phonetic_overrides.json"),
-            file("src/main/assets/layouts/Avro_Easy.json"),
-            file("src/main/assets/layouts/Borno.json"),
-            file("src/main/assets/layouts/Munir_Optima.json"),
-            file("src/main/assets/layouts/Unijoy.json"),
-        )
+        staleAssetFiles.forEach { if (it.exists()) it.delete() }
     }
 
     outputs.dir(file("src/main/assets"))

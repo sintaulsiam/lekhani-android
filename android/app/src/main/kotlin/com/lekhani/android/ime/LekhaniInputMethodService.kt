@@ -529,6 +529,10 @@ class LekhaniInputMethodService : InputMethodService() {
                 Log.e(TAG, "Error loading user learned dictionary or autocorrect: ${e.message}")
             } finally {
                 assetsReadyLatch.countDown()
+                // Pre-warm LM / neural predictor off the main thread so the first keystroke never stalls.
+                serviceScope.launch(Dispatchers.Default) {
+                    runCatching { session.predictNextWords(1u) }
+                }
             }
         }
 
@@ -2868,17 +2872,10 @@ class LekhaniInputMethodService : InputMethodService() {
             serviceScope.launch(Dispatchers.IO) { ensureEnglishDictionaryLoaded() }
         }
 
-        // If not actively composing, ensure engine has fresh preceding text before cursor
-        // using cachedSurroundingContext first to avoid synchronous Binder IPC on hot keystrokes.
+        // If not actively composing, push shadowed preceding context without blocking on
+        // synchronous Binder IPC (cachedSurroundingContext is refreshed on onUpdateSelection/commits).
         if (!session.isComposing() && preeditShadow.isEmpty()) {
-            val rawBefore = cachedSurroundingContext.ifEmpty {
-                try {
-                    ic.getTextBeforeCursor(64, 0)?.toString()
-                } catch (_: Exception) {
-                    null
-                } ?: ""
-            }
-            val immediateBefore = ComposingSessionHelper.safeTakeLastForFfi(rawBefore, 64)
+            val immediateBefore = ComposingSessionHelper.safeTakeLastForFfi(cachedSurroundingContext, 64)
             if (immediateBefore.isNotEmpty()) {
                 session.setContext(immediateBefore)
             }
