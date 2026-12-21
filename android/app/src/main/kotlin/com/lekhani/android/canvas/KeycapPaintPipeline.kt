@@ -23,6 +23,7 @@ import com.lekhani.android.theme.ChromaMode
 import com.lekhani.android.theme.ChromaStyle
 import com.lekhani.android.theme.KeySurfaceStyle
 import com.lekhani.android.theme.KeyboardTheme
+import com.lekhani.android.theme.RippleStyle
 import com.lekhani.android.theme.ThemeRegistry
 
 /**
@@ -1174,9 +1175,14 @@ class KeycapPaintPipeline(
                 if (hasActiveReactiveRipples) {
                     val kcx = drawBounds.centerX()
                     val kcy = drawBounds.centerY()
-                    val bandWidth = 58f * density
-                    var bestStrength = 0f
-                    var bestHue = reactiveHueStep
+                    val style = activeTheme.rippleStyle
+                    val sat = if (activeTheme.isDark) 0.78f else 0.72f
+                    val valBright = if (activeTheme.isDark) 0.98f else 0.80f
+                    var accR = 0f
+                    var accG = 0f
+                    var accB = 0f
+                    var accW = 0f
+                    var maxStrength = 0f
                     for (s in 0 until REACTIVE_SLOTS) {
                         val st = reactiveStartMs[s]
                         if (st <= 0L) continue
@@ -1185,32 +1191,87 @@ class KeycapPaintPipeline(
                         val t = elapsed.toFloat() / reactiveDurMs
                         val inv = 1f - t
                         val eased = 1f - inv * inv * inv
+                        val dx = kcx - reactiveX[s]
+                        val dy = kcy - reactiveY[s]
+                        val dist = kotlin.math.hypot(dx, dy)
                         val maxR = (if (reactiveIsSpace[s]) 338f else 250f) * reactiveRadScale * density
-                        val waveR = eased * maxR
-                        val dist = kotlin.math.hypot(kcx - reactiveX[s], kcy - reactiveY[s])
-                        // Ring wave across neighbors + crisp core glow on the originating key
-                        val ringHit = (1f - kotlin.math.abs(dist - waveR) / bandWidth).coerceIn(0f, 1f)
-                        val coreHit = if (dist < 28f * density) (1f - t * 1.15f).coerceIn(0f, 1f) else 0f
-                        val strength = maxOf(ringHit * inv, coreHit)
-                        if (strength > bestStrength) {
-                            bestStrength = strength
-                            // Subtle hue shift across distance makes the wave shimmer organically (unless monochrome)
-                            bestHue = if (reactiveHueIncrement <= 0.01f) {
-                                reactiveHue[s]
-                            } else {
-                                (reactiveHue[s] + (dist / (320f * density)) * 55f) % 360f
+
+                        val strength = when (style) {
+                            RippleStyle.RING -> {
+                                val band = 62f * density
+                                val waveR = eased * maxR
+                                val u = ((dist - waveR) / band)
+                                val gauss = kotlin.math.exp(-u * u * 2.2f)
+                                val core = if (dist < 30f * density) inv * inv else 0f
+                                maxOf(gauss * inv, core)
+                            }
+                            RippleStyle.KEY_FADE -> {
+                                // Clean mechanical-keyboard afterglow: originating key only
+                                val hitRadius = if (reactiveIsSpace[s]) 72f * density else 30f * density
+                                if (dist < hitRadius) inv * inv * 0.95f else 0f
+                            }
+                            RippleStyle.BLOOM -> {
+                                // Soft local halo hugging the pressed key and its 1-ring neighbors
+                                val radius = 92f * reactiveRadScale * density
+                                val u = dist / radius
+                                if (u < 1.35f) {
+                                    kotlin.math.exp(-u * u * 2.0f) * inv * inv
+                                } else 0f
+                            }
+                            RippleStyle.CROSS -> {
+                                // Sleek horizontal + vertical pulse radiating from pressed key
+                                val axisBand = 24f * density
+                                val wavePos = eased * maxR
+                                val onRow = kotlin.math.abs(dy) < axisBand
+                                val onCol = kotlin.math.abs(dx) < axisBand
+                                val rowHit = if (onRow) {
+                                    val u = (kotlin.math.abs(dx) - wavePos) / (54f * density)
+                                    kotlin.math.exp(-u * u * 2.2f) * inv
+                                } else 0f
+                                val colHit = if (onCol) {
+                                    val u = (kotlin.math.abs(dy) - wavePos * 0.72f) / (46f * density)
+                                    kotlin.math.exp(-u * u * 2.2f) * inv
+                                } else 0f
+                                val core = if (dist < 28f * density) inv * inv else 0f
+                                maxOf(rowHit, colHit, core)
+                            }
+                            RippleStyle.SWEEP -> {
+                                // Clean horizontal curtain sweep left/right from tapped key
+                                val wavePos = eased * maxR
+                                val u = (kotlin.math.abs(dx) - wavePos) / (48f * density)
+                                val sweep = kotlin.math.exp(-u * u * 2.4f) * inv
+                                val core = if (dist < 28f * density) inv * inv else 0f
+                                maxOf(sweep, core)
                             }
                         }
+
+                        if (strength > 0.02f) {
+                            val hue = if (reactiveHueIncrement <= 0.01f) {
+                                reactiveHue[s]
+                            } else {
+                                (reactiveHue[s] + (dist / (360f * density)) * 32f) % 360f
+                            }
+                            reactiveHsv[0] = hue
+                            reactiveHsv[1] = sat
+                            reactiveHsv[2] = valBright
+                            val col = Color.HSVToColor(reactiveHsv)
+                            val w = strength * strength
+                            accR += ((col ushr 16) and 0xFF) * w
+                            accG += ((col ushr 8) and 0xFF) * w
+                            accB += (col and 0xFF) * w
+                            accW += w
+                            if (strength > maxStrength) maxStrength = strength
+                        }
                     }
-                    reactiveIntensity = bestStrength.coerceIn(0f, 1f)
-                    if (reactiveIntensity > 0.02f) {
-                        reactiveHsv[0] = bestHue
-                        reactiveHsv[1] = if (activeTheme.isDark) 0.90f else 0.88f
-                        reactiveHsv[2] = if (activeTheme.isDark) 1.0f else 0.82f
-                        reactiveColor = Color.HSVToColor(reactiveHsv)
-                        val maxGlowAlpha = if (activeTheme.isDark) 0x5C else 0x42
-                        val glowAlpha = (reactiveIntensity * maxGlowAlpha).toInt().coerceIn(0, 0x80)
-                        val glowPad = (1.2f + reactiveIntensity * 2.0f) * density
+                    reactiveIntensity = maxStrength.coerceIn(0f, 1f)
+                    if (reactiveIntensity > 0.02f && accW > 0f) {
+                        val r = (accR / accW).toInt().coerceIn(0, 255)
+                        val g = (accG / accW).toInt().coerceIn(0, 255)
+                        val b = (accB / accW).toInt().coerceIn(0, 255)
+                        reactiveColor = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+                        val maxGlowAlpha = if (activeTheme.isDark) 0x54 else 0x3C
+                        val glowAlpha = (reactiveIntensity * maxGlowAlpha).toInt().coerceIn(0, 0x7A)
+                        val glowPad = (1.1f + reactiveIntensity * 1.9f) * density
                         rgbUnderglowPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(reactiveColor, glowAlpha)
                         scratchRect.set(drawBounds.left - glowPad, drawBounds.top - glowPad, drawBounds.right + glowPad, drawBounds.bottom + glowPad)
                         canvas.drawRoundRect(scratchRect, keyCorner + glowPad, keyCorner + glowPad, rgbUnderglowPaint)

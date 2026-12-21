@@ -138,6 +138,7 @@ object ThemeSchema {
             put("rippleRadiusScale", theme.rippleRadiusScale.toDouble())
             put("rippleDurationMs", theme.rippleDurationMs)
             put("rippleHueStep", theme.rippleHueStep.toDouble())
+            put("rippleStyle", theme.rippleStyle.name)
         }
 
         return JSONObject().apply {
@@ -576,6 +577,17 @@ object ThemeSchema {
         val rippleHueStep = (styleObj?.optDouble("rippleHueStep", obj.optDouble("rippleHueStep", 48.0)) ?: 48.0)
             .toFloat()
             .let { if (it.isFinite()) it.coerceIn(0f, 180f) else 48.0f }
+        val rawRippleStyle = (styleObj?.optString("rippleStyle", "") ?: obj.optString("rippleStyle", "")).trim()
+        val rippleStyle = if (rawRippleStyle.isEmpty()) {
+            RippleStyle.RING
+        } else {
+            try {
+                RippleStyle.valueOf(rawRippleStyle)
+            } catch (_: Exception) {
+                warnings.add("Unknown rippleStyle '$rawRippleStyle', used RING")
+                RippleStyle.RING
+            }
+        }
 
         // Forward-compatible custom extensions bag
         val extensionsJson = obj.optJSONObject("extensions")?.toString() ?: ""
@@ -618,6 +630,7 @@ object ThemeSchema {
             rippleRadiusScale = rippleRadiusScale,
             rippleDurationMs = rippleDurationMs,
             rippleHueStep = rippleHueStep,
+            rippleStyle = rippleStyle,
             extensionsJson = extensionsJson,
         )
 

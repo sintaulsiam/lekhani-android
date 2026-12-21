@@ -21,6 +21,7 @@ class ThemeSchemaTest {
             rippleRadiusScale = 1.15f,
             rippleDurationMs = 520,
             rippleHueStep = 0f,
+            rippleStyle = RippleStyle.BLOOM,
             extensionsJson = """{"communityUrl":"example","featured":true}""",
         )
 
@@ -47,6 +48,7 @@ class ThemeSchemaTest {
         assertEquals(1.15f, rt.rippleRadiusScale, 0.001f)
         assertEquals(520, rt.rippleDurationMs)
         assertEquals(0f, rt.rippleHueStep, 0.001f)
+        assertEquals(RippleStyle.BLOOM, rt.rippleStyle)
         assertTrue(rt.extensionsJson.contains("featured"))
     }
 

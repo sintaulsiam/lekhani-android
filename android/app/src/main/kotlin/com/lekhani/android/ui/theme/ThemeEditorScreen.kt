@@ -81,6 +81,7 @@ import com.lekhani.android.theme.ChromaMode
 import com.lekhani.android.theme.ChromaStyle
 import com.lekhani.android.theme.KeySurfaceStyle
 import com.lekhani.android.theme.KeyboardTheme
+import com.lekhani.android.theme.RippleStyle
 import com.lekhani.android.theme.ThemeCategory
 import com.lekhani.android.theme.ThemeChromaUtils
 import com.lekhani.android.theme.ThemeContrastUtils
@@ -185,6 +186,7 @@ fun ThemeEditorScreen(
     var rippleRadiusScale by remember { mutableFloatStateOf(initialTheme.rippleRadiusScale) }
     var rippleDurationMs by remember { mutableIntStateOf(initialTheme.rippleDurationMs) }
     var rippleHueStep by remember { mutableFloatStateOf(initialTheme.rippleHueStep) }
+    var rippleStyle by remember { mutableStateOf(initialTheme.rippleStyle) }
 
     var lastTappedXRatio by remember { mutableFloatStateOf(-1f) }
     var tapCount by remember { mutableIntStateOf(0) }
@@ -208,6 +210,7 @@ fun ThemeEditorScreen(
         rippleRadiusScale = source.rippleRadiusScale
         rippleDurationMs = source.rippleDurationMs
         rippleHueStep = source.rippleHueStep
+        rippleStyle = source.rippleStyle
         lightChoice = when {
             !source.isRgbChroma -> LightModeChoice.STATIC
             source.chromaMode == ChromaMode.REACTIVE_RIPPLE -> LightModeChoice.REACTIVE
@@ -266,6 +269,7 @@ fun ThemeEditorScreen(
             rippleRadiusScale = rippleRadiusScale,
             rippleDurationMs = rippleDurationMs,
             rippleHueStep = rippleHueStep,
+            rippleStyle = rippleStyle,
         )
     }
 
@@ -372,7 +376,7 @@ fun ThemeEditorScreen(
     val previewThemeSnapshot = remember(
         bgColor, keyColor, shiftColor, spaceColor, specialColor, borderColor,
         labelColor, labelDimColor, accentColor, surfaceStyle, lightChoice, chromaMode, chromaStyle,
-        cornerRadiusScale, borderWidthDp, rippleHueStep,
+        cornerRadiusScale, borderWidthDp, rippleHueStep, rippleStyle,
     ) {
         buildCurrentTheme()
     }
@@ -870,6 +874,34 @@ fun ThemeEditorScreen(
                         when (lightChoice) {
                             LightModeChoice.STATIC -> Unit
                             LightModeChoice.REACTIVE -> {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    RippleStyle.values().forEach { style ->
+                                        val selected = rippleStyle == style
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                                            else MaterialTheme.colorScheme.surfaceContainerLow,
+                                            border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .clickable { rippleStyle = style },
+                                        ) {
+                                            Text(
+                                                text = if (isEnglish) style.titleEnglish else style.titleBengali,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                            )
+                                        }
+                                    }
+                                }
                                 MinimalSlider(
                                     label = if (isEnglish) "Radius" else "ব্যাসার্ধ",
                                     valueText = "${String.format(Locale.US, "%.2f", rippleRadiusScale)}x",

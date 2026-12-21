@@ -57,6 +57,19 @@ enum class ChromaStyle(val titleBengali: String, val titleEnglish: String) {
 }
 
 /**
+ * RippleStyle
+ * Tap-reactive lighting physics for [ChromaMode.REACTIVE_RIPPLE] themes.
+ * All styles execute zero-alloc with smooth weighted RGB blending at 120 FPS.
+ */
+enum class RippleStyle(val titleBengali: String, val titleEnglish: String) {
+    RING("রিং ওয়েভ", "Ring Wave"),
+    KEY_FADE("আফটারগ্লো", "Afterglow"),
+    BLOOM("সফট ব্লুম", "Soft Bloom"),
+    CROSS("ক্রসহেয়ার", "Crosshair"),
+    SWEEP("সুইপ ওয়েভ", "Sweep");
+}
+
+/**
  * KeySurfaceStyle
  * Physical surface material & shader rendering modes for 120 FPS zero-alloc keycaps.
  */
@@ -127,6 +140,7 @@ data class KeyboardTheme(
     val rippleRadiusScale: Float = 1.0f,
     val rippleDurationMs: Int = 460,
     val rippleHueStep: Float = 48f,
+    val rippleStyle: RippleStyle = RippleStyle.RING,
     val extensionsJson: String = "",
 ) {
     fun toJson(): org.json.JSONObject = ThemeSchema.encodeThemeObject(this)
