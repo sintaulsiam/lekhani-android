@@ -61,6 +61,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Forest
+import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
@@ -90,6 +91,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.asImageBitmap
@@ -802,6 +804,26 @@ internal fun ThemePreviewBottomBar(
     onShare: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
+    var isTestingLive by remember { mutableStateOf(false) }
+    var testInput by remember { mutableStateOf("") }
+    val testFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+
+    androidx.compose.runtime.LaunchedEffect(isTestingLive) {
+        if (isTestingLive) {
+            testFocusRequester.requestFocus()
+            keyboardController?.show()
+        } else {
+            keyboardController?.hide()
+        }
+    }
+
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            keyboardController?.hide()
+        }
+    }
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
@@ -853,6 +875,17 @@ internal fun ThemePreviewBottomBar(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    IconButton(
+                        onClick = { isTestingLive = !isTestingLive },
+                        modifier = Modifier.size(30.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Keyboard,
+                            contentDescription = if (isEnglish) "Test real keyboard" else "আসল কীবোর্ড পরীক্ষা",
+                            tint = if (isTestingLive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                     if (onFork != null) {
                         IconButton(onClick = onFork, modifier = Modifier.size(30.dp)) {
                             Icon(
@@ -925,8 +958,44 @@ internal fun ThemePreviewBottomBar(
                 }
             }
 
-            // Live interactive mini keyboard preview (authentic 4-row layout)
-            LiveKeyboardMiniPreview(theme = theme, isEnglish = isEnglish, prefs = prefs)
+            if (isTestingLive) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (testInput.isEmpty()) {
+                            Text(
+                                text = if (isEnglish) "Type here to test live theme..." else "লাইভ থিম পরীক্ষা করতে লিখুন...",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            )
+                        }
+                        androidx.compose.foundation.text.BasicTextField(
+                            value = testInput,
+                            onValueChange = { testInput = it },
+                            singleLine = true,
+                            textStyle = androidx.compose.ui.text.TextStyle(
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            ),
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(testFocusRequester),
+                        )
+                    }
+                }
+            } else {
+                // Live interactive mini keyboard preview (authentic 4-row layout)
+                LiveKeyboardMiniPreview(theme = theme, isEnglish = isEnglish, prefs = prefs)
+            }
 
             // Quick Ripple Style strip — only shown for reactive ripple themes
             if (theme.isRgbChroma && theme.chromaMode == ChromaMode.REACTIVE_RIPPLE) {
