@@ -1102,6 +1102,41 @@ internal fun ThemePreviewBottomBar(
                         }
                     }
                 }
+            } else if (theme.surfaceStyle == KeySurfaceStyle.STANDARD) {
+                var bordersEnabled by remember { mutableStateOf(prefs.showKeyBorders) }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    listOf(
+                        true to (if (isEnglish) "Key borders" else "কী বর্ডার"),
+                        false to (if (isEnglish) "Borderless" else "বর্ডারহীন"),
+                    ).forEach { (enabled, label) ->
+                        val active = bordersEnabled == enabled
+                        Surface(
+                            shape = CircleShape,
+                            color = if (active) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = if (active) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable {
+                                    bordersEnabled = enabled
+                                    prefs.showKeyBorders = enabled
+                                },
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 11.sp,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (active) MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                            )
+                        }
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(2.dp))
