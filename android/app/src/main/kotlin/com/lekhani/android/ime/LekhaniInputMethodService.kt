@@ -560,6 +560,7 @@ class LekhaniInputMethodService : InputMethodService() {
                     applyLayoutSpecificPreferences(session.getLayout())
                 }
                 key == KeyboardPreferences.KEY_THEME_ID ||
+                key == KeyboardPreferences.KEY_RIPPLE_STYLE_OVERRIDE ||
                 key == KeyboardPreferences.KEY_CUSTOM_WALLPAPER_URI ||
                 key == KeyboardPreferences.KEY_WALLPAPER_OPACITY ||
                 key == KeyboardPreferences.KEY_WALLPAPER_DIM -> {
