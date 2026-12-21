@@ -2666,3 +2666,39 @@ fn test_gibberish_and_long_word_guards_fast_and_safe() {
         res.candidates
     );
 }
+
+#[test]
+#[ignore]
+fn bench_gibberish_per_keystroke() {
+    let mash = "adfjoaifjalfjwaojafdsalfdkfjafoawfjakoaidjkagoskdjgap0eigsfjdslf";
+    let session = AndroidLekhaniSession::new();
+    for layout in [LekhaniLayoutType::Avro, LekhaniLayoutType::LpsPhonetic] {
+        session.set_layout(layout);
+        session.set_phonetic_mode(PhoneticEngineMode::Smart);
+        session.reset();
+        let mut total = std::time::Duration::ZERO;
+        let mut max_us = 0u128;
+        let mut max_idx = 0usize;
+        eprintln!("=== {layout:?} ===");
+        for (i, ch) in mash.chars().enumerate() {
+            let t0 = std::time::Instant::now();
+            let _ = session.process_key(ch.to_string()).unwrap();
+            let dt = t0.elapsed();
+            total += dt;
+            let us = dt.as_micros();
+            if us > max_us {
+                max_us = us;
+                max_idx = i + 1;
+            }
+            if us >= 1000 || (i + 1) <= 15 || (i + 1) % 10 == 0 {
+                eprintln!("  char {:2} ('{}'): {:6} us", i + 1, ch, us);
+            }
+        }
+        eprintln!(
+            "  TOTAL: {:.2} ms | MAX: {:.2} ms at char {}",
+            total.as_secs_f64() * 1000.0,
+            max_us as f64 / 1000.0,
+            max_idx
+        );
+    }
+}

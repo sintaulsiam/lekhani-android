@@ -1203,6 +1203,45 @@ pub(crate) fn resolve_lps_candidates_detailed(
     let parse_input = expanded_input.as_ref();
     let has_shift_shortcut = matches!(expanded_input, std::borrow::Cow::Owned(_));
     let engine = get_lps_engine();
+    let is_long_or_mash =
+        !has_explicit_operator && input.is_ascii() && crate::avro::is_likely_gibberish_or_too_long(input);
+    // Keep LPS parsing strictly O(N) on long gibberish/code buffers so exponential
+    // ambiguity never stalls keystrokes past the frame budget.
+    if is_long_or_mash {
+        let mut out = String::with_capacity(parse_input.len() * 3);
+        let bytes = parse_input.as_bytes();
+        let mut pos = 0;
+        while pos < bytes.len() {
+            let mut end = (pos + 10).min(bytes.len());
+            // Prefer splitting after a vowel when possible to keep syllables clean.
+            if end < bytes.len() {
+                for probe in (pos + 6..end).rev() {
+                    let b = bytes[probe].to_ascii_lowercase();
+                    if matches!(b, b'a' | b'e' | b'i' | b'o' | b'u') {
+                        end = probe + 1;
+                        break;
+                    }
+                }
+            }
+            let chunk = &parse_input[pos..end];
+            let (chunk_cands, _) = engine.parse(chunk);
+            if let Some(first) = chunk_cands.first() {
+                out.push_str(&first.text);
+            } else {
+                out.push_str(chunk);
+            }
+            pos = end;
+        }
+        let norm = crate::probaho::nfc_normalize(&out);
+        let mut cands = Vec::with_capacity(2);
+        if !norm.is_empty() {
+            cands.push(norm);
+        }
+        if !state.is_private_field && !input.is_empty() && !cands.iter().any(|c| c == input) {
+            cands.push(input.to_string());
+        }
+        return (cands, Vec::new());
+    }
     let (lps_cands, _) = engine.parse(parse_input);
     let mut candidates: Vec<String> = Vec::with_capacity(lps_cands.len().min(24) + 4);
     let mut rule_costs: Vec<(String, u32)> = Vec::with_capacity(lps_cands.len().min(24));
@@ -1447,15 +1486,17 @@ pub(crate) fn resolve_lps_candidates_detailed(
     // Banglish colloquial s -> ছ verb endings (e.g. "bolsi" -> "বলছি", "parsi" -> "পারছি")
     // Run even when formal/homograph dict hits exist (e.g. বলসি/পার্সি).
     let mut colloquial_ch_verb: Option<String> = None;
-    for (suf, bn_suf) in [("si", "ছি"), ("so", "ছো"), ("se", "ছে")] {
-        if let Some(stem) = lower.strip_suffix(suf) {
-            if stem.len() >= 3 {
-                for sc in engine.convert_to_strings(stem).into_iter().take(2) {
-                    let probe = format!("{}{}", crate::probaho::nfc_normalize(&sc), bn_suf);
-                    if db.is_exact_dictionary_word(&probe) || db.trie.contains_exact(&probe) {
-                        colloquial_ch_verb = Some(probe.clone());
-                        promote_unique_nfc(&mut candidates, &probe);
-                        break;
+    if !skip_heavy_or_dead {
+        for (suf, bn_suf) in [("si", "ছি"), ("so", "ছো"), ("se", "ছে")] {
+            if let Some(stem) = lower.strip_suffix(suf) {
+                if stem.len() >= 3 {
+                    for sc in engine.convert_to_strings(stem).into_iter().take(2) {
+                        let probe = format!("{}{}", crate::probaho::nfc_normalize(&sc), bn_suf);
+                        if db.is_exact_dictionary_word(&probe) || db.trie.contains_exact(&probe) {
+                            colloquial_ch_verb = Some(probe.clone());
+                            promote_unique_nfc(&mut candidates, &probe);
+                            break;
+                        }
                     }
                 }
             }
@@ -1507,7 +1548,7 @@ pub(crate) fn resolve_lps_candidates_detailed(
     }
 
     // Trailing '-o' clitic/colloquial -bo expansion (e.g. "khelaro" -> "খেলারও", "jabo" -> "যাবো")
-    if lower.len() >= 4 && lower.ends_with('o') && !lower.ends_with("oo") {
+    if !skip_heavy_or_dead && lower.len() >= 4 && lower.ends_with('o') && !lower.ends_with("oo") {
         let stem = &lower[..lower.len() - 1];
         for sc in engine.convert_to_strings(stem).into_iter().take(2) {
             let norm_stem = crate::probaho::nfc_normalize(&sc);
