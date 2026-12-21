@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.lekhani.android.ffi.LekhaniLayoutType
 import com.lekhani.android.model.LayoutRegistry
 import com.lekhani.android.theme.KeyboardTheme
+import com.lekhani.android.theme.ThemeContrastUtils
 
 /**
  * QuickLayoutPickerSheet
@@ -63,17 +65,33 @@ fun QuickLayoutPickerSheet(
 ) {
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn() + slideInVertically { it / 2 },
-        exit = fadeOut() + slideOutVertically { it / 2 },
+        enter = fadeIn(),
+        exit = fadeOut(),
     ) {
-        Surface(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 360.dp),
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-            color = Color(theme.backgroundColor),
-            tonalElevation = 8.dp
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.28f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+            contentAlignment = Alignment.BottomCenter,
         ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 360.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                color = Color(theme.backgroundColor),
+                tonalElevation = 8.dp
+            ) {
             Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -149,7 +167,6 @@ fun QuickLayoutPickerSheet(
                                         )
                                         .clickable {
                                             onSelectSlot(slot)
-                                            onDismiss()
                                         }
                                         .padding(horizontal = 14.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -183,7 +200,7 @@ fun QuickLayoutPickerSheet(
                                             Icon(
                                                 imageVector = Icons.Default.Check,
                                                 contentDescription = "Selected",
-                                                tint = Color(theme.backgroundColor),
+                                                tint = ThemeContrastUtils.bestForeground(Color(theme.accentColor)),
                                                 modifier = Modifier.size(15.dp)
                                             )
                                         }
@@ -201,7 +218,6 @@ fun QuickLayoutPickerSheet(
                         ) {
                             OutlinedButton(
                                 onClick = {
-                                    onDismiss()
                                     onOpenTextEditor()
                                 },
                                 modifier = Modifier.weight(1f),
@@ -227,3 +243,4 @@ fun QuickLayoutPickerSheet(
                 }
             }
         }
+    }

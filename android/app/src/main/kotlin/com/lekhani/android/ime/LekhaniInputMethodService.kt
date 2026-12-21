@@ -621,6 +621,7 @@ class LekhaniInputMethodService : InputMethodService() {
         emojiPickerView = null
         textEditorView = null
         toolsMenuView = null
+        quickLayoutPickerComposeView = null
         resizeOverlayComposeView = null
         modesContainer = null
         keyboardView = null
@@ -1014,6 +1015,7 @@ class LekhaniInputMethodService : InputMethodService() {
         emojiPickerView = null
         textEditorView = null
         toolsMenuView = null
+        quickLayoutPickerComposeView = null
         resizeOverlayComposeView = null
         val activeTheme = ThemeRegistry.resolveTheme(this, keyboardPrefs.themeId)
 
@@ -1763,6 +1765,7 @@ class LekhaniInputMethodService : InputMethodService() {
      */
     fun setInputViewMode(mode: InputViewMode, initialQuery: String = "") {
         _showQuickLayoutPickerFlow.value = false
+        quickLayoutPickerComposeView?.visibility = View.GONE
         currentMode = mode
         _inputViewModeFlow.value = mode
         val container = modesContainer ?: return
@@ -2425,7 +2428,9 @@ class LekhaniInputMethodService : InputMethodService() {
                 quickLayoutPickerComposeView?.visibility = View.GONE
             },
         )
+        applySheetBottomInset(quickLayoutPickerComposeView)
         quickLayoutPickerComposeView?.visibility = View.VISIBLE
+        quickLayoutPickerComposeView?.bringToFront()
         _showQuickLayoutPickerFlow.value = true
     }
 
