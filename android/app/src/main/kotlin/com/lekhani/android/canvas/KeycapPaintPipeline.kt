@@ -617,8 +617,17 @@ class KeycapPaintPipeline(
     private var lastDensity = 1f
     private var lastSurfaceStyle = KeySurfaceStyle.STANDARD
     private var lastIsDark = true
+    private var lastThemeId = ""
+    private var lastRippleStyle = RippleStyle.RING
+    private var pendingDemoRipple = false
 
     fun applyTheme(theme: KeyboardTheme) {
+        val isReactiveNow = theme.isRgbChroma && theme.chromaMode == ChromaMode.REACTIVE_RIPPLE
+        if (isReactiveNow && theme.id == lastThemeId && theme.rippleStyle != lastRippleStyle) {
+            pendingDemoRipple = true
+        }
+        lastThemeId = theme.id
+        lastRippleStyle = theme.rippleStyle
         lastSurfaceStyle = theme.surfaceStyle
         lastIsDark = theme.isDark
         keyBgPaint.color = theme.keyNormalColor
@@ -952,6 +961,21 @@ class KeycapPaintPipeline(
 
         val now = SystemClock.uptimeMillis()
         if (isReactiveRipple) {
+            if (pendingDemoRipple && host.width > 0 && host.height > 0) {
+                pendingDemoRipple = false
+                reactiveX[reactiveCursor] = host.width * 0.5f
+                reactiveY[reactiveCursor] = host.height * 0.45f
+                reactiveStartMs[reactiveCursor] = now
+                if (reactiveHueIncrement <= 0.01f) {
+                    Color.colorToHSV(activeTheme.accentColor, reactiveHsv)
+                    reactiveHue[reactiveCursor] = reactiveHsv[0]
+                } else {
+                    reactiveHue[reactiveCursor] = reactiveHueStep
+                    reactiveHueStep = (reactiveHueStep + reactiveHueIncrement) % 360f
+                }
+                reactiveIsSpace[reactiveCursor] = false
+                reactiveCursor = (reactiveCursor + 1) % REACTIVE_SLOTS
+            }
             if (host.pressedKeyIndex in host.resolvedKeys.indices && host.pressedKeyIndex != lastReactivePressedIndex) {
                 val pressedResolved = host.resolvedKeys[host.pressedKeyIndex]
                 val pb = pressedResolved.bounds
