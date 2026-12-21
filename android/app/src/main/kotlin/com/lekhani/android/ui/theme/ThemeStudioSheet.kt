@@ -201,6 +201,7 @@ fun ThemeStudioSheet(
     }
 
     var selectedThemeId by remember { mutableStateOf(prefs.themeId) }
+    var savedRippleOverride by remember { mutableStateOf(prefs.rippleStyleOverride) }
     var selectedCategory by remember { mutableStateOf(ThemeCategory.ALL) }
     var searchQuery by remember { mutableStateOf("") }
     var toneFilter by remember { mutableIntStateOf(0) } // 0 = All, 1 = Dark, 2 = Light
@@ -287,12 +288,33 @@ fun ThemeStudioSheet(
 
     // ── Preview bar state ─────────────────────────────────────────────────────
     // previewThemeId: the theme currently showing in the bottom bar (null = bar hidden)
+    // isTestingLive / testInput live here so theme switches and Apply never tear down keyboard focus.
     var previewThemeId by remember { mutableStateOf<String?>(null) }
+    var previewRippleStyle by remember { mutableStateOf<String?>(null) }
+    var isTestingLive by remember { mutableStateOf(false) }
+    var testInput by remember { mutableStateOf("") }
     val previewTheme = remember(previewThemeId, customThemes, allPresetThemes) {
         previewThemeId?.let { pid ->
             customThemes.firstOrNull { it.id == pid }
                 ?: allPresetThemes.firstOrNull { it.id == pid }
                 ?: ThemeRegistry.resolveTheme(context, pid)
+        }
+    }
+
+    // Sync temporary preview directly to the real IME without overwriting saved prefs.
+    androidx.compose.runtime.LaunchedEffect(previewThemeId, previewRippleStyle) {
+        val pid = previewThemeId
+        if (pid != null) {
+            prefs.setThemePreview(pid, previewRippleStyle.orEmpty())
+        } else {
+            prefs.clearThemePreview()
+        }
+    }
+
+    // Guarantee any unapplied preview reverts when leaving Theme Studio.
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            prefs.clearThemePreview()
         }
     }
 
@@ -855,13 +877,27 @@ fun ThemeStudioSheet(
                                     sharedChromaPhase = sharedChromaPhase,
                                     onSelect = {
                                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                        previewThemeId = if (previewThemeId == themeItem.id) null else themeItem.id
+                                        if (!isTestingLive && previewThemeId == themeItem.id) {
+                                            previewThemeId = null
+                                            previewRippleStyle = null
+                                        } else {
+                                            previewThemeId = themeItem.id
+                                            previewRippleStyle = if (themeItem.id == selectedThemeId && prefs.rippleStyleOverride.isNotBlank()) {
+                                                prefs.rippleStyleOverride
+                                            } else {
+                                                themeItem.rippleStyle.name
+                                            }
+                                        }
                                     },
                                     onApply = {
                                         selectedThemeId = themeItem.id
                                         prefs.themeId = themeItem.id
+                                        prefs.clearThemePreview()
                                         onThemeChanged?.invoke(themeItem.id)
-                                        previewThemeId = null
+                                        if (!isTestingLive) {
+                                            previewThemeId = null
+                                            previewRippleStyle = null
+                                        }
                                     },
                                     onFork = if (!themeItem.isCustom) {
                                         {
@@ -924,17 +960,45 @@ fun ThemeStudioSheet(
                 modifier = Modifier.align(Alignment.BottomCenter)
             ) {
                 previewTheme?.let { theme ->
+                    val effectiveRipple = remember(theme, previewRippleStyle, savedRippleOverride, selectedThemeId) {
+                        val raw = previewRippleStyle ?: if (theme.id == selectedThemeId) {
+                            savedRippleOverride.ifBlank { theme.rippleStyle.name }
+                        } else {
+                            theme.rippleStyle.name
+                        }
+                        runCatching { com.lekhani.android.theme.RippleStyle.valueOf(raw) }.getOrDefault(theme.rippleStyle)
+                    }
+                    val isApplied = selectedThemeId == theme.id &&
+                        (!theme.isRgbChroma || theme.chromaMode != com.lekhani.android.theme.ChromaMode.REACTIVE_RIPPLE ||
+                            effectiveRipple.name == savedRippleOverride.ifBlank { theme.rippleStyle.name })
                     ThemePreviewBottomBar(
                         theme = theme,
-                        isApplied = selectedThemeId == theme.id,
+                        isApplied = isApplied,
                         isEnglish = isEnglish,
                         prefs = prefs,
+                        selectedRippleStyle = effectiveRipple,
+                        onRippleStyleSelected = { style ->
+                            previewRippleStyle = style.name
+                        },
+                        isTestingLive = isTestingLive,
+                        onToggleTestingLive = { isTestingLive = !isTestingLive },
+                        testInput = testInput,
+                        onTestInputChange = { testInput = it },
                         onApply = {
                             view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                             selectedThemeId = theme.id
                             prefs.themeId = theme.id
+                            if (theme.isRgbChroma && theme.chromaMode == com.lekhani.android.theme.ChromaMode.REACTIVE_RIPPLE) {
+                                val nextOverride = if (effectiveRipple == theme.rippleStyle) "" else effectiveRipple.name
+                                savedRippleOverride = nextOverride
+                                prefs.rippleStyleOverride = nextOverride
+                            }
+                            prefs.clearThemePreview()
                             onThemeChanged?.invoke(theme.id)
-                            previewThemeId = null
+                            if (!isTestingLive) {
+                                previewThemeId = null
+                                previewRippleStyle = null
+                            }
                         },
                         onFork = {
                             themeToEdit = if (theme.isCustom) {
@@ -948,13 +1012,21 @@ fun ThemeStudioSheet(
                                     category = ThemeCategory.CUSTOM,
                                 )
                             }
+                            isTestingLive = false
                             previewThemeId = null
+                            previewRippleStyle = null
+                            prefs.clearThemePreview()
                             showEditorDialog = true
                         },
                         onShare = {
-                            themeToShare = theme
+                            themeToShare = theme.copy(rippleStyle = effectiveRipple)
                         },
-                        onDismiss = { previewThemeId = null }
+                        onDismiss = {
+                            isTestingLive = false
+                            previewThemeId = null
+                            previewRippleStyle = null
+                            prefs.clearThemePreview()
+                        }
                     )
                 }
             }

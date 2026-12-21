@@ -799,13 +799,17 @@ internal fun ThemePreviewBottomBar(
     isApplied: Boolean,
     isEnglish: Boolean = false,
     prefs: KeyboardPreferences,
+    selectedRippleStyle: RippleStyle = theme.rippleStyle,
+    onRippleStyleSelected: (RippleStyle) -> Unit = {},
+    isTestingLive: Boolean = false,
+    onToggleTestingLive: () -> Unit = {},
+    testInput: String = "",
+    onTestInputChange: (String) -> Unit = {},
     onApply: () -> Unit,
     onFork: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
-    var isTestingLive by remember { mutableStateOf(false) }
-    var testInput by remember { mutableStateOf("") }
     val testFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
 
@@ -854,11 +858,30 @@ internal fun ThemePreviewBottomBar(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column {
-                    Text(
-                        text = if (isEnglish) theme.nameEnglish else theme.nameBengali,
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = if (isEnglish) theme.nameEnglish else theme.nameBengali,
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        if (!isApplied) {
+                            Surface(
+                                shape = RoundedCornerShape(4.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                            ) {
+                                Text(
+                                    text = if (isEnglish) "Preview" else "প্রিভিউ",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                )
+                            }
+                        }
+                    }
                     Text(
                         text = buildString {
                             append(if (theme.isDark) (if (isEnglish) "Dark" else "ডার্ক") else (if (isEnglish) "Light" else "লাইট"))
@@ -876,7 +899,7 @@ internal fun ThemePreviewBottomBar(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(
-                        onClick = { isTestingLive = !isTestingLive },
+                        onClick = onToggleTestingLive,
                         modifier = Modifier.size(30.dp),
                     ) {
                         Icon(
@@ -979,7 +1002,7 @@ internal fun ThemePreviewBottomBar(
                         }
                         androidx.compose.foundation.text.BasicTextField(
                             value = testInput,
-                            onValueChange = { testInput = it },
+                            onValueChange = onTestInputChange,
                             singleLine = true,
                             textStyle = androidx.compose.ui.text.TextStyle(
                                 fontSize = 13.sp,
@@ -994,14 +1017,15 @@ internal fun ThemePreviewBottomBar(
                 }
             } else {
                 // Live interactive mini keyboard preview (authentic 4-row layout)
-                LiveKeyboardMiniPreview(theme = theme, isEnglish = isEnglish, prefs = prefs)
+                LiveKeyboardMiniPreview(
+                    theme = if (theme.rippleStyle == selectedRippleStyle) theme else theme.copy(rippleStyle = selectedRippleStyle),
+                    isEnglish = isEnglish,
+                    prefs = prefs,
+                )
             }
 
             // Quick Ripple Style strip — only shown for reactive ripple themes
             if (theme.isRgbChroma && theme.chromaMode == ChromaMode.REACTIVE_RIPPLE) {
-                var selectedRippleName by remember(theme.id) {
-                    mutableStateOf(prefs.rippleStyleOverride.ifBlank { theme.rippleStyle.name })
-                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1009,7 +1033,7 @@ internal fun ThemePreviewBottomBar(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     RippleStyle.values().forEach { style ->
-                        val active = selectedRippleName == style.name
+                        val active = selectedRippleStyle == style
                         Surface(
                             shape = CircleShape,
                             color = if (active) MaterialTheme.colorScheme.primaryContainer
@@ -1018,8 +1042,7 @@ internal fun ThemePreviewBottomBar(
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .clickable {
-                                    selectedRippleName = style.name
-                                    prefs.rippleStyleOverride = if (style == theme.rippleStyle) "" else style.name
+                                    onRippleStyleSelected(style)
                                 },
                         ) {
                             Text(

@@ -179,9 +179,21 @@ class LekhaniInputMethodService : InputMethodService() {
         updateCandidatesVisibility()
     }
 
+    /** Resolves the active theme, honoring any transient live preview from Theme Studio. */
+    private fun resolveActiveTheme(): com.lekhani.android.theme.KeyboardTheme {
+        val previewId = keyboardPrefs.previewThemeId
+        val activeThemeId = previewId.ifBlank { keyboardPrefs.themeId }
+        val activeRipple = if (previewId.isNotBlank()) {
+            keyboardPrefs.previewRippleStyle
+        } else {
+            keyboardPrefs.rippleStyleOverride
+        }
+        return ThemeRegistry.resolveThemeWithOverrides(this, activeThemeId, activeRipple)
+    }
+
     /** Dynamic theme StateFlow observed by CandidateStripView and auxiliary sheets. */
     private val _themeFlow by lazy {
-        MutableStateFlow(ThemeRegistry.resolveThemeWithOverrides(this, keyboardPrefs.themeId, keyboardPrefs.rippleStyleOverride))
+        MutableStateFlow(resolveActiveTheme())
     }
     val themeFlow: StateFlow<com.lekhani.android.theme.KeyboardTheme> get() = _themeFlow.asStateFlow()
 
@@ -561,10 +573,12 @@ class LekhaniInputMethodService : InputMethodService() {
                 }
                 key == KeyboardPreferences.KEY_THEME_ID ||
                 key == KeyboardPreferences.KEY_RIPPLE_STYLE_OVERRIDE ||
+                key == KeyboardPreferences.KEY_PREVIEW_THEME_ID ||
+                key == KeyboardPreferences.KEY_PREVIEW_RIPPLE_STYLE ||
                 key == KeyboardPreferences.KEY_CUSTOM_WALLPAPER_URI ||
                 key == KeyboardPreferences.KEY_WALLPAPER_OPACITY ||
                 key == KeyboardPreferences.KEY_WALLPAPER_DIM -> {
-                    val activeTheme = ThemeRegistry.resolveThemeWithOverrides(this@LekhaniInputMethodService, keyboardPrefs.themeId, keyboardPrefs.rippleStyleOverride)
+                    val activeTheme = resolveActiveTheme()
                     _themeFlow.value = activeTheme
                     keyboardView?.applyTheme(activeTheme)
                     keyboardView?.loadWallpaper(
@@ -735,7 +749,7 @@ class LekhaniInputMethodService : InputMethodService() {
             applyInputTypePolicy(info)
         }
         updateEnterActionAndFieldType(info)
-        val activeTheme = ThemeRegistry.resolveThemeWithOverrides(this, keyboardPrefs.themeId, keyboardPrefs.rippleStyleOverride)
+        val activeTheme = resolveActiveTheme()
         _themeFlow.value = activeTheme
         keyboardView?.applyTheme(activeTheme)
         keyboardView?.setGboardKarsActive(false)
@@ -981,7 +995,7 @@ class LekhaniInputMethodService : InputMethodService() {
             win.setGravity(Gravity.BOTTOM)
             win.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
         }
-        val activeTheme = ThemeRegistry.resolveThemeWithOverrides(this, keyboardPrefs.themeId, keyboardPrefs.rippleStyleOverride)
+        val activeTheme = resolveActiveTheme()
         updateWindowSystemBars(win, activeTheme)
         rootInputContainer?.post {
             updateParentLayoutHierarchy(keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING)
@@ -999,7 +1013,7 @@ class LekhaniInputMethodService : InputMethodService() {
             )
             syncPhoneticModeState(curLayout)
         }
-        val activeTheme = ThemeRegistry.resolveThemeWithOverrides(this, keyboardPrefs.themeId, keyboardPrefs.rippleStyleOverride)
+        val activeTheme = resolveActiveTheme()
         _themeFlow.value = activeTheme
         keyboardView?.applyTheme(activeTheme)
         val isFloating = keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING
@@ -1031,7 +1045,7 @@ class LekhaniInputMethodService : InputMethodService() {
         toolsMenuView = null
         quickLayoutPickerComposeView = null
         resizeOverlayComposeView = null
-        val activeTheme = ThemeRegistry.resolveThemeWithOverrides(this, keyboardPrefs.themeId, keyboardPrefs.rippleStyleOverride)
+        val activeTheme = resolveActiveTheme()
 
         val rootLayout = object : FrameLayout(this) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -1783,7 +1797,7 @@ class LekhaniInputMethodService : InputMethodService() {
         currentMode = mode
         _inputViewModeFlow.value = mode
         val container = modesContainer ?: return
-        val activeTheme = ThemeRegistry.resolveThemeWithOverrides(this, keyboardPrefs.themeId, keyboardPrefs.rippleStyleOverride)
+        val activeTheme = resolveActiveTheme()
 
         val stripHeightPx = if (lastMeasuredStripHeightPx > 0) {
             lastMeasuredStripHeightPx
@@ -2164,7 +2178,7 @@ class LekhaniInputMethodService : InputMethodService() {
 
     @RequiresApi(Build.VERSION_CODES.R)
     override fun onCreateInlineSuggestionsRequest(uiExtras: Bundle): InlineSuggestionsRequest? {
-        val activeTheme = ThemeRegistry.resolveThemeWithOverrides(this, keyboardPrefs.themeId, keyboardPrefs.rippleStyleOverride)
+        val activeTheme = resolveActiveTheme()
         return inlineAutofillController.buildRequest(this, activeTheme)
     }
 
@@ -4154,7 +4168,7 @@ class LekhaniInputMethodService : InputMethodService() {
         val density = resources.displayMetrics.density
         val displayWidth = resources.displayMetrics.widthPixels
         val displayHeight = resources.displayMetrics.heightPixels
-        val activeTheme = ThemeRegistry.resolveThemeWithOverrides(this, keyboardPrefs.themeId, keyboardPrefs.rippleStyleOverride)
+        val activeTheme = resolveActiveTheme()
 
         if (formFactor == KeyboardPreferences.FormFactor.FLOATING) {
             ensureFloatingHeader(card).visibility = View.VISIBLE
@@ -4393,7 +4407,7 @@ class LekhaniInputMethodService : InputMethodService() {
             lastNavBarBottomInset = newBottom
             isThreeButtonNav = newThreeButtonNav
             applyNavBarPadding()
-            updateWindowSystemBars(theme = ThemeRegistry.resolveThemeWithOverrides(this, keyboardPrefs.themeId, keyboardPrefs.rippleStyleOverride))
+            updateWindowSystemBars(theme = resolveActiveTheme())
         }
     }
 

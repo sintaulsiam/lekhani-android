@@ -156,18 +156,56 @@ internal fun LiveKeyboardMiniPreview(
     val keyShape = RoundedCornerShape(keyCorner)
 
     // Border calculator matching KeyboardCanvasView exactly
-    fun getKeyBorder(xRatio: Float, isSpaceOrEnter: Boolean, isShiftOrAction: Boolean = false): BorderStroke? {
+    fun getKeyBorder(
+        xRatio: Float,
+        isSpaceOrEnter: Boolean,
+        isShiftOrAction: Boolean = false,
+        yRatio: Float = 0.45f,
+    ): BorderStroke? {
         return if (isReactiveRipple) {
-            // Calm normal keys at rest with a subtle pulsing ripple on one center key in the preview
-            val pulseDist = kotlin.math.abs(xRatio - 0.5f)
-            val isRippled = pulseDist < 0.16f && (phase % 0.5f) < 0.30f
-            if (isRippled) {
+            val t = (phase * 2f) % 1f
+            val inv = 1f - t
+            val dx = xRatio - 0.5f
+            val dy = yRatio - 0.45f
+            val dist = kotlin.math.hypot(dx, dy)
+            val strength = when (theme.rippleStyle) {
+                com.lekhani.android.theme.RippleStyle.RING -> {
+                    val waveR = t * 0.62f
+                    val u = (dist - waveR) / 0.11f
+                    kotlin.math.exp(-u * u * 2.8f) * (inv * 0.85f + 0.15f)
+                }
+                com.lekhani.android.theme.RippleStyle.KEY_FADE -> {
+                    if (kotlin.math.abs(dx) < 0.06f && kotlin.math.abs(dy) < 0.12f) inv * inv else 0f
+                }
+                com.lekhani.android.theme.RippleStyle.BLOOM -> {
+                    val u = dist / 0.24f
+                    if (u < 1.2f) kotlin.math.exp(-u * u * 2.4f) * inv else 0f
+                }
+                com.lekhani.android.theme.RippleStyle.CROSS -> {
+                    val wavePos = t * 0.60f
+                    val rowHit = if (kotlin.math.abs(dy) < 0.12f) {
+                        val u = (kotlin.math.abs(dx) - wavePos) / 0.12f
+                        kotlin.math.exp(-u * u * 2.8f) * inv
+                    } else 0f
+                    val colHit = if (kotlin.math.abs(dx) < 0.07f) {
+                        val u = (kotlin.math.abs(dy) - wavePos * 0.9f) / 0.16f
+                        kotlin.math.exp(-u * u * 2.8f) * inv
+                    } else 0f
+                    maxOf(rowHit, colHit)
+                }
+                com.lekhani.android.theme.RippleStyle.SWEEP -> {
+                    val wavePos = t * 0.58f
+                    val u = (kotlin.math.abs(dx) - wavePos) / 0.10f
+                    kotlin.math.exp(-u * u * 2.8f) * (inv * 0.85f + 0.15f)
+                }
+            }
+            if (strength > 0.12f) {
                 val color = if (theme.rippleHueStep <= 0.01f) {
                     Color(theme.accentColor)
                 } else {
                     computeChromaComposeColor(theme.chromaMode, phase, xRatio)
                 }
-                BorderStroke(1.3.dp, color.copy(alpha = 0.9f))
+                BorderStroke(1.3.dp, color.copy(alpha = (strength * 0.95f).coerceIn(0.2f, 0.95f)))
             } else {
                 BorderStroke(0.7.dp, Color(theme.keyBorderColor).copy(alpha = 0.7f))
             }
@@ -378,7 +416,7 @@ internal fun LiveKeyboardMiniPreview(
                     }
                     r1Keys.forEachIndexed { colIdx, ch ->
                         val xRatio = colIdx / 9f
-                        val border = getKeyBorder(xRatio, false)
+                        val border = getKeyBorder(xRatio, false, yRatio = 0.15f)
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -413,7 +451,7 @@ internal fun LiveKeyboardMiniPreview(
                     }
                     r2Keys.forEachIndexed { colIdx, ch ->
                         val xRatio = (colIdx + 0.5f) / 9f
-                        val border = getKeyBorder(xRatio, false)
+                        val border = getKeyBorder(xRatio, false, yRatio = 0.45f)
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -438,7 +476,7 @@ internal fun LiveKeyboardMiniPreview(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(2.5.dp)
                 ) {
-                    val shiftBorder = getKeyBorder(0f, false, isShiftOrAction = true)
+                    val shiftBorder = getKeyBorder(0f, false, isShiftOrAction = true, yRatio = 0.72f)
                     // Shift (interactive toggle)
                     Box(
                         modifier = Modifier
@@ -478,7 +516,7 @@ internal fun LiveKeyboardMiniPreview(
                     }
                     r3Keys.forEachIndexed { colIdx, ch ->
                         val xRatio = (colIdx + 1.5f) / 9f
-                        val border = getKeyBorder(xRatio, false)
+                        val border = getKeyBorder(xRatio, false, yRatio = 0.72f)
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -498,7 +536,7 @@ internal fun LiveKeyboardMiniPreview(
                     }
 
                     // Backspace — colored with keyShiftColor, NOT fake neon accent!
-                    val bsBorder = getKeyBorder(1f, false, isShiftOrAction = true)
+                    val bsBorder = getKeyBorder(1f, false, isShiftOrAction = true, yRatio = 0.72f)
                     Box(
                         modifier = Modifier
                             .weight(1.3f)
@@ -526,7 +564,7 @@ internal fun LiveKeyboardMiniPreview(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(2.5.dp)
                 ) {
-                    val symBorder = getKeyBorder(0f, false, isShiftOrAction = true)
+                    val symBorder = getKeyBorder(0f, false, isShiftOrAction = true, yRatio = 0.95f)
                     // Symbols switch
                     Box(
                         modifier = Modifier
@@ -541,7 +579,7 @@ internal fun LiveKeyboardMiniPreview(
                     }
 
                     // Punctuation / Dari
-                    val hasantaBorder = getKeyBorder(0.2f, false)
+                    val hasantaBorder = getKeyBorder(0.2f, false, yRatio = 0.95f)
                     Box(
                         modifier = Modifier
                             .weight(1.1f)
@@ -564,7 +602,7 @@ internal fun LiveKeyboardMiniPreview(
                     }
 
                     // Spacebar
-                    val spaceBorder = getKeyBorder(0.5f, true)
+                    val spaceBorder = getKeyBorder(0.5f, true, yRatio = 0.95f)
                     Box(
                         modifier = Modifier
                             .weight(4.2f)
@@ -586,7 +624,7 @@ internal fun LiveKeyboardMiniPreview(
                     }
 
                     // Enter Key — matches KeycapPaintPipeline action accent!
-                    val enterBorder = getKeyBorder(1f, true)
+                    val enterBorder = getKeyBorder(1f, true, yRatio = 0.95f)
                     val isCraftEnter = theme.surfaceStyle != com.lekhani.android.theme.KeySurfaceStyle.STANDARD &&
                         theme.surfaceStyle != com.lekhani.android.theme.KeySurfaceStyle.DRAGON_SCALE
                     val enterBg = if (isCraftEnter) {

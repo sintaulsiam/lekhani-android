@@ -60,6 +60,35 @@ class KeyboardPreferences private constructor(context: Context) {
         get() = prefs.getString(KEY_RIPPLE_STYLE_OVERRIDE, "") ?: ""
         set(value) = prefs.edit().putString(KEY_RIPPLE_STYLE_OVERRIDE, value).apply()
 
+    /**
+     * Transient live-preview overrides written by Theme Studio so the real IME
+     * updates instantly without modifying the user's saved [themeId] or
+     * [rippleStyleOverride]. Always cleared when preview closes or Theme Studio exits.
+     */
+    var previewThemeId: String
+        get() = prefs.getString(KEY_PREVIEW_THEME_ID, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_PREVIEW_THEME_ID, value).apply()
+
+    var previewRippleStyle: String
+        get() = prefs.getString(KEY_PREVIEW_RIPPLE_STYLE, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_PREVIEW_RIPPLE_STYLE, value).apply()
+
+    fun setThemePreview(themeId: String, rippleStyle: String = "") {
+        prefs.edit()
+            .putString(KEY_PREVIEW_THEME_ID, themeId)
+            .putString(KEY_PREVIEW_RIPPLE_STYLE, rippleStyle)
+            .apply()
+    }
+
+    fun clearThemePreview() {
+        if (prefs.contains(KEY_PREVIEW_THEME_ID) || prefs.contains(KEY_PREVIEW_RIPPLE_STYLE)) {
+            prefs.edit()
+                .remove(KEY_PREVIEW_THEME_ID)
+                .remove(KEY_PREVIEW_RIPPLE_STYLE)
+                .apply()
+        }
+    }
+
     var hasCompletedOnboarding: Boolean
         get() = if (prefs.contains(KEY_ONBOARDING_COMPLETED)) {
             prefs.getBoolean(KEY_ONBOARDING_COMPLETED, false)
@@ -743,6 +772,8 @@ class KeyboardPreferences private constructor(context: Context) {
         const val KEY_UI_LANGUAGE = "ui_language"
         const val KEY_THEME_ID = "theme_id"
         const val KEY_RIPPLE_STYLE_OVERRIDE = "ripple_style_override"
+        const val KEY_PREVIEW_THEME_ID = "preview_theme_id"
+        const val KEY_PREVIEW_RIPPLE_STYLE = "preview_ripple_style"
         const val KEY_APP_THEME_MODE = "app_theme_mode"
         const val KEY_CUSTOM_WALLPAPER_URI = "custom_wallpaper_uri"
         const val KEY_WALLPAPER_OPACITY = "custom_wallpaper_opacity"
