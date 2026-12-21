@@ -2416,11 +2416,14 @@ class LekhaniInputMethodService : InputMethodService() {
 
     private fun showQuickLayoutPicker() {
         val container = modesContainer ?: return
+        val minSheetHeight = (240 * resources.displayMetrics.density).toInt()
+        val kbHeight = maxOf(keyboardView?.height ?: 0, minSheetHeight)
         quickLayoutPickerComposeView = ImeSheetOverlayHost.ensureQuickLayoutPicker(
             context = this,
             container = container,
             existing = quickLayoutPickerComposeView,
             attachLifecycle = ::attachLifecycleOwner,
+            kbHeightPx = kbHeight,
             showFlow = _showQuickLayoutPickerFlow,
             themeFlow = _themeFlow,
             getEnabledSlots = ::getEnabledLayoutSlots,

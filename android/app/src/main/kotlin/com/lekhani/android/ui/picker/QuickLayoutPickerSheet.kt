@@ -68,30 +68,18 @@ fun QuickLayoutPickerSheet(
         enter = fadeIn(),
         exit = fadeOut(),
     ) {
-        Box(
+        Surface(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.28f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                    onClick = onDismiss,
+                    onClick = {},
                 ),
-            contentAlignment = Alignment.BottomCenter,
+            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+            color = Color(theme.backgroundColor),
+            tonalElevation = 8.dp
         ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 360.dp)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {},
-                    ),
-                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-                color = Color(theme.backgroundColor),
-                tonalElevation = 8.dp
-            ) {
             Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -149,6 +137,7 @@ fun QuickLayoutPickerSheet(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .weight(1f)
                                 .verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
@@ -243,4 +232,3 @@ fun QuickLayoutPickerSheet(
                 }
             }
         }
-    }

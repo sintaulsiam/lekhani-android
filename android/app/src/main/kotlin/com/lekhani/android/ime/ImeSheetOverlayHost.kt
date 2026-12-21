@@ -265,6 +265,7 @@ internal object ImeSheetOverlayHost {
         container: ViewGroup,
         existing: ComposeView?,
         attachLifecycle: (View) -> Unit,
+        kbHeightPx: Int,
         showFlow: StateFlow<Boolean>,
         themeFlow: StateFlow<KeyboardTheme>,
         getEnabledSlots: () -> List<com.lekhani.android.model.LayoutRegistry.LayoutSlot>,
@@ -278,7 +279,7 @@ internal object ImeSheetOverlayHost {
         container,
         existing,
         attachLifecycle,
-        heightPx = FrameLayout.LayoutParams.MATCH_PARENT,
+        heightPx = kbHeightPx,
     ) {
         val isVisible by showFlow.collectAsState()
         val theme by themeFlow.collectAsState()
