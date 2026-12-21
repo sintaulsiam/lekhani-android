@@ -186,7 +186,7 @@ class LekhaniInputMethodService : InputMethodService() {
         val activeRipple = if (previewId.isNotBlank()) {
             keyboardPrefs.previewRippleStyle
         } else {
-            keyboardPrefs.rippleStyleOverride
+            keyboardPrefs.getRippleOverrideForTheme(activeThemeId)
         }
         return ThemeRegistry.resolveThemeWithOverrides(this, activeThemeId, activeRipple)
     }
@@ -573,6 +573,8 @@ class LekhaniInputMethodService : InputMethodService() {
                 }
                 key == KeyboardPreferences.KEY_THEME_ID ||
                 key == KeyboardPreferences.KEY_RIPPLE_STYLE_OVERRIDE ||
+                key == KeyboardPreferences.KEY_THEME_RIPPLE_OVERRIDES ||
+                key == KeyboardPreferences.KEY_CHROMA_TAP_EFFECT ||
                 key == KeyboardPreferences.KEY_PREVIEW_THEME_ID ||
                 key == KeyboardPreferences.KEY_PREVIEW_RIPPLE_STYLE ||
                 key == KeyboardPreferences.KEY_CUSTOM_WALLPAPER_URI ||
@@ -580,6 +582,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 key == KeyboardPreferences.KEY_WALLPAPER_DIM -> {
                     val activeTheme = resolveActiveTheme()
                     _themeFlow.value = activeTheme
+                    keyboardView?.setChromaTapEffect(keyboardPrefs.chromaTapEffect)
                     keyboardView?.applyTheme(activeTheme)
                     keyboardView?.loadWallpaper(
                         keyboardPrefs.customWallpaperUri,
@@ -751,6 +754,7 @@ class LekhaniInputMethodService : InputMethodService() {
         updateEnterActionAndFieldType(info)
         val activeTheme = resolveActiveTheme()
         _themeFlow.value = activeTheme
+        keyboardView?.setChromaTapEffect(keyboardPrefs.chromaTapEffect)
         keyboardView?.applyTheme(activeTheme)
         keyboardView?.setGboardKarsActive(false)
         keyboardView?.enabledLayoutsCount = getEnabledLayouts().size
@@ -1015,6 +1019,7 @@ class LekhaniInputMethodService : InputMethodService() {
         }
         val activeTheme = resolveActiveTheme()
         _themeFlow.value = activeTheme
+        keyboardView?.setChromaTapEffect(keyboardPrefs.chromaTapEffect)
         keyboardView?.applyTheme(activeTheme)
         val isFloating = keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING
         rootInputContainer?.setBackgroundColor(

@@ -601,6 +601,12 @@ class KeyboardCanvasView @JvmOverloads constructor(
         invalidate()
     }
 
+    /** Updates tap feedback mode for continuous chroma themes (SHOCKWAVE / KEY_GLOW / OFF). */
+    fun setChromaTapEffect(modeName: String) {
+        keycapPaintPipeline.setChromaTapEffect(modeName)
+        invalidate()
+    }
+
     /**
      * Loads a background wallpaper image with memory-safe downsampling.
      */

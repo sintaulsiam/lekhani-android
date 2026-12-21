@@ -452,6 +452,7 @@ internal fun ThemeGridThumbnailCard(
     isPreviewing: Boolean = false,
     isEnglish: Boolean = false,
     sharedChromaPhase: Float = 0f,
+    activeRippleStyle: RippleStyle? = null,
     onSelect: () -> Unit,
     onApply: (() -> Unit)? = null,
     onFork: (() -> Unit)? = null,
@@ -677,7 +678,12 @@ internal fun ThemeGridThumbnailCard(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             val modeLabel = if (theme.chromaMode == ChromaMode.REACTIVE_RIPPLE) {
-                                if (isEnglish) "Reactive" else "রিপল"
+                                val base = if (isEnglish) "Reactive" else "রিপল"
+                                if (activeRippleStyle != null) {
+                                    "$base · ${if (isEnglish) activeRippleStyle.titleEnglish else activeRippleStyle.titleBengali}"
+                                } else {
+                                    base
+                                }
                             } else {
                                 if (isEnglish) "Chroma" else "ক্রোমা"
                             }
@@ -838,18 +844,20 @@ internal fun ThemePreviewBottomBar(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 14.dp, vertical = if (isTestingLive) 7.dp else 10.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isTestingLive) 6.dp else 8.dp)
         ) {
-            // Drag handle
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .width(36.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f))
-            )
+            // Drag handle (hidden while compact live test is open to reclaim vertical space)
+            if (!isTestingLive) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .width(36.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f))
+                )
+            }
 
             // Header: theme name + close
             Row(
@@ -990,7 +998,7 @@ internal fun ThemePreviewBottomBar(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         if (testInput.isEmpty()) {
@@ -1024,7 +1032,7 @@ internal fun ThemePreviewBottomBar(
                 )
             }
 
-            // Quick Ripple Style strip — only shown for reactive ripple themes
+            // Quick tap feedback strip — Ripple styles for reactive themes, or Shockwave/Glow/Off for continuous chroma
             if (theme.isRgbChroma && theme.chromaMode == ChromaMode.REACTIVE_RIPPLE) {
                 Row(
                     modifier = Modifier
@@ -1051,7 +1059,45 @@ internal fun ThemePreviewBottomBar(
                                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                                 color = if (active) MaterialTheme.colorScheme.onPrimaryContainer
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                            )
+                        }
+                    }
+                }
+            } else if (theme.isRgbChroma) {
+                var chromaTap by remember { mutableStateOf(prefs.chromaTapEffect) }
+                val options = listOf(
+                    KeyboardPreferences.CHROMA_TAP_SHOCKWAVE to (if (isEnglish) "Shockwave" else "শকওয়েভ"),
+                    KeyboardPreferences.CHROMA_TAP_KEY_GLOW to (if (isEnglish) "Key Glow" else "কী গ্লো"),
+                    KeyboardPreferences.CHROMA_TAP_OFF to (if (isEnglish) "Off" else "বন্ধ"),
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    options.forEach { (key, label) ->
+                        val active = chromaTap == key
+                        Surface(
+                            shape = CircleShape,
+                            color = if (active) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = if (active) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable {
+                                    chromaTap = key
+                                    prefs.chromaTapEffect = key
+                                },
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 11.sp,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (active) MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
                             )
                         }
                     }

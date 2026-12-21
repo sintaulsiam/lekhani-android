@@ -81,7 +81,7 @@ fun QuickLayoutPickerSheet(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
             ) {
                 // Single-line compact header
                 Row(
@@ -146,21 +146,21 @@ fun QuickLayoutPickerSheet(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
 
-                // 2-column compact layout grid (fits 6–8 layouts cleanly without scrolling)
+                // 2-column compact layout grid (fits all 7 layouts cleanly without scrolling)
                 val rows = remember(enabledSlots) { enabledSlots.chunked(2) }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
                         .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     rows.forEach { pair ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             pair.forEach { slot ->
                                 val isSelected = (slot == currentSlot)
@@ -191,7 +191,7 @@ fun QuickLayoutPickerSheet(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 11.dp, vertical = 9.dp),
+                                            .padding(horizontal = 10.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                     ) {

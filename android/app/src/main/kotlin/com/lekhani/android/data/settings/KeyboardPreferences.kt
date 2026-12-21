@@ -61,6 +61,48 @@ class KeyboardPreferences private constructor(context: Context) {
         set(value) = prefs.edit().putString(KEY_RIPPLE_STYLE_OVERRIDE, value).apply()
 
     /**
+     * Per-theme [com.lekhani.android.theme.RippleStyle] overrides stored as
+     * `"themeId=STYLE;themeId2=STYLE2"` so each reactive theme keeps its own ripple.
+     */
+    fun getRippleOverrideForTheme(themeId: String): String {
+        val raw = prefs.getString(KEY_THEME_RIPPLE_OVERRIDES, "") ?: ""
+        if (raw.isNotBlank()) {
+            for (entry in raw.split(';')) {
+                val eq = entry.indexOf('=')
+                if (eq > 0 && entry.substring(0, eq) == themeId) {
+                    return entry.substring(eq + 1)
+                }
+            }
+        }
+        return rippleStyleOverride
+    }
+
+    fun setRippleOverrideForTheme(themeId: String, styleName: String) {
+        val raw = prefs.getString(KEY_THEME_RIPPLE_OVERRIDES, "") ?: ""
+        val map = LinkedHashMap<String, String>()
+        if (raw.isNotBlank()) {
+            for (entry in raw.split(';')) {
+                val eq = entry.indexOf('=')
+                if (eq > 0) {
+                    map[entry.substring(0, eq)] = entry.substring(eq + 1)
+                }
+            }
+        }
+        if (styleName.isBlank()) {
+            map.remove(themeId)
+        } else {
+            map[themeId] = styleName
+        }
+        val encoded = map.entries.joinToString(";") { "${it.key}=${it.value}" }
+        prefs.edit().putString(KEY_THEME_RIPPLE_OVERRIDES, encoded).apply()
+    }
+
+    /** Tap feedback style for continuous chroma themes: SHOCKWAVE, KEY_GLOW, or OFF. */
+    var chromaTapEffect: String
+        get() = prefs.getString(KEY_CHROMA_TAP_EFFECT, CHROMA_TAP_SHOCKWAVE) ?: CHROMA_TAP_SHOCKWAVE
+        set(value) = prefs.edit().putString(KEY_CHROMA_TAP_EFFECT, value).apply()
+
+    /**
      * Transient live-preview overrides written by Theme Studio so the real IME
      * updates instantly without modifying the user's saved [themeId] or
      * [rippleStyleOverride]. Always cleared when preview closes or Theme Studio exits.
@@ -772,6 +814,11 @@ class KeyboardPreferences private constructor(context: Context) {
         const val KEY_UI_LANGUAGE = "ui_language"
         const val KEY_THEME_ID = "theme_id"
         const val KEY_RIPPLE_STYLE_OVERRIDE = "ripple_style_override"
+        const val KEY_THEME_RIPPLE_OVERRIDES = "theme_ripple_overrides"
+        const val KEY_CHROMA_TAP_EFFECT = "chroma_tap_effect"
+        const val CHROMA_TAP_SHOCKWAVE = "SHOCKWAVE"
+        const val CHROMA_TAP_KEY_GLOW = "KEY_GLOW"
+        const val CHROMA_TAP_OFF = "OFF"
         const val KEY_PREVIEW_THEME_ID = "preview_theme_id"
         const val KEY_PREVIEW_RIPPLE_STYLE = "preview_ripple_style"
         const val KEY_APP_THEME_MODE = "app_theme_mode"

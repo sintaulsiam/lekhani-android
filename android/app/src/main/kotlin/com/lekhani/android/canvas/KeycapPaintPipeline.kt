@@ -620,6 +620,16 @@ class KeycapPaintPipeline(
     private var lastThemeId = ""
     private var lastRippleStyle = RippleStyle.RING
     private var pendingDemoRipple = false
+    /** Continuous chroma tap effect mode: 0 = Shockwave, 1 = Key Glow, 2 = Off. */
+    private var chromaTapEffectMode: Int = 0
+
+    fun setChromaTapEffect(modeName: String) {
+        chromaTapEffectMode = when (modeName) {
+            "KEY_GLOW" -> 1
+            "OFF" -> 2
+            else -> 0
+        }
+    }
 
     fun applyTheme(theme: KeyboardTheme) {
         val isReactiveNow = theme.isRgbChroma && theme.chromaMode == ChromaMode.REACTIVE_RIPPLE
@@ -1179,10 +1189,12 @@ class KeycapPaintPipeline(
                 val yRatio = if (host.height > 0f) (drawBounds.centerY() / host.height).coerceIn(0f, 1f) else 0.5f
                 val diagRatio = (xRatio * 0.72f + yRatio * 0.35f).coerceIn(0f, 1f)
                 keyChromaColor = keyboardPainter.getChromaColor(activeTheme.chromaMode, now, diagRatio)
-                if (isShockwaveActive) {
+                if (isShockwaveActive && chromaTapEffectMode == 0) {
                     val dist = kotlin.math.hypot(drawBounds.centerX() - shockwaveX, drawBounds.centerY() - shockwaveY)
                     val band = 56f * density
                     shockwaveBoost = ((1f - kotlin.math.abs(dist - shockwaveRadius) / band).coerceIn(0f, 1f)) * shockwaveFade
+                } else if (chromaTapEffectMode == 1 && i == host.pressedKeyIndex) {
+                    shockwaveBoost = 0.95f
                 }
                 val showGlow = activeTheme.chromaStyle != ChromaStyle.CLEAN_MINIMAL ||
                     key.action == KeyAction.Enter ||
