@@ -1198,50 +1198,51 @@ class KeycapPaintPipeline(
 
                         val strength = when (style) {
                             RippleStyle.RING -> {
-                                val band = 62f * density
+                                // Crisp, unmistakable expanding shockwave ring across the board
+                                val band = 28f * density
                                 val waveR = eased * maxR
-                                val u = ((dist - waveR) / band)
-                                val gauss = kotlin.math.exp(-u * u * 2.2f)
-                                val core = if (dist < 30f * density) inv * inv else 0f
-                                maxOf(gauss * inv, core)
+                                val u = (dist - waveR) / band
+                                val gauss = kotlin.math.exp(-u * u * 2.8f)
+                                val core = if (dist < 24f * density && t < 0.28f) (1f - t / 0.28f) * 0.9f else 0f
+                                maxOf(gauss * (inv * 0.85f + 0.15f), core)
                             }
                             RippleStyle.KEY_FADE -> {
-                                // Clean mechanical-keyboard afterglow: originating key only
-                                val hitRadius = if (reactiveIsSpace[s]) 72f * density else 30f * density
-                                if (dist < hitRadius) inv * inv * 0.95f else 0f
+                                // Strictly the originating key: crisp mechanical afterglow, zero spill
+                                val hitW = if (reactiveIsSpace[s]) 72f * density else 20f * density
+                                val hitH = 22f * density
+                                if (kotlin.math.abs(dx) < hitW && kotlin.math.abs(dy) < hitH) {
+                                    inv * inv
+                                } else 0f
                             }
                             RippleStyle.BLOOM -> {
-                                // Soft local halo hugging the pressed key and its 1-ring neighbors
-                                val radius = 92f * reactiveRadScale * density
+                                // Tight, cozy 1-ring halo around the pressed key & direct neighbors
+                                val radius = 58f * reactiveRadScale * density
                                 val u = dist / radius
-                                if (u < 1.35f) {
-                                    kotlin.math.exp(-u * u * 2.0f) * inv * inv
+                                if (u < 1.2f) {
+                                    kotlin.math.exp(-u * u * 2.4f) * inv
                                 } else 0f
                             }
                             RippleStyle.CROSS -> {
-                                // Sleek horizontal + vertical pulse radiating from pressed key
-                                val axisBand = 24f * density
+                                // Razor-clean 1-key-wide row + column crosshair pulse
+                                val onRow = kotlin.math.abs(dy) < 16f * density
+                                val onCol = kotlin.math.abs(dx) < 16f * density
                                 val wavePos = eased * maxR
-                                val onRow = kotlin.math.abs(dy) < axisBand
-                                val onCol = kotlin.math.abs(dx) < axisBand
                                 val rowHit = if (onRow) {
-                                    val u = (kotlin.math.abs(dx) - wavePos) / (54f * density)
-                                    kotlin.math.exp(-u * u * 2.2f) * inv
+                                    val u = (kotlin.math.abs(dx) - wavePos) / (30f * density)
+                                    kotlin.math.exp(-u * u * 2.8f) * inv
                                 } else 0f
                                 val colHit = if (onCol) {
-                                    val u = (kotlin.math.abs(dy) - wavePos * 0.72f) / (46f * density)
-                                    kotlin.math.exp(-u * u * 2.2f) * inv
+                                    val u = (kotlin.math.abs(dy) - wavePos * 0.68f) / (26f * density)
+                                    kotlin.math.exp(-u * u * 2.8f) * inv
                                 } else 0f
-                                val core = if (dist < 28f * density) inv * inv else 0f
+                                val core = if (dist < 22f * density && t < 0.25f) (1f - t / 0.25f) else 0f
                                 maxOf(rowHit, colHit, core)
                             }
                             RippleStyle.SWEEP -> {
-                                // Clean horizontal curtain sweep left/right from tapped key
+                                // Clean full-height vertical light bar sweeping left & right
                                 val wavePos = eased * maxR
-                                val u = (kotlin.math.abs(dx) - wavePos) / (48f * density)
-                                val sweep = kotlin.math.exp(-u * u * 2.4f) * inv
-                                val core = if (dist < 28f * density) inv * inv else 0f
-                                maxOf(sweep, core)
+                                val u = (kotlin.math.abs(dx) - wavePos) / (26f * density)
+                                kotlin.math.exp(-u * u * 2.8f) * (inv * 0.85f + 0.15f)
                             }
                         }
 
@@ -1269,8 +1270,8 @@ class KeycapPaintPipeline(
                         val g = (accG / accW).toInt().coerceIn(0, 255)
                         val b = (accB / accW).toInt().coerceIn(0, 255)
                         reactiveColor = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
-                        val maxGlowAlpha = if (activeTheme.isDark) 0x54 else 0x3C
-                        val glowAlpha = (reactiveIntensity * maxGlowAlpha).toInt().coerceIn(0, 0x7A)
+                        val maxGlowAlpha = if (activeTheme.isDark) 0x72 else 0x4E
+                        val glowAlpha = (reactiveIntensity * maxGlowAlpha).toInt().coerceIn(0, 0x90)
                         val glowPad = (1.1f + reactiveIntensity * 1.9f) * density
                         rgbUnderglowPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(reactiveColor, glowAlpha)
                         scratchRect.set(drawBounds.left - glowPad, drawBounds.top - glowPad, drawBounds.right + glowPad, drawBounds.bottom + glowPad)
@@ -1290,10 +1291,10 @@ class KeycapPaintPipeline(
 
             // Subtle translucent RGB surface shockwave on reactive ripple themes (keeps labels crisp)
             if (isReactiveRipple && reactiveIntensity > 0.03f) {
-                val maxTint = if (activeTheme.isDark) 0x26 else 0x1A
+                val maxTint = if (activeTheme.isDark) 0x3C else 0x28
                 reactiveTintPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
                     reactiveColor,
-                    (reactiveIntensity * maxTint).toInt().coerceIn(0, 0x40),
+                    (reactiveIntensity * maxTint).toInt().coerceIn(0, 0x58),
                 )
                 canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, reactiveTintPaint)
             }
