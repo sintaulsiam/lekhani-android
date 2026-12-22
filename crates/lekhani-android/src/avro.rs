@@ -846,7 +846,7 @@ fn append_prefix_matches(lower: &str, primary: &str, candidates: &mut Vec<String
             }
         }
         alt_hits.sort_by_key(|a| std::cmp::Reverse(a.1));
-        for (w, _) in alt_hits.into_iter().take(3) {
+        for (w, _) in alt_hits.into_iter().take(3).rev() {
             // Surface high-frequency completions prominently right after the top 2 Bengali words.
             let idx = candidates.len().min(2);
             candidates.insert(idx, w);

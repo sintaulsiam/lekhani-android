@@ -554,18 +554,22 @@ pub(crate) fn prune_unreduced_duplicate_noise(
         if db.is_exact_dictionary_word(cand) || db.trie.contains_exact(cand) {
             return true;
         }
-        // Detect any adjacent identical Bengali consonant pair (e.g. দদ) where adding hasanta
-        // (দ্দ) matches another candidate already present in the list.
+        // Detect adjacent identical Bengali consonants (e.g. দদ) or dental/retroflex twins
+        // (e.g. দড, তট) where the conjunct form (দ্দ, ত্ত) is already present in `candidates`.
         let chars: Vec<char> = cand.chars().collect();
         for i in 0..chars.len().saturating_sub(1) {
-            let c = chars[i];
-            if c == chars[i + 1] && ('\u{0995}'..='\u{09B9}').contains(&c) {
+            let c1 = chars[i];
+            let c2 = chars[i + 1];
+            let is_dup_or_twin = (c1 == c2 && ('\u{0995}'..='\u{09B9}').contains(&c1))
+                || matches!((c1, c2), ('দ', 'ড') | ('ড', 'দ') | ('ত', 'ট') | ('ট', 'ত'));
+            if is_dup_or_twin {
                 let mut conjunct = String::with_capacity(cand.len() + 3);
                 for &ch in &chars[..=i] {
                     conjunct.push(ch);
                 }
                 conjunct.push('্');
-                for &ch in &chars[i + 1..] {
+                conjunct.push(c1);
+                for &ch in &chars[i + 2..] {
                     conjunct.push(ch);
                 }
                 if snapshot.iter().any(|other| other == &conjunct) {
