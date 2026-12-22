@@ -550,8 +550,8 @@ pub(crate) fn ascii_lower_cow(s: &str) -> std::borrow::Cow<'_, str> {
     }
 }
 
-/// Bounded 64-entry ring cache for `trie.find_prefix_entries(stem, limit)` so rapid
-/// `Backspace -> retype` and repeated words hit RAM in nanoseconds without re-traversing.
+/// Bounded incremental prefix lookup combining a 64-entry ring cache with
+/// `IncrementalPrefixCursor` so extending a word narrows in RAM and Backspace pops in O(1).
 pub(crate) fn cached_prefix_entries(
     db: &lekhani_core::PhoneticDatabase,
     stem: &str,
@@ -562,6 +562,8 @@ pub(crate) fn cached_prefix_entries(
     thread_local! {
         static PREFIX_CACHE: std::cell::RefCell<CacheMap> =
             std::cell::RefCell::new(std::collections::VecDeque::with_capacity(MAX_CACHE));
+        static PREFIX_CURSOR: std::cell::RefCell<crate::phonetic_postprocess::IncrementalPrefixCursor> =
+            std::cell::RefCell::new(crate::phonetic_postprocess::IncrementalPrefixCursor::default());
     }
     if let Some(hit) = PREFIX_CACHE.with(|cell| {
         let cache = cell.borrow();
@@ -572,12 +574,7 @@ pub(crate) fn cached_prefix_entries(
     }) {
         return hit;
     }
-    let fresh: Vec<(String, u32)> = db
-        .trie
-        .find_prefix_entries(stem, limit)
-        .into_iter()
-        .map(|(w, f)| (w.to_string(), f))
-        .collect();
+    let fresh = PREFIX_CURSOR.with(|cell| cell.borrow_mut().lookup_or_query(db, stem, limit));
     PREFIX_CACHE.with(|cell| {
         let mut cache = cell.borrow_mut();
         if cache.len() >= MAX_CACHE {

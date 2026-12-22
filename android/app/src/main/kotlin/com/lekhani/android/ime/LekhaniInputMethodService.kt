@@ -167,15 +167,12 @@ class LekhaniInputMethodService : InputMethodService() {
      */
     private val _candidateState = MutableStateFlow<CandidateStripState>(CandidateStripState.Empty)
     val candidateState: StateFlow<CandidateStripState> = _candidateState.asStateFlow()
-    private var pendingCandidateState: CandidateStripState? = null
-    private var lastCandidateEmitMs: Long = 0L
-    private var candidateFrameScheduled: Boolean = false
-    private val candidateFrameCallback = android.view.Choreographer.FrameCallback {
-        candidateFrameScheduled = false
-        val pending = pendingCandidateState ?: return@FrameCallback
-        pendingCandidateState = null
-        lastCandidateEmitMs = android.os.SystemClock.uptimeMillis()
-        emitCandidateState(pending)
+    private val candidateStripController by lazy {
+        CandidateStripController(
+            scope = serviceScope,
+            currentState = { _candidateState.value },
+            onEmit = { emitCandidateState(it) },
+        )
     }
 
     /** Routes plain active-typing candidates to the zero-alloc Canvas strip (120 FPS). */
@@ -263,12 +260,6 @@ class LekhaniInputMethodService : InputMethodService() {
     private val _paletteHeightDp = MutableStateFlow(304.dp)
     private var isCurrentFieldPrivate: Boolean = false
     private var isCurrentFieldFormalApp: Boolean = false
-    @Volatile
-    private var lastTopicQueryKey: String = ""
-    @Volatile
-    private var lastTopicAnnotations: List<com.lekhani.android.ffi.CandidateTopicAnnotation> = emptyList()
-    private val candidateGeneration = java.util.concurrent.atomic.AtomicLong(0L)
-    private var pendingCandidateJob: kotlinx.coroutines.Job? = null
     @Volatile
     private var isCurrentFieldLearningFrozen: Boolean = false
     private var consumedBackOnKeyDown: Boolean = false
@@ -3878,99 +3869,31 @@ class LekhaniInputMethodService : InputMethodService() {
         val avroPreviewSnapshot = keyboardPrefs.avroShowEnglishPreview
         val codeShieldSnapshot = keyboardPrefs.codeShieldEnabled
         val avroStripOrderSnapshot = keyboardPrefs.avroStripOrder
-        val gen = candidateGeneration.incrementAndGet()
-        pendingCandidateJob?.cancel()
 
-        // Capture immutable snapshot and run candidate enrichment, homophone annotation,
-        // emoji matching, and topic/verb JNI off the main thread. Stale results drop cleanly
-        // when another keystroke, Space commit, or clear arrives.
-        pendingCandidateJob = serviceScope.launch(Dispatchers.Default) {
-            if (gen != candidateGeneration.get()) return@launch
-            val params = CandidateStripCoordinator.Params(
-                rawCandidates = rawSnapshot,
-                rawInput = rawInputSnapshot,
-                layout = layoutSnapshot,
-                undo = undo,
-                englishPredictiveSuggestions = englishPredSnapshot,
-                avroShowEnglishPreview = avroPreviewSnapshot,
-                codeShieldEnabled = codeShieldSnapshot,
-                avroStripOrder = avroStripOrderSnapshot,
-                isBlacklisted = { blacklist.isBlacklisted(it) },
-                suppressEmojiHints = isFormalSnapshot || isPrivateSnapshot || isClassicSnapshot,
-                verbParadigmChecker = { word ->
-                    if (isClassicSnapshot) {
-                        false
-                    } else {
-                        synchronized(verbParadigmCache) { verbParadigmCache[word] } ?: run {
-                            val hasParadigm = try {
-                                session.getVerbHonorificParadigm(word).size > 1
-                            } catch (_: Exception) {
-                                false
-                            }
-                            synchronized(verbParadigmCache) { verbParadigmCache[word] = hasParadigm }
-                            hasParadigm
-                        }
-                    }
-                },
-                lpsChips = lpsChips,
-                topicAnnotator = { candidates ->
-                    if (isClassicSnapshot || contextSnapshot.isBlank()) {
-                        emptyList()
-                    } else {
-                        val topBn = candidates.filter { it.isNotEmpty() && !it.all { c -> c.code < 128 } }.take(5)
-                        if (topBn.isEmpty()) {
-                            emptyList()
-                        } else {
-                            val cacheKey = "${contextSnapshot.hashCode()}:${topBn.joinToString("\u0000")}"
-                            if (cacheKey == lastTopicQueryKey) {
-                                lastTopicAnnotations
-                            } else {
-                                val result = try {
-                                    session.annotateCandidateTopics(topBn)
-                                } catch (_: Exception) {
-                                    emptyList()
-                                }
-                                lastTopicQueryKey = cacheKey
-                                lastTopicAnnotations = result
-                                result
-                            }
-                        }
-                    }
-                },
-                annotateHomophones = annotateHomophones,
-            )
-
-            android.os.Trace.beginSection("lekhani.candidate_strip")
-            val newState = try {
-                CandidateStripCoordinator.resolveStripState(params)
-            } finally {
-                android.os.Trace.endSection()
-            }
-            if (gen != candidateGeneration.get()) return@launch
-            kotlinx.coroutines.withContext(Dispatchers.Main.immediate) {
-                if (gen != candidateGeneration.get()) return@withContext
-                val currentOrPending = pendingCandidateState ?: _candidateState.value
-                if (CandidateStripCoordinator.shouldSkipEmission(currentOrPending, newState)) {
-                    return@withContext
-                }
-                val now = android.os.SystemClock.uptimeMillis()
-                if (now - lastCandidateEmitMs < 6L) {
-                    pendingCandidateState = newState
-                    if (!candidateFrameScheduled) {
-                        candidateFrameScheduled = true
-                        android.view.Choreographer.getInstance().postFrameCallback(candidateFrameCallback)
-                    }
-                    return@withContext
-                }
-                if (candidateFrameScheduled) {
-                    android.view.Choreographer.getInstance().removeFrameCallback(candidateFrameCallback)
-                    candidateFrameScheduled = false
-                }
-                pendingCandidateState = null
-                lastCandidateEmitMs = now
-                emitCandidateState(newState)
-            }
-        }
+        candidateStripController.enqueueRefinement(
+            isClassic = isClassicSnapshot,
+            contextSnapshot = contextSnapshot,
+            fetchVerbParadigmCount = { word -> session.getVerbHonorificParadigm(word).size },
+            fetchTopicAnnotations = { topBn -> session.annotateCandidateTopics(topBn) },
+            buildParams = { verbChecker, topicAnnotator ->
+                CandidateStripCoordinator.Params(
+                    rawCandidates = rawSnapshot,
+                    rawInput = rawInputSnapshot,
+                    layout = layoutSnapshot,
+                    undo = undo,
+                    englishPredictiveSuggestions = englishPredSnapshot,
+                    avroShowEnglishPreview = avroPreviewSnapshot,
+                    codeShieldEnabled = codeShieldSnapshot,
+                    avroStripOrder = avroStripOrderSnapshot,
+                    isBlacklisted = { blacklist.isBlacklisted(it) },
+                    suppressEmojiHints = isFormalSnapshot || isPrivateSnapshot || isClassicSnapshot,
+                    verbParadigmChecker = verbChecker,
+                    lpsChips = lpsChips,
+                    topicAnnotator = topicAnnotator,
+                    annotateHomophones = annotateHomophones,
+                )
+            },
+        )
     }
 
     /**
@@ -3978,16 +3901,9 @@ class LekhaniInputMethodService : InputMethodService() {
      */
     private fun clearCandidates() {
         if (currentMode == InputViewMode.EMOJI_SEARCH) return
-        candidateGeneration.incrementAndGet()
-        pendingCandidateJob?.cancel()
-        pendingCandidateJob = null
-        if (candidateFrameScheduled) {
-            android.view.Choreographer.getInstance().removeFrameCallback(candidateFrameCallback)
-            candidateFrameScheduled = false
-        }
+        candidateStripController.cancelPending()
         candidateStripCanvasView?.visibility = View.GONE
         candidateStripComposeView?.visibility = View.VISIBLE
-        pendingCandidateState = null
         activeInspectedWord = null
         _candidateState.value = CandidateStripState.Empty
         updateCandidatesVisibility()
