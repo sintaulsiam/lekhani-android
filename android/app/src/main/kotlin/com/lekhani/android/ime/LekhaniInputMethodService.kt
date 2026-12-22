@@ -946,7 +946,9 @@ class LekhaniInputMethodService : InputMethodService() {
                 activeInspectedWord = null
                 clearUndo()
                 refreshSurroundingContext()
-                val isPhoneticInspectable = (session.getLayout() == LekhaniLayoutType.AVRO || session.getLayout() == LekhaniLayoutType.LPS_PHONETIC) && !isCurrentFieldPrivate
+                val isPhoneticInspectable = !isFieldCleared &&
+                    (session.getLayout() == LekhaniLayoutType.AVRO || session.getLayout() == LekhaniLayoutType.LPS_PHONETIC) &&
+                    !isCurrentFieldPrivate
                 if (!isPhoneticInspectable) {
                     clearCandidates()
                 } else {
@@ -1307,6 +1309,12 @@ class LekhaniInputMethodService : InputMethodService() {
                 blacklist.add(item.text)
                 feedbackManager.onLongPressFeedback(this)
                 removeCandidateText(item.text)
+            }
+            onShowToolbarClick = {
+                feedbackManager.onKeyFeedback(this)
+                isFastCanvasStripActive = false
+                _candidateState.value = CandidateStripState.Empty
+                updateCandidatesVisibility()
             }
         }
         candidateStripCanvasView = fastCanvasStrip
@@ -3970,6 +3978,7 @@ class LekhaniInputMethodService : InputMethodService() {
      */
     private fun clearCandidates() {
         if (currentMode == InputViewMode.EMOJI_SEARCH) return
+        avroStripJob?.cancel()
         candidateStripController.cancelPending()
         isFastCanvasStripActive = false
         candidateStripCanvasView?.visibility = View.GONE
@@ -4927,10 +4936,17 @@ class LekhaniInputMethodService : InputMethodService() {
                             }
                         }
                     } else if (keyboardPrefs.isNextWordActive(queryLayout)) {
-                        val nextWords = try {
-                            session.predictNextWords(5u)
-                        } catch (_: Exception) {
+                        val trimmedCtx = effectiveContext.trimEnd()
+                        val lastCh = trimmedCtx.lastOrNull()
+                        val isSentenceBoundary = lastCh == '।' || lastCh == '॥' || lastCh == '.' || lastCh == '?' || lastCh == '!'
+                        val nextWords = if (isSentenceBoundary) {
                             emptyList()
+                        } else {
+                            try {
+                                session.predictNextWords(5u)
+                            } catch (_: Exception) {
+                                emptyList()
+                            }
                         }
                         if (nextWords.isNotEmpty()) {
                             withContext(Dispatchers.Main) {
@@ -5050,6 +5066,20 @@ class LekhaniInputMethodService : InputMethodService() {
                 } catch (_: Exception) {
                     Pair("", "")
                 }
+            }
+
+            val lastBeforeChar = before.lastOrNull()
+            val cursorAtWordBoundary = before.isEmpty() ||
+                lastBeforeChar == null ||
+                lastBeforeChar.isWhitespace() ||
+                lastBeforeChar in SMART_PUNCTUATION_CHARS
+            if (cursorAtWordBoundary) {
+                withContext(Dispatchers.Main) {
+                    if (currentMode == InputViewMode.KEYBOARD && !session.isComposing() && preeditShadow.isEmpty() && rawInputBuffer.isEmpty()) {
+                        clearCandidates()
+                    }
+                }
+                return@launch
             }
 
             val res = withContext(Dispatchers.Default) {
