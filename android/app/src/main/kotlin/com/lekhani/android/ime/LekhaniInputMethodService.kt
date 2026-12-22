@@ -271,8 +271,12 @@ class LekhaniInputMethodService : InputMethodService() {
     private val _paletteHeightDp = MutableStateFlow(304.dp)
     private var isCurrentFieldPrivate: Boolean = false
     private var isCurrentFieldFormalApp: Boolean = false
+    @Volatile
     private var lastTopicQueryKey: String = ""
+    @Volatile
     private var lastTopicAnnotations: List<com.lekhani.android.ffi.CandidateTopicAnnotation> = emptyList()
+    private val candidateGeneration = java.util.concurrent.atomic.AtomicLong(0L)
+    private var pendingCandidateJob: kotlinx.coroutines.Job? = null
     @Volatile
     private var isCurrentFieldLearningFrozen: Boolean = false
     private var consumedBackOnKeyDown: Boolean = false
@@ -3879,90 +3883,110 @@ class LekhaniInputMethodService : InputMethodService() {
             emptyList()
         }
 
-        val params = CandidateStripCoordinator.Params(
-            rawCandidates = raw,
-            rawInput = rawInputBuffer.toString(),
-            layout = session.getLayout(),
-            undo = undo,
-            englishPredictiveSuggestions = keyboardPrefs.englishPredictiveSuggestions,
-            avroShowEnglishPreview = keyboardPrefs.avroShowEnglishPreview,
-            codeShieldEnabled = keyboardPrefs.codeShieldEnabled,
-            avroStripOrder = keyboardPrefs.avroStripOrder,
-            isBlacklisted = { blacklist.isBlacklisted(it) },
-            suppressEmojiHints = isCurrentFieldFormalApp ||
-                isCurrentFieldPrivate ||
-                keyboardPrefs.isPhoneticClassicActive(session.getLayout()),
-            verbParadigmChecker = { word ->
-                if (keyboardPrefs.isPhoneticClassicActive(session.getLayout())) {
-                    false
-                } else {
-                    verbParadigmCache[word] ?: run {
-                        val hasParadigm = try {
-                            session.getVerbHonorificParadigm(word).size > 1
-                        } catch (_: Exception) {
-                            false
+        val layoutSnapshot = session.getLayout()
+        val isClassicSnapshot = keyboardPrefs.isPhoneticClassicActive(layoutSnapshot)
+        val isFormalSnapshot = isCurrentFieldFormalApp
+        val isPrivateSnapshot = isCurrentFieldPrivate
+        val contextSnapshot = cachedSurroundingContext
+        val rawSnapshot = if (raw is ArrayList) raw.toList() else ArrayList(raw)
+        val rawInputSnapshot = rawInputBuffer.toString()
+        val englishPredSnapshot = keyboardPrefs.englishPredictiveSuggestions
+        val avroPreviewSnapshot = keyboardPrefs.avroShowEnglishPreview
+        val codeShieldSnapshot = keyboardPrefs.codeShieldEnabled
+        val avroStripOrderSnapshot = keyboardPrefs.avroStripOrder
+        val gen = candidateGeneration.incrementAndGet()
+        pendingCandidateJob?.cancel()
+
+        // Capture immutable snapshot and run candidate enrichment, homophone annotation,
+        // emoji matching, and topic/verb JNI off the main thread. Stale results drop cleanly
+        // when another keystroke, Space commit, or clear arrives.
+        pendingCandidateJob = serviceScope.launch(Dispatchers.Default) {
+            if (gen != candidateGeneration.get()) return@launch
+            val params = CandidateStripCoordinator.Params(
+                rawCandidates = rawSnapshot,
+                rawInput = rawInputSnapshot,
+                layout = layoutSnapshot,
+                undo = undo,
+                englishPredictiveSuggestions = englishPredSnapshot,
+                avroShowEnglishPreview = avroPreviewSnapshot,
+                codeShieldEnabled = codeShieldSnapshot,
+                avroStripOrder = avroStripOrderSnapshot,
+                isBlacklisted = { blacklist.isBlacklisted(it) },
+                suppressEmojiHints = isFormalSnapshot || isPrivateSnapshot || isClassicSnapshot,
+                verbParadigmChecker = { word ->
+                    if (isClassicSnapshot) {
+                        false
+                    } else {
+                        synchronized(verbParadigmCache) { verbParadigmCache[word] } ?: run {
+                            val hasParadigm = try {
+                                session.getVerbHonorificParadigm(word).size > 1
+                            } catch (_: Exception) {
+                                false
+                            }
+                            synchronized(verbParadigmCache) { verbParadigmCache[word] = hasParadigm }
+                            hasParadigm
                         }
-                        verbParadigmCache[word] = hasParadigm
-                        hasParadigm
                     }
-                }
-            },
-            lpsChips = lpsChips,
-            topicAnnotator = { candidates ->
-                if (keyboardPrefs.isPhoneticClassicActive(session.getLayout()) || cachedSurroundingContext.isBlank()) {
-                    emptyList()
-                } else {
-                    val topBn = candidates.filter { it.isNotEmpty() && !it.all { c -> c.code < 128 } }.take(5)
-                    if (topBn.isEmpty()) {
+                },
+                lpsChips = lpsChips,
+                topicAnnotator = { candidates ->
+                    if (isClassicSnapshot || contextSnapshot.isBlank()) {
                         emptyList()
                     } else {
-                        val cacheKey = "${cachedSurroundingContext.hashCode()}:${topBn.joinToString("\u0000")}"
-                        if (cacheKey == lastTopicQueryKey) {
-                            lastTopicAnnotations
+                        val topBn = candidates.filter { it.isNotEmpty() && !it.all { c -> c.code < 128 } }.take(5)
+                        if (topBn.isEmpty()) {
+                            emptyList()
                         } else {
-                            val result = try {
-                                session.annotateCandidateTopics(topBn)
-                            } catch (_: Exception) {
-                                emptyList()
+                            val cacheKey = "${contextSnapshot.hashCode()}:${topBn.joinToString("\u0000")}"
+                            if (cacheKey == lastTopicQueryKey) {
+                                lastTopicAnnotations
+                            } else {
+                                val result = try {
+                                    session.annotateCandidateTopics(topBn)
+                                } catch (_: Exception) {
+                                    emptyList()
+                                }
+                                lastTopicQueryKey = cacheKey
+                                lastTopicAnnotations = result
+                                result
                             }
-                            lastTopicQueryKey = cacheKey
-                            lastTopicAnnotations = result
-                            result
                         }
                     }
-                }
-            },
-            annotateHomophones = annotateHomophones,
-        )
+                },
+                annotateHomophones = annotateHomophones,
+            )
 
-        android.os.Trace.beginSection("lekhani.candidate_strip")
-        val newState = try {
-            CandidateStripCoordinator.resolveStripState(params)
-        } finally {
-            android.os.Trace.endSection()
-        }
-        val currentOrPending = pendingCandidateState ?: _candidateState.value
-        if (CandidateStripCoordinator.shouldSkipEmission(currentOrPending, newState)) {
-            return
-        }
-        val now = android.os.SystemClock.uptimeMillis()
-        if (now - lastCandidateEmitMs < 6L) {
-            pendingCandidateState = newState
-            if (!candidateFrameScheduled) {
-                candidateFrameScheduled = true
-                android.view.Choreographer.getInstance().postFrameCallback(candidateFrameCallback)
+            android.os.Trace.beginSection("lekhani.candidate_strip")
+            val newState = try {
+                CandidateStripCoordinator.resolveStripState(params)
+            } finally {
+                android.os.Trace.endSection()
             }
-            return
+            if (gen != candidateGeneration.get()) return@launch
+            kotlinx.coroutines.withContext(Dispatchers.Main.immediate) {
+                if (gen != candidateGeneration.get()) return@withContext
+                val currentOrPending = pendingCandidateState ?: _candidateState.value
+                if (CandidateStripCoordinator.shouldSkipEmission(currentOrPending, newState)) {
+                    return@withContext
+                }
+                val now = android.os.SystemClock.uptimeMillis()
+                if (now - lastCandidateEmitMs < 6L) {
+                    pendingCandidateState = newState
+                    if (!candidateFrameScheduled) {
+                        candidateFrameScheduled = true
+                        android.view.Choreographer.getInstance().postFrameCallback(candidateFrameCallback)
+                    }
+                    return@withContext
+                }
+                if (candidateFrameScheduled) {
+                    android.view.Choreographer.getInstance().removeFrameCallback(candidateFrameCallback)
+                    candidateFrameScheduled = false
+                }
+                pendingCandidateState = null
+                lastCandidateEmitMs = now
+                emitCandidateState(newState)
+            }
         }
-        if (candidateFrameScheduled) {
-            android.view.Choreographer.getInstance().removeFrameCallback(candidateFrameCallback)
-            candidateFrameScheduled = false
-        }
-        candidateStripCanvasView?.visibility = View.GONE
-        candidateStripComposeView?.visibility = View.VISIBLE
-        pendingCandidateState = null
-        lastCandidateEmitMs = now
-        emitCandidateState(newState)
     }
 
     /**
@@ -3970,6 +3994,9 @@ class LekhaniInputMethodService : InputMethodService() {
      */
     private fun clearCandidates() {
         if (currentMode == InputViewMode.EMOJI_SEARCH) return
+        candidateGeneration.incrementAndGet()
+        pendingCandidateJob?.cancel()
+        pendingCandidateJob = null
         if (candidateFrameScheduled) {
             android.view.Choreographer.getInstance().removeFrameCallback(candidateFrameCallback)
             candidateFrameScheduled = false
