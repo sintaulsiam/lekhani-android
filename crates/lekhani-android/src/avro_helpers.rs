@@ -546,6 +546,35 @@ pub(crate) fn prune_unreduced_duplicate_noise(
     if candidates.len() <= 1 {
         return;
     }
+    // Fast zero-alloc pre-scan: skip cloning `candidates` on ~95% of keystrokes when no
+    // non-dictionary candidate contains an adjacent duplicate or dental/retroflex twin pair.
+    let mut needs_prune = false;
+    for cand in candidates.iter() {
+        if cand.is_ascii() || is_emoji_candidate(cand) {
+            continue;
+        }
+        let mut prev: Option<char> = None;
+        let mut has_pair = false;
+        for ch in cand.chars() {
+            if let Some(p) = prev {
+                if (p == ch && ('\u{0995}'..='\u{09B9}').contains(&p))
+                    || matches!((p, ch), ('দ', 'ড') | ('ড', 'দ') | ('ত', 'ট') | ('ট', 'ত'))
+                {
+                    has_pair = true;
+                    break;
+                }
+            }
+            prev = Some(ch);
+        }
+        if has_pair && !(db.is_exact_dictionary_word(cand) || db.trie.contains_exact(cand)) {
+            needs_prune = true;
+            break;
+        }
+    }
+    if !needs_prune {
+        return;
+    }
+
     let snapshot = candidates.clone();
     candidates.retain(|cand| {
         if cand.is_ascii() || is_emoji_candidate(cand) {

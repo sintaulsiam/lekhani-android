@@ -2887,10 +2887,15 @@ class LekhaniInputMethodService : InputMethodService() {
         lastTouchCoordinates = null
         val isNumericLayerActive = isNumericMode || isNumericFieldMode || isPhoneDialpadMode || isPinOnlyFieldMode || isDateTimeFieldMode
         val result = try {
-            if (touch != null && !isNumericLayerActive) {
-                session.processKeyWithTouch(keyToken, touch.first, touch.second)
-            } else {
-                session.processKey(keyToken)
+            android.os.Trace.beginSection("lekhani.rust_process_key")
+            try {
+                if (touch != null && !isNumericLayerActive) {
+                    session.processKeyWithTouch(keyToken, touch.first, touch.second)
+                } else {
+                    session.processKey(keyToken)
+                }
+            } finally {
+                android.os.Trace.endSection()
             }
         } catch (e: LekhaniException) {
             Log.e(TAG, "processKey error for '$keyToken': $e")

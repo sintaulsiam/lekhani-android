@@ -1325,7 +1325,9 @@ pub(crate) fn resolve_lps_candidates_detailed(
     let mut pragyan_top_score: f64 = f64::NEG_INFINITY;
     if crate::avro::common_phonetic_override(&lower).is_none() && !skip_heavy_or_dead {
         let char_len = input.chars().count();
-        if char_len <= 20 {
+        // Fast path: match Avro's skip_pragyan_fastpath when Slot 0 is already a very common
+        // exact dictionary word (freq >= 2000), saving ortho probes on ~80% of daily words.
+        if char_len <= 20 && top_dict_freq < 2000 {
             recovered_inflected = recover_lps_orthographic_dict_hits(
                 &db,
                 &mut candidates,

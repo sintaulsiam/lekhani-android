@@ -2789,3 +2789,33 @@ fn test_smart_context_hygiene_biddu_biddut_and_bigram_memory() {
     );
     clear_bigram_memory_for_test();
 }
+
+#[test]
+#[ignore]
+fn bench_normal_typing_release() {
+    let words = [
+        "ami", "ajke", "bangla", "likhte", "parchi", "tumi", "kemon", "acho", "bhalo", "achi",
+        "biddut", "bishwobidyaloy", "okritrimrupe", "shomoy", "manush", "jibon", "kotha", "onek",
+        "sundor", "dhonnobad",
+    ];
+    let session = AndroidLekhaniSession::new();
+    for layout in [LekhaniLayoutType::Avro, LekhaniLayoutType::LpsPhonetic] {
+        session.set_layout(layout);
+        session.set_phonetic_mode(PhoneticEngineMode::Smart);
+        let mut samples_us = Vec::with_capacity(200);
+        for w in words {
+            session.reset();
+            for ch in w.chars() {
+                let t0 = std::time::Instant::now();
+                let _ = session.process_key(ch.to_string()).unwrap();
+                samples_us.push(t0.elapsed().as_micros());
+            }
+        }
+        samples_us.sort_unstable();
+        let n = samples_us.len();
+        let p50 = samples_us[n / 2] as f64 / 1000.0;
+        let p95 = samples_us[(n * 95) / 100] as f64 / 1000.0;
+        let max = samples_us[n - 1] as f64 / 1000.0;
+        eprintln!("NORMAL {layout:?} ({n} keys): p50={p50:.3} ms | p95={p95:.3} ms | max={max:.3} ms");
+    }
+}

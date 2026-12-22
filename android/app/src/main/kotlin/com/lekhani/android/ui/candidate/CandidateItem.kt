@@ -1,5 +1,6 @@
 package com.lekhani.android.ui.candidate
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.vector.ImageVector
 
 /**
@@ -14,6 +15,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
  *                       Blacklisted candidates are filtered out before being passed to this class;
  *                       the field exists so the UI can briefly flash a "removed" state.
  */
+@Immutable
 data class CandidateItem(
     val text: String,
     val isPrimary: Boolean = false,
@@ -32,6 +34,7 @@ data class CandidateItem(
  * @param originalText The verbatim raw text typed by user before commitment
  * @param committedText The text that was committed (including trailing space if any)
  */
+@Immutable
 data class UndoInfo(
     val originalText: String,
     val committedText: String,
@@ -40,6 +43,7 @@ data class UndoInfo(
 /**
  * CandidateStripState — the full state published to the Compose strip.
  */
+@Immutable
 sealed class CandidateStripState {
     /** No composing in progress — strip is hidden or shows next-word hints */
     data object Empty : CandidateStripState()
