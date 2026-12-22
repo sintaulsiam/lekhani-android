@@ -72,9 +72,12 @@ pub fn set_dictionary_directory(path: String) {
             *lock = Some(Arc::clone(&arc_db));
         }
 
-        let mut lm = lekhani_ai::LanguageModel::new();
         let lm_path = dir.join("bengali_lm.bin");
-        if lm_path.is_file() && lm.load_binary_file(&lm_path).is_ok() {
+        if let Some(lm) = lm_path
+            .is_file()
+            .then(|| lekhani_ai::LanguageModel::from_binary_file(&lm_path).ok())
+            .flatten()
+        {
             let arc_scorer = Arc::new(lekhani_ai::ContextScorer::with_language_model(lm.clone()));
             if let Ok(mut lock) = CONTEXT_SCORER.write() {
                 *lock = Some(Arc::clone(&arc_scorer));
@@ -234,22 +237,27 @@ pub fn get_context_scorer() -> Arc<lekhani_ai::ContextScorer> {
     if let Some(scorer) = guard.as_ref() {
         return Arc::clone(scorer);
     }
-    let mut lm = lekhani_ai::LanguageModel::new();
-    let mut loaded = false;
+    let mut loaded_lm: Option<lekhani_ai::LanguageModel> = None;
     if let Some(custom_dir) = get_custom_dict_dir() {
         let path = std::path::Path::new(&custom_dir).join("bengali_lm.bin");
-        if path.is_file() && lm.load_binary_file(&path).is_ok() {
-            loaded = true;
-        }
-    }
-    if !loaded {
-        for dir in candidate_dict_dirs() {
-            let path = dir.join("bengali_lm.bin");
-            if path.is_file() && lm.load_binary_file(&path).is_ok() {
-                break;
+        if path.is_file() {
+            if let Ok(lm) = lekhani_ai::LanguageModel::from_binary_file(&path) {
+                loaded_lm = Some(lm);
             }
         }
     }
+    if loaded_lm.is_none() {
+        for dir in candidate_dict_dirs() {
+            let path = dir.join("bengali_lm.bin");
+            if path.is_file() {
+                if let Ok(lm) = lekhani_ai::LanguageModel::from_binary_file(&path) {
+                    loaded_lm = Some(lm);
+                    break;
+                }
+            }
+        }
+    }
+    let lm = loaded_lm.unwrap_or_default();
     let arc_scorer = Arc::new(lekhani_ai::ContextScorer::with_language_model(lm));
     *guard = Some(Arc::clone(&arc_scorer));
     arc_scorer

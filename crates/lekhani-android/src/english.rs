@@ -31,8 +31,7 @@ pub fn load_english_lm_from_path(path: &str) -> bool {
     if ENGLISH_LM.get().is_some() {
         return true;
     }
-    let mut lm = lekhani_ai::LanguageModel::new();
-    if lm.load_binary_file(std::path::Path::new(path)).is_ok() {
+    if let Ok(lm) = lekhani_ai::LanguageModel::from_binary_file(std::path::Path::new(path)) {
         let _ = ENGLISH_LM.set(lm);
         return true;
     }
@@ -47,8 +46,7 @@ pub fn get_english_lm() -> Option<&'static lekhani_ai::LanguageModel> {
     if let Some(custom_dir) = crate::session::get_custom_dict_dir() {
         let bin_path = std::path::Path::new(&custom_dir).join("english_lm.bin");
         if bin_path.exists() {
-            let mut lm = lekhani_ai::LanguageModel::new();
-            if lm.load_binary_file(&bin_path).is_ok() {
+            if let Ok(lm) = lekhani_ai::LanguageModel::from_binary_file(&bin_path) {
                 let _ = ENGLISH_LM.set(lm);
                 return ENGLISH_LM.get();
             }
@@ -68,8 +66,7 @@ pub fn get_english_lm() -> Option<&'static lekhani_ai::LanguageModel> {
     for dir in candidate_dirs {
         let bin_path = dir.join("english_lm.bin");
         if bin_path.exists() {
-            let mut lm = lekhani_ai::LanguageModel::new();
-            if lm.load_binary_file(&bin_path).is_ok() {
+            if let Ok(lm) = lekhani_ai::LanguageModel::from_binary_file(&bin_path) {
                 let _ = ENGLISH_LM.set(lm);
                 return ENGLISH_LM.get();
             }
