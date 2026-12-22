@@ -250,6 +250,8 @@ class LekhaniInputMethodService : InputMethodService() {
     private val _paletteHeightDp = MutableStateFlow(304.dp)
     private var isCurrentFieldPrivate: Boolean = false
     private var isCurrentFieldFormalApp: Boolean = false
+    private var lastTopicQueryKey: String = ""
+    private var lastTopicAnnotations: List<com.lekhani.android.ffi.CandidateTopicAnnotation> = emptyList()
     @Volatile
     private var isCurrentFieldLearningFrozen: Boolean = false
     private var consumedBackOnKeyDown: Boolean = false
@@ -3865,23 +3867,41 @@ class LekhaniInputMethodService : InputMethodService() {
                 if (keyboardPrefs.isPhoneticClassicActive(session.getLayout()) || cachedSurroundingContext.isBlank()) {
                     emptyList()
                 } else {
-                    try {
-                        session.annotateCandidateTopics(candidates)
-                    } catch (_: Exception) {
+                    val topBn = candidates.filter { it.isNotEmpty() && !it.all { c -> c.code < 128 } }.take(5)
+                    if (topBn.isEmpty()) {
                         emptyList()
+                    } else {
+                        val cacheKey = "${cachedSurroundingContext.hashCode()}:${topBn.joinToString("\u0000")}"
+                        if (cacheKey == lastTopicQueryKey) {
+                            lastTopicAnnotations
+                        } else {
+                            val result = try {
+                                session.annotateCandidateTopics(topBn)
+                            } catch (_: Exception) {
+                                emptyList()
+                            }
+                            lastTopicQueryKey = cacheKey
+                            lastTopicAnnotations = result
+                            result
+                        }
                     }
                 }
             },
             annotateHomophones = annotateHomophones,
         )
 
-        val newState = CandidateStripCoordinator.resolveStripState(params)
+        android.os.Trace.beginSection("lekhani.candidate_strip")
+        val newState = try {
+            CandidateStripCoordinator.resolveStripState(params)
+        } finally {
+            android.os.Trace.endSection()
+        }
         val currentOrPending = pendingCandidateState ?: _candidateState.value
         if (CandidateStripCoordinator.shouldSkipEmission(currentOrPending, newState)) {
             return
         }
         val now = android.os.SystemClock.uptimeMillis()
-        if (now - lastCandidateEmitMs < 4L) {
+        if (now - lastCandidateEmitMs < 6L) {
             pendingCandidateState = newState
             if (!candidateFrameScheduled) {
                 candidateFrameScheduled = true
