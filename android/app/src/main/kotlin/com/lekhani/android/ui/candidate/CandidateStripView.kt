@@ -1033,11 +1033,12 @@ private fun LpsChipsGroup(
     val safeOffset = if (actionableChips.isNotEmpty()) selectedOffset % actionableChips.size else 0
     val targetChip = actionableChips.getOrNull(safeOffset)
     Row(
-        modifier = modifier.padding(horizontal = 2.dp),
+        modifier = modifier.padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(3.dp)
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         if (targetChip != null) {
+            val accent = stripAccentColor(theme)
             val otherSiblings = targetChip.siblings.filter { it != targetChip.active }
             for (sib in otherSiblings.take(2)) {
                 val match = candidates.firstOrNull { it.text.contains(sib) }
@@ -1057,18 +1058,18 @@ private fun LpsChipsGroup(
                             }
                         }
                     },
-                    shape = CircleShape,
-                    color = Color(theme.accentColor).copy(alpha = 0.16f),
-                    modifier = Modifier.height(26.dp),
+                    shape = RoundedCornerShape(8.dp),
+                    color = accent.copy(alpha = 0.16f),
+                    modifier = Modifier.height(28.dp),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 6.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp)
                     ) {
                         Text(
                             text = sib,
-                            color = Color(theme.accentColor),
-                            fontSize = 12.sp,
+                            color = accent,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                         )
@@ -1079,14 +1080,14 @@ private fun LpsChipsGroup(
                 Surface(
                     onClick = { selectedOffset = (safeOffset + 1) % actionableChips.size },
                     shape = CircleShape,
-                    color = Color(theme.accentColor).copy(alpha = 0.10f),
-                    modifier = Modifier.size(24.dp),
+                    color = accent.copy(alpha = 0.10f),
+                    modifier = Modifier.size(26.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                             contentDescription = "Next ambiguous letter",
-                            tint = Color(theme.accentColor),
+                            tint = accent,
                             modifier = Modifier.size(13.dp),
                         )
                     }
