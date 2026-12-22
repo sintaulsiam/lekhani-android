@@ -45,8 +45,10 @@ jniLibs/
 # ─── Generated asset staging ──────────────────────────────────────────────────
 # src/main/assets/ is populated by the copyLekhaniAssets Gradle task at build time.
 # Source of truth: lekhani-engine/data/ (shared) and lekhani-android/data/ (Android-only).
-# Never commit staged assets — they are binary blobs that belong in the source data/ dirs.
+# Generated asset staging & mmap sidecars
 **/app/src/main/assets/
+data/dictionaries/skeleton_index.bin
+data/dictionaries/*.mmap.bin
 
 # ─── OS noise ─────────────────────────────────────────────────────────────────
 .DS_Store

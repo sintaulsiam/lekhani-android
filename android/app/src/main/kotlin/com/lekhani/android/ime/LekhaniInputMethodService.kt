@@ -478,7 +478,7 @@ class LekhaniInputMethodService : InputMethodService() {
             try {
                 LekhaniAssetInstaller.installAssetsIfNeeded(applicationContext)
                 val dictDir = File(filesDir, "dictionaries")
-                if (dictDir.exists()) {
+                if (dictDir.exists() && savedLayout != LekhaniLayoutType.ENGLISH) {
                     try {
                         com.lekhani.android.ffi.setDictionaryDirectory(dictDir.absolutePath)
                     } catch (e: Exception) {
@@ -542,9 +542,14 @@ class LekhaniInputMethodService : InputMethodService() {
                 Log.e(TAG, "Error loading user learned dictionary or autocorrect: ${e.message}")
             } finally {
                 assetsReadyLatch.countDown()
-                // Pre-warm LM / neural predictor off the main thread so the first keystroke never stalls.
-                serviceScope.launch(Dispatchers.Default) {
-                    runCatching { session.predictNextWords(1u) }
+                // Pre-warm LM / neural predictor off the main thread on normal-RAM devices
+                // so the first keystroke never stalls; skip on low-RAM devices (AGENTS.md).
+                val am = getSystemService(android.app.ActivityManager::class.java)
+                val isLowRam = am?.isLowRamDevice == true
+                if (!isLowRam && savedLayout != LekhaniLayoutType.ENGLISH) {
+                    serviceScope.launch(Dispatchers.Default) {
+                        runCatching { session.predictNextWords(1u) }
+                    }
                 }
             }
         }
@@ -3776,6 +3781,13 @@ class LekhaniInputMethodService : InputMethodService() {
         keyboardView?.setGboardKarsActive(false)
         if (layout == LekhaniLayoutType.ENGLISH) {
             ensureEnglishDictionaryLoaded()
+        } else {
+            serviceScope.launch(Dispatchers.IO) {
+                val dictDir = File(filesDir, "dictionaries")
+                if (dictDir.exists()) {
+                    runCatching { com.lekhani.android.ffi.setDictionaryDirectory(dictDir.absolutePath) }
+                }
+            }
         }
         if (persist) {
             devicePrefs.edit().putString(PREF_LAYOUT, layout.name).apply()
