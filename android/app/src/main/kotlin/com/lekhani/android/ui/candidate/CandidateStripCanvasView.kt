@@ -68,6 +68,12 @@ class CandidateStripCanvasView(context: Context) : View(context) {
         textSize = 15.5f * density
         typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
     }
+    private val subLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        textSize = 9.2f * density
+        typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+    }
+    private val slotSubLabels = arrayOfNulls<String>(maxSlots)
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val scratchRect = RectF()
     private val hPad = 14f * density
@@ -92,9 +98,9 @@ class CandidateStripCanvasView(context: Context) : View(context) {
         pressedPillPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.labelColor, 0x1A)
         dividerPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.labelColor, 0x18)
         textPaint.color = theme.labelColor
-        primaryTextPaint.color = ThemeContrastUtils.bestForegroundArgb(
-            androidx.core.graphics.ColorUtils.compositeColors(primaryPillPaint.color, theme.backgroundColor)
-        )
+        val primaryBg = androidx.core.graphics.ColorUtils.compositeColors(primaryPillPaint.color, theme.backgroundColor)
+        primaryTextPaint.color = ThemeContrastUtils.bestForegroundArgb(primaryBg)
+        subLabelPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.labelColor, 0xA8)
         dotPaint.color = theme.accentColor
         invalidate()
     }
@@ -108,15 +114,20 @@ class CandidateStripCanvasView(context: Context) : View(context) {
         for (i in 0 until count) {
             val item = items[i]
             slotItems[i] = item
+            val sub = item.homophones?.takeIf { it.isNotBlank() }
+                ?: item.domainHint?.takeIf { it.isNotBlank() }
+            slotSubLabels[i] = sub
             val paint = if (item.isPrimary) primaryTextPaint else textPaint
             val textW = paint.measureText(item.text)
-            val w = (textW + hPad * 2f).coerceAtLeast(minSlotW)
+            val subW = if (sub != null) subLabelPaint.measureText(sub) else 0f
+            val w = (maxOf(textW, subW) + hPad * 2f).coerceAtLeast(minSlotW)
             slotWidths[i] = w
             slotRects[i].set(x, 0f, x + w, height.toFloat())
             x += w
         }
         for (i in count until maxSlots) {
             slotItems[i] = null
+            slotSubLabels[i] = null
         }
         totalContentWidth = x + 6f * density
         val maxScroll = (totalContentWidth - width).coerceAtLeast(0f)
@@ -134,6 +145,7 @@ class CandidateStripCanvasView(context: Context) : View(context) {
             val item = slotItems[readIdx] ?: continue
             if (item.text == text) continue
             slotItems[writeIdx] = item
+            slotSubLabels[writeIdx] = slotSubLabels[readIdx]
             val w = slotWidths[readIdx]
             slotWidths[writeIdx] = w
             slotRects[writeIdx].set(x, 0f, x + w, height.toFloat())
@@ -142,6 +154,7 @@ class CandidateStripCanvasView(context: Context) : View(context) {
         }
         for (i in writeIdx until maxSlots) {
             slotItems[i] = null
+            slotSubLabels[i] = null
         }
         slotCount = writeIdx
         totalContentWidth = x + 6f * density
@@ -176,12 +189,15 @@ class CandidateStripCanvasView(context: Context) : View(context) {
 
         val textBaselineY = h * 0.5f - (textPaint.ascent() + textPaint.descent()) * 0.5f
         val primaryBaselineY = h * 0.5f - (primaryTextPaint.ascent() + primaryTextPaint.descent()) * 0.5f
+        val mainWithSubShiftY = -4.2f * density
+        val subBaselineY = h * 0.78f - (subLabelPaint.ascent() + subLabelPaint.descent()) * 0.5f
 
         canvas.save()
         canvas.translate(-scrollXOffset, 0f)
 
         for (i in 0 until slotCount) {
             val item = slotItems[i] ?: continue
+            val subLabel = slotSubLabels[i]
             val rect = slotRects[i]
             val rightScreen = rect.right - scrollXOffset
             val leftScreen = rect.left - scrollXOffset
@@ -210,13 +226,17 @@ class CandidateStripCanvasView(context: Context) : View(context) {
             }
 
             val cx = rect.centerX()
+            val yShift = if (subLabel != null) mainWithSubShiftY else 0f
             if (item.isPrimary) {
-                canvas.drawText(item.text, cx, primaryBaselineY, primaryTextPaint)
+                canvas.drawText(item.text, cx, primaryBaselineY + yShift, primaryTextPaint)
             } else {
-                canvas.drawText(item.text, cx, textBaselineY, textPaint)
+                canvas.drawText(item.text, cx, textBaselineY + yShift, textPaint)
+            }
+            if (subLabel != null) {
+                canvas.drawText(subLabel, cx, subBaselineY, subLabelPaint)
             }
 
-            if (item.homophones != null || item.hasVerbParadigm) {
+            if (item.hasVerbParadigm) {
                 canvas.drawCircle(rect.right - 9f * density, pillInsetV + 6f * density, dotRadius, dotPaint)
             }
         }
