@@ -249,6 +249,7 @@ class LekhaniInputMethodService : InputMethodService() {
     private val _showQuickLayoutPickerFlow = MutableStateFlow(false)
     private val _paletteHeightDp = MutableStateFlow(304.dp)
     private var isCurrentFieldPrivate: Boolean = false
+    private var isCurrentFieldFormalApp: Boolean = false
     @Volatile
     private var isCurrentFieldLearningFrozen: Boolean = false
     private var consumedBackOnKeyDown: Boolean = false
@@ -3836,6 +3837,9 @@ class LekhaniInputMethodService : InputMethodService() {
             codeShieldEnabled = keyboardPrefs.codeShieldEnabled,
             avroStripOrder = keyboardPrefs.avroStripOrder,
             isBlacklisted = { blacklist.isBlacklisted(it) },
+            suppressEmojiHints = isCurrentFieldFormalApp ||
+                isCurrentFieldPrivate ||
+                keyboardPrefs.isPhoneticClassicActive(session.getLayout()),
             verbParadigmChecker = { word ->
                 if (keyboardPrefs.isPhoneticClassicActive(session.getLayout())) {
                     false
@@ -4562,6 +4566,7 @@ class LekhaniInputMethodService : InputMethodService() {
     private fun applyInputTypePolicy(info: EditorInfo) {
         val policy = InputTypePolicyResolver.resolve(info, keyboardPrefs.autoSwitchNumpad)
         isCurrentFieldPrivate = policy.isPrivate
+        isCurrentFieldFormalApp = CandidateStripCoordinator.isFormalAppPackage(info.packageName)
         isCurrentFieldLearningFrozen = policy.isLearningFrozen
         if (assetsReadyLatch.count == 0L) {
             session.setPrivateField(policy.isLearningFrozen)

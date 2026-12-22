@@ -37,7 +37,29 @@ object CandidateStripCoordinator {
         val lpsChips: List<com.lekhani.android.ffi.LpsLetterChipItem> = emptyList(),
         val topicAnnotator: ((List<String>) -> List<com.lekhani.android.ffi.CandidateTopicAnnotation>)? = null,
         val annotateHomophones: Boolean = true,
+        val suppressEmojiHints: Boolean = false,
     )
+
+    /**
+     * Local, zero-telemetry classifier identifying formal writing apps (email, docs, notes)
+     * where inline emoji hints in the candidate strip should stay hidden.
+     */
+    fun isFormalAppPackage(packageName: String?): Boolean {
+        if (packageName.isNullOrBlank()) return false
+        val pkg = packageName.lowercase()
+        return pkg.contains("gm") && pkg.contains("google") && pkg.contains("android") ||
+            pkg.contains("outlook") ||
+            pkg.contains("docs") ||
+            pkg.contains("office.word") ||
+            pkg.contains("notion") ||
+            pkg.contains("obsidian") ||
+            pkg.contains("keep") ||
+            pkg.contains("evernote") ||
+            pkg.contains("onenote") ||
+            pkg.contains("proton.android.mail") ||
+            pkg.contains("k9") ||
+            pkg.contains("thunderbird")
+    }
 
     fun resolveStripState(params: Params): CandidateStripState {
         val isEngLayout = params.layout == LekhaniLayoutType.ENGLISH
@@ -47,6 +69,7 @@ object CandidateStripCoordinator {
 
         val filtered = params.rawCandidates.filter { cand ->
             !params.isBlacklisted(cand) &&
+            !(params.suppressEmojiHints && EmojiData.isEmoji(cand)) &&
             (!isEngLayout || cand.all { it.code < 128 } || EmojiData.isEmoji(cand) || cand.startsWith("="))
         }.distinct().toMutableList()
 
@@ -104,8 +127,9 @@ object CandidateStripCoordinator {
             }
         }
 
-        // 4. Inline Contextual Emojis: Gboard-style trailing suggestions (only when token length >= 2)
-        if (rawInput.length >= 2 || topCandidate.length >= 2) {
+        // 4. Inline Contextual Emojis: Gboard-style trailing suggestions (only when token length >= 2,
+        //    hidden in Formal apps, Classic mode, and private/incognito fields)
+        if (!params.suppressEmojiHints && (rawInput.length >= 2 || topCandidate.length >= 2)) {
             val contextualEmojis = mutableListOf<String>()
             if (rawInput.length >= 2) {
                 contextualEmojis.addAll(EmojiData.findContextualEmojis(rawInput, 2))
