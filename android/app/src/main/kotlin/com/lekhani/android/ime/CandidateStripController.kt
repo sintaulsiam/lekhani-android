@@ -8,6 +8,7 @@ import com.lekhani.android.ui.candidate.CandidateStripState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicLong
@@ -69,6 +70,9 @@ class CandidateStripController(
         val gen = generation.incrementAndGet()
         pendingJob?.cancel()
         pendingJob = scope.launch(Dispatchers.Default) {
+            // Brief coalesce window so rapid keystroke bursts cancel stale jobs
+            // before contending on AndroidLekhaniSession's Rust mutex.
+            delay(8L)
             if (gen != generation.get()) return@launch
 
             val verbChecker: (String) -> Boolean = { word ->

@@ -36,9 +36,12 @@ object ThemeSyncController {
 
     fun cycleQuickTheme(context: Context, prefs: KeyboardPreferences): KeyboardTheme {
         val themeIds = ThemeRegistry.QUICK_TOOLBAR_THEME_IDS
-        val curId = prefs.themeId
+        val curId = prefs.previewThemeId.ifBlank { prefs.themeId }
         val idx = themeIds.indexOf(curId)
         val nextId = if (idx == -1) themeIds.first() else themeIds[(idx + 1) % themeIds.size]
+        // Clear any leftover Theme Studio live preview so prefListener and cycleTheme()
+        // always resolve to the exact same theme (prevents dark strip + light keyboard desync).
+        prefs.clearThemePreview()
         prefs.themeId = nextId
         return ThemeRegistry.resolveThemeWithOverrides(
             context,

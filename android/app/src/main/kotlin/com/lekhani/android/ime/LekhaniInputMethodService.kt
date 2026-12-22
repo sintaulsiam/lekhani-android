@@ -176,22 +176,24 @@ class LekhaniInputMethodService : InputMethodService() {
     }
 
     /** Routes plain active-typing candidates to the zero-alloc Canvas strip (120 FPS). */
+    private var isFastCanvasStripActive: Boolean = false
+
     private fun emitCandidateState(state: CandidateStripState) {
         val canvasStrip = candidateStripCanvasView
         val useFastCanvas = canvasStrip != null &&
             currentMode == InputViewMode.KEYBOARD &&
+            !isNumericMode && !isMoreSymbolsMode &&
             state is CandidateStripState.Candidates &&
             state.undoInfo == null &&
             state.lpsChips.isEmpty() &&
             state.items.isNotEmpty()
         if (useFastCanvas) {
+            isFastCanvasStripActive = true
             canvasStrip!!.setCandidates((state as CandidateStripState.Candidates).items)
-            canvasStrip.visibility = View.VISIBLE
-            candidateStripComposeView?.visibility = View.GONE
+            updateCandidatesVisibility()
             return
         }
-        canvasStrip?.visibility = View.GONE
-        candidateStripComposeView?.visibility = View.VISIBLE
+        isFastCanvasStripActive = false
         _candidateState.value = state
         updateCandidatesVisibility()
     }
@@ -558,10 +560,12 @@ class LekhaniInputMethodService : InputMethodService() {
         val prefListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
             when {
                 key == PREF_LAYOUT -> {
-                    val newName = sp.getString(key, null)
-                    val newLayout = newName?.let { runCatching { LekhaniLayoutType.valueOf(it) }.getOrNull() }
-                    if (newLayout != null && session.getLayout() != newLayout) {
-                        switchLayout(newLayout)
+                    if (assetsReadyLatch.count == 0L) {
+                        val newName = sp.getString(key, null)
+                        val newLayout = newName?.let { runCatching { LekhaniLayoutType.valueOf(it) }.getOrNull() }
+                        if (newLayout != null && session.getLayout() != newLayout) {
+                            switchLayout(newLayout)
+                        }
                     }
                 }
                 key == KeyboardPreferences.KEY_BOTTOM_CHIN ||
@@ -584,7 +588,9 @@ class LekhaniInputMethodService : InputMethodService() {
                 key == KeyboardPreferences.KEY_HASANTA_HAPTIC ||
                 key == KeyboardPreferences.KEY_PURE_AVRO_MODE ||
                 (key != null && key.startsWith("override_")) -> {
-                    applyLayoutSpecificPreferences(session.getLayout())
+                    if (assetsReadyLatch.count == 0L) {
+                        applyLayoutSpecificPreferences(session.getLayout())
+                    }
                 }
                 ThemeSyncController.isThemePreferenceKey(key) -> {
                     val activeTheme = resolveActiveTheme()
@@ -654,6 +660,8 @@ class LekhaniInputMethodService : InputMethodService() {
         modesContainer = null
         keyboardView = null
         inlineAutofillController.release()
+        candidateStripController.cancelPending()
+        isFastCanvasStripActive = false
         candidateStripComposeView = null
         candidateStripCanvasView = null
         floatingCardContainer = null
@@ -673,6 +681,8 @@ class LekhaniInputMethodService : InputMethodService() {
 
     override fun onStartInput(info: EditorInfo, restarting: Boolean) {
         super.onStartInput(info, restarting)
+        candidateStripController.cancelPending()
+        isFastCanvasStripActive = false
         clearUndo()
         rawInputBuffer.clear()
         if (isEngineReady) {
@@ -698,6 +708,11 @@ class LekhaniInputMethodService : InputMethodService() {
     }
 
     override fun onFinishInput() {
+        avroStripJob?.cancel()
+        avroStripJob = null
+        refreshContextJob?.cancel()
+        refreshContextJob = null
+        candidateStripController.cancelPending()
         clearUndo()
         rawInputBuffer.clear()
         audioManager.cancelStreaming()
@@ -732,11 +747,11 @@ class LekhaniInputMethodService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         val engineReady = assetsReadyLatch.count == 0L
+        clipboardStore.retentionMinutes = keyboardPrefs.clipboardRetentionMinutes
+        clipboardStore.pruneExpiredClips()
+        syncSystemClipboard()
         serviceScope.launch(Dispatchers.IO) {
             ensureEnglishDictionaryLoaded()
-            clipboardStore.retentionMinutes = keyboardPrefs.clipboardRetentionMinutes
-            clipboardStore.pruneExpiredClips()
-            syncSystemClipboard()
         }
         currentSelStart = -1
         currentSelEnd = -1
@@ -800,6 +815,10 @@ class LekhaniInputMethodService : InputMethodService() {
         )
         inlineAutofillController.setBackgroundColor(stripBg)
         candidateStripComposeView?.setBackgroundColor(stripBg)
+        candidateStripCanvasView?.applyTheme(
+            activeTheme,
+            transparentBackground = (keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING),
+        )
         updateWindowSystemBars(theme = activeTheme)
         syncNavBarInsets()
         if (engineReady) {
@@ -1037,6 +1056,7 @@ class LekhaniInputMethodService : InputMethodService() {
         val stripBg = InlineAutofillController.resolveBackgroundColor(isFloating, activeTheme.backgroundColor)
         inlineAutofillController.setBackgroundColor(stripBg)
         candidateStripComposeView?.setBackgroundColor(stripBg)
+        candidateStripCanvasView?.applyTheme(activeTheme, transparentBackground = isFloating)
         updateWindowSystemBars(theme = activeTheme)
         if (isFloating) {
             applyFloatingCardLayout(keyboardPrefs.formFactor)
@@ -1144,9 +1164,7 @@ class LekhaniInputMethodService : InputMethodService() {
             } else {
                 (44 * resources.displayMetrics.density).toInt()
             }
-            post {
-                if (!isAttachedToWindow && rootInputContainer == null) return@post
-                setContent {
+            setContent {
                 val currentTheme by _themeFlow.collectAsState()
                 val currentTools by _toolsFlow.collectAsState()
                 val currentMode by _inputViewModeFlow.collectAsState()
@@ -1237,7 +1255,6 @@ class LekhaniInputMethodService : InputMethodService() {
                             audioManager.cancelStreaming()
                         },
                     )
-                }
                 }
             }
         }
@@ -1837,6 +1854,8 @@ class LekhaniInputMethodService : InputMethodService() {
 
         val stripHeightPx = if (lastMeasuredStripHeightPx > 0) {
             lastMeasuredStripHeightPx
+        } else if ((candidateStripCanvasView?.height ?: 0) > 0 && candidateStripCanvasView?.visibility == View.VISIBLE) {
+            candidateStripCanvasView!!.height
         } else if ((candidateStripComposeView?.height ?: 0) > 0) {
             candidateStripComposeView!!.height
         } else {
@@ -1884,6 +1903,8 @@ class LekhaniInputMethodService : InputMethodService() {
                 keyboardView?.isResizeVisualGuide = false
                 resizeOverlayComposeView?.visibility = View.GONE
                 inlineAutofillController.hide()
+                isFastCanvasStripActive = false
+                candidateStripCanvasView?.visibility = View.GONE
                 candidateStripComposeView?.visibility = View.GONE
                 emojiSearchQuery = ""
                 emojiSearchRawQuery = ""
@@ -1912,6 +1933,8 @@ class LekhaniInputMethodService : InputMethodService() {
             InputViewMode.CLIPBOARD -> {
                 finalizeComposingTextBeforeOverlay()
                 inlineAutofillController.hide()
+                isFastCanvasStripActive = false
+                candidateStripCanvasView?.visibility = View.GONE
                 candidateStripComposeView?.visibility = View.GONE
                 emojiSearchQuery = ""
                 destroyEmojiSearchSession()
@@ -1940,6 +1963,8 @@ class LekhaniInputMethodService : InputMethodService() {
             InputViewMode.TEXT_EDITOR -> {
                 finalizeComposingTextBeforeOverlay()
                 inlineAutofillController.hide()
+                isFastCanvasStripActive = false
+                candidateStripCanvasView?.visibility = View.GONE
                 candidateStripComposeView?.visibility = View.GONE
                 emojiSearchQuery = ""
                 destroyEmojiSearchSession()
@@ -1972,6 +1997,8 @@ class LekhaniInputMethodService : InputMethodService() {
             }
             InputViewMode.RESIZE -> {
                 inlineAutofillController.hide()
+                isFastCanvasStripActive = false
+                candidateStripCanvasView?.visibility = View.GONE
                 candidateStripComposeView?.visibility = View.GONE
                 emojiSearchQuery = ""
                 destroyEmojiSearchSession()
@@ -2008,6 +2035,8 @@ class LekhaniInputMethodService : InputMethodService() {
                 keyboardView?.isResizeVisualGuide = false
                 resizeOverlayComposeView?.visibility = View.GONE
                 inlineAutofillController.hide()
+                isFastCanvasStripActive = false
+                candidateStripCanvasView?.visibility = View.GONE
                 candidateStripComposeView?.visibility = View.VISIBLE
                 emojiSearchQuery = ""
                 destroyEmojiSearchSession()
@@ -2205,7 +2234,18 @@ class LekhaniInputMethodService : InputMethodService() {
         val show = ((currentMode == InputViewMode.KEYBOARD && !isSymbols && isStripActive) ||
                    currentMode == InputViewMode.EMOJI_SEARCH ||
                    currentMode == InputViewMode.TOOLS_MENU)
-        candidateStripComposeView?.visibility = if (show) View.VISIBLE else View.GONE
+        val useCanvas = show &&
+            isFastCanvasStripActive &&
+            currentMode == InputViewMode.KEYBOARD &&
+            !isSymbols &&
+            candidateStripCanvasView != null
+        if (useCanvas) {
+            candidateStripCanvasView?.visibility = View.VISIBLE
+            candidateStripComposeView?.visibility = View.GONE
+        } else {
+            candidateStripCanvasView?.visibility = View.GONE
+            candidateStripComposeView?.visibility = if (show) View.VISIBLE else View.GONE
+        }
     }
 
     // ── Android 11+ Inline Autofill / OTP Suggestions ─────────────────────────
@@ -3902,8 +3942,8 @@ class LekhaniInputMethodService : InputMethodService() {
     private fun clearCandidates() {
         if (currentMode == InputViewMode.EMOJI_SEARCH) return
         candidateStripController.cancelPending()
+        isFastCanvasStripActive = false
         candidateStripCanvasView?.visibility = View.GONE
-        candidateStripComposeView?.visibility = View.VISIBLE
         activeInspectedWord = null
         _candidateState.value = CandidateStripState.Empty
         updateCandidatesVisibility()
@@ -4182,6 +4222,7 @@ class LekhaniInputMethodService : InputMethodService() {
             root.setBackgroundColor(android.graphics.Color.TRANSPARENT)
             inlineAutofillController.setBackgroundColor(android.graphics.Color.TRANSPARENT)
             candidateStripComposeView?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            candidateStripCanvasView?.applyTheme(activeTheme, transparentBackground = true)
 
             val floatingW = (displayWidth * keyboardPrefs.floatingWidthPercent).toInt()
                 .coerceIn((270 * density).toInt(), (displayWidth - 16 * density).toInt().coerceAtLeast((270 * density).toInt()))
@@ -4232,6 +4273,7 @@ class LekhaniInputMethodService : InputMethodService() {
             root.setBackgroundColor(rootBg)
             inlineAutofillController.setBackgroundColor(activeTheme.backgroundColor)
             candidateStripComposeView?.setBackgroundColor(activeTheme.backgroundColor)
+            candidateStripCanvasView?.applyTheme(activeTheme)
 
             card.layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT).apply {
                 gravity = Gravity.BOTTOM
@@ -4543,7 +4585,10 @@ class LekhaniInputMethodService : InputMethodService() {
     private fun cycleTheme() {
         val nextTheme = ThemeSyncController.cycleQuickTheme(this, keyboardPrefs)
         _themeFlow.value = nextTheme
-        candidateStripCanvasView?.applyTheme(nextTheme)
+        candidateStripCanvasView?.applyTheme(
+            nextTheme,
+            transparentBackground = (keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING),
+        )
         applyFloatingCardLayout(keyboardPrefs.formFactor)
         keyboardView?.applyTheme(nextTheme)
         keyboardView?.let { feedbackManager.onKeyFeedback(it) }
@@ -4755,9 +4800,11 @@ class LekhaniInputMethodService : InputMethodService() {
         updateCandidatesVisibility()
         serviceScope.launch {
             kotlinx.coroutines.delay(durationMs)
-            if (_candidateState.value is CandidateStripState.Notice) {
-                _candidateState.value = CandidateStripState.Empty
-                updateCandidatesVisibility()
+            withContext(Dispatchers.Main) {
+                if (_candidateState.value is CandidateStripState.Notice) {
+                    _candidateState.value = CandidateStripState.Empty
+                    updateCandidatesVisibility()
+                }
             }
         }
     }
@@ -4800,6 +4847,9 @@ class LekhaniInputMethodService : InputMethodService() {
             val effectiveContext = safeContextText
             val queryLayout = session.getLayout()
             withContext(Dispatchers.Default) {
+                if (isCurrentFieldPrivate || preeditShadow.isNotEmpty() || rawInputBuffer.isNotEmpty() || session.isComposing()) {
+                    return@withContext
+                }
                 // Only overwrite session context if IPC returned genuine text;
                 // never erase valid shadow context accumulated from committed words.
                 if (safeContextText.isNotEmpty()) {
@@ -4976,38 +5026,45 @@ class LekhaniInputMethodService : InputMethodService() {
             }
 
             val latestLayout = session.getLayout()
-            if (currentMode != InputViewMode.KEYBOARD ||
-                (latestLayout != LekhaniLayoutType.AVRO && latestLayout != LekhaniLayoutType.LPS_PHONETIC) ||
-                isCurrentFieldPrivate ||
-                session.isComposing() ||
-                preeditShadow.isNotEmpty() ||
-                rawInputBuffer.isNotEmpty()
-            ) {
-                return@launch
-            }
-
-            when (res) {
-                is AvroInspectionResult.NoChange -> Unit
-                is AvroInspectionResult.Clear -> {
-                    clearCandidates()
+            val lpsChips: List<com.lekhani.android.ffi.LpsLetterChipItem> =
+                if (res is AvroInspectionResult.Update &&
+                    latestLayout == LekhaniLayoutType.LPS_PHONETIC &&
+                    keyboardPrefs.lpsDisambiguationChips
+                ) {
+                    avroInspectionCoordinator.activeInspectedWord?.word?.let {
+                        try {
+                            session.getLpsLetterChipsForWord(it)
+                        } catch (_: Exception) {
+                            emptyList()
+                        }
+                    } ?: emptyList()
+                } else {
+                    emptyList()
                 }
-                is AvroInspectionResult.Update -> {
-                    res.newPredictedContext?.let { lastPredictedContext = it }
-                    val chips: List<com.lekhani.android.ffi.LpsLetterChipItem> = if (latestLayout == LekhaniLayoutType.LPS_PHONETIC &&
-                        keyboardPrefs.lpsDisambiguationChips
-                    ) {
-                        avroInspectionCoordinator.activeInspectedWord?.word?.let {
-                            try {
-                                session.getLpsLetterChipsForWord(it)
-                            } catch (_: Exception) {
-                                emptyList()
-                            }
-                        } ?: emptyList()
-                    } else {
-                        emptyList()
+
+            withContext(Dispatchers.Main) {
+                val mainLayout = session.getLayout()
+                if (currentMode != InputViewMode.KEYBOARD ||
+                    (mainLayout != LekhaniLayoutType.AVRO && mainLayout != LekhaniLayoutType.LPS_PHONETIC) ||
+                    isCurrentFieldPrivate ||
+                    session.isComposing() ||
+                    preeditShadow.isNotEmpty() ||
+                    rawInputBuffer.isNotEmpty()
+                ) {
+                    return@withContext
+                }
+
+                when (res) {
+                    is AvroInspectionResult.NoChange -> Unit
+                    is AvroInspectionResult.Clear -> {
+                        clearCandidates()
                     }
-                    _candidateState.value = CandidateStripState.Candidates(res.items, lpsChips = chips)
-                    updateCandidatesVisibility()
+                    is AvroInspectionResult.Update -> {
+                        res.newPredictedContext?.let { lastPredictedContext = it }
+                        isFastCanvasStripActive = false
+                        _candidateState.value = CandidateStripState.Candidates(res.items, lpsChips = lpsChips)
+                        updateCandidatesVisibility()
+                    }
                 }
             }
         }

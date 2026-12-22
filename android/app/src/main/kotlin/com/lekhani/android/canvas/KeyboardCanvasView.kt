@@ -451,7 +451,10 @@ class KeyboardCanvasView @JvmOverloads constructor(
         isHapticFeedbackEnabled = true
         ViewCompat.setAccessibilityDelegate(this, accessibilityHelper)
         try {
-            val initialTheme = ThemeRegistry.resolveTheme(context, KeyboardPreferences.get(context).themeId)
+            val initialTheme = com.lekhani.android.ime.ThemeSyncController.resolveActiveTheme(
+                context,
+                KeyboardPreferences.get(context),
+            )
             applyTheme(initialTheme)
         } catch (_: Exception) {}
     }
@@ -514,7 +517,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
         }
         keycapPaintPipeline.setTypeface(tf)
 
-        val theme = ThemeRegistry.resolveTheme(context, prefs.themeId)
+        val theme = com.lekhani.android.ime.ThemeSyncController.resolveActiveTheme(context, prefs)
         applyTheme(theme)
 
         loadWallpaper(prefs.customWallpaperUri, prefs.wallpaperOpacity, prefs.wallpaperDim)

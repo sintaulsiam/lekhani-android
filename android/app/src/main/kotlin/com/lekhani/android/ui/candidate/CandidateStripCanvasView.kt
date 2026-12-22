@@ -83,9 +83,11 @@ class CandidateStripCanvasView(context: Context) : View(context) {
         applyTheme(activeTheme)
     }
 
-    fun applyTheme(theme: KeyboardTheme) {
+    fun applyTheme(theme: KeyboardTheme, transparentBackground: Boolean = false) {
         activeTheme = theme
-        bgPaint.color = theme.backgroundColor
+        val useTransparent = transparentBackground ||
+            theme.surfaceStyle == com.lekhani.android.theme.KeySurfaceStyle.FROSTED_GLASS
+        bgPaint.color = if (useTransparent) android.graphics.Color.TRANSPARENT else theme.backgroundColor
         primaryPillPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.accentColor, 0x2E)
         pressedPillPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.labelColor, 0x1A)
         dividerPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.labelColor, 0x18)
@@ -98,6 +100,8 @@ class CandidateStripCanvasView(context: Context) : View(context) {
     }
 
     fun setCandidates(items: List<CandidateItem>) {
+        val prevPrimary = slotItems[0]?.text
+        val nextPrimary = items.firstOrNull()?.text
         val count = items.size.coerceAtMost(maxSlots)
         slotCount = count
         var x = 6f * density
@@ -115,19 +119,38 @@ class CandidateStripCanvasView(context: Context) : View(context) {
             slotItems[i] = null
         }
         totalContentWidth = x + 6f * density
-        scrollXOffset = 0f
+        val maxScroll = (totalContentWidth - width).coerceAtLeast(0f)
+        scrollXOffset = if (prevPrimary != nextPrimary) 0f else scrollXOffset.coerceIn(0f, maxScroll)
         scroller.forceFinished(true)
         pressedIndex = -1
+        contentDescription = if (count > 0) slotItems[0]?.text else null
         invalidate()
     }
 
     fun removeCandidateText(text: String) {
-        val remaining = ArrayList<CandidateItem>(slotCount)
-        for (i in 0 until slotCount) {
-            val item = slotItems[i] ?: continue
-            if (item.text != text) remaining.add(item)
+        var writeIdx = 0
+        var x = 6f * density
+        for (readIdx in 0 until slotCount) {
+            val item = slotItems[readIdx] ?: continue
+            if (item.text == text) continue
+            slotItems[writeIdx] = item
+            val w = slotWidths[readIdx]
+            slotWidths[writeIdx] = w
+            slotRects[writeIdx].set(x, 0f, x + w, height.toFloat())
+            x += w
+            writeIdx++
         }
-        setCandidates(remaining)
+        for (i in writeIdx until maxSlots) {
+            slotItems[i] = null
+        }
+        slotCount = writeIdx
+        totalContentWidth = x + 6f * density
+        val maxScroll = (totalContentWidth - width).coerceAtLeast(0f)
+        scrollXOffset = scrollXOffset.coerceIn(0f, maxScroll)
+        scroller.forceFinished(true)
+        pressedIndex = -1
+        contentDescription = if (writeIdx > 0) slotItems[0]?.text else null
+        invalidate()
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -214,9 +237,9 @@ class CandidateStripCanvasView(context: Context) : View(context) {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 scroller.forceFinished(true)
-                velocityTracker?.recycle()
-                velocityTracker = VelocityTracker.obtain()
-                velocityTracker?.addMovement(event)
+                val tracker = velocityTracker ?: VelocityTracker.obtain().also { velocityTracker = it }
+                tracker.clear()
+                tracker.addMovement(event)
                 downX = event.x
                 lastTouchX = event.x
                 isDragging = false
@@ -234,6 +257,7 @@ class CandidateStripCanvasView(context: Context) : View(context) {
                 lastTouchX = event.x
                 if (!isDragging && abs(event.x - downX) > touchSlop) {
                     isDragging = true
+                    parent?.requestDisallowInterceptTouchEvent(true)
                     removeCallbacks(longPressRunnable)
                     pressedIndex = -1
                 }
@@ -257,8 +281,7 @@ class CandidateStripCanvasView(context: Context) : View(context) {
                     slotItems[pressedIndex]?.let { onCandidateClick?.invoke(it) }
                 }
                 pressedIndex = -1
-                velocityTracker?.recycle()
-                velocityTracker = null
+                velocityTracker?.clear()
                 invalidate()
                 return true
             }
@@ -266,8 +289,7 @@ class CandidateStripCanvasView(context: Context) : View(context) {
                 removeCallbacks(longPressRunnable)
                 pressedIndex = -1
                 isDragging = false
-                velocityTracker?.recycle()
-                velocityTracker = null
+                velocityTracker?.clear()
                 invalidate()
                 return true
             }
