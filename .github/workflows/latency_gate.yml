@@ -1,0 +1,17 @@
+name: Latency Gate
+
+on:
+  pull_request:
+    paths:
+      - "crates/**"
+      - "Cargo.toml"
+  workflow_dispatch:
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run release typing & gibberish latency benchmarks
+        run: bash scripts/latency_gate.sh
