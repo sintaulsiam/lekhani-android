@@ -328,20 +328,20 @@ class KeycapPaintPipeline(
     }
     private val auroraBlobCyan = RadialGradient(
         0f, 0f, 1f,
-        intArrayOf(0x9A38BDF8.toInt(), 0x4038BDF8, 0x0038BDF8),
-        floatArrayOf(0f, 0.55f, 1f),
+        intArrayOf(0x6E38BDF8.toInt(), 0x3A38BDF8, 0x1238BDF8, 0x0038BDF8),
+        floatArrayOf(0f, 0.35f, 0.68f, 1f),
         Shader.TileMode.CLAMP,
     )
     private val auroraBlobViolet = RadialGradient(
         0f, 0f, 1f,
-        intArrayOf(0x94A855F7.toInt(), 0x3CA855F7, 0x00A855F7),
-        floatArrayOf(0f, 0.55f, 1f),
+        intArrayOf(0x66A855F7.toInt(), 0x36A855F7, 0x10A855F7, 0x00A855F7),
+        floatArrayOf(0f, 0.35f, 0.68f, 1f),
         Shader.TileMode.CLAMP,
     )
     private val auroraBlobEmerald = RadialGradient(
         0f, 0f, 1f,
-        intArrayOf(0x8810B981.toInt(), 0x3610B981, 0x0010B981),
-        floatArrayOf(0f, 0.55f, 1f),
+        intArrayOf(0x5E10B981.toInt(), 0x3010B981, 0x0E10B981, 0x0010B981),
+        floatArrayOf(0f, 0.35f, 0.68f, 1f),
         Shader.TileMode.CLAMP,
     )
 
@@ -835,33 +835,35 @@ class KeycapPaintPipeline(
                 KeySurfaceStyle.AURORA_BLOBS -> {
                     val w = host.width
                     val h = host.height
-                    val t = (SystemClock.uptimeMillis() % 24000L) / 24000f * (2f * Math.PI.toFloat())
-                    val r1 = maxOf(w, h) * 0.42f
-                    val r2 = maxOf(w, h) * 0.38f
-                    val r3 = maxOf(w, h) * 0.36f
+                    val t = (SystemClock.uptimeMillis() % 28000L) / 28000f * (2f * Math.PI.toFloat())
+                    val baseR = maxOf(w, h) * 0.34f
 
-                    auroraBlobMatrix.setScale(r1, r1)
+                    // Wide, rotated elliptical mesh ribbons instead of circular spotlight blobs
+                    auroraBlobMatrix.setScale(baseR * 2.15f, baseR * 0.92f)
+                    auroraBlobMatrix.postRotate(-18f + 4f * kotlin.math.sin(t * 0.7f))
                     auroraBlobMatrix.postTranslate(
-                        w * (0.28f + 0.16f * kotlin.math.cos(t)),
-                        h * (0.42f + 0.22f * kotlin.math.sin(t * 1.3f)),
+                        w * (0.20f + 0.10f * kotlin.math.cos(t)),
+                        h * (0.24f + 0.10f * kotlin.math.sin(t * 1.1f)),
                     )
                     auroraBlobCyan.setLocalMatrix(auroraBlobMatrix)
                     auroraBlobPaint.shader = auroraBlobCyan
                     canvas.drawRect(0f, 0f, w, h, auroraBlobPaint)
 
-                    auroraBlobMatrix.setScale(r2, r2)
+                    auroraBlobMatrix.setScale(baseR * 2.0f, baseR * 0.88f)
+                    auroraBlobMatrix.postRotate(16f + 3.5f * kotlin.math.cos(t * 0.6f))
                     auroraBlobMatrix.postTranslate(
-                        w * (0.68f + 0.18f * kotlin.math.sin(t * 0.9f + 1.4f)),
-                        h * (0.55f + 0.20f * kotlin.math.cos(t * 1.1f)),
+                        w * (0.82f + 0.09f * kotlin.math.sin(t * 0.9f + 1.4f)),
+                        h * (0.72f + 0.12f * kotlin.math.cos(t * 1.0f)),
                     )
                     auroraBlobViolet.setLocalMatrix(auroraBlobMatrix)
                     auroraBlobPaint.shader = auroraBlobViolet
                     canvas.drawRect(0f, 0f, w, h, auroraBlobPaint)
 
-                    auroraBlobMatrix.setScale(r3, r3)
+                    auroraBlobMatrix.setScale(baseR * 1.85f, baseR * 0.82f)
+                    auroraBlobMatrix.postRotate(-8f + 3f * kotlin.math.sin(t * 0.5f + 2.0f))
                     auroraBlobMatrix.postTranslate(
-                        w * (0.52f + 0.22f * kotlin.math.cos(t * 0.8f + 3.1f)),
-                        h * (0.68f + 0.18f * kotlin.math.sin(t * 1.4f + 2.2f)),
+                        w * (0.48f + 0.14f * kotlin.math.cos(t * 0.8f + 3.1f)),
+                        h * (0.88f + 0.08f * kotlin.math.sin(t * 1.2f + 2.2f)),
                     )
                     auroraBlobEmerald.setLocalMatrix(auroraBlobMatrix)
                     auroraBlobPaint.shader = auroraBlobEmerald
@@ -1339,9 +1341,9 @@ class KeycapPaintPipeline(
                 KeySurfaceStyle.FROSTED_GLASS, KeySurfaceStyle.AURORA_BLOBS -> {
                     val isFrosted = activeTheme.surfaceStyle == KeySurfaceStyle.FROSTED_GLASS
                     canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, frostedSheenPaint)
-                    surfaceGrainPaint.alpha = if (isFrosted) 26 else 42
+                    surfaceGrainPaint.alpha = if (isFrosted) 24 else 22
                     canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, surfaceGrainPaint)
-                    drawCurvedTopRim(canvas, drawBounds, keyCorner, density, alpha = if (isFrosted) 0x42 else 0x62, strokeDp = 1.0f)
+                    drawCurvedTopRim(canvas, drawBounds, keyCorner, density, alpha = if (isFrosted) 0x3A else 0x3E, strokeDp = 0.85f)
                 }
                 KeySurfaceStyle.LIQUID_CRYSTAL -> {
                     canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, liquidCrystalPaint)
