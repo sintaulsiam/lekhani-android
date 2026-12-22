@@ -440,6 +440,21 @@ pub fn trim_native_caches() {
     if let Ok(mut lock) = NEURAL_PREDICTOR.write() {
         *lock = None;
     }
+    if let Some(sugg_mutex) = PHONETIC_SUGGESTION.get() {
+        if let Ok(mut sugg) = sugg_mutex.lock() {
+            sugg.trim_caches();
+        }
+    }
+}
+
+/// Ensures `pragyan_engine` is loaded after an idle `trim_native_caches()` call.
+pub fn ensure_pragyan_loaded(sugg: &mut lekhani_core::phonetic::PhoneticSuggestion) {
+    if sugg.pragyan_engine.is_some() {
+        return;
+    }
+    if let Some(custom_dir) = get_custom_dict_dir() {
+        let _ = sugg.load_pragyan_from_dir(std::path::Path::new(&custom_dir));
+    }
 }
 
 /// Unified facade encapsulating core shared engine singletons.
