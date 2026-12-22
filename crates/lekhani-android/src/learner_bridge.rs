@@ -79,9 +79,14 @@ pub(crate) fn clear_user_dictionary() -> Result<bool, LekhaniError> {
 
 pub(crate) fn save_user_learned(path: &str) -> Result<bool, LekhaniError> {
     let db = get_core_database();
-    db.save_user_learned(path)
+    let res = db
+        .save_user_learned(path)
         .map(|_| true)
-        .map_err(|e| LekhaniError::SessionError(e.to_string()))
+        .map_err(|e| LekhaniError::SessionError(e.to_string()));
+    if res.is_ok() {
+        crate::avro_helpers::save_bigram_memory_beside(path);
+    }
+    res
 }
 
 pub(crate) fn load_user_learned(path: &str) -> Result<bool, LekhaniError> {
@@ -113,10 +118,14 @@ pub(crate) fn load_user_learned(path: &str) -> Result<bool, LekhaniError> {
             }
         }
     }
+    crate::avro_helpers::load_bigram_memory_beside(path);
     Ok(true)
 }
 
 pub(crate) fn is_user_learned_dirty() -> bool {
+    if crate::avro_helpers::is_bigram_memory_dirty() {
+        return true;
+    }
     let db = get_core_database();
     db.learner.read().map(|l| l.dirty).unwrap_or(false)
 }

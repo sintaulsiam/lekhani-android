@@ -1692,14 +1692,11 @@ pub(crate) fn resolve_lps_candidates_detailed(
             );
         }
 
-        if (count > 0 || right_word.is_some()) && candidates.len() > 1 {
-            let scorer = crate::session::get_context_scorer();
-            scorer.rank_candidates_in_place_bidirectional(
-                context_words,
-                right_word,
-                &mut candidates,
-            );
-        }
+        crate::phonetic_postprocess::apply_bidirectional_context_ranking(
+            context_words,
+            right_word,
+            &mut candidates,
+        );
     }
 
     // Prefix completions append after exact-length parses & homophones.
@@ -1711,28 +1708,13 @@ pub(crate) fn resolve_lps_candidates_detailed(
     // Apply user learner memory (unless private/incognito field)
     // Prefer context-scoped bigram memory `(prev_word, input)` before global fallback.
     if !state.is_private_field {
-        let prev_word = state
-            .surrounding_context
-            .split_whitespace()
-            .last();
-        let bigram_remembered =
-            crate::avro_helpers::lookup_bigram_memory(prev_word, input, &lower);
-        let remembered = bigram_remembered.or_else(|| {
-            db.learner.read().ok().and_then(|learner| {
-                learner
-                    .lookup_input_error(input)
-                    .or_else(|| learner.lookup_input_error(&lower))
-                    .map(str::to_string)
-                    .or_else(|| {
-                        learner
-                            .candidate_memory
-                            .get(input)
-                            .or_else(|| learner.candidate_memory.get(lower.as_ref()))
-                            .cloned()
-                    })
-            })
-        });
-        if let Some(choice) = remembered {
+        let prev_word = state.surrounding_context.split_whitespace().last();
+        if let Some(choice) = crate::phonetic_postprocess::lookup_preferred_candidate(
+            &db,
+            prev_word,
+            input,
+            &lower,
+        ) {
             if is_classic {
                 push_unique_nfc(&mut candidates, &choice);
             } else {

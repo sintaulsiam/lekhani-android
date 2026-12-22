@@ -1085,33 +1085,24 @@ pub(crate) fn resolve_avro_candidates(
 ) -> (String, Vec<String>) {
     let (preedit, mut candidates) = transliterate_avro_with_context(raw, context_words);
     let lower = crate::avro_helpers::ascii_lower_cow(raw);
-    let remembered_choice: Option<String> = if raw.chars().count() <= 2 {
-        None
-    } else {
-        let prev_word = context_words.last().copied();
-        crate::avro_helpers::lookup_bigram_memory(prev_word, raw, &lower).or_else(|| {
-            let db = crate::session::get_core_database();
-            db.learner.read().ok().and_then(|l| {
-                l.lookup_input_error(raw)
-                    .map(str::to_string)
-                    .or_else(|| l.candidate_memory.get(raw).cloned())
-                    .or_else(|| l.candidate_memory.get(lower.as_ref()).cloned())
-            })
-        })
+    let remembered_choice: Option<String> = {
+        let db = crate::session::get_core_database();
+        crate::phonetic_postprocess::lookup_preferred_candidate(
+            &db,
+            context_words.last().copied(),
+            raw,
+            &lower,
+        )
     };
     let has_candidate_memory = remembered_choice.is_some();
 
     if !is_avro_special_fastpath(raw) && candidates.len() > 1 {
-        // Unified with LPS: run bidirectional LM rescoring whenever left OR right context exists
-        // (normal end-of-sentence forward typing AND mid-sentence edits).
-        if !context_words.is_empty() || right_word.is_some() {
-            let scorer = crate::session::get_context_scorer();
-            scorer.rank_candidates_in_place_bidirectional(
-                context_words,
-                right_word,
-                &mut candidates,
-            );
-        }
+        // Unified with LPS via phonetic_postprocess: runs whenever left OR right context exists.
+        crate::phonetic_postprocess::apply_bidirectional_context_ranking(
+            context_words,
+            right_word,
+            &mut candidates,
+        );
 
         let db = crate::session::get_core_database();
         let top_is_in_dict = candidates
@@ -1337,8 +1328,12 @@ pub(crate) fn resolve_avro_candidates(
 
     {
         let db = crate::session::get_core_database();
-        crate::avro_helpers::prune_unreduced_duplicate_noise(&db, &mut norm_candidates);
-        crate::avro_helpers::apply_emoji_hint_hygiene(&db, false, false, &mut norm_candidates);
+        crate::phonetic_postprocess::finalize_smart_candidates(
+            &db,
+            false,
+            false,
+            &mut norm_candidates,
+        );
     }
 
     let final_preedit = norm_candidates

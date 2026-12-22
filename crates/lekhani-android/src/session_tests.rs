@@ -2819,3 +2819,43 @@ fn bench_normal_typing_release() {
         eprintln!("NORMAL {layout:?} ({n} keys): p50={p50:.3} ms | p95={p95:.3} ms | max={max:.3} ms");
     }
 }
+
+#[test]
+fn test_bigram_memory_persistence_roundtrip() {
+    use crate::avro_helpers::{
+        clear_bigram_memory_for_test, load_bigram_memory_beside, lookup_bigram_memory,
+        record_bigram_memory, save_bigram_memory_beside,
+    };
+
+    let tmp_dir = std::env::temp_dir().join(format!(
+        "lekhani_bigram_test_{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let _ = std::fs::create_dir_all(&tmp_dir);
+    let learner_path = tmp_dir.join("user_learned.json");
+    let learner_str = learner_path.to_str().unwrap();
+
+    clear_bigram_memory_for_test();
+    record_bigram_memory("আমার", "mone", "মনে");
+    record_bigram_memory("এর", "mone", "মানে");
+    save_bigram_memory_beside(learner_str);
+
+    clear_bigram_memory_for_test();
+    assert!(lookup_bigram_memory(Some("আমার"), "mone", "mone").is_none());
+
+    load_bigram_memory_beside(learner_str);
+    assert_eq!(
+        lookup_bigram_memory(Some("আমার"), "mone", "mone").as_deref(),
+        Some("মনে")
+    );
+    assert_eq!(
+        lookup_bigram_memory(Some("এর"), "mone", "mone").as_deref(),
+        Some("মানে")
+    );
+
+    clear_bigram_memory_for_test();
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+}

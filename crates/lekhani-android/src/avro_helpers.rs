@@ -480,6 +480,56 @@ fn bigram_memory_store() -> &'static std::sync::RwLock<hashbrown::HashMap<String
     STORE.get_or_init(|| std::sync::RwLock::new(hashbrown::HashMap::new()))
 }
 
+fn bigram_dirty_flag() -> &'static std::sync::atomic::AtomicBool {
+    static DIRTY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    &DIRTY
+}
+
+pub(crate) fn is_bigram_memory_dirty() -> bool {
+    bigram_dirty_flag().load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Persists bounded bigram personal memory to a sibling JSON file beside `user_learned.json`.
+pub(crate) fn save_bigram_memory_beside(learner_path: &str) {
+    let parent = std::path::Path::new(learner_path)
+        .parent()
+        .unwrap_or_else(|| std::path::Path::new("."));
+    let target = parent.join("user_bigram_memory.json");
+    let entries: Vec<(String, String)> = match bigram_memory_store().read() {
+        Ok(map) => map.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
+        Err(_) => return,
+    };
+    if let Ok(json) = serde_json::to_string(&entries) {
+        let tmp = parent.join("user_bigram_memory.json.tmp");
+        if std::fs::write(&tmp, json).is_ok() && std::fs::rename(&tmp, &target).is_ok() {
+            bigram_dirty_flag().store(false, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+}
+
+/// Loads bounded bigram personal memory from the sibling JSON file beside `user_learned.json`.
+pub(crate) fn load_bigram_memory_beside(learner_path: &str) {
+    let parent = std::path::Path::new(learner_path)
+        .parent()
+        .unwrap_or_else(|| std::path::Path::new("."));
+    let target = parent.join("user_bigram_memory.json");
+    let Ok(raw) = std::fs::read_to_string(&target) else {
+        return;
+    };
+    let Ok(entries) = serde_json::from_str::<Vec<(String, String)>>(&raw) else {
+        return;
+    };
+    if let Ok(mut map) = bigram_memory_store().write() {
+        map.clear();
+        for (k, v) in entries.into_iter().take(512) {
+            if !k.is_empty() && !v.is_empty() {
+                map.insert(k, v);
+            }
+        }
+        bigram_dirty_flag().store(false, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
 fn make_bigram_key(prev_word: &str, input_lower: &str) -> String {
     let mut k = String::with_capacity(prev_word.len() + 1 + input_lower.len());
     k.push_str(prev_word);
@@ -553,6 +603,7 @@ pub(crate) fn record_bigram_memory(prev_word: &str, raw_input: &str, choice: &st
             }
         }
         map.insert(key, crate::probaho::nfc_normalize(choice));
+        bigram_dirty_flag().store(true, std::sync::atomic::Ordering::Relaxed);
     }
 }
 
