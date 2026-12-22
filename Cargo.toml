@@ -38,8 +38,14 @@ lekhani-neural = { version = "1.2.4", git = "https://github.com/sintaulsiam/lekh
 [profile.dev]
 debug = 1
 
+# Keep incremental debug builds fast for lekhani-android while optimizing the
+# engine dependencies (lekhani-core, lekhani-parser, lekhani-ai, lekhani-neural)
+# so debug APKs type at near-release speed on emulators and test phones.
+[profile.dev.package."*"]
+opt-level = 2
+
 [profile.release]
-opt-level = "s"
+opt-level = 3
 lto = true
 codegen-units = 1
 strip = true

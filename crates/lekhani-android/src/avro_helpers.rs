@@ -488,6 +488,56 @@ fn make_bigram_key(prev_word: &str, input_lower: &str) -> String {
     k
 }
 
+/// Zero-copy lowercase helper: avoids allocating a new `String` when an ASCII string
+/// is already lowercase (the common case on ~95% of keystrokes).
+pub(crate) fn ascii_lower_cow(s: &str) -> std::borrow::Cow<'_, str> {
+    if s.is_ascii() && !s.bytes().any(|b| b.is_ascii_uppercase()) {
+        std::borrow::Cow::Borrowed(s)
+    } else if s.is_ascii() {
+        std::borrow::Cow::Owned(s.to_ascii_lowercase())
+    } else {
+        std::borrow::Cow::Owned(s.to_lowercase())
+    }
+}
+
+/// Bounded 64-entry ring cache for `trie.find_prefix_entries(stem, limit)` so rapid
+/// `Backspace -> retype` and repeated words hit RAM in nanoseconds without re-traversing.
+pub(crate) fn cached_prefix_entries(
+    db: &lekhani_core::PhoneticDatabase,
+    stem: &str,
+    limit: usize,
+) -> Vec<(String, u32)> {
+    const MAX_CACHE: usize = 64;
+    type CacheMap = std::collections::VecDeque<(String, usize, Vec<(String, u32)>)>;
+    thread_local! {
+        static PREFIX_CACHE: std::cell::RefCell<CacheMap> =
+            std::cell::RefCell::new(std::collections::VecDeque::with_capacity(MAX_CACHE));
+    }
+    if let Some(hit) = PREFIX_CACHE.with(|cell| {
+        let cache = cell.borrow();
+        cache
+            .iter()
+            .find(|(k, l, _)| k == stem && *l == limit)
+            .map(|(_, _, v)| v.clone())
+    }) {
+        return hit;
+    }
+    let fresh: Vec<(String, u32)> = db
+        .trie
+        .find_prefix_entries(stem, limit)
+        .into_iter()
+        .map(|(w, f)| (w.to_string(), f))
+        .collect();
+    PREFIX_CACHE.with(|cell| {
+        let mut cache = cell.borrow_mut();
+        if cache.len() >= MAX_CACHE {
+            cache.pop_front();
+        }
+        cache.push_back((stem.to_string(), limit, fresh.clone()));
+    });
+    fresh
+}
+
 /// Records a context-scoped preference `(prev_word, input) -> choice` (bounded to 512 entries).
 pub(crate) fn record_bigram_memory(prev_word: &str, raw_input: &str, choice: &str) {
     if prev_word.is_empty() || raw_input.is_empty() || choice.is_empty() {

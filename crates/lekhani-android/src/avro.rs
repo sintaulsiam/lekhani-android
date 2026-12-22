@@ -812,13 +812,13 @@ fn append_prefix_matches(lower: &str, primary: &str, candidates: &mut Vec<String
     let db = crate::session::get_core_database();
 
     // 1. Direct prefix matches from core Trie (always keep first to preserve explicit intent like "baRi").
-    let prefix_matches = db.trie.find_prefix_entries(primary, 4);
+    let prefix_matches = crate::avro_helpers::cached_prefix_entries(&db, primary, 4);
     for (w, _) in prefix_matches {
         if candidates.len() >= 10 {
             break;
         }
-        if !candidates.iter().any(|c| c == w) {
-            candidates.push(w.to_string());
+        if !candidates.iter().any(|c| c == &w) {
+            candidates.push(w);
         }
     }
 
@@ -839,9 +839,9 @@ fn append_prefix_matches(lower: &str, primary: &str, candidates: &mut Vec<String
     if !alt_stems.is_empty() {
         let mut alt_hits: Vec<(String, u32)> = Vec::with_capacity(8);
         for stem in &alt_stems {
-            for (w, freq) in db.trie.find_prefix_entries(stem, 6) {
-                if !candidates.iter().any(|c| c == w) && !alt_hits.iter().any(|(cw, _)| cw == w) {
-                    alt_hits.push((w.to_string(), freq));
+            for (w, freq) in crate::avro_helpers::cached_prefix_entries(&db, stem, 6) {
+                if !candidates.iter().any(|c| c == &w) && !alt_hits.iter().any(|(cw, _)| cw == &w) {
+                    alt_hits.push((w, freq));
                 }
             }
         }
@@ -1084,11 +1084,7 @@ pub(crate) fn resolve_avro_candidates(
     right_word: Option<&str>,
 ) -> (String, Vec<String>) {
     let (preedit, mut candidates) = transliterate_avro_with_context(raw, context_words);
-    let lower = if raw.is_ascii() {
-        raw.to_ascii_lowercase()
-    } else {
-        raw.to_lowercase()
-    };
+    let lower = crate::avro_helpers::ascii_lower_cow(raw);
     let remembered_choice: Option<String> = if raw.chars().count() <= 2 {
         None
     } else {
@@ -1099,7 +1095,7 @@ pub(crate) fn resolve_avro_candidates(
                 l.lookup_input_error(raw)
                     .map(str::to_string)
                     .or_else(|| l.candidate_memory.get(raw).cloned())
-                    .or_else(|| l.candidate_memory.get(&lower).cloned())
+                    .or_else(|| l.candidate_memory.get(lower.as_ref()).cloned())
             })
         })
     };

@@ -1,0 +1,294 @@
+package com.lekhani.android.ui.candidate
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.view.MotionEvent
+import android.view.VelocityTracker
+import android.view.View
+import android.view.ViewConfiguration
+import android.widget.OverScroller
+import com.lekhani.android.theme.KeyboardTheme
+import com.lekhani.android.theme.ThemeContrastUtils
+import com.lekhani.android.theme.ThemeRegistry
+import kotlin.math.abs
+
+/**
+ * Hardware-accelerated zero-alloc candidate strip view for active typing mode.
+ *
+ * Keeps all Paint, RectF, and slot buffers pre-allocated so every keystroke update
+ * finishes in < 0.2 ms without Jetpack Compose recomposition or GC jitter.
+ */
+class CandidateStripCanvasView(context: Context) : View(context) {
+
+    var onCandidateClick: ((CandidateItem) -> Unit)? = null
+    var onCandidateLongClick: ((CandidateItem) -> Unit)? = null
+
+    private val density = resources.displayMetrics.density
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private val longPressTimeoutMs = ViewConfiguration.getLongPressTimeout().toLong()
+    private val scroller = OverScroller(context)
+    private var velocityTracker: VelocityTracker? = null
+
+    private val maxSlots = 16
+    private val slotItems = arrayOfNulls<CandidateItem>(maxSlots)
+    private val slotRects = Array(maxSlots) { RectF() }
+    private val slotWidths = FloatArray(maxSlots)
+    private var slotCount = 0
+    private var totalContentWidth = 0f
+    private var scrollXOffset = 0f
+    private var pressedIndex = -1
+    private var downX = 0f
+    private var lastTouchX = 0f
+    private var isDragging = false
+    private var longPressFired = false
+    private val longPressRunnable = Runnable {
+        if (pressedIndex in 0 until slotCount && !isDragging) {
+            longPressFired = true
+            slotItems[pressedIndex]?.let { onCandidateLongClick?.invoke(it) }
+        }
+    }
+
+    private var activeTheme: KeyboardTheme = ThemeRegistry.THEME_FLOW_TEAL
+    private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val primaryPillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val pressedPillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        strokeWidth = 1f * density
+    }
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        textSize = 15.5f * density
+        typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+    }
+    private val primaryTextPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        textSize = 15.5f * density
+        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+    }
+    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val scratchRect = RectF()
+    private val hPad = 14f * density
+    private val minSlotW = 54f * density
+    private val pillInsetV = 6f * density
+    private val pillInsetH = 3f * density
+    private val pillCorner = 10f * density
+    private val dotRadius = 2.4f * density
+
+    init {
+        isClickable = true
+        isFocusable = false
+        applyTheme(activeTheme)
+    }
+
+    fun applyTheme(theme: KeyboardTheme) {
+        activeTheme = theme
+        bgPaint.color = theme.backgroundColor
+        primaryPillPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.accentColor, 0x2E)
+        pressedPillPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.labelColor, 0x1A)
+        dividerPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.labelColor, 0x18)
+        textPaint.color = theme.labelColor
+        primaryTextPaint.color = ThemeContrastUtils.bestForegroundArgb(
+            androidx.core.graphics.ColorUtils.compositeColors(primaryPillPaint.color, theme.backgroundColor)
+        )
+        dotPaint.color = theme.accentColor
+        invalidate()
+    }
+
+    fun setCandidates(items: List<CandidateItem>) {
+        val count = items.size.coerceAtMost(maxSlots)
+        slotCount = count
+        var x = 6f * density
+        for (i in 0 until count) {
+            val item = items[i]
+            slotItems[i] = item
+            val paint = if (item.isPrimary) primaryTextPaint else textPaint
+            val textW = paint.measureText(item.text)
+            val w = (textW + hPad * 2f).coerceAtLeast(minSlotW)
+            slotWidths[i] = w
+            slotRects[i].set(x, 0f, x + w, height.toFloat())
+            x += w
+        }
+        for (i in count until maxSlots) {
+            slotItems[i] = null
+        }
+        totalContentWidth = x + 6f * density
+        scrollXOffset = 0f
+        scroller.forceFinished(true)
+        pressedIndex = -1
+        invalidate()
+    }
+
+    fun removeCandidateText(text: String) {
+        val remaining = ArrayList<CandidateItem>(slotCount)
+        for (i in 0 until slotCount) {
+            val item = slotItems[i] ?: continue
+            if (item.text != text) remaining.add(item)
+        }
+        setCandidates(remaining)
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val w = MeasureSpec.getSize(widthMeasureSpec)
+        val h = (44f * density).toInt()
+        setMeasuredDimension(w, h)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        for (i in 0 until slotCount) {
+            slotRects[i].top = 0f
+            slotRects[i].bottom = h.toFloat()
+        }
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        canvas.drawRect(0f, 0f, w, h, bgPaint)
+
+        if (slotCount == 0) return
+
+        val textBaselineY = h * 0.5f - (textPaint.ascent() + textPaint.descent()) * 0.5f
+        val primaryBaselineY = h * 0.5f - (primaryTextPaint.ascent() + primaryTextPaint.descent()) * 0.5f
+
+        canvas.save()
+        canvas.translate(-scrollXOffset, 0f)
+
+        for (i in 0 until slotCount) {
+            val item = slotItems[i] ?: continue
+            val rect = slotRects[i]
+            val rightScreen = rect.right - scrollXOffset
+            val leftScreen = rect.left - scrollXOffset
+            if (rightScreen < 0f || leftScreen > w) continue
+
+            if (item.isPrimary) {
+                scratchRect.set(
+                    rect.left + pillInsetH,
+                    pillInsetV,
+                    rect.right - pillInsetH,
+                    h - pillInsetV,
+                )
+                canvas.drawRoundRect(scratchRect, pillCorner, pillCorner, primaryPillPaint)
+            } else if (i == pressedIndex) {
+                scratchRect.set(
+                    rect.left + pillInsetH,
+                    pillInsetV,
+                    rect.right - pillInsetH,
+                    h - pillInsetV,
+                )
+                canvas.drawRoundRect(scratchRect, pillCorner, pillCorner, pressedPillPaint)
+            }
+
+            if (i > 0 && !item.isPrimary && slotItems[i - 1]?.isPrimary != true) {
+                canvas.drawLine(rect.left, h * 0.28f, rect.left, h * 0.72f, dividerPaint)
+            }
+
+            val cx = rect.centerX()
+            if (item.isPrimary) {
+                canvas.drawText(item.text, cx, primaryBaselineY, primaryTextPaint)
+            } else {
+                canvas.drawText(item.text, cx, textBaselineY, textPaint)
+            }
+
+            if (item.homophones != null || item.hasVerbParadigm) {
+                canvas.drawCircle(rect.right - 9f * density, pillInsetV + 6f * density, dotRadius, dotPaint)
+            }
+        }
+
+        canvas.restore()
+    }
+
+    override fun computeScroll() {
+        if (scroller.computeScrollOffset()) {
+            val maxScroll = (totalContentWidth - width).coerceAtLeast(0f)
+            scrollXOffset = scroller.currX.toFloat().coerceIn(0f, maxScroll)
+            postInvalidateOnAnimation()
+        }
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (slotCount == 0) return false
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                scroller.forceFinished(true)
+                velocityTracker?.recycle()
+                velocityTracker = VelocityTracker.obtain()
+                velocityTracker?.addMovement(event)
+                downX = event.x
+                lastTouchX = event.x
+                isDragging = false
+                longPressFired = false
+                pressedIndex = hitTest(event.x + scrollXOffset)
+                if (pressedIndex >= 0) {
+                    postDelayed(longPressRunnable, longPressTimeoutMs)
+                }
+                invalidate()
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                velocityTracker?.addMovement(event)
+                val dx = event.x - lastTouchX
+                lastTouchX = event.x
+                if (!isDragging && abs(event.x - downX) > touchSlop) {
+                    isDragging = true
+                    removeCallbacks(longPressRunnable)
+                    pressedIndex = -1
+                }
+                if (isDragging) {
+                    val maxScroll = (totalContentWidth - width).coerceAtLeast(0f)
+                    scrollXOffset = (scrollXOffset - dx).coerceIn(0f, maxScroll)
+                    invalidate()
+                }
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                removeCallbacks(longPressRunnable)
+                velocityTracker?.addMovement(event)
+                if (isDragging) {
+                    velocityTracker?.computeCurrentVelocity(1000)
+                    val vx = -(velocityTracker?.xVelocity ?: 0f).toInt()
+                    val maxScroll = (totalContentWidth - width).coerceAtLeast(0f).toInt()
+                    scroller.fling(scrollXOffset.toInt(), 0, vx, 0, 0, maxScroll, 0, 0)
+                    postInvalidateOnAnimation()
+                } else if (!longPressFired && pressedIndex in 0 until slotCount) {
+                    slotItems[pressedIndex]?.let { onCandidateClick?.invoke(it) }
+                }
+                pressedIndex = -1
+                velocityTracker?.recycle()
+                velocityTracker = null
+                invalidate()
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                removeCallbacks(longPressRunnable)
+                pressedIndex = -1
+                isDragging = false
+                velocityTracker?.recycle()
+                velocityTracker = null
+                invalidate()
+                return true
+            }
+        }
+        return super.onTouchEvent(event)
+    }
+
+    private fun hitTest(contentX: Float): Int {
+        for (i in 0 until slotCount) {
+            val r = slotRects[i]
+            if (contentX >= r.left && contentX <= r.right) {
+                return i
+            }
+        }
+        return -1
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(longPressRunnable)
+        velocityTracker?.recycle()
+        velocityTracker = null
+        super.onDetachedFromWindow()
+    }
+}

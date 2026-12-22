@@ -1006,8 +1006,8 @@ fn append_lps_prefix_completions(
         if stem.is_ascii() {
             continue;
         }
-        for (word, freq) in db.trie.find_prefix_entries(stem, entry_limit) {
-            let norm = crate::probaho::nfc_normalize_cow(word);
+        for (word, freq) in crate::avro_helpers::cached_prefix_entries(db, stem, entry_limit) {
+            let norm = crate::probaho::nfc_normalize_cow(&word);
             if !norm.is_empty()
                 && !candidates.iter().any(|c| c == norm.as_ref())
                 && !completions.iter().any(|(w, _)| w == norm.as_ref())
@@ -1175,7 +1175,7 @@ pub(crate) fn resolve_lps_candidates_detailed(
         || input.contains('^')
         || input.contains('\\');
     let db = crate::session::get_core_database();
-    let lower = input.to_lowercase();
+    let lower = crate::avro_helpers::ascii_lower_cow(input);
 
     // Shared Phonetic Pre-Stages (user autocorrect, @/# mentions, URLs/emails, digit units/numbers, bilingual clitics, repeated vowels).
     // Skip hyphenated bilingual clitics when the user explicitly escaped with '\\' or typed a short non-numeric split like "a-i".
@@ -1253,7 +1253,7 @@ pub(crate) fn resolve_lps_candidates_detailed(
     let autocorrect_hit = db
         .autocorrect
         .get(input)
-        .or_else(|| db.autocorrect.get(&lower))
+        .or_else(|| db.autocorrect.get(lower.as_ref()))
         .map(|s| crate::probaho::nfc_normalize(s));
     if let Some(ref ac) = autocorrect_hit {
         promote_unique_nfc(&mut candidates, ac);
@@ -1727,7 +1727,7 @@ pub(crate) fn resolve_lps_candidates_detailed(
                         learner
                             .candidate_memory
                             .get(input)
-                            .or_else(|| learner.candidate_memory.get(&lower))
+                            .or_else(|| learner.candidate_memory.get(lower.as_ref()))
                             .cloned()
                     })
             })

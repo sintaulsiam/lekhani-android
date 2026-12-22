@@ -175,7 +175,27 @@ class LekhaniInputMethodService : InputMethodService() {
         val pending = pendingCandidateState ?: return@FrameCallback
         pendingCandidateState = null
         lastCandidateEmitMs = android.os.SystemClock.uptimeMillis()
-        _candidateState.value = pending
+        emitCandidateState(pending)
+    }
+
+    /** Routes plain active-typing candidates to the zero-alloc Canvas strip (120 FPS). */
+    private fun emitCandidateState(state: CandidateStripState) {
+        val canvasStrip = candidateStripCanvasView
+        val useFastCanvas = canvasStrip != null &&
+            currentMode == InputViewMode.KEYBOARD &&
+            state is CandidateStripState.Candidates &&
+            state.undoInfo == null &&
+            state.lpsChips.isEmpty() &&
+            state.items.isNotEmpty()
+        if (useFastCanvas && state is CandidateStripState.Candidates) {
+            canvasStrip!!.setCandidates(state.items)
+            canvasStrip.visibility = View.VISIBLE
+            candidateStripComposeView?.visibility = View.GONE
+            return
+        }
+        canvasStrip?.visibility = View.GONE
+        candidateStripComposeView?.visibility = View.VISIBLE
+        _candidateState.value = state
         updateCandidatesVisibility()
     }
 
@@ -240,6 +260,7 @@ class LekhaniInputMethodService : InputMethodService() {
     private var modesContainer: FrameLayout? = null
     private val inlineAutofillController = InlineAutofillController(TAG)
     private var candidateStripComposeView: ComposeView? = null
+    private var candidateStripCanvasView: com.lekhani.android.ui.candidate.CandidateStripCanvasView? = null
     private var resizeOverlayComposeView: ComposeView? = null
     private var emojiPickerView: ComposeView? = null
     private var clipboardView: ComposeView? = null
@@ -589,6 +610,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 key == KeyboardPreferences.KEY_WALLPAPER_DIM -> {
                     val activeTheme = resolveActiveTheme()
                     _themeFlow.value = activeTheme
+                    candidateStripCanvasView?.applyTheme(activeTheme)
                     keyboardView?.setChromaTapEffect(keyboardPrefs.chromaTapEffect)
                     keyboardView?.applyTheme(activeTheme)
                     keyboardView?.loadWallpaper(
@@ -654,6 +676,7 @@ class LekhaniInputMethodService : InputMethodService() {
         keyboardView = null
         inlineAutofillController.release()
         candidateStripComposeView = null
+        candidateStripCanvasView = null
         floatingCardContainer = null
         floatingHeaderComposeView = null
         floatingFooterComposeView = null
@@ -1252,6 +1275,28 @@ class LekhaniInputMethodService : InputMethodService() {
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        val fastCanvasStrip = com.lekhani.android.ui.candidate.CandidateStripCanvasView(this).apply {
+            applyTheme(activeTheme)
+            visibility = View.GONE
+            onCandidateClick = { item ->
+                feedbackManager.onKeyFeedback(this)
+                onCandidateSelected(item.text)
+            }
+            onCandidateLongClick = { item ->
+                blacklist.add(item.text)
+                feedbackManager.onLongPressFeedback(this)
+                removeCandidateText(item.text)
+            }
+        }
+        candidateStripCanvasView = fastCanvasStrip
+        cardLayout.addView(
+            fastCanvasStrip,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                (44 * resources.displayMetrics.density).toInt()
             )
         )
 
@@ -3913,10 +3958,11 @@ class LekhaniInputMethodService : InputMethodService() {
             android.view.Choreographer.getInstance().removeFrameCallback(candidateFrameCallback)
             candidateFrameScheduled = false
         }
+        candidateStripCanvasView?.visibility = View.GONE
+        candidateStripComposeView?.visibility = View.VISIBLE
         pendingCandidateState = null
         lastCandidateEmitMs = now
-        _candidateState.value = newState
-        updateCandidatesVisibility()
+        emitCandidateState(newState)
     }
 
     /**
@@ -3928,6 +3974,8 @@ class LekhaniInputMethodService : InputMethodService() {
             android.view.Choreographer.getInstance().removeFrameCallback(candidateFrameCallback)
             candidateFrameScheduled = false
         }
+        candidateStripCanvasView?.visibility = View.GONE
+        candidateStripComposeView?.visibility = View.VISIBLE
         pendingCandidateState = null
         activeInspectedWord = null
         _candidateState.value = CandidateStripState.Empty
