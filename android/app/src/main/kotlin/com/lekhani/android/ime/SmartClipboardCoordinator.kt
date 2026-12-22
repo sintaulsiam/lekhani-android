@@ -61,13 +61,14 @@ class SmartClipboardCoordinator(
                     val item = clip.getItemAt(0)
                     val text = item?.text?.toString() ?: (context?.let { ctx -> item?.coerceToText(ctx)?.toString() })
                     if (LekhaniClipboardStore.isValidClipText(text)) {
-                        val trimmed = text!!.trim()
+                        val rawTrimmed = text!!.trim()
+                        val trimmed = if (rawTrimmed.length > 8_000) rawTrimmed.substring(0, 8_000) else rawTrimmed
                         if (trimmed != lastCopiedText) {
                             lastCopiedText = trimmed
                             lastCopiedTime = System.currentTimeMillis()
                             isQuickChipDismissed = false
+                            clipboardStore?.addClip(trimmed)
                         }
-                        clipboardStore?.addClip(trimmed)
                     }
                 }
             }

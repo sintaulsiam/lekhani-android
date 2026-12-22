@@ -104,18 +104,25 @@ class LekhaniClipboardStore(context: Context) {
     private val _snapshots = MutableStateFlow<List<ClipboardSnapshot>>(emptyList())
     val snapshots: StateFlow<List<ClipboardSnapshot>> = _snapshots.asStateFlow()
 
+    private val ioExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "LekhaniClipboardIO").apply { isDaemon = true }
+    }
+
     /** Configurable auto-clear retention period in minutes (default: 60 = 1 hour) */
     var retentionMinutes: Int
         get() = prefs.getInt(KEY_RETENTION_MINUTES, DEFAULT_RETENTION_MINUTES)
         set(value) {
+            if (prefs.getInt(KEY_RETENTION_MINUTES, DEFAULT_RETENTION_MINUTES) == value) return
             prefs.edit { putInt(KEY_RETENTION_MINUTES, value) }
             pruneExpiredClips()
         }
 
     init {
-        loadClips()
-        loadSnapshots()
-        pruneExpiredClips()
+        ioExecutor.execute {
+            loadClips()
+            loadSnapshots()
+            pruneExpiredClips()
+        }
     }
 
     @Synchronized
@@ -131,14 +138,15 @@ class LekhaniClipboardStore(context: Context) {
                 while (!seenIds.add(id)) {
                     id = nextId()
                 }
-                val text = obj.optString("text", "")
-                if (!isValidClipText(text)) continue
+                val rawText = obj.optString("text", "")
+                if (!isValidClipText(rawText)) continue
+                val text = rawText.trim().let { if (it.length > MAX_CLIP_CHARS) it.substring(0, MAX_CLIP_CHARS) else it }
                 val legacySaved = obj.optBoolean("isSaved", false)
                 val pinned = obj.optBoolean("isPinned", false) || legacySaved
                 list.add(
                     ClipItem(
                         id = id,
-                        text = text.trim(),
+                        text = text,
                         timestamp = obj.getLong("timestamp"),
                         isPinned = pinned,
                         isSaved = false,
@@ -147,27 +155,35 @@ class LekhaniClipboardStore(context: Context) {
                 )
             }
         } catch (_: Exception) {}
-        _clips.value = list
+        val pending = _clips.value
+        _clips.value = if (pending.isEmpty()) {
+            list
+        } else {
+            val pendingTexts = pending.mapTo(HashSet()) { it.text }
+            pending + list.filterNot { it.text in pendingTexts }
+        }
     }
 
-    @Synchronized
     private fun saveClips(list: List<ClipItem>) {
         _clips.value = list
-        try {
-            val arr = JSONArray()
-            for (item in list) {
-                val obj = JSONObject().apply {
-                    put("id", item.id)
-                    put("text", item.text)
-                    put("timestamp", item.timestamp)
-                    put("isPinned", item.isPinned)
-                    put("isSaved", item.isSaved)
-                    put("isSensitive", item.isSensitive)
+        val snapshot = ArrayList(list)
+        ioExecutor.execute {
+            try {
+                val arr = JSONArray()
+                for (item in snapshot) {
+                    val obj = JSONObject().apply {
+                        put("id", item.id)
+                        put("text", item.text)
+                        put("timestamp", item.timestamp)
+                        put("isPinned", item.isPinned)
+                        put("isSaved", item.isSaved)
+                        put("isSensitive", item.isSensitive)
+                    }
+                    arr.put(obj)
                 }
-                arr.put(obj)
-            }
-            prefs.edit { putString(KEY_CLIPS, arr.toString()) }
-        } catch (_: Exception) {}
+                prefs.edit { putString(KEY_CLIPS, arr.toString()) }
+            } catch (_: Exception) {}
+        }
     }
 
     @Synchronized
@@ -218,35 +234,37 @@ class LekhaniClipboardStore(context: Context) {
         _snapshots.value = list
     }
 
-    @Synchronized
     private fun saveSnapshots(list: List<ClipboardSnapshot>) {
         _snapshots.value = list
-        try {
-            val arr = JSONArray()
-            for (snap in list) {
-                val snapObj = JSONObject().apply {
-                    put("id", snap.id)
-                    put("title", snap.title)
-                    put("timestamp", snap.timestamp)
-                    val itemsArr = JSONArray()
-                    for (item in snap.items) {
-                        itemsArr.put(
-                            JSONObject().apply {
-                                put("id", item.id)
-                                put("text", item.text)
-                                put("timestamp", item.timestamp)
-                                put("isPinned", item.isPinned)
-                                put("isSaved", item.isSaved)
-                                put("isSensitive", item.isSensitive)
-                            }
-                        )
+        val snapCopy = ArrayList(list)
+        ioExecutor.execute {
+            try {
+                val arr = JSONArray()
+                for (snap in snapCopy) {
+                    val snapObj = JSONObject().apply {
+                        put("id", snap.id)
+                        put("title", snap.title)
+                        put("timestamp", snap.timestamp)
+                        val itemsArr = JSONArray()
+                        for (item in snap.items) {
+                            itemsArr.put(
+                                JSONObject().apply {
+                                    put("id", item.id)
+                                    put("text", item.text)
+                                    put("timestamp", item.timestamp)
+                                    put("isPinned", item.isPinned)
+                                    put("isSaved", item.isSaved)
+                                    put("isSensitive", item.isSensitive)
+                                }
+                            )
+                        }
+                        put("items", itemsArr)
                     }
-                    put("items", itemsArr)
+                    arr.put(snapObj)
                 }
-                arr.put(snapObj)
-            }
-            prefs.edit { putString(KEY_SNAPSHOTS, arr.toString()) }
-        } catch (_: Exception) {}
+                prefs.edit { putString(KEY_SNAPSHOTS, arr.toString()) }
+            } catch (_: Exception) {}
+        }
     }
 
     /**
@@ -256,13 +274,21 @@ class LekhaniClipboardStore(context: Context) {
     @Synchronized
     fun addClip(text: String?, isSaved: Boolean = false) {
         if (!isValidClipText(text)) return
-        val trimmed = text!!.trim()
+        val rawTrimmed = text!!.trim()
+        val trimmed = if (rawTrimmed.length > MAX_CLIP_CHARS) rawTrimmed.substring(0, MAX_CLIP_CHARS) else rawTrimmed
+
+        val currentList = _clips.value
+        // Fast path: skip full JSON rewrite when identical clip is already at top and pin state won't change
+        val head = currentList.firstOrNull()
+        if (head != null && head.text == trimmed && (!isSaved || head.isPinned)) {
+            return
+        }
 
         val isSensitive = detectSensitiveContent(trimmed)
         val id = nextId()
         val now = System.currentTimeMillis()
 
-        val current = _clips.value.toMutableList()
+        val current = currentList.toMutableList()
         // Remove existing identical clip so it moves to top (preserve pinned/saved state)
         val existing = current.find { it.text == trimmed }
         val wasPinned = (existing?.isPinned ?: false) || (existing?.isSaved ?: false) || isSaved
@@ -541,6 +567,7 @@ class LekhaniClipboardStore(context: Context) {
         const val DEFAULT_RETENTION_MINUTES = 60 // 1 hour default
         private const val MAX_CLIPS = 100
         private const val MAX_SNAPSHOTS = 20
+        private const val MAX_CLIP_CHARS = 8_000
 
         private val OTP_REGEX = Regex("^\\b\\d{4,8}\\b$")
         private val CARD_REGEX = Regex("^(?:\\d[ -]?){13,19}$")

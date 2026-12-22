@@ -327,7 +327,7 @@ class LekhaniInputMethodService : InputMethodService() {
      * composing state silently. Before committing, we verify the shadow matches
      * what the InputConnection actually reports and re-set if diverged.
      */
-    private var preeditShadow: String = ""
+    @Volatile private var preeditShadow: String = ""
     private var lastComposingMutationTimeMs: Long = 0L
     private var lastInputWasHardwareKey: Boolean = false
     private var currentSelStart: Int = -1
@@ -404,7 +404,7 @@ class LekhaniInputMethodService : InputMethodService() {
     private var avroStripJob: kotlinx.coroutines.Job? = null
     private var lastSpaceTapTime: Long = 0L
     private var pendingDoubleSpaceRevert: String? = null
-    private var lastPredictedContext: String = ""
+    @Volatile private var lastPredictedContext: String = ""
     private var lastCommitWithTrailingSpaceTime: Long = 0L
     private var lastCommittedWordTime: Long = 0L
     private var composingCursorTrusted: Boolean = false
@@ -650,17 +650,18 @@ class LekhaniInputMethodService : InputMethodService() {
             devicePrefs.unregisterOnSharedPreferenceChangeListener(listener)
             layoutPrefListener = null
         }
-        // Launch persist on a separate IO scope so it finishes even as service tears down
+        // Launch persist and spatial export on a separate IO scope so teardown
+        // never blocks the main thread on disk I/O or the Rust session mutex.
         val file = getUserLearnedFile()
         CoroutineScope(Dispatchers.IO).launch {
             persistUserLearnedInternal(file)
+            try {
+                val spatialJson = session.exportSpatialCalibration()
+                if (spatialJson.isNotBlank() && spatialJson != "{}") {
+                    keyboardPrefs.spatialCalibrationJson = spatialJson
+                }
+            } catch (_: Exception) {}
         }
-        try {
-            val spatialJson = session.exportSpatialCalibration()
-            if (spatialJson.isNotBlank() && spatialJson != "{}") {
-                keyboardPrefs.spatialCalibrationJson = spatialJson
-            }
-        } catch (_: Exception) {}
         imeLifecycleOwner.onDestroy()
         audioManager.release()
         feedbackManager.release()
@@ -761,11 +762,13 @@ class LekhaniInputMethodService : InputMethodService() {
         super.onStartInputView(info, restarting)
         val engineReady = assetsReadyLatch.count == 0L
         // Defer clipboard Binder IPC and expiry pruning until after the first frame
-        // so opening the keyboard never stalls on ClipboardManager.
+        // so opening the keyboard never stalls on ClipboardManager or JSON serialization.
         (window?.window?.decorView ?: rootInputContainer)?.post {
-            clipboardStore.retentionMinutes = keyboardPrefs.clipboardRetentionMinutes
-            clipboardStore.pruneExpiredClips()
             syncSystemClipboard()
+            serviceScope.launch(Dispatchers.IO) {
+                clipboardStore.retentionMinutes = keyboardPrefs.clipboardRetentionMinutes
+                clipboardStore.pruneExpiredClips()
+            }
         }
         serviceScope.launch(Dispatchers.IO) {
             ensureEnglishDictionaryLoaded()
@@ -4849,6 +4852,11 @@ class LekhaniInputMethodService : InputMethodService() {
             kotlinx.coroutines.delay(120L)
             if (isCurrentFieldPrivate || (currentMode != InputViewMode.KEYBOARD && currentMode != InputViewMode.EMOJI_SEARCH)) return@launch
 
+            val isIdleOnMain = withContext(Dispatchers.Main) {
+                !isCurrentFieldPrivate && preeditShadow.isEmpty() && rawInputBuffer.isEmpty() && !session.isComposing()
+            }
+            if (!isIdleOnMain) return@launch
+
             val (contextText, afterText) = withContext(Dispatchers.IO) {
                 try {
                     kotlinx.coroutines.withTimeout(500L) {
@@ -4874,7 +4882,7 @@ class LekhaniInputMethodService : InputMethodService() {
             val effectiveContext = safeContextText
             val queryLayout = session.getLayout()
             withContext(Dispatchers.Default) {
-                if (isCurrentFieldPrivate || preeditShadow.isNotEmpty() || rawInputBuffer.isNotEmpty() || session.isComposing()) {
+                if (isCurrentFieldPrivate || preeditShadow.isNotEmpty() || session.isComposing()) {
                     return@withContext
                 }
                 // Only overwrite session context if IPC returned genuine text;
@@ -4887,12 +4895,15 @@ class LekhaniInputMethodService : InputMethodService() {
                 // suppressNextWordAfterCommit is set when a word is committed via space/tap.
                 // It is cleared on the first keystroke of the next word, preventing the
                 // "post-space flash" where predictions briefly overwrite the empty strip.
-                if (!isCurrentFieldPrivate && preeditShadow.isEmpty() && rawInputBuffer.isEmpty() &&
+                if (!isCurrentFieldPrivate && preeditShadow.isEmpty() &&
                     effectiveContext.isNotBlank() && !suppressNextWordAfterCommit) {
                     val retroCorrection = try {
                         session.getRetroCorrection()
                     } catch (_: Exception) {
                         null
+                    }
+                    if (isCurrentFieldPrivate || preeditShadow.isNotEmpty() || session.isComposing()) {
+                        return@withContext
                     }
                     if (retroCorrection != null) {
                         withContext(Dispatchers.Main) {

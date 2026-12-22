@@ -188,12 +188,19 @@ class CustomThemeManager private constructor(context: Context) {
             .take(40)
     }
 
+    private val ioExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "LekhaniThemeIO").apply { isDaemon = true }
+    }
+
     private fun persistThemes(themes: List<KeyboardTheme>) {
-        val jsonArray = JSONArray()
-        for (theme in themes) {
-            jsonArray.put(ThemeSchema.encodeThemeObject(theme))
+        val snapshot = ArrayList(themes)
+        ioExecutor.execute {
+            val jsonArray = JSONArray()
+            for (theme in snapshot) {
+                jsonArray.put(ThemeSchema.encodeThemeObject(theme))
+            }
+            prefs.edit { putString(KEY_CUSTOM_THEMES_JSON, jsonArray.toString()) }
         }
-        prefs.edit { putString(KEY_CUSTOM_THEMES_JSON, jsonArray.toString()) }
     }
 
     companion object {

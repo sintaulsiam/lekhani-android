@@ -29,9 +29,7 @@ class CandidateStripController(
     private var frameScheduled: Boolean = false
 
     @Volatile
-    private var lastTopicQueryKey: String = ""
-    @Volatile
-    private var lastTopicAnnotations: List<CandidateTopicAnnotation> = emptyList()
+    private var lastTopicCache: Pair<String, List<CandidateTopicAnnotation>>? = null
 
     private val verbParadigmCache = object : LinkedHashMap<String, Boolean>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Boolean>?): Boolean =
@@ -102,16 +100,16 @@ class CandidateStripController(
                         emptyList()
                     } else {
                         val cacheKey = "${contextSnapshot.hashCode()}:${topBn.joinToString("\u0000")}"
-                        if (cacheKey == lastTopicQueryKey) {
-                            lastTopicAnnotations
+                        val cached = lastTopicCache
+                        if (cached != null && cached.first == cacheKey) {
+                            cached.second
                         } else {
                             val result = try {
                                 fetchTopicAnnotations(topBn)
                             } catch (_: Exception) {
                                 emptyList()
                             }
-                            lastTopicQueryKey = cacheKey
-                            lastTopicAnnotations = result
+                            lastTopicCache = cacheKey to result
                             result
                         }
                     }
