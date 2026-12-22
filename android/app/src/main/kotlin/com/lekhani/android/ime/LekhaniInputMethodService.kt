@@ -187,8 +187,8 @@ class LekhaniInputMethodService : InputMethodService() {
             state.undoInfo == null &&
             state.lpsChips.isEmpty() &&
             state.items.isNotEmpty()
-        if (useFastCanvas && state is CandidateStripState.Candidates) {
-            canvasStrip!!.setCandidates(state.items)
+        if (useFastCanvas) {
+            canvasStrip!!.setCandidates((state as CandidateStripState.Candidates).items)
             canvasStrip.visibility = View.VISIBLE
             candidateStripComposeView?.visibility = View.GONE
             return
