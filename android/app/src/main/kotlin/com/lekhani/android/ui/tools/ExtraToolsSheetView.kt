@@ -160,6 +160,12 @@ fun ExtraToolsSheetView(
 
     val toolbarItemBounds = remember { mutableStateMapOf<Int, Rect>() }
     val vaultItemBounds = remember { mutableStateMapOf<Int, Rect>() }
+    LaunchedEffect(activeTools.size) {
+        toolbarItemBounds.keys.filter { it >= activeTools.size }.forEach { toolbarItemBounds.remove(it) }
+    }
+    LaunchedEffect(vaultTools.size) {
+        vaultItemBounds.keys.filter { it >= vaultTools.size }.forEach { vaultItemBounds.remove(it) }
+    }
 
     // Drop Zone Calculation in Root Coordinates:
     val vaultTop = if (vaultZoneBounds.top > 0) vaultZoneBounds.top else (rootBounds.top + 140f)
@@ -502,12 +508,12 @@ fun ExtraToolsSheetView(
 
                 // ── Toolbar Zone ──────────────────────────────────────────────
                 val toolbarBorderColor by animateColorAsState(
-                    targetValue = if (isHoveringToolbar) accentColor else borderColor,
+                    targetValue = if (isHoveringToolbar) accentColor.copy(alpha = 0.45f) else borderColor,
                     animationSpec = tween(150),
                     label = "tbBorder"
                 )
                 val toolbarBgColor by animateColorAsState(
-                    targetValue = if (isHoveringToolbar) accentColor.copy(alpha = 0.16f) else cardBg.copy(alpha = 0.45f),
+                    targetValue = if (isHoveringToolbar) accentColor.copy(alpha = 0.08f) else cardBg.copy(alpha = 0.45f),
                     animationSpec = tween(150),
                     label = "tbBg"
                 )
@@ -544,9 +550,9 @@ fun ExtraToolsSheetView(
                         }
                         if (isHoveringToolbar) {
                             Text(
-                                text = if (isEnglish) "• Release to place" else "• ছাড়লে যুক্ত হবে",
+                                text = if (isEnglish) "Release to place" else "ছাড়লে যুক্ত হবে",
                                 fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 color = accentColor
                             )
                         }
@@ -586,46 +592,55 @@ fun ExtraToolsSheetView(
                                             modifier = Modifier
                                                 .fillMaxSize()
                                                 .clip(RoundedCornerShape(10.dp))
-                                                .background(if (isThisBeingDragged) accentColor.copy(alpha = 0.08f) else cardBg)
+                                                .background(
+                                                    if (isThisBeingDragged) accentColor.copy(alpha = 0.04f) else cardBg
+                                                )
                                                 .border(
-                                                    1.dp,
-                                                    if (isThisBeingDragged) accentColor.copy(alpha = 0.45f)
-                                                    else if (isPrimarySlot) accentColor.copy(alpha = 0.35f)
-                                                    else borderColor,
-                                                    RoundedCornerShape(10.dp)
+                                                    width = 1.dp,
+                                                    color = when {
+                                                        isThisBeingDragged -> borderColor.copy(alpha = 0.45f)
+                                                        isPrimarySlot -> accentColor.copy(alpha = 0.28f)
+                                                        else -> borderColor
+                                                    },
+                                                    shape = RoundedCornerShape(10.dp)
                                                 )
                                                 .pointerInput(tool, index) {
                                                     awaitEachGesture {
                                                         val down = awaitFirstDown(requireUnconsumed = false)
-                                                        var dragStarted = false
                                                         val downId = down.id
                                                         val itemTopLeft = itemCoords?.boundsInRoot()?.topLeft ?: Offset.Zero
                                                         var touchPos = itemTopLeft + down.position
+                                                        val longPressMs = viewConfiguration.longPressTimeoutMillis.coerceAtLeast(350L)
+                                                        val slop = viewConfiguration.touchSlop
+                                                        var movedBeforeLongPress = false
+                                                        var releasedEarly = false
 
                                                         try {
-                                                            withTimeoutOrNull(200L) {
+                                                            withTimeoutOrNull(longPressMs) {
                                                                 while (true) {
                                                                     val event = awaitPointerEvent()
                                                                     val change = event.changes.firstOrNull { it.id == downId }
                                                                     if (change == null || !change.pressed) {
+                                                                        releasedEarly = true
                                                                         return@withTimeoutOrNull
                                                                     }
-                                                                    val delta = change.positionChange()
-                                                                    touchPos += delta
-                                                                    if ((change.position - down.position).getDistance() > 18f) {
-                                                                        dragStarted = true
-                                                                        change.consume()
+                                                                    if ((change.position - down.position).getDistance() > slop) {
+                                                                        // User is scrolling — yield immediately without consuming!
+                                                                        movedBeforeLongPress = true
                                                                         return@withTimeoutOrNull
                                                                     }
                                                                 }
                                                             }
 
-                                                            val currentChange = currentEvent.changes.firstOrNull { it.id == downId }
-                                                            if (currentChange != null && currentChange.pressed) {
-                                                                dragStarted = true
+                                                            if (movedBeforeLongPress) {
+                                                                return@awaitEachGesture
                                                             }
 
+                                                            val currentChange = currentEvent.changes.firstOrNull { it.id == downId }
+                                                            val dragStarted = !releasedEarly && currentChange != null && currentChange.pressed
+
                                                             if (dragStarted) {
+                                                                currentChange?.consume()
                                                                 draggedTool = tool
                                                                 dragFromToolbar = true
                                                                 currentTouchPosInRoot = touchPos
@@ -644,7 +659,7 @@ fun ExtraToolsSheetView(
                                                                 } else {
                                                                     sendToVault(tool, currentVaultDropIndex)
                                                                 }
-                                                            } else {
+                                                            } else if (releasedEarly) {
                                                                 sendToVault(tool)
                                                             }
                                                         } finally {
@@ -696,17 +711,8 @@ fun ExtraToolsSheetView(
                                                     }
                                                 }
                                             } else {
-                                                Box(
-                                                    modifier = Modifier.fillMaxSize(),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Icon(
-                                                        imageVector = tool.iconVector,
-                                                        contentDescription = null,
-                                                        tint = accentColor.copy(alpha = 0.35f),
-                                                        modifier = Modifier.size(13.dp)
-                                                    )
-                                                }
+                                                // Clean empty vacated slot — avoids repeating the dragged icon.
+                                                Box(modifier = Modifier.fillMaxSize())
                                             }
                                         }
 
@@ -785,9 +791,9 @@ fun ExtraToolsSheetView(
                         )
                         if (isHoveringVault) {
                             Text(
-                                text = if (isEnglish) "• Release to place" else "• ছাড়লে যুক্ত হবে",
+                                text = if (isEnglish) "Release to place" else "ছাড়লে যুক্ত হবে",
                                 fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 color = accentColor
                             )
                         }
@@ -869,44 +875,51 @@ fun ExtraToolsSheetView(
                                                 modifier = Modifier
                                                     .fillMaxSize()
                                                     .clip(RoundedCornerShape(10.dp))
-                                                    .background(if (isThisBeingDragged) accentColor.copy(alpha = 0.08f) else cardBg)
+                                                    .background(
+                                                        if (isThisBeingDragged) accentColor.copy(alpha = 0.04f) else cardBg
+                                                    )
                                                     .border(
-                                                        1.dp,
-                                                        if (isThisBeingDragged) accentColor.copy(alpha = 0.45f) else borderColor,
-                                                        RoundedCornerShape(10.dp)
+                                                        width = 1.dp,
+                                                        color = if (isThisBeingDragged) borderColor.copy(alpha = 0.45f) else borderColor,
+                                                        shape = RoundedCornerShape(10.dp)
                                                     )
                                                     .pointerInput(tool, index) {
                                                         awaitEachGesture {
                                                             val down = awaitFirstDown(requireUnconsumed = false)
-                                                            var dragStarted = false
                                                             val downId = down.id
                                                             val itemTopLeft = itemCoords?.boundsInRoot()?.topLeft ?: Offset.Zero
                                                             var touchPos = itemTopLeft + down.position
+                                                            val longPressMs = viewConfiguration.longPressTimeoutMillis.coerceAtLeast(350L)
+                                                            val slop = viewConfiguration.touchSlop
+                                                            var movedBeforeLongPress = false
+                                                            var releasedEarly = false
 
                                                             try {
-                                                                withTimeoutOrNull(200L) {
+                                                                withTimeoutOrNull(longPressMs) {
                                                                     while (true) {
                                                                         val event = awaitPointerEvent()
                                                                         val change = event.changes.firstOrNull { it.id == downId }
                                                                         if (change == null || !change.pressed) {
+                                                                            releasedEarly = true
                                                                             return@withTimeoutOrNull
                                                                         }
-                                                                        val delta = change.positionChange()
-                                                                        touchPos += delta
-                                                                        if ((change.position - down.position).getDistance() > 18f) {
-                                                                            dragStarted = true
-                                                                            change.consume()
+                                                                        if ((change.position - down.position).getDistance() > slop) {
+                                                                            // User is scrolling — yield immediately without consuming!
+                                                                            movedBeforeLongPress = true
                                                                             return@withTimeoutOrNull
                                                                         }
                                                                     }
                                                                 }
 
-                                                                val currentChange = currentEvent.changes.firstOrNull { it.id == downId }
-                                                                if (currentChange != null && currentChange.pressed) {
-                                                                    dragStarted = true
+                                                                if (movedBeforeLongPress) {
+                                                                    return@awaitEachGesture
                                                                 }
 
+                                                                val currentChange = currentEvent.changes.firstOrNull { it.id == downId }
+                                                                val dragStarted = !releasedEarly && currentChange != null && currentChange.pressed
+
                                                                 if (dragStarted) {
+                                                                    currentChange?.consume()
                                                                     draggedTool = tool
                                                                     dragFromToolbar = false
                                                                     currentTouchPosInRoot = touchPos
@@ -925,7 +938,7 @@ fun ExtraToolsSheetView(
                                                                     } else {
                                                                         reorderVault(tool, currentVaultDropIndex)
                                                                     }
-                                                                } else {
+                                                                } else if (releasedEarly) {
                                                                     bringToToolbar(tool)
                                                                 }
                                                             } finally {
@@ -977,17 +990,8 @@ fun ExtraToolsSheetView(
                                                         }
                                                     }
                                                 } else {
-                                                    Box(
-                                                        modifier = Modifier.fillMaxSize(),
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        Icon(
-                                                            imageVector = tool.iconVector,
-                                                            contentDescription = null,
-                                                            tint = accentColor.copy(alpha = 0.35f),
-                                                            modifier = Modifier.size(13.dp)
-                                                        )
-                                                    }
+                                                    // Clean empty vacated slot — avoids repeating the dragged icon.
+                                                    Box(modifier = Modifier.fillMaxSize())
                                                 }
                                             }
 
@@ -1045,15 +1049,16 @@ fun ExtraToolsSheetView(
                     .offset {
                         IntOffset(
                             (cardOffset.x - 42.dp.toPx()).roundToInt(),
-                            (cardOffset.y - 36.dp.toPx()).roundToInt()
+                            (cardOffset.y - 54.dp.toPx()).roundToInt()
                         )
                     }
                     .zIndex(9999f)
                     .graphicsLayer {
-                        scaleX = 1.05f
-                        scaleY = 1.05f
+                        scaleX = 1.08f
+                        scaleY = 1.08f
+                        alpha = 0.96f
                     }
-                    .shadow(10.dp, RoundedCornerShape(12.dp), spotColor = accentColor)
+                    .shadow(14.dp, RoundedCornerShape(12.dp), spotColor = accentColor)
                     .clip(RoundedCornerShape(12.dp))
                     .background(cardBg)
                     .border(2.dp, accentColor, RoundedCornerShape(12.dp))
