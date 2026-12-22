@@ -2644,7 +2644,10 @@ fn test_gibberish_and_long_word_guards_fast_and_safe() {
         }
         let elapsed_ms = start.elapsed().as_millis();
         let last = last.unwrap();
-        assert!(!last.preedit.is_empty(), "Expected non-empty echo for {layout:?}");
+        assert!(
+            !last.preedit.is_empty(),
+            "Expected non-empty echo for {layout:?}"
+        );
         assert!(
             elapsed_ms < 2500,
             "64-char gibberish took too long on {layout:?}: {elapsed_ms} ms"
@@ -2747,7 +2750,11 @@ fn test_smart_context_hygiene_biddu_biddut_and_bigram_memory() {
             "{layout:?} 'biddut' should prune unreduced 'বিদদুত', got {:?}",
             r_biddut.candidates
         );
-        if let Some(em_idx) = r_biddut.candidates.iter().position(|c| is_emoji_candidate(c)) {
+        if let Some(em_idx) = r_biddut
+            .candidates
+            .iter()
+            .position(|c| is_emoji_candidate(c))
+        {
             assert!(
                 em_idx >= 3,
                 "{layout:?} emoji should be in trailing slot >= 3, got index {em_idx}: {:?}",
@@ -2794,9 +2801,26 @@ fn test_smart_context_hygiene_biddu_biddut_and_bigram_memory() {
 #[ignore]
 fn bench_normal_typing_release() {
     let words = [
-        "ami", "ajke", "bangla", "likhte", "parchi", "tumi", "kemon", "acho", "bhalo", "achi",
-        "biddut", "bishwobidyaloy", "okritrimrupe", "shomoy", "manush", "jibon", "kotha", "onek",
-        "sundor", "dhonnobad",
+        "ami",
+        "ajke",
+        "bangla",
+        "likhte",
+        "parchi",
+        "tumi",
+        "kemon",
+        "acho",
+        "bhalo",
+        "achi",
+        "biddut",
+        "bishwobidyaloy",
+        "okritrimrupe",
+        "shomoy",
+        "manush",
+        "jibon",
+        "kotha",
+        "onek",
+        "sundor",
+        "dhonnobad",
     ];
     let session = AndroidLekhaniSession::new();
     for layout in [LekhaniLayoutType::Avro, LekhaniLayoutType::LpsPhonetic] {
@@ -2816,7 +2840,9 @@ fn bench_normal_typing_release() {
         let p50 = samples_us[n / 2] as f64 / 1000.0;
         let p95 = samples_us[(n * 95) / 100] as f64 / 1000.0;
         let max = samples_us[n - 1] as f64 / 1000.0;
-        eprintln!("NORMAL {layout:?} ({n} keys): p50={p50:.3} ms | p95={p95:.3} ms | max={max:.3} ms");
+        eprintln!(
+            "NORMAL {layout:?} ({n} keys): p50={p50:.3} ms | p95={p95:.3} ms | max={max:.3} ms"
+        );
     }
 }
 

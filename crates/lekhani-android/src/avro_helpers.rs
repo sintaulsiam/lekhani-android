@@ -632,7 +632,9 @@ pub(crate) fn clear_bigram_memory_for_test() {
 pub(crate) fn is_emoji_candidate(s: &str) -> bool {
     !s.is_empty()
         && !s.is_ascii()
-        && !s.chars().any(|c| ('\u{0980}'..='\u{09FF}').contains(&c) || c.is_alphanumeric())
+        && !s
+            .chars()
+            .any(|c| ('\u{0980}'..='\u{09FF}').contains(&c) || c.is_alphanumeric())
 }
 
 /// Drops broken un-reduced double-consonant forms (e.g. `বিদদু` / `বিদদুত`) when they are NOT
@@ -733,9 +735,9 @@ pub(crate) fn apply_emoji_hint_hygiene(
         return;
     }
     let emoji = existing_emoji.or_else(|| {
-        let top_bn = candidates
-            .first()
-            .filter(|w| !w.is_ascii() && (db.is_exact_dictionary_word(w) || db.trie.contains_exact(w)))?;
+        let top_bn = candidates.first().filter(|w| {
+            !w.is_ascii() && (db.is_exact_dictionary_word(w) || db.trie.contains_exact(w))
+        })?;
         db.lookup_emoji_keywords(top_bn).into_iter().next()
     });
     if let Some(em) = emoji {

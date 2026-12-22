@@ -1,7 +1,6 @@
 pub mod audio;
 pub mod avro;
 pub mod avro_helpers;
-mod phonetic_postprocess;
 pub mod avro_stages;
 pub mod context_nlp;
 pub mod english;
@@ -9,6 +8,7 @@ pub mod error;
 pub mod layout;
 pub mod learner_bridge;
 pub mod loaders;
+mod phonetic_postprocess;
 pub mod probaho;
 pub mod session;
 pub mod session_types;

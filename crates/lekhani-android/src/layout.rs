@@ -1203,8 +1203,9 @@ pub(crate) fn resolve_lps_candidates_detailed(
     let parse_input = expanded_input.as_ref();
     let has_shift_shortcut = matches!(expanded_input, std::borrow::Cow::Owned(_));
     let engine = get_lps_engine();
-    let is_long_or_mash =
-        !has_explicit_operator && input.is_ascii() && crate::avro::is_likely_gibberish_or_too_long(input);
+    let is_long_or_mash = !has_explicit_operator
+        && input.is_ascii()
+        && crate::avro::is_likely_gibberish_or_too_long(input);
     // Keep LPS parsing strictly O(N) on long gibberish/code buffers using the single-pass
     // deterministic rule converter (~0.04 ms/key in release vs ~3 ms for chunked beam parsing).
     if is_long_or_mash {
@@ -1709,12 +1710,9 @@ pub(crate) fn resolve_lps_candidates_detailed(
     // Prefer context-scoped bigram memory `(prev_word, input)` before global fallback.
     if !state.is_private_field {
         let prev_word = state.surrounding_context.split_whitespace().last();
-        if let Some(choice) = crate::phonetic_postprocess::lookup_preferred_candidate(
-            &db,
-            prev_word,
-            input,
-            &lower,
-        ) {
+        if let Some(choice) =
+            crate::phonetic_postprocess::lookup_preferred_candidate(&db, prev_word, input, &lower)
+        {
             if is_classic {
                 push_unique_nfc(&mut candidates, &choice);
             } else {
