@@ -22,9 +22,11 @@ class CandidateBlacklist(context: Context) {
         .createDeviceProtectedStorageContext()
         .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    /** In-memory cache so hot-path filtering never hits SharedPreferences. */
-    private val cache: HashSet<String> =
-        HashSet(prefs.getStringSet(KEY_BLACKLIST, emptySet()) ?: emptySet())
+    /** Thread-safe in-memory cache so hot-path & background filtering never hit SharedPreferences. */
+    private val cache: MutableSet<String> =
+        java.util.concurrent.ConcurrentHashMap.newKeySet<String>().apply {
+            addAll(prefs.getStringSet(KEY_BLACKLIST, emptySet()) ?: emptySet())
+        }
 
     /** Returns true if [word] has been blacklisted by the user. */
     fun isBlacklisted(word: String): Boolean = word in cache
