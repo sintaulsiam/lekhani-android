@@ -1311,7 +1311,7 @@ pub(crate) fn resolve_lps_candidates_detailed(
                 unicode_segmentation::UnicodeSegmentation::graphemes(primary.as_str(), true)
                     .count();
             let max_ed = if primary_g >= 5 { 2 } else { 1 };
-            for skel_w in db.lookup_skeleton(input).iter().take(6) {
+            for skel_w in db.lookup_skeleton(input).take(6) {
                 if lekhani_core::phonetic::ranking::grapheme_edit_distance(&primary, skel_w)
                     <= max_ed
                 {

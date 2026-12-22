@@ -1483,7 +1483,7 @@ pub(crate) fn resolve_classic_avro_candidates_with_privacy(
         let primary_g =
             unicode_segmentation::UnicodeSegmentation::graphemes(preedit.as_str(), true).count();
         let max_ed = if primary_g >= 5 { 2 } else { 1 };
-        for skel_w in db.lookup_skeleton(raw).iter().take(6) {
+        for skel_w in db.lookup_skeleton(raw).take(6) {
             if lekhani_core::phonetic::ranking::grapheme_edit_distance(&preedit, skel_w) <= max_ed {
                 push_extra(skel_w);
             }
