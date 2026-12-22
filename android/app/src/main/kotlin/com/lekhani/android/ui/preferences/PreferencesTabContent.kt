@@ -583,6 +583,38 @@ fun PreferencesTabContent(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (isEnglish) "Adaptive touch accuracy" else "স্পর্শ নির্ভুলতা সমন্বয়",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        )
+                        Text(
+                            text = if (isEnglish) "Calibrated locally from clean word commits" else "সঠিক শব্দ থেকে লোকালি শেখা হয়",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    TextButton(
+                        onClick = {
+                            prefs.spatialCalibrationJson = null
+                            android.widget.Toast.makeText(
+                                context,
+                                if (isEnglish) "Touch calibration reset" else "স্পর্শ সমন্বয় রিসেট হয়েছে",
+                                android.widget.Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    ) {
+                        Text(text = if (isEnglish) "Reset" else "রিসেট")
+                    }
+                }
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
                         .clickable { onOpenDictionaryManager() }
                         .padding(vertical = 6.dp),

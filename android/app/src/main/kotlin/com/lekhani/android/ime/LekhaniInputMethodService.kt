@@ -597,6 +597,14 @@ class LekhaniInputMethodService : InputMethodService() {
                         applyLayoutSpecificPreferences(session.getLayout())
                     }
                 }
+                key == KeyboardPreferences.KEY_SPATIAL_CALIBRATION -> {
+                    if (assetsReadyLatch.count == 0L) {
+                        val json = keyboardPrefs.spatialCalibrationJson
+                        if (json.isNullOrBlank()) {
+                            runCatching { session.importSpatialCalibration("{}") }
+                        }
+                    }
+                }
                 ThemeSyncController.isThemePreferenceKey(key) -> {
                     val activeTheme = resolveActiveTheme()
                     _themeFlow.value = activeTheme
