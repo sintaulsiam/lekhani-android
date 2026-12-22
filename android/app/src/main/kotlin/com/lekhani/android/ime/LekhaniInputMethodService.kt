@@ -1278,7 +1278,11 @@ class LekhaniInputMethodService : InputMethodService() {
                 lastMeasuredStripHeightPx = candidateStrip.height
             }
         }
-        candidateStrip.setBackgroundColor(if (keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING) android.graphics.Color.TRANSPARENT else activeTheme.backgroundColor)
+        candidateStrip.setBackgroundColor(
+            if (keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING) android.graphics.Color.TRANSPARENT
+            else if (activeTheme.hasGradient()) activeTheme.bgGradStart
+            else activeTheme.backgroundColor
+        )
         candidateStripComposeView = candidateStrip
         candidateStrip.visibility = View.VISIBLE
         cardLayout.addView(
@@ -4294,7 +4298,7 @@ class LekhaniInputMethodService : InputMethodService() {
             }
             root.setBackgroundColor(rootBg)
             inlineAutofillController.setBackgroundColor(activeTheme.backgroundColor)
-            candidateStripComposeView?.setBackgroundColor(activeTheme.backgroundColor)
+            candidateStripComposeView?.setBackgroundColor(if (activeTheme.hasGradient()) activeTheme.bgGradStart else activeTheme.backgroundColor)
             candidateStripCanvasView?.applyTheme(activeTheme)
 
             card.layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT).apply {
@@ -4440,7 +4444,8 @@ class LekhaniInputMethodService : InputMethodService() {
             if (child.visibility != View.VISIBLE) continue
             if (child.height > 0 && child.javaClass.simpleName == "NavigationBarFrame") {
                 child.getLocationInWindow(childLoc)
-                val overlapsRoot = !rootHasHeight || childLoc[1] < rootBottomInWin
+                // Only count NavigationBarFrame when root has been laid out and truly overlaps it.
+                val overlapsRoot = rootHasHeight && childLoc[1] < rootBottomInWin
                 if (overlapsRoot) {
                     maxH = maxOf(maxH, child.height)
                 }
@@ -4464,7 +4469,7 @@ class LekhaniInputMethodService : InputMethodService() {
         val newRight = (navAndCutout.right - reservedRight).coerceAtLeast(0)
         val newBottom = maxOf(
             (navAndCutout.bottom - reservedBottom).coerceAtLeast(0),
-            imeNavBarOverlayBottom,
+            (imeNavBarOverlayBottom - reservedBottom).coerceAtLeast(0),
         )
 
         if (lastNavBarLeftInset != newLeft ||

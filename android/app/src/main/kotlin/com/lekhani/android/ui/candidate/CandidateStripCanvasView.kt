@@ -54,6 +54,10 @@ class CandidateStripCanvasView(context: Context) : View(context) {
     private var activeTheme: KeyboardTheme = ThemeRegistry.THEME_FLOW_TEAL
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val primaryPillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val primaryPillBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.2f * density
+    }
     private val pressedPillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeWidth = 1f * density
@@ -91,14 +95,16 @@ class CandidateStripCanvasView(context: Context) : View(context) {
 
     fun applyTheme(theme: KeyboardTheme, transparentBackground: Boolean = false) {
         activeTheme = theme
+        val baseStripColor = if (theme.hasGradient()) theme.bgGradStart else theme.backgroundColor
         val useTransparent = transparentBackground ||
-            theme.surfaceStyle == com.lekhani.android.theme.KeySurfaceStyle.FROSTED_GLASS
-        bgPaint.color = if (useTransparent) android.graphics.Color.TRANSPARENT else theme.backgroundColor
+            (!theme.hasGradient() && theme.surfaceStyle == com.lekhani.android.theme.KeySurfaceStyle.FROSTED_GLASS)
+        bgPaint.color = if (useTransparent) android.graphics.Color.TRANSPARENT else baseStripColor
         primaryPillPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.accentColor, 0x2E)
+        primaryPillBorderPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.accentColor, 0xAA)
         pressedPillPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.labelColor, 0x1A)
         dividerPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.labelColor, 0x18)
         textPaint.color = theme.labelColor
-        val primaryBg = androidx.core.graphics.ColorUtils.compositeColors(primaryPillPaint.color, theme.backgroundColor)
+        val primaryBg = androidx.core.graphics.ColorUtils.compositeColors(primaryPillPaint.color, baseStripColor)
         primaryTextPaint.color = ThemeContrastUtils.bestForegroundArgb(primaryBg)
         subLabelPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.labelColor, 0xA8)
         dotPaint.color = theme.accentColor
@@ -210,7 +216,9 @@ class CandidateStripCanvasView(context: Context) : View(context) {
                     rect.right - pillInsetH,
                     h - pillInsetV,
                 )
-                canvas.drawRoundRect(scratchRect, pillCorner, pillCorner, primaryPillPaint)
+                val r = (h - pillInsetV * 2f) * 0.5f
+                canvas.drawRoundRect(scratchRect, r, r, primaryPillPaint)
+                canvas.drawRoundRect(scratchRect, r, r, primaryPillBorderPaint)
             } else if (i == pressedIndex) {
                 scratchRect.set(
                     rect.left + pillInsetH,

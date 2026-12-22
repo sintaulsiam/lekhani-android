@@ -620,6 +620,13 @@ class KeycapPaintPipeline(
     private var lastThemeId = ""
     private var lastRippleStyle = RippleStyle.RING
     private var pendingDemoRipple = false
+    /** Pre-allocated static gradient background paint & cached dimensions (zero-alloc in render). */
+    private val bgGradPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var cachedBgGradStart = 0
+    private var cachedBgGradEnd = 0
+    private var cachedBgGradAngle = -1f
+    private var cachedBgGradW = 0f
+    private var cachedBgGradH = 0f
     /** Continuous chroma tap effect mode: 0 = Shockwave, 1 = Key Glow, 2 = Off. */
     private var chromaTapEffectMode: Int = 0
 
@@ -733,7 +740,38 @@ class KeycapPaintPipeline(
         val activeTheme = host.activeTheme
 
         // ── Keyboard Canvas Background ─────────────────────────────────────
-        canvas.drawColor(activeTheme.backgroundColor)
+        if (activeTheme.hasGradient() && host.width > 0f && host.height > 0f) {
+            if (cachedBgGradStart != activeTheme.bgGradStart ||
+                cachedBgGradEnd != activeTheme.bgGradEnd ||
+                cachedBgGradAngle != activeTheme.bgGradAngle ||
+                cachedBgGradW != host.width ||
+                cachedBgGradH != host.height
+            ) {
+                val rad = Math.toRadians(activeTheme.bgGradAngle.toDouble())
+                val dx = kotlin.math.cos(rad).toFloat()
+                val dy = kotlin.math.sin(rad).toFloat()
+                val cx = host.width * 0.5f
+                val cy = host.height * 0.5f
+                val halfLen = (kotlin.math.abs(dx) * cx + kotlin.math.abs(dy) * cy)
+                bgGradPaint.shader = android.graphics.LinearGradient(
+                    cx - dx * halfLen,
+                    cy - dy * halfLen,
+                    cx + dx * halfLen,
+                    cy + dy * halfLen,
+                    activeTheme.bgGradStart,
+                    activeTheme.bgGradEnd,
+                    android.graphics.Shader.TileMode.CLAMP,
+                )
+                cachedBgGradStart = activeTheme.bgGradStart
+                cachedBgGradEnd = activeTheme.bgGradEnd
+                cachedBgGradAngle = activeTheme.bgGradAngle
+                cachedBgGradW = host.width
+                cachedBgGradH = host.height
+            }
+            canvas.drawRect(0f, 0f, host.width, host.height, bgGradPaint)
+        } else {
+            canvas.drawColor(activeTheme.backgroundColor)
+        }
         host.wallpaperBitmap?.let { bmp ->
             drawCoverBitmap(canvas, bmp, (host.wallpaperOpacity * 255).toInt().coerceIn(0, 255), host)
             if (!bmp.isRecycled && host.wallpaperDim > 0.01f) {
@@ -1040,6 +1078,7 @@ class KeycapPaintPipeline(
                 ChromaStyle.FULL_BORDER -> 1.6f * density
                 ChromaStyle.AMBIENT_BREATHE -> 0.9f * density
                 ChromaStyle.CLEAN_MINIMAL -> 1.0f * density
+                ChromaStyle.LABEL_WAVE -> 1.0f * density
             }
             homeRowAccentPaint.color = centerChromaColor
             keyGlowPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(centerChromaColor, 0x80)
@@ -1174,6 +1213,8 @@ class KeycapPaintPipeline(
                 } else if (activeTheme.surfaceStyle == KeySurfaceStyle.BRUSHED_METAL) {
                     scratchRect.set(bounds.left - 1f * density, bounds.top - 1f * density, bounds.right + 1f * density, bounds.bottom + 1f * density)
                     canvas.drawRoundRect(scratchRect, keyCorner + 1f * density, keyCorner + 1f * density, keyWellPaint)
+                } else if (activeTheme.isFlat) {
+                    // Flat glass/AMOLED themes skip the opaque dark lip so translucent keys stay clean
                 } else {
                     scratchRect.set(bounds.left, bounds.top + host.keyShadowLip, bounds.right, bounds.bottom)
                     canvas.drawRoundRect(scratchRect, keyCorner, keyCorner, keyShadowPaint)
@@ -1198,7 +1239,8 @@ class KeycapPaintPipeline(
                 } else if (chromaTapEffectMode == 1 && i == host.pressedKeyIndex) {
                     shockwaveBoost = 0.95f
                 }
-                val showGlow = activeTheme.chromaStyle != ChromaStyle.CLEAN_MINIMAL ||
+                val showGlow = activeTheme.chromaStyle != ChromaStyle.CLEAN_MINIMAL &&
+                    activeTheme.chromaStyle != ChromaStyle.LABEL_WAVE ||
                     key.action == KeyAction.Enter ||
                     key.action == KeyAction.Space
                 if (showGlow) {
@@ -1282,6 +1324,15 @@ class KeycapPaintPipeline(
                                 val u = (kotlin.math.abs(dx) - wavePos) / (26f * density)
                                 kotlin.math.exp(-u * u * 2.8f) * (inv * 0.85f + 0.15f)
                             }
+                            RippleStyle.BORDER_WAVE -> {
+                                // Crisp border-only shockwave ring (face wash skipped below)
+                                val band = 26f * density
+                                val waveR = eased * maxR
+                                val u = (dist - waveR) / band
+                                val gauss = kotlin.math.exp(-u * u * 3.0f)
+                                val core = if (dist < 24f * density && t < 0.25f) (1f - t / 0.25f) * 0.95f else 0f
+                                maxOf(gauss * (inv * 0.9f + 0.1f), core)
+                            }
                         }
 
                         if (strength > 0.02f) {
@@ -1325,10 +1376,17 @@ class KeycapPaintPipeline(
                 }
             }
 
+            if (!activeTheme.isFlat && activeTheme.keyShadowDp > 0f && activeTheme.surfaceStyle == KeySurfaceStyle.STANDARD) {
+                val sd = activeTheme.keyShadowDp * density
+                keyShadowPaint.color = if (activeTheme.isDark) 0x55000000 else 0x33000000
+                scratchRect.set(drawBounds.left, drawBounds.top + sd * 0.5f, drawBounds.right, drawBounds.bottom + sd)
+                canvas.drawRoundRect(scratchRect, keyCorner, keyCorner, keyShadowPaint)
+            }
+
             canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, bgPaint)
 
-            // Subtle translucent RGB surface shockwave on reactive ripple themes (keeps labels crisp)
-            if (isReactiveRipple && reactiveIntensity > 0.03f) {
+            // Subtle translucent RGB surface shockwave on reactive ripple themes (keeps labels crisp; skipped on BORDER_WAVE)
+            if (isReactiveRipple && reactiveIntensity > 0.03f && activeTheme.rippleStyle != RippleStyle.BORDER_WAVE) {
                 val maxTint = if (activeTheme.isDark) 0x3C else 0x28
                 reactiveTintPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
                     reactiveColor,
@@ -1538,6 +1596,7 @@ class KeycapPaintPipeline(
                         ChromaStyle.FULL_BORDER -> true
                         ChromaStyle.AMBIENT_BREATHE -> true
                         ChromaStyle.CLEAN_MINIMAL -> key.action == KeyAction.Enter || key.action == KeyAction.Space
+                        ChromaStyle.LABEL_WAVE -> false
                     }
                 }
                 activeTheme.surfaceStyle == KeySurfaceStyle.DRAGON_SCALE && host.themeBackdropBitmap != null -> {
@@ -1572,6 +1631,7 @@ class KeycapPaintPipeline(
                             ChromaStyle.FULL_BORDER -> 1.6f * density
                             ChromaStyle.AMBIENT_BREATHE -> 0.9f * density
                             ChromaStyle.CLEAN_MINIMAL -> 1.0f * density
+                            ChromaStyle.LABEL_WAVE -> 1.0f * density
                         }
                     }
                 } else {
@@ -1707,17 +1767,29 @@ class KeycapPaintPipeline(
                     keyboardPainter.drawVectorNumpad(canvas, cx, drawBounds.centerY(), iconSize, vectorIconFillPaint)
                 }
                 KeyAction.Space -> {
+                    val isLabelWave = isContinuousChroma && activeTheme.chromaStyle == ChromaStyle.LABEL_WAVE
+                    val prevSmall = if (isLabelWave) labelPaintSmall.color else 0
+                    if (isLabelWave) labelPaintSmall.color = keyChromaColor
                     if (!host.isNumpad && host.spacebarSwipeMode == KeyboardPreferences.SpacebarSwipeMode.LAYOUT_SWITCH && host.enabledLayoutsCount > 1 && !host.isSpaceCursorMoving) {
                         canvas.drawText("‹   $labelText   ›", cx, cySmall, labelPaintSmall)
                     } else {
                         canvas.drawText(labelText, cx, cySmall, labelPaintSmall)
                     }
+                    if (isLabelWave) labelPaintSmall.color = prevSmall
                 }
                 KeyAction.SwitchNumeric -> {
+                    val isLabelWave = isContinuousChroma && activeTheme.chromaStyle == ChromaStyle.LABEL_WAVE
+                    val prevSmall = if (isLabelWave) labelPaintSmall.color else 0
+                    if (isLabelWave) labelPaintSmall.color = keyChromaColor
                     canvas.drawText(labelText, cx, cySmall, labelPaintSmall)
+                    if (isLabelWave) labelPaintSmall.color = prevSmall
                 }
                 KeyAction.SwitchMoreSymbols, KeyAction.SwitchAlpha, KeyAction.ToggleBengaliDigits -> {
+                    val isLabelWave = isContinuousChroma && activeTheme.chromaStyle == ChromaStyle.LABEL_WAVE
+                    val prevSmall = if (isLabelWave) labelPaintSmall.color else 0
+                    if (isLabelWave) labelPaintSmall.color = keyChromaColor
                     canvas.drawText(labelText, cx, cySmall, labelPaintSmall)
+                    if (isLabelWave) labelPaintSmall.color = prevSmall
                     if (host.showKeyHints) {
                         val hint = key.displayHint(host.isShifted)?.let { com.lekhani.android.model.BengaliDiacriticsFormatter.formatForDisplay(it) }
                         if (hint != null) {
@@ -1750,7 +1822,11 @@ class KeycapPaintPipeline(
                             canvas.drawText(labelText, cx, digitBaseline, numpadDigitPaint)
                         }
                     } else {
+                        val isLabelWave = isContinuousChroma && activeTheme.chromaStyle == ChromaStyle.LABEL_WAVE
+                        val prevLabel = if (isLabelWave) labelPaint.color else 0
+                        if (isLabelWave) labelPaint.color = keyChromaColor
                         canvas.drawText(labelText, cx, cy, labelPaint)
+                        if (isLabelWave) labelPaint.color = prevLabel
                         if (host.showKeyHints) {
                             val hint = key.displayHint(host.isShifted)?.let { com.lekhani.android.model.BengaliDiacriticsFormatter.formatForDisplay(it) }
                             if (hint != null) {

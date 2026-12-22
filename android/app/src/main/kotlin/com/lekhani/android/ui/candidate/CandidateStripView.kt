@@ -193,11 +193,12 @@ fun CandidateStripView(
         label = "StripHeightAnim"
     )
 
+    val stripBgColor = Color(if (theme.hasGradient()) theme.bgGradStart else theme.backgroundColor)
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(animatedStripHeight)
-            .background(Color(theme.backgroundColor)),
+            .background(stripBgColor),
     ) {
         val mode = CandidateStripMode.resolve(
             state = state,
