@@ -321,7 +321,7 @@ fun LekhaniSettingsScreen(
         }
     }
     val prefs = remember {
-        deviceContext.getSharedPreferences("lekhani_device_prefs", Context.MODE_PRIVATE)
+        com.lekhani.android.data.settings.LekhaniPrefsProvider.getDevicePrefs(context)
     }
 
     val keyboardPrefs = remember { KeyboardPreferences.get(context) }

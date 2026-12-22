@@ -17,12 +17,16 @@ import com.lekhani.android.theme.ThemeRegistry
 class KeyboardPreferences private constructor(context: Context) {
 
     private val prefs: SharedPreferences = run {
-        val safeContext = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
-            context.createDeviceProtectedStorageContext()
+        if (LekhaniPrefsProvider.isSettingsProcess(context)) {
+            RemoteSharedPreferences(context.applicationContext)
         } else {
-            context
+            val safeContext = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+                context.createDeviceProtectedStorageContext()
+            } else {
+                context
+            }
+            safeContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         }
-        safeContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
 
     val isLowRamDevice: Boolean = runCatching {

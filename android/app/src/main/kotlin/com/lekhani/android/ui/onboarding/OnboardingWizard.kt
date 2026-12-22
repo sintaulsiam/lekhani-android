@@ -139,8 +139,7 @@ fun OnboardingWizard(
     }
 
     fun applyAndFinish() {
-        val dpsPrefs = context.createDeviceProtectedStorageContext()
-            .getSharedPreferences("lekhani_device_prefs", Context.MODE_PRIVATE)
+        val dpsPrefs = com.lekhani.android.data.settings.LekhaniPrefsProvider.getDevicePrefs(context)
         val baseEnabled = (listOf(selectedPrimaryLayout) + extraEnabledLayouts.toList()).distinct()
 
         dpsPrefs.edit()
