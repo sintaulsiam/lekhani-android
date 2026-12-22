@@ -747,39 +747,40 @@ class LekhaniInputMethodService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         val engineReady = assetsReadyLatch.count == 0L
-        clipboardStore.retentionMinutes = keyboardPrefs.clipboardRetentionMinutes
-        clipboardStore.pruneExpiredClips()
-        syncSystemClipboard()
+        // Defer clipboard Binder IPC and expiry pruning until after the first frame
+        // so opening the keyboard never stalls on ClipboardManager.
+        (window?.window?.decorView ?: rootInputContainer)?.post {
+            clipboardStore.retentionMinutes = keyboardPrefs.clipboardRetentionMinutes
+            clipboardStore.pruneExpiredClips()
+            syncSystemClipboard()
+        }
         serviceScope.launch(Dispatchers.IO) {
             ensureEnglishDictionaryLoaded()
+            if (assetsReadyLatch.count == 0L) {
+                val acFile = getUserAutocorrectFile()
+                val curMtime = if (acFile.exists()) acFile.lastModified() else 0L
+                if (curMtime != lastUserAutocorrectMtime) {
+                    lastUserAutocorrectMtime = curMtime
+                    try {
+                        session.clearAutocorrectRules()
+                        if (acFile.exists()) {
+                            session.loadUserAutocorrect(acFile.absolutePath)
+                        }
+                    } catch (_: Exception) {}
+                }
+            }
         }
         currentSelStart = -1
         currentSelEnd = -1
         // Re-apply policy in case the editor info changed after the view appeared,
         // but avoid disruptive layout switches if this is an in-flight restart while typing.
-        if (engineReady) {
-            val acFile = getUserAutocorrectFile()
-            val curMtime = if (acFile.exists()) acFile.lastModified() else 0L
-            if (curMtime != lastUserAutocorrectMtime) {
-                lastUserAutocorrectMtime = curMtime
-                try {
-                    session.clearAutocorrectRules()
-                    if (acFile.exists()) {
-                        session.loadUserAutocorrect(acFile.absolutePath)
-                    }
-                } catch (_: Exception) {}
-            }
-            if (!restarting || (!session.isComposing() && rawInputBuffer.isEmpty())) {
-                applyInputTypePolicy(info)
-            }
-        } else {
+        if (!engineReady || !restarting || (!session.isComposing() && rawInputBuffer.isEmpty())) {
             applyInputTypePolicy(info)
         }
         updateEnterActionAndFieldType(info)
         val activeTheme = resolveActiveTheme()
         _themeFlow.value = activeTheme
         keyboardView?.setChromaTapEffect(keyboardPrefs.chromaTapEffect)
-        keyboardView?.applyTheme(activeTheme)
         keyboardView?.setGboardKarsActive(false)
         keyboardView?.enabledLayoutsCount = getEnabledLayouts().size
         // Self-healing synchronization: Ensure keyboardView's layout matches session layout
@@ -850,6 +851,7 @@ class LekhaniInputMethodService : InputMethodService() {
             audioManager.cancelStreaming()
             destroyEmojiSearchSession()
             _candidateState.value = CandidateStripState.Empty
+            runCatching { com.lekhani.android.ffi.trimNativeCaches() }
         }
     }
 

@@ -874,6 +874,8 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -1057,6 +1059,8 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_lekhani_android_fn_func_set_learner_autosave_path(`path`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_lekhani_android_fn_func_trim_native_caches(uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_lekhani_android_fn_func_update_ranking_from_selection(`chosenIndex`: Int,`rejectedIndex`: Int,`eta`: Float,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun ffi_lekhani_android_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -1176,6 +1180,8 @@ internal interface UniffiLib : Library {
     fun uniffi_lekhani_android_checksum_func_set_dictionary_directory(
     ): Short
     fun uniffi_lekhani_android_checksum_func_set_learner_autosave_path(
+    ): Short
+    fun uniffi_lekhani_android_checksum_func_trim_native_caches(
     ): Short
     fun uniffi_lekhani_android_checksum_func_update_ranking_from_selection(
     ): Short
@@ -1353,6 +1359,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_lekhani_android_checksum_func_set_learner_autosave_path() != 24916.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_lekhani_android_checksum_func_trim_native_caches() != 4473.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_lekhani_android_checksum_func_update_ranking_from_selection() != 19212.toShort()) {
@@ -5029,6 +5038,18 @@ public object FfiConverterMapStringString: FfiConverterRustBuffer<Map<kotlin.Str
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_lekhani_android_fn_func_set_learner_autosave_path(
         FfiConverterString.lower(`path`),_status)
+}
+    
+    
+
+        /**
+         * Drops ephemeral neural/auxiliary caches under Android memory pressure.
+         * Safe to call from `onTrimMemory(TRIM_MEMORY_UI_HIDDEN)` — caches reload lazily.
+         */ fun `trimNativeCaches`()
+        = 
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_lekhani_android_fn_func_trim_native_caches(
+        _status)
 }
     
     

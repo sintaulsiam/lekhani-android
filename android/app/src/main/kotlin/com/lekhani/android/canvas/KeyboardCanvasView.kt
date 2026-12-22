@@ -613,10 +613,14 @@ class KeyboardCanvasView @JvmOverloads constructor(
     /**
      * Loads a background wallpaper image with memory-safe downsampling.
      */
+    @Volatile
+    private var wallpaperLoadGen: Long = 0L
+
     fun loadWallpaper(uriString: String, opacity: Float, dim: Float = 0.25f) {
         wallpaperOpacity = opacity.coerceIn(0f, 1f)
         wallpaperDim = dim.coerceIn(0f, 0.85f)
         if (uriString.isBlank()) {
+            wallpaperLoadGen++
             loadedWallpaperUri = ""
             wallpaperBitmap = null
             return
@@ -624,11 +628,25 @@ class KeyboardCanvasView @JvmOverloads constructor(
         if (uriString == loadedWallpaperUri && wallpaperBitmap?.isRecycled == false) {
             return
         }
+        val gen = ++wallpaperLoadGen
         loadedWallpaperUri = uriString
-        wallpaperBitmap = com.lekhani.android.data.settings.WallpaperImageHelper.loadWallpaperBitmap(
-            context = context,
-            uriString = uriString,
-        )
+        val appCtx = context.applicationContext
+        Thread {
+            val decoded = try {
+                com.lekhani.android.data.settings.WallpaperImageHelper.loadWallpaperBitmap(
+                    context = appCtx,
+                    uriString = uriString,
+                )
+            } catch (_: Exception) {
+                null
+            }
+            post {
+                if (gen == wallpaperLoadGen && loadedWallpaperUri == uriString) {
+                    wallpaperBitmap = decoded
+                    invalidate()
+                }
+            }
+        }.start()
     }
 
     /**

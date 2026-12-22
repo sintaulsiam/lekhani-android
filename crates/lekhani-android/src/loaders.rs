@@ -425,6 +425,15 @@ pub fn get_phonetic_suggestion() -> &'static Mutex<lekhani_core::phonetic::Phone
     })
 }
 
+/// Drops ephemeral neural/auxiliary caches under Android memory pressure.
+/// Safe to call from `onTrimMemory(TRIM_MEMORY_UI_HIDDEN)` — caches reload lazily.
+#[uniffi::export]
+pub fn trim_native_caches() {
+    if let Ok(mut lock) = NEURAL_PREDICTOR.write() {
+        *lock = None;
+    }
+}
+
 /// Unified facade encapsulating core shared engine singletons.
 pub struct EngineEnvironment {
     pub db: Arc<PhoneticDatabase>,
