@@ -187,6 +187,11 @@ fun ThemeEditorScreen(
     var rippleDurationMs by remember { mutableIntStateOf(initialTheme.rippleDurationMs) }
     var rippleHueStep by remember { mutableFloatStateOf(initialTheme.rippleHueStep) }
     var rippleStyle by remember { mutableStateOf(initialTheme.rippleStyle) }
+    var isFlat by remember { mutableStateOf(initialTheme.isFlat) }
+    var keyShadowDp by remember { mutableFloatStateOf(initialTheme.keyShadowDp) }
+    var bgGradStart by remember { mutableIntStateOf(initialTheme.bgGradStart) }
+    var bgGradEnd by remember { mutableIntStateOf(initialTheme.bgGradEnd) }
+    var bgGradAngle by remember { mutableFloatStateOf(initialTheme.bgGradAngle) }
 
     var lastTappedXRatio by remember { mutableFloatStateOf(-1f) }
     var tapCount by remember { mutableIntStateOf(0) }
@@ -270,6 +275,11 @@ fun ThemeEditorScreen(
             rippleDurationMs = rippleDurationMs,
             rippleHueStep = rippleHueStep,
             rippleStyle = rippleStyle,
+            bgGradStart = bgGradStart,
+            bgGradEnd = bgGradEnd,
+            bgGradAngle = bgGradAngle,
+            isFlat = isFlat,
+            keyShadowDp = keyShadowDp,
         )
     }
 
@@ -1213,8 +1223,10 @@ private fun PinnedKeyboardPreview(
                 } else Modifier
             }
             LightModeChoice.AMBIENT -> {
-                if (chromaStyle == ChromaStyle.CLEAN_MINIMAL) {
-                    if (borderDp > 0.dp) Modifier.border(borderDp, Color(theme.keyBorderColor).copy(alpha = 0.5f), shape) else Modifier
+                if (chromaStyle == ChromaStyle.CLEAN_MINIMAL || chromaStyle == ChromaStyle.LABEL_WAVE) {
+                    if (borderDp > 0.dp && chromaStyle != ChromaStyle.LABEL_WAVE) {
+                        Modifier.border(borderDp, Color(theme.keyBorderColor).copy(alpha = 0.5f), shape)
+                    } else Modifier
                 } else {
                     val w = if (chromaStyle == ChromaStyle.AMBIENT_BREATHE) 0.9.dp else 1.4.dp
                     Modifier.border(w, Color(ThemeChromaUtils.getColorAtPhase(chromaMode, phase, xRatio)), shape)

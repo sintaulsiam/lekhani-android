@@ -139,6 +139,13 @@ object ThemeSchema {
             put("rippleDurationMs", theme.rippleDurationMs)
             put("rippleHueStep", theme.rippleHueStep.toDouble())
             put("rippleStyle", theme.rippleStyle.name)
+            put("isFlat", theme.isFlat)
+            put("keyShadowDp", theme.keyShadowDp.toDouble())
+            if (theme.hasGradient()) {
+                put("bgGradStart", formatColorHex(theme.bgGradStart))
+                put("bgGradEnd", formatColorHex(theme.bgGradEnd))
+                put("bgGradAngle", theme.bgGradAngle.toDouble())
+            }
         }
 
         return JSONObject().apply {
@@ -588,6 +595,15 @@ object ThemeSchema {
                 RippleStyle.RING
             }
         }
+        val isFlat = styleObj?.optBoolean("isFlat", obj.optBoolean("isFlat", false)) ?: obj.optBoolean("isFlat", false)
+        val keyShadowDp = (styleObj?.optDouble("keyShadowDp", obj.optDouble("keyShadowDp", 0.0)) ?: 0.0)
+            .toFloat()
+            .let { if (it.isFinite()) it.coerceIn(0f, 6f) else 0f }
+        val bgGradStart = parseColorValue(styleObj?.opt("bgGradStart") ?: obj.opt("bgGradStart")) ?: 0
+        val bgGradEnd = parseColorValue(styleObj?.opt("bgGradEnd") ?: obj.opt("bgGradEnd")) ?: 0
+        val bgGradAngle = (styleObj?.optDouble("bgGradAngle", obj.optDouble("bgGradAngle", 135.0)) ?: 135.0)
+            .toFloat()
+            .let { if (it.isFinite()) ((it % 360f) + 360f) % 360f else 135f }
 
         // Forward-compatible custom extensions bag
         val extensionsJson = obj.optJSONObject("extensions")?.toString() ?: ""
@@ -631,6 +647,11 @@ object ThemeSchema {
             rippleDurationMs = rippleDurationMs,
             rippleHueStep = rippleHueStep,
             rippleStyle = rippleStyle,
+            bgGradStart = bgGradStart,
+            bgGradEnd = bgGradEnd,
+            bgGradAngle = bgGradAngle,
+            isFlat = isFlat,
+            keyShadowDp = keyShadowDp,
             extensionsJson = extensionsJson,
         )
 

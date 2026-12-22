@@ -129,9 +129,10 @@ import com.lekhani.android.theme.ThemeRegistry
  */
 fun ThemeCategory.getIcon(): ImageVector = when (this) {
     ThemeCategory.ALL -> Icons.Filled.Apps
-    ThemeCategory.RGB_CHROMA -> Icons.Filled.Gradient
+    ThemeCategory.GLASS_GRADIENT -> Icons.Filled.Gradient
+    ThemeCategory.RGB_CHROMA -> Icons.Filled.Bolt
     ThemeCategory.MATERIALS -> Icons.Filled.Layers
-    ThemeCategory.NEON -> Icons.Filled.Bolt
+    ThemeCategory.NEON -> Icons.Filled.Animation
     ThemeCategory.AESTHETIC -> Icons.Filled.Palette
     ThemeCategory.CLASSIC -> Icons.Filled.Star
     ThemeCategory.CONTRAST_NATURE -> Icons.Filled.Forest
@@ -335,6 +336,7 @@ fun ThemeStudioSheet(
         } else {
             val sectionOrder = listOf(
                 ThemeCategory.CUSTOM,
+                ThemeCategory.GLASS_GRADIENT,
                 ThemeCategory.CLASSIC,
                 ThemeCategory.MATERIALS,
                 ThemeCategory.RGB_CHROMA,
@@ -766,6 +768,7 @@ fun ThemeStudioSheet(
 
                 val categories = listOf(
                     ThemeCategory.ALL,
+                    ThemeCategory.GLASS_GRADIENT,
                     ThemeCategory.RGB_CHROMA,
                     ThemeCategory.MATERIALS,
                     ThemeCategory.NEON,
@@ -778,6 +781,7 @@ fun ThemeStudioSheet(
                     val isSelected = selectedCategory == cat
                     val title = when (cat) {
                         ThemeCategory.ALL -> if (isEnglish) "All" else "সব"
+                        ThemeCategory.GLASS_GRADIENT -> if (isEnglish) "Glass" else "গ্লাস"
                         ThemeCategory.RGB_CHROMA -> if (isEnglish) "Chroma" else "ক্রোমা"
                         ThemeCategory.MATERIALS -> if (isEnglish) "Materials" else "ম্যাটেরিয়াল"
                         ThemeCategory.NEON -> if (isEnglish) "Neon" else "নিওন"

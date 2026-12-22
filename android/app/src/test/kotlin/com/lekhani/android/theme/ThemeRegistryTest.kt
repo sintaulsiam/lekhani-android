@@ -12,7 +12,26 @@ class ThemeRegistryTest {
     fun testPresetThemesIntegrity() {
         val presets = ThemeRegistry.PRESET_THEMES
         assertTrue(presets.isNotEmpty())
-        assertEquals(74, presets.size)
+        assertEquals(92, presets.size)
+
+        val glassThemes = presets.filter { it.category == ThemeCategory.GLASS_GRADIENT }
+        assertEquals(8, glassThemes.size)
+        for (gt in glassThemes) {
+            assertTrue("Glass theme ${gt.id} must have gradient", gt.hasGradient())
+            assertTrue("Glass theme ${gt.id} should be flat", gt.isFlat)
+            val roundTrip = KeyboardTheme.fromJson(gt.toJson())
+            assertEquals(gt.bgGradStart, roundTrip.bgGradStart)
+            assertEquals(gt.bgGradEnd, roundTrip.bgGradEnd)
+            assertEquals(gt.isFlat, roundTrip.isFlat)
+        }
+
+        val labelWaveTheme = presets.firstOrNull { it.id == ThemeRegistry.ID_RGB_WAVE_AMOLED }
+        assertNotNull(labelWaveTheme)
+        assertEquals(ChromaStyle.LABEL_WAVE, labelWaveTheme!!.chromaStyle)
+
+        val borderWaveTheme = presets.firstOrNull { it.id == ThemeRegistry.ID_BORDER_WAVE_AMOLED }
+        assertNotNull(borderWaveTheme)
+        assertEquals(RippleStyle.BORDER_WAVE, borderWaveTheme!!.rippleStyle)
 
         val signatureIds = listOf(
             ThemeRegistry.ID_AMBER_PHOSPHOR,
@@ -133,7 +152,7 @@ class ThemeRegistryTest {
 
         // Dynamic RGB Chroma themes
         val chromaThemes = presets.filter { it.category == ThemeCategory.RGB_CHROMA }
-        assertEquals(16, chromaThemes.size)
+        assertEquals(20, chromaThemes.size)
         for (ct in chromaThemes) {
             assertTrue("Chroma theme ${ct.id} must have isRgbChroma = true", ct.isRgbChroma)
             assertTrue("Chroma theme ${ct.id} must have non-NONE chromaMode", ct.chromaMode != ChromaMode.NONE)

@@ -198,6 +198,11 @@ internal fun LiveKeyboardMiniPreview(
                     val u = (kotlin.math.abs(dx) - wavePos) / 0.10f
                     kotlin.math.exp(-u * u * 2.8f) * (inv * 0.85f + 0.15f)
                 }
+                com.lekhani.android.theme.RippleStyle.BORDER_WAVE -> {
+                    val waveR = t * 0.62f
+                    val u = (dist - waveR) / 0.10f
+                    kotlin.math.exp(-u * u * 3.0f) * (inv * 0.9f + 0.1f)
+                }
             }
             if (strength > 0.12f) {
                 val color = if (theme.rippleHueStep <= 0.01f) {
@@ -225,6 +230,7 @@ internal fun LiveKeyboardMiniPreview(
                         BorderStroke(1.2.dp, color)
                     } else null
                 }
+                ChromaStyle.LABEL_WAVE -> null
             }
         } else if (theme.surfaceStyle != com.lekhani.android.theme.KeySurfaceStyle.STANDARD) {
             previewKeyBorder(theme, isSpace = isSpaceOrEnter && xRatio < 0.8f, isAction = isShiftOrAction || (isSpaceOrEnter && xRatio >= 0.8f))

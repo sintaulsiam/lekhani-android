@@ -10,6 +10,7 @@ import android.os.Build
  */
 enum class ThemeCategory(val titleBengali: String, val titleEnglish: String) {
     ALL("সব থিম", "All Themes"),
+    GLASS_GRADIENT("গ্লাস ও গ্রেডিয়েন্ট", "Glass & Gradient"),
     CLASSIC("ক্লাসিক ও মডার্ন", "Classic & Modern"),
     AESTHETIC("এসথেটিক পেস্টেল", "Aesthetic & Pastel"),
     NEON("নিওন ও সাইবার", "Neon & Cyber"),
@@ -53,7 +54,8 @@ enum class ChromaMode(val titleBengali: String, val titleEnglish: String) {
 enum class ChromaStyle(val titleBengali: String, val titleEnglish: String) {
     FULL_BORDER("সম্পূর্ণ বর্ডার", "Full Border"),
     CLEAN_MINIMAL("ক্লিন মিনিমাল", "Clean Minimal"),
-    AMBIENT_BREATHE("অ্যাম্বিয়েন্ট গ্লো", "Ambient Breathe");
+    AMBIENT_BREATHE("অ্যাম্বিয়েন্ট গ্লো", "Ambient Breathe"),
+    LABEL_WAVE("লেবেল ওয়েভ", "Label Wave");
 }
 
 /**
@@ -66,7 +68,8 @@ enum class RippleStyle(val titleBengali: String, val titleEnglish: String) {
     KEY_FADE("আফটারগ্লো", "Afterglow"),
     BLOOM("সফট ব্লুম", "Soft Bloom"),
     CROSS("ক্রসহেয়ার", "Crosshair"),
-    SWEEP("সুইপ ওয়েভ", "Sweep");
+    SWEEP("সুইপ ওয়েভ", "Sweep"),
+    BORDER_WAVE("বর্ডার ওয়েভ", "Border Wave");
 }
 
 /**
@@ -141,8 +144,16 @@ data class KeyboardTheme(
     val rippleDurationMs: Int = 460,
     val rippleHueStep: Float = 48f,
     val rippleStyle: RippleStyle = RippleStyle.RING,
+    val bgGradStart: Int = 0,
+    val bgGradEnd: Int = 0,
+    val bgGradAngle: Float = 135f,
+    val isFlat: Boolean = false,
+    val keyShadowDp: Float = 0f,
     val extensionsJson: String = "",
 ) {
+    /** True when the theme defines a static two-stop background gradient. */
+    fun hasGradient(): Boolean = bgGradStart != 0 && bgGradEnd != 0
+
     fun toJson(): org.json.JSONObject = ThemeSchema.encodeThemeObject(this)
 
     companion object {
@@ -262,6 +273,30 @@ object ThemeRegistry {
     const val ID_TOPO_CONTOUR = "topo_contour"
     const val ID_ALPONA_NAKSHA = "alpona_naksha"
     const val ID_CONSTELLATION_DRIFT = "constellation_drift"
+
+    // Glass & Gradient IDs (Light & Dark translucent keycaps over static gradients)
+    const val ID_CRYSTAL_DAYBREAK = "crystal_daybreak"
+    const val ID_ROSE_QUARTZ_MIST = "rose_quartz_mist"
+    const val ID_MORNING_DEWDROP = "morning_dewdrop"
+    const val ID_SUNLIT_HALO = "sunlit_halo"
+    const val ID_AURORA_GLASS = "aurora_glass"
+    const val ID_CYBER_SYNTHWAVE_GLASS = "cyber_synthwave_glass"
+    const val ID_SUNSET_PRISM = "sunset_prism"
+    const val ID_NEBULA_CORE = "nebula_core"
+
+    // Label Wave & Border Wave IDs
+    const val ID_RGB_LABEL_WAVE = "rgb_label_wave"
+    const val ID_RGB_WAVE_AMOLED = "rgb_wave_amoled"
+    const val ID_BORDER_WAVE_LIGHT = "border_wave_light"
+    const val ID_BORDER_WAVE_AMOLED = "border_wave_amoled"
+
+    // Balanced Light & Solid Classics
+    const val ID_PURE_CHALK = "pure_chalk"
+    const val ID_CUPERTINO_SLATE = "cupertino_slate"
+    const val ID_ASTRAL_MIRAGE = "astral_mirage"
+    const val ID_BLUE_HYDRANGEA = "blue_hydrangea"
+    const val ID_COBALT_DEPTH = "cobalt_depth"
+    const val ID_OCEANIC_TEAL = "oceanic_teal"
 
     // Legacy Aliases
     const val ID_SAKURA_DUSK = ID_SAKURA_BLOSSOM
@@ -2188,6 +2223,434 @@ object ThemeRegistry {
         category = ThemeCategory.MATERIALS,
         surfaceStyle = KeySurfaceStyle.CONSTELLATION_DRIFT,
     )
+
+    // ── Glass & Gradient (Static Gradient + Translucent Glass Keys) ───────────
+
+    val THEME_CRYSTAL_DAYBREAK = KeyboardTheme(
+        id = ID_CRYSTAL_DAYBREAK,
+        nameBengali = "ক্রিস্টাল ডেব্রেক",
+        nameEnglish = "Crystal Daybreak",
+        backgroundColor = 0xFFDBEAFE.toInt(),
+        keyNormalColor = 0x80FFFFFF.toInt(),
+        keyShiftColor = 0x5CFFFFFF.toInt(),
+        keySpaceColor = 0x8CFFFFFF.toInt(),
+        keyHasantaColor = 0x66C7D2FE.toInt(),
+        keyBorderColor = 0x40FFFFFF.toInt(),
+        labelColor = 0xFF1E1B4B.toInt(),
+        labelDimColor = 0xFF312E81.toInt(),
+        accentColor = 0xFF4F46E5.toInt(),
+        rippleColor = 0x404F46E5.toInt(),
+        glideStrokeColor = 0xFF4F46E5.toInt(),
+        glideGlowColor = 0x40818CF8.toInt(),
+        isDark = false,
+        category = ThemeCategory.GLASS_GRADIENT,
+        surfaceStyle = KeySurfaceStyle.FROSTED_GLASS,
+        bgGradStart = 0xFFDBEAFE.toInt(),
+        bgGradEnd = 0xFFFCE7F3.toInt(),
+        bgGradAngle = 135f,
+        isFlat = true,
+    )
+
+    val THEME_ROSE_QUARTZ_MIST = KeyboardTheme(
+        id = ID_ROSE_QUARTZ_MIST,
+        nameBengali = "রোজ কোয়ার্টজ মিস্ট",
+        nameEnglish = "Rose Quartz Mist",
+        backgroundColor = 0xFFFFE4E6.toInt(),
+        keyNormalColor = 0x80FFFFFF.toInt(),
+        keyShiftColor = 0x5CFFFFFF.toInt(),
+        keySpaceColor = 0x8CFFFFFF.toInt(),
+        keyHasantaColor = 0x66FBCFE8.toInt(),
+        keyBorderColor = 0x40FFFFFF.toInt(),
+        labelColor = 0xFF4C0519.toInt(),
+        labelDimColor = 0xFF881337.toInt(),
+        accentColor = 0xFFEC4899.toInt(),
+        rippleColor = 0x40EC4899.toInt(),
+        glideStrokeColor = 0xFFEC4899.toInt(),
+        glideGlowColor = 0x40F472B6.toInt(),
+        isDark = false,
+        category = ThemeCategory.GLASS_GRADIENT,
+        surfaceStyle = KeySurfaceStyle.FROSTED_GLASS,
+        bgGradStart = 0xFFFFE4E6.toInt(),
+        bgGradEnd = 0xFFEDE9FE.toInt(),
+        bgGradAngle = 90f,
+        isFlat = true,
+    )
+
+    val THEME_MORNING_DEWDROP = KeyboardTheme(
+        id = ID_MORNING_DEWDROP,
+        nameBengali = "মর্নিং ডিউড্রপ",
+        nameEnglish = "Morning Dewdrop",
+        backgroundColor = 0xFFD1FAE5.toInt(),
+        keyNormalColor = 0x80FFFFFF.toInt(),
+        keyShiftColor = 0x5CFFFFFF.toInt(),
+        keySpaceColor = 0x8CFFFFFF.toInt(),
+        keyHasantaColor = 0x66A7F3D0.toInt(),
+        keyBorderColor = 0x40FFFFFF.toInt(),
+        labelColor = 0xFF064E3B.toInt(),
+        labelDimColor = 0xFF0F766E.toInt(),
+        accentColor = 0xFF0D9488.toInt(),
+        rippleColor = 0x400D9488.toInt(),
+        glideStrokeColor = 0xFF0D9488.toInt(),
+        glideGlowColor = 0x402DD4BF.toInt(),
+        isDark = false,
+        category = ThemeCategory.GLASS_GRADIENT,
+        surfaceStyle = KeySurfaceStyle.FROSTED_GLASS,
+        bgGradStart = 0xFFD1FAE5.toInt(),
+        bgGradEnd = 0xFFE0F2FE.toInt(),
+        bgGradAngle = 90f,
+        isFlat = true,
+    )
+
+    val THEME_SUNLIT_HALO = KeyboardTheme(
+        id = ID_SUNLIT_HALO,
+        nameBengali = "সানলিট হ্যালো",
+        nameEnglish = "Sunlit Halo",
+        backgroundColor = 0xFFFFEDD5.toInt(),
+        keyNormalColor = 0x80FFFFFF.toInt(),
+        keyShiftColor = 0x5CFFFFFF.toInt(),
+        keySpaceColor = 0x8CFFFFFF.toInt(),
+        keyHasantaColor = 0x66FED7AA.toInt(),
+        keyBorderColor = 0x40FFFFFF.toInt(),
+        labelColor = 0xFF7C2D12.toInt(),
+        labelDimColor = 0xFF9A3412.toInt(),
+        accentColor = 0xFFEA580C.toInt(),
+        rippleColor = 0x40EA580C.toInt(),
+        glideStrokeColor = 0xFFEA580C.toInt(),
+        glideGlowColor = 0x40FB923C.toInt(),
+        isDark = false,
+        category = ThemeCategory.GLASS_GRADIENT,
+        surfaceStyle = KeySurfaceStyle.FROSTED_GLASS,
+        bgGradStart = 0xFFFFEDD5.toInt(),
+        bgGradEnd = 0xFFFCE7F3.toInt(),
+        bgGradAngle = 90f,
+        isFlat = true,
+    )
+
+    val THEME_AURORA_GLASS = KeyboardTheme(
+        id = ID_AURORA_GLASS,
+        nameBengali = "অরোরা গ্লাস",
+        nameEnglish = "Aurora Glass",
+        backgroundColor = 0xFF0F172A.toInt(),
+        keyNormalColor = 0x24FFFFFF.toInt(),
+        keyShiftColor = 0x30FFFFFF.toInt(),
+        keySpaceColor = 0x28FFFFFF.toInt(),
+        keyHasantaColor = 0x3838BDF8.toInt(),
+        keyBorderColor = 0x30FFFFFF.toInt(),
+        labelColor = 0xFFF8FAFC.toInt(),
+        labelDimColor = 0xFFBAE6FD.toInt(),
+        accentColor = 0xFF38BDF8.toInt(),
+        rippleColor = 0x4038BDF8.toInt(),
+        glideStrokeColor = 0xFF38BDF8.toInt(),
+        glideGlowColor = 0x5538BDF8.toInt(),
+        isDark = true,
+        category = ThemeCategory.GLASS_GRADIENT,
+        surfaceStyle = KeySurfaceStyle.FROSTED_GLASS,
+        bgGradStart = 0xFF0F172A.toInt(),
+        bgGradEnd = 0xFF311042.toInt(),
+        bgGradAngle = 90f,
+        isFlat = true,
+    )
+
+    val THEME_CYBER_SYNTHWAVE_GLASS = KeyboardTheme(
+        id = ID_CYBER_SYNTHWAVE_GLASS,
+        nameBengali = "সাইবার সিন্থওয়েভ গ্লাস",
+        nameEnglish = "Cyber Synthwave",
+        backgroundColor = 0xFF0B0726.toInt(),
+        keyNormalColor = 0x22E0AAFF.toInt(),
+        keyShiftColor = 0x2E00BBF9.toInt(),
+        keySpaceColor = 0x26E0AAFF.toInt(),
+        keyHasantaColor = 0x3A00F5D4.toInt(),
+        keyBorderColor = 0x3800F5D4.toInt(),
+        labelColor = 0xFFF5F3FF.toInt(),
+        labelDimColor = 0xFFC4B5FD.toInt(),
+        accentColor = 0xFF00F5D4.toInt(),
+        rippleColor = 0x4000F5D4.toInt(),
+        glideStrokeColor = 0xFF00F5D4.toInt(),
+        glideGlowColor = 0x5500F5D4.toInt(),
+        isDark = true,
+        category = ThemeCategory.GLASS_GRADIENT,
+        surfaceStyle = KeySurfaceStyle.FROSTED_GLASS,
+        bgGradStart = 0xFF09061F.toInt(),
+        bgGradEnd = 0xFF480CA8.toInt(),
+        bgGradAngle = 135f,
+        isFlat = true,
+    )
+
+    val THEME_SUNSET_PRISM = KeyboardTheme(
+        id = ID_SUNSET_PRISM,
+        nameBengali = "সানসেট প্রিজম",
+        nameEnglish = "Sunset Prism",
+        backgroundColor = 0xFF2D1436.toInt(),
+        keyNormalColor = 0x24FFFFFF.toInt(),
+        keyShiftColor = 0x30FFECD2.toInt(),
+        keySpaceColor = 0x28FFFFFF.toInt(),
+        keyHasantaColor = 0x3AFF9E64.toInt(),
+        keyBorderColor = 0x30FFECD2.toInt(),
+        labelColor = 0xFFFFF7ED.toInt(),
+        labelDimColor = 0xFFFED7AA.toInt(),
+        accentColor = 0xFFFF9E64.toInt(),
+        rippleColor = 0x40FF9E64.toInt(),
+        glideStrokeColor = 0xFFFF9E64.toInt(),
+        glideGlowColor = 0x55FF9E64.toInt(),
+        isDark = true,
+        category = ThemeCategory.GLASS_GRADIENT,
+        surfaceStyle = KeySurfaceStyle.FROSTED_GLASS,
+        bgGradStart = 0xFF1D1135.toInt(),
+        bgGradEnd = 0xFF8F2D56.toInt(),
+        bgGradAngle = 135f,
+        isFlat = true,
+    )
+
+    val THEME_NEBULA_CORE = KeyboardTheme(
+        id = ID_NEBULA_CORE,
+        nameBengali = "নেবুলা কোর",
+        nameEnglish = "Nebula Core",
+        backgroundColor = 0xFF170926.toInt(),
+        keyNormalColor = 0x24FFFFFF.toInt(),
+        keyShiftColor = 0x30FFFFFF.toInt(),
+        keySpaceColor = 0x28FFFFFF.toInt(),
+        keyHasantaColor = 0x3AC084FC.toInt(),
+        keyBorderColor = 0x30C084FC.toInt(),
+        labelColor = 0xFFFAF5FF.toInt(),
+        labelDimColor = 0xFFE9D5FF.toInt(),
+        accentColor = 0xFFC084FC.toInt(),
+        rippleColor = 0x40C084FC.toInt(),
+        glideStrokeColor = 0xFFC084FC.toInt(),
+        glideGlowColor = 0x55C084FC.toInt(),
+        isDark = true,
+        category = ThemeCategory.GLASS_GRADIENT,
+        surfaceStyle = KeySurfaceStyle.FROSTED_GLASS,
+        bgGradStart = 0xFF3B0764.toInt(),
+        bgGradEnd = 0xFF090D16.toInt(),
+        bgGradAngle = 90f,
+        isFlat = true,
+    )
+
+    // ── Label Wave & Border Wave Chroma ───────────────────────────────────────
+
+    val THEME_RGB_LABEL_WAVE = KeyboardTheme(
+        id = ID_RGB_LABEL_WAVE,
+        nameBengali = "আরজিবি লেবেল ওয়েভ",
+        nameEnglish = "RGB Label Wave",
+        backgroundColor = 0xFF0E1015.toInt(),
+        keyNormalColor = 0xFF1A1E26.toInt(),
+        keyShiftColor = 0xFF141820.toInt(),
+        keySpaceColor = 0xFF1E232D.toInt(),
+        keyHasantaColor = 0xFF1C2636.toInt(),
+        keyBorderColor = 0x26FFFFFF.toInt(),
+        labelColor = 0xFFFFFFFF.toInt(),
+        labelDimColor = 0xFFCBD5E1.toInt(),
+        accentColor = 0xFF38BDF8.toInt(),
+        rippleColor = 0x4038BDF8.toInt(),
+        glideStrokeColor = 0xFF00E5FF.toInt(),
+        glideGlowColor = 0x50FF007F.toInt(),
+        isDark = true,
+        isRgbChroma = true,
+        chromaMode = ChromaMode.RAINBOW_FLOW,
+        chromaStyle = ChromaStyle.LABEL_WAVE,
+        category = ThemeCategory.RGB_CHROMA,
+    )
+
+    val THEME_RGB_WAVE_AMOLED = KeyboardTheme(
+        id = ID_RGB_WAVE_AMOLED,
+        nameBengali = "আরজিবি ওয়েভ অ্যামোলেড",
+        nameEnglish = "RGB Wave AMOLED",
+        backgroundColor = 0xFF000000.toInt(),
+        keyNormalColor = 0xFF000000.toInt(),
+        keyShiftColor = 0xFF000000.toInt(),
+        keySpaceColor = 0xFF0D0D0F.toInt(),
+        keyHasantaColor = 0xFF000000.toInt(),
+        keyBorderColor = 0x00000000,
+        labelColor = 0xFFFFFFFF.toInt(),
+        labelDimColor = 0xFFB0BEC5.toInt(),
+        accentColor = 0xFF00E5FF.toInt(),
+        rippleColor = 0x4000E5FF.toInt(),
+        glideStrokeColor = 0xFF00E5FF.toInt(),
+        glideGlowColor = 0x55FF007F.toInt(),
+        isDark = true,
+        isRgbChroma = true,
+        chromaMode = ChromaMode.RAINBOW_FLOW,
+        chromaStyle = ChromaStyle.LABEL_WAVE,
+        category = ThemeCategory.RGB_CHROMA,
+        isFlat = true,
+    )
+
+    val THEME_BORDER_WAVE_LIGHT = KeyboardTheme(
+        id = ID_BORDER_WAVE_LIGHT,
+        nameBengali = "বর্ডার ওয়েভ লাইট",
+        nameEnglish = "Border Wave Light",
+        backgroundColor = 0xFFE8ECF1.toInt(),
+        keyNormalColor = 0xFFFFFFFF.toInt(),
+        keyShiftColor = 0xFFDDE3EA.toInt(),
+        keySpaceColor = 0xFFFFFFFF.toInt(),
+        keyHasantaColor = 0xFFE2E8F0.toInt(),
+        keyBorderColor = 0x3364748B.toInt(),
+        labelColor = 0xFF0F172A.toInt(),
+        labelDimColor = 0xFF475569.toInt(),
+        accentColor = 0xFF4F46E5.toInt(),
+        rippleColor = 0x404F46E5.toInt(),
+        glideStrokeColor = 0xFF4F46E5.toInt(),
+        glideGlowColor = 0x4000E5FF.toInt(),
+        isDark = false,
+        isRgbChroma = true,
+        chromaMode = ChromaMode.REACTIVE_RIPPLE,
+        chromaStyle = ChromaStyle.CLEAN_MINIMAL,
+        rippleStyle = RippleStyle.BORDER_WAVE,
+        category = ThemeCategory.RGB_CHROMA,
+        keyShadowDp = 1.5f,
+    )
+
+    val THEME_BORDER_WAVE_AMOLED = KeyboardTheme(
+        id = ID_BORDER_WAVE_AMOLED,
+        nameBengali = "বর্ডার ওয়েভ অ্যামোলেড",
+        nameEnglish = "Border Wave AMOLED",
+        backgroundColor = 0xFF000000.toInt(),
+        keyNormalColor = 0xFF1A1C20.toInt(),
+        keyShiftColor = 0xFF121417.toInt(),
+        keySpaceColor = 0xFF1E2025.toInt(),
+        keyHasantaColor = 0xFF23272F.toInt(),
+        keyBorderColor = 0x26FFFFFF.toInt(),
+        labelColor = 0xFFF8FAFC.toInt(),
+        labelDimColor = 0xFF94A3B8.toInt(),
+        accentColor = 0xFF00E5FF.toInt(),
+        rippleColor = 0x4000E5FF.toInt(),
+        glideStrokeColor = 0xFF00E5FF.toInt(),
+        glideGlowColor = 0x50FF007F.toInt(),
+        isDark = true,
+        isRgbChroma = true,
+        chromaMode = ChromaMode.REACTIVE_RIPPLE,
+        chromaStyle = ChromaStyle.CLEAN_MINIMAL,
+        rippleStyle = RippleStyle.BORDER_WAVE,
+        category = ThemeCategory.RGB_CHROMA,
+    )
+
+    // ── Balanced Light & Solid Classics ───────────────────────────────────────
+
+    val THEME_PURE_CHALK = KeyboardTheme(
+        id = ID_PURE_CHALK,
+        nameBengali = "পিওর চক",
+        nameEnglish = "Pure Chalk",
+        backgroundColor = 0xFFEBEFF2.toInt(),
+        keyNormalColor = 0xFFFFFFFF.toInt(),
+        keyShiftColor = 0xFFDFE1E3.toInt(),
+        keySpaceColor = 0xFFFFFFFF.toInt(),
+        keyHasantaColor = 0xFFD5F0EC.toInt(),
+        keyBorderColor = 0x22000000.toInt(),
+        labelColor = 0xFF0F172A.toInt(),
+        labelDimColor = 0xFF475569.toInt(),
+        accentColor = 0xFF67C3B8.toInt(),
+        rippleColor = 0x3367C3B8.toInt(),
+        glideStrokeColor = 0xFF0D9488.toInt(),
+        glideGlowColor = 0x3367C3B8.toInt(),
+        isDark = false,
+        category = ThemeCategory.CLASSIC,
+        keyShadowDp = 2f,
+    )
+
+    val THEME_CUPERTINO_SLATE = KeyboardTheme(
+        id = ID_CUPERTINO_SLATE,
+        nameBengali = "কুপার্টিনো স্লেট",
+        nameEnglish = "Cupertino Slate",
+        backgroundColor = 0xFFCFD4D9.toInt(),
+        keyNormalColor = 0xFFFFFFFF.toInt(),
+        keyShiftColor = 0xFFA9ADB9.toInt(),
+        keySpaceColor = 0xFFFFFFFF.toInt(),
+        keyHasantaColor = 0xFFBCC2CE.toInt(),
+        keyBorderColor = 0x1F000000.toInt(),
+        labelColor = 0xFF111827.toInt(),
+        labelDimColor = 0xFF374151.toInt(),
+        accentColor = 0xFF0A66D6.toInt(),
+        rippleColor = 0x330A66D6.toInt(),
+        glideStrokeColor = 0xFF0A66D6.toInt(),
+        glideGlowColor = 0x330A66D6.toInt(),
+        isDark = false,
+        category = ThemeCategory.CLASSIC,
+        keyShadowDp = 2f,
+    )
+
+    val THEME_ASTRAL_MIRAGE = KeyboardTheme(
+        id = ID_ASTRAL_MIRAGE,
+        nameBengali = "অ্যাস্ট্রাল মিরাজ",
+        nameEnglish = "Astral Mirage",
+        backgroundColor = 0xFFFEFFFF.toInt(),
+        keyNormalColor = 0xFF13161E.toInt(),
+        keyShiftColor = 0xFF1A1F2B.toInt(),
+        keySpaceColor = 0xFF181C26.toInt(),
+        keyHasantaColor = 0xFF1E2433.toInt(),
+        keyBorderColor = 0x33000000.toInt(),
+        labelColor = 0xFFF8FAFC.toInt(),
+        labelDimColor = 0xFF94A3B8.toInt(),
+        accentColor = 0xFF1E2433.toInt(),
+        rippleColor = 0x4038BDF8.toInt(),
+        glideStrokeColor = 0xFF38BDF8.toInt(),
+        glideGlowColor = 0x4038BDF8.toInt(),
+        isDark = false,
+        category = ThemeCategory.CONTRAST_NATURE,
+        keyShadowDp = 2f,
+    )
+
+    val THEME_BLUE_HYDRANGEA = KeyboardTheme(
+        id = ID_BLUE_HYDRANGEA,
+        nameBengali = "ব্লু হাইড্রেঞ্জিয়া",
+        nameEnglish = "Blue Hydrangea",
+        backgroundColor = 0xFFE3E2E6.toInt(),
+        keyNormalColor = 0xFFFFFFFF.toInt(),
+        keyShiftColor = 0xFFBEC6DC.toInt(),
+        keySpaceColor = 0xFFFFFFFF.toInt(),
+        keyHasantaColor = 0xFFD2DCEF.toInt(),
+        keyBorderColor = 0x223B4B6B.toInt(),
+        labelColor = 0xFF1E293B.toInt(),
+        labelDimColor = 0xFF475569.toInt(),
+        accentColor = 0xFF6B93E8.toInt(),
+        rippleColor = 0x336B93E8.toInt(),
+        glideStrokeColor = 0xFF4F7AD9.toInt(),
+        glideGlowColor = 0x336B93E8.toInt(),
+        isDark = false,
+        category = ThemeCategory.AESTHETIC,
+        keyShadowDp = 1.8f,
+    )
+
+    val THEME_COBALT_DEPTH = KeyboardTheme(
+        id = ID_COBALT_DEPTH,
+        nameBengali = "কোবাল্ট ডেপথ",
+        nameEnglish = "Cobalt Depth",
+        backgroundColor = 0xFF2165B4.toInt(),
+        keyNormalColor = 0xFF3E80CA.toInt(),
+        keyShiftColor = 0xFF2970C0.toInt(),
+        keySpaceColor = 0xFF3B7CC4.toInt(),
+        keyHasantaColor = 0xFF1D569A.toInt(),
+        keyBorderColor = 0x28FFFFFF.toInt(),
+        labelColor = 0xFFFFFFFF.toInt(),
+        labelDimColor = 0xFFDBEAFE.toInt(),
+        accentColor = 0xFF34A4FD.toInt(),
+        rippleColor = 0x40FFFFFF.toInt(),
+        glideStrokeColor = 0xFF93C5FD.toInt(),
+        glideGlowColor = 0x5093C5FD.toInt(),
+        isDark = true,
+        category = ThemeCategory.CLASSIC,
+        keyShadowDp = 1.6f,
+    )
+
+    val THEME_OCEANIC_TEAL = KeyboardTheme(
+        id = ID_OCEANIC_TEAL,
+        nameBengali = "ওশানিক টিল",
+        nameEnglish = "Oceanic Teal",
+        backgroundColor = 0xFF066C60.toInt(),
+        keyNormalColor = 0xFF2E8479.toInt(),
+        keyShiftColor = 0xFF147468.toInt(),
+        keySpaceColor = 0xFF277F74.toInt(),
+        keyHasantaColor = 0xFF0A5C52.toInt(),
+        keyBorderColor = 0x28FFFFFF.toInt(),
+        labelColor = 0xFFFFFFFF.toInt(),
+        labelDimColor = 0xFFCCFBF1.toInt(),
+        accentColor = 0xFF24A89B.toInt(),
+        rippleColor = 0x40FFFFFF.toInt(),
+        glideStrokeColor = 0xFF5EEAD4.toInt(),
+        glideGlowColor = 0x505EEAD4.toInt(),
+        isDark = true,
+        category = ThemeCategory.CONTRAST_NATURE,
+        keyShadowDp = 1.6f,
+    )
     val PRESET_THEMES: List<KeyboardTheme> = listOf(
         // Classic & Modern  (flagship dark, OLED black, classic blue, light, hardware & blueprint)
         THEME_FLOW_TEAL,
@@ -2274,6 +2737,30 @@ object ThemeRegistry {
         THEME_HIGH_CONTRAST,
         THEME_FOREST_EMERALD,
         THEME_MATCHA_SLATE,
+
+        // Glass & Gradient (Light & Dark translucent keys over static gradients)
+        THEME_CRYSTAL_DAYBREAK,
+        THEME_ROSE_QUARTZ_MIST,
+        THEME_MORNING_DEWDROP,
+        THEME_SUNLIT_HALO,
+        THEME_AURORA_GLASS,
+        THEME_CYBER_SYNTHWAVE_GLASS,
+        THEME_SUNSET_PRISM,
+        THEME_NEBULA_CORE,
+
+        // Label Wave & Border Wave Chroma
+        THEME_RGB_LABEL_WAVE,
+        THEME_RGB_WAVE_AMOLED,
+        THEME_BORDER_WAVE_LIGHT,
+        THEME_BORDER_WAVE_AMOLED,
+
+        // Balanced Light & Solid Classics
+        THEME_PURE_CHALK,
+        THEME_CUPERTINO_SLATE,
+        THEME_ASTRAL_MIRAGE,
+        THEME_BLUE_HYDRANGEA,
+        THEME_COBALT_DEPTH,
+        THEME_OCEANIC_TEAL,
     )
 
     /**
