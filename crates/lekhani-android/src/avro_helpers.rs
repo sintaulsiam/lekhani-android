@@ -447,3 +447,168 @@ pub(crate) fn apply_shared_contextual_homophone_winner_with_right(
         false
     }
 }
+
+/// Coarse local tone derived strictly on-device from the active app's package name.
+/// Zero telemetry: never logged, persisted, or transmitted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub(crate) enum InputTone {
+    Default = 0,
+    Casual = 1,
+    Formal = 2,
+}
+
+static CURRENT_INPUT_TONE: std::sync::atomic::AtomicU8 =
+    std::sync::atomic::AtomicU8::new(InputTone::Default as u8);
+
+#[allow(dead_code)]
+pub(crate) fn set_input_tone(tone: InputTone) {
+    CURRENT_INPUT_TONE.store(tone as u8, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub(crate) fn get_input_tone() -> InputTone {
+    match CURRENT_INPUT_TONE.load(std::sync::atomic::Ordering::Relaxed) {
+        1 => InputTone::Casual,
+        2 => InputTone::Formal,
+        _ => InputTone::Default,
+    }
+}
+
+fn bigram_memory_store() -> &'static std::sync::RwLock<hashbrown::HashMap<String, String>> {
+    static STORE: std::sync::OnceLock<std::sync::RwLock<hashbrown::HashMap<String, String>>> =
+        std::sync::OnceLock::new();
+    STORE.get_or_init(|| std::sync::RwLock::new(hashbrown::HashMap::new()))
+}
+
+fn make_bigram_key(prev_word: &str, input_lower: &str) -> String {
+    let mut k = String::with_capacity(prev_word.len() + 1 + input_lower.len());
+    k.push_str(prev_word);
+    k.push('\u{0000}');
+    k.push_str(input_lower);
+    k
+}
+
+/// Records a context-scoped preference `(prev_word, input) -> choice` (bounded to 512 entries).
+pub(crate) fn record_bigram_memory(prev_word: &str, raw_input: &str, choice: &str) {
+    if prev_word.is_empty() || raw_input.is_empty() || choice.is_empty() {
+        return;
+    }
+    let lower = raw_input.to_lowercase();
+    let key = make_bigram_key(prev_word, &lower);
+    if let Ok(mut map) = bigram_memory_store().write() {
+        if map.len() >= 512 && !map.contains_key(&key) {
+            // Simple bounded eviction to keep RAM strictly capped.
+            if let Some(evict_key) = map.keys().next().cloned() {
+                map.remove(&evict_key);
+            }
+        }
+        map.insert(key, crate::probaho::nfc_normalize(choice));
+    }
+}
+
+/// Looks up a context-scoped preference for `(prev_word, input)`.
+pub(crate) fn lookup_bigram_memory(
+    prev_word: Option<&str>,
+    raw_input: &str,
+    lower_input: &str,
+) -> Option<String> {
+    let prev = prev_word?;
+    if prev.is_empty() || raw_input.is_empty() {
+        return None;
+    }
+    let key = make_bigram_key(prev, lower_input);
+    bigram_memory_store()
+        .read()
+        .ok()
+        .and_then(|map| map.get(&key).cloned())
+}
+
+#[cfg(test)]
+pub(crate) fn clear_bigram_memory_for_test() {
+    if let Ok(mut map) = bigram_memory_store().write() {
+        map.clear();
+    }
+}
+
+/// Returns true if `s` looks like a pure emoji / symbol suggestion (non-alphanumeric, non-Bengali).
+pub(crate) fn is_emoji_candidate(s: &str) -> bool {
+    !s.is_empty()
+        && !s.is_ascii()
+        && !s.chars().any(|c| ('\u{0980}'..='\u{09FF}').contains(&c) || c.is_alphanumeric())
+}
+
+/// Drops broken un-reduced double-consonant forms (e.g. `বিদদু` / `বিদদুত`) when they are NOT
+/// exact dictionary words and a conjunct/dictionary form is already present in `candidates`.
+pub(crate) fn prune_unreduced_duplicate_noise(
+    db: &lekhani_core::PhoneticDatabase,
+    candidates: &mut Vec<String>,
+) {
+    if candidates.len() <= 1 {
+        return;
+    }
+    let snapshot = candidates.clone();
+    candidates.retain(|cand| {
+        if cand.is_ascii() || is_emoji_candidate(cand) {
+            return true;
+        }
+        if db.is_exact_dictionary_word(cand) || db.trie.contains_exact(cand) {
+            return true;
+        }
+        // Detect any adjacent identical Bengali consonant pair (e.g. দদ) where adding hasanta
+        // (দ্দ) matches another candidate already present in the list.
+        let chars: Vec<char> = cand.chars().collect();
+        for i in 0..chars.len().saturating_sub(1) {
+            let c = chars[i];
+            if c == chars[i + 1] && ('\u{0995}'..='\u{09B9}').contains(&c) {
+                let mut conjunct = String::with_capacity(cand.len() + 3);
+                for &ch in &chars[..=i] {
+                    conjunct.push(ch);
+                }
+                conjunct.push('্');
+                for &ch in &chars[i + 1..] {
+                    conjunct.push(ch);
+                }
+                if snapshot.iter().any(|other| other == &conjunct) {
+                    return false;
+                }
+            }
+        }
+        true
+    });
+}
+
+/// Shared emoji hint policy across Avro Smart and LPS Smart:
+/// - Hidden in Classic mode, private/incognito fields, and Formal apps.
+/// - Otherwise, keeps at most 1 matching emoji in a trailing slot (index >= 3) so Slots 0..=2
+///   always remain real Bengali words (or Slot 1 raw Latin in LPS).
+pub(crate) fn apply_emoji_hint_hygiene(
+    db: &lekhani_core::PhoneticDatabase,
+    is_classic: bool,
+    is_private: bool,
+    candidates: &mut Vec<String>,
+) {
+    let mut existing_emoji: Option<String> = None;
+    candidates.retain(|c| {
+        if is_emoji_candidate(c) {
+            if existing_emoji.is_none() {
+                existing_emoji = Some(c.clone());
+            }
+            false
+        } else {
+            true
+        }
+    });
+    if is_classic || is_private || get_input_tone() == InputTone::Formal {
+        return;
+    }
+    let emoji = existing_emoji.or_else(|| {
+        let top_bn = candidates
+            .first()
+            .filter(|w| !w.is_ascii() && (db.is_exact_dictionary_word(w) || db.trie.contains_exact(w)))?;
+        db.lookup_emoji_keywords(top_bn).into_iter().next()
+    });
+    if let Some(em) = emoji {
+        let target_idx = candidates.len().min(3);
+        candidates.insert(target_idx, em);
+    }
+}

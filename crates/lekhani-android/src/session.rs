@@ -1984,6 +1984,9 @@ impl AndroidLekhaniSession {
                 {
                     learner.record_candidate_selection_direct(&typed_buffer, &normalized);
                     learner.record_input_error_direct(&typed_buffer, &normalized);
+                    if let Some(ref p) = prev_word {
+                        crate::avro_helpers::record_bigram_memory(p, &typed_buffer, &normalized);
+                    }
                 }
                 if !normalized.is_ascii() {
                     learner.observe_and_learn(&normalized, &db.trie);

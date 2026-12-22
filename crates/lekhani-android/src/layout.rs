@@ -1707,30 +1707,40 @@ pub(crate) fn resolve_lps_candidates_detailed(
     }
 
     // Apply user learner memory (unless private/incognito field)
+    // Prefer context-scoped bigram memory `(prev_word, input)` before global fallback.
     if !state.is_private_field {
-        if let Ok(learner) = db.learner.read() {
-            let remembered = learner
-                .lookup_input_error(input)
-                .or_else(|| learner.lookup_input_error(&lower))
-                .map(str::to_string)
-                .or_else(|| {
-                    learner
-                        .candidate_memory
-                        .get(input)
-                        .or_else(|| learner.candidate_memory.get(&lower))
-                        .cloned()
-                });
-            if let Some(choice) = remembered {
-                if is_classic {
-                    push_unique_nfc(&mut candidates, &choice);
-                } else {
-                    promote_unique_nfc(&mut candidates, &choice);
-                }
+        let prev_word = state
+            .surrounding_context
+            .split_whitespace()
+            .last();
+        let bigram_remembered =
+            crate::avro_helpers::lookup_bigram_memory(prev_word, input, &lower);
+        let remembered = bigram_remembered.or_else(|| {
+            db.learner.read().ok().and_then(|learner| {
+                learner
+                    .lookup_input_error(input)
+                    .or_else(|| learner.lookup_input_error(&lower))
+                    .map(str::to_string)
+                    .or_else(|| {
+                        learner
+                            .candidate_memory
+                            .get(input)
+                            .or_else(|| learner.candidate_memory.get(&lower))
+                            .cloned()
+                    })
+            })
+        });
+        if let Some(choice) = remembered {
+            if is_classic {
+                push_unique_nfc(&mut candidates, &choice);
+            } else {
+                promote_unique_nfc(&mut candidates, &choice);
             }
         }
     }
 
     dedup_nfc_in_place(&mut candidates);
+    crate::avro_helpers::prune_unreduced_duplicate_noise(&db, &mut candidates);
     // Cap Bengali candidates to top 6 and place verbatim Latin input at Slot 0 for acronyms /
     // OOV recognized English words (matching Avro), or Slot 1 otherwise.
     if candidates.len() > 6 {
@@ -1762,6 +1772,12 @@ pub(crate) fn resolve_lps_candidates_detailed(
             candidates.insert(insert_idx, input.to_string());
         }
     }
+    crate::avro_helpers::apply_emoji_hint_hygiene(
+        &db,
+        is_classic,
+        state.is_private_field,
+        &mut candidates,
+    );
     (candidates, lps_cands)
 }
 

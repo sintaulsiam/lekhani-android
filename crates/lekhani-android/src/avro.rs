@@ -811,14 +811,45 @@ fn append_prefix_matches(lower: &str, primary: &str, candidates: &mut Vec<String
     }
     let db = crate::session::get_core_database();
 
-    // 1. Direct prefix matches from core Trie
+    // 1. Direct prefix matches from core Trie (always keep first to preserve explicit intent like "baRi").
     let prefix_matches = db.trie.find_prefix_entries(primary, 4);
     for (w, _) in prefix_matches {
-        if candidates.len() >= 8 {
+        if candidates.len() >= 10 {
             break;
         }
         if !candidates.iter().any(|c| c == w) {
             candidates.push(w.to_string());
+        }
+    }
+
+    // 1b. Secondary frequency-sorted prefix matches across top Bengali stems + common
+    //     orthographic stem variants (e.g. "বিদ্দু" -> "বিদ্যু" -> "বিদ্যুৎ").
+    let mut alt_stems: Vec<String> = Vec::with_capacity(4);
+    for c in candidates.iter().take(4) {
+        if c.is_ascii() || crate::avro_helpers::is_emoji_candidate(c) {
+            continue;
+        }
+        if c.contains("দ্দ") {
+            let ya_variant = c.replacen("দ্দ", "দ্য", 1);
+            if !alt_stems.iter().any(|s| s == &ya_variant) {
+                alt_stems.push(ya_variant);
+            }
+        }
+    }
+    if !alt_stems.is_empty() {
+        let mut alt_hits: Vec<(String, u32)> = Vec::with_capacity(8);
+        for stem in &alt_stems {
+            for (w, freq) in db.trie.find_prefix_entries(stem, 6) {
+                if !candidates.iter().any(|c| c == w) && !alt_hits.iter().any(|(cw, _)| cw == w) {
+                    alt_hits.push((w.to_string(), freq));
+                }
+            }
+        }
+        alt_hits.sort_by_key(|a| std::cmp::Reverse(a.1));
+        for (w, _) in alt_hits.into_iter().take(3) {
+            // Surface high-frequency completions prominently right after the top 2 Bengali words.
+            let idx = candidates.len().min(2);
+            candidates.insert(idx, w);
         }
     }
 
@@ -1061,20 +1092,23 @@ pub(crate) fn resolve_avro_candidates(
     let remembered_choice: Option<String> = if raw.chars().count() <= 2 {
         None
     } else {
-        let db = crate::session::get_core_database();
-        db.learner.read().ok().and_then(|l| {
-            l.lookup_input_error(raw)
-                .map(str::to_string)
-                .or_else(|| l.candidate_memory.get(raw).cloned())
-                .or_else(|| l.candidate_memory.get(&lower).cloned())
+        let prev_word = context_words.last().copied();
+        crate::avro_helpers::lookup_bigram_memory(prev_word, raw, &lower).or_else(|| {
+            let db = crate::session::get_core_database();
+            db.learner.read().ok().and_then(|l| {
+                l.lookup_input_error(raw)
+                    .map(str::to_string)
+                    .or_else(|| l.candidate_memory.get(raw).cloned())
+                    .or_else(|| l.candidate_memory.get(&lower).cloned())
+            })
         })
     };
     let has_candidate_memory = remembered_choice.is_some();
 
     if !is_avro_special_fastpath(raw) && candidates.len() > 1 {
-        // PhoneticSuggestion already runs left-context LM scoring with WYSIWYG honorific guards;
-        // only run the extra bidirectional rescorer when right-side cursor context is present.
-        if !context_words.is_empty() && right_word.is_some() {
+        // Unified with LPS: run bidirectional LM rescoring whenever left OR right context exists
+        // (normal end-of-sentence forward typing AND mid-sentence edits).
+        if !context_words.is_empty() || right_word.is_some() {
             let scorer = crate::session::get_context_scorer();
             scorer.rank_candidates_in_place_bidirectional(
                 context_words,
@@ -1303,6 +1337,12 @@ pub(crate) fn resolve_avro_candidates(
                 std::borrow::Cow::Owned(o) => o,
             });
         }
+    }
+
+    {
+        let db = crate::session::get_core_database();
+        crate::avro_helpers::prune_unreduced_duplicate_noise(&db, &mut norm_candidates);
+        crate::avro_helpers::apply_emoji_hint_hygiene(&db, false, false, &mut norm_candidates);
     }
 
     let final_preedit = norm_candidates

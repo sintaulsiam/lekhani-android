@@ -2702,3 +2702,90 @@ fn bench_gibberish_per_keystroke() {
         );
     }
 }
+
+#[test]
+fn test_smart_context_hygiene_biddu_biddut_and_bigram_memory() {
+    use crate::avro_helpers::{
+        clear_bigram_memory_for_test, is_emoji_candidate, lookup_bigram_memory,
+        record_bigram_memory, set_input_tone, InputTone,
+    };
+
+    // 1. Default/Casual mode: 'biddu' & 'biddut' surface 'বিদ্যুৎ', prune 'বিদদু'/'বিদদুত',
+    //    and place any emoji strictly in trailing slot (>= 3).
+    set_input_tone(InputTone::Casual);
+    let session = AndroidLekhaniSession::new();
+    for layout in [LekhaniLayoutType::Avro, LekhaniLayoutType::LpsPhonetic] {
+        session.set_layout(layout);
+        session.set_phonetic_mode(PhoneticEngineMode::Smart);
+
+        session.reset();
+        let mut r_biddu = None;
+        for ch in "biddu".chars() {
+            r_biddu = Some(session.process_key(ch.to_string()).unwrap());
+        }
+        let r_biddu = r_biddu.unwrap();
+        assert!(
+            r_biddu.candidates.iter().any(|c| c == "বিদ্যুৎ"),
+            "{layout:?} 'biddu' should include 'বিদ্যুৎ', got {:?}",
+            r_biddu.candidates
+        );
+        assert!(
+            !r_biddu.candidates.iter().any(|c| c == "বিদদু"),
+            "{layout:?} 'biddu' should prune unreduced 'বিদদু', got {:?}",
+            r_biddu.candidates
+        );
+
+        session.reset();
+        let mut r_biddut = None;
+        for ch in "biddut".chars() {
+            r_biddut = Some(session.process_key(ch.to_string()).unwrap());
+        }
+        let r_biddut = r_biddut.unwrap();
+        assert_eq!(r_biddut.preedit, "বিদ্যুৎ");
+        assert!(
+            !r_biddut.candidates.iter().any(|c| c == "বিদদুত"),
+            "{layout:?} 'biddut' should prune unreduced 'বিদদুত', got {:?}",
+            r_biddut.candidates
+        );
+        if let Some(em_idx) = r_biddut.candidates.iter().position(|c| is_emoji_candidate(c)) {
+            assert!(
+                em_idx >= 3,
+                "{layout:?} emoji should be in trailing slot >= 3, got index {em_idx}: {:?}",
+                r_biddut.candidates
+            );
+        }
+    }
+
+    // 2. Formal tone suppresses emoji hints cleanly across both Avro and LPS Smart.
+    set_input_tone(InputTone::Formal);
+    for layout in [LekhaniLayoutType::Avro, LekhaniLayoutType::LpsPhonetic] {
+        session.set_layout(layout);
+        session.set_phonetic_mode(PhoneticEngineMode::Smart);
+        session.reset();
+        let mut r_biddut = None;
+        for ch in "biddut".chars() {
+            r_biddut = Some(session.process_key(ch.to_string()).unwrap());
+        }
+        let r_biddut = r_biddut.unwrap();
+        assert!(
+            !r_biddut.candidates.iter().any(|c| is_emoji_candidate(c)),
+            "{layout:?} Formal tone must hide emoji hints, got {:?}",
+            r_biddut.candidates
+        );
+    }
+    set_input_tone(InputTone::Default);
+
+    // 3. Bigram-scoped personal memory keeps two different contexts independent.
+    clear_bigram_memory_for_test();
+    record_bigram_memory("আমার", "mone", "মনে");
+    record_bigram_memory("এর", "mone", "মানে");
+    assert_eq!(
+        lookup_bigram_memory(Some("আমার"), "mone", "mone").as_deref(),
+        Some("মনে")
+    );
+    assert_eq!(
+        lookup_bigram_memory(Some("এর"), "mone", "mone").as_deref(),
+        Some("মানে")
+    );
+    clear_bigram_memory_for_test();
+}
