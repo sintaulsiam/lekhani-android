@@ -271,32 +271,14 @@ fun ClipboardSheetView(
                             }
                         }
 
-                        // Return to Keyboard (ABC)
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(cardBg)
-                                .clickable { onClose() }
-                                .padding(horizontal = 9.dp, vertical = 6.dp)
-                                .semantics { contentDescription = if (isEnglish) "Back to Keyboard" else "কিবোর্ডে ফিরে যান" },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Filled.Keyboard,
-                                    contentDescription = null,
-                                    tint = textPrimary,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(Modifier.width(3.dp))
-                                Text(
-                                    text = "ABC",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = textPrimary
-                                )
-                            }
-                        }
+                        // Return to Keyboard (shared ABC pill)
+                        com.lekhani.android.ui.common.BackToKeyboardButton(
+                            theme = theme,
+                            isEnglish = isEnglish,
+                            onClick = onClose,
+                            containerColor = cardBg,
+                            contentColor = textPrimary,
+                        )
                     }
                 }
             }

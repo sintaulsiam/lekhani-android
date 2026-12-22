@@ -156,17 +156,13 @@ fun TextEditorSheetView(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Return to Keyboard pill button
-                TactilePill(
-                    icon = Icons.AutoMirrored.Filled.ArrowBack,
-                    label = if (isEnglish) "Keyboard" else "কীবোর্ড",
-                    colKey = colSpecial,
-                    colShadow = colSpecialShadow,
-                    colContent = colAccent,
-                    corner = corner,
-                    iconSize = actionIconDp + 2.dp,
-                    fontSize = headerSp,
+                // Return to Keyboard (shared ABC pill)
+                com.lekhani.android.ui.common.BackToKeyboardButton(
+                    theme = theme,
+                    isEnglish = isEnglish,
                     onClick = { haptic(); onClose() },
+                    containerColor = colSpecial,
+                    contentColor = colAccent,
                 )
 
                 // Quick Clipboard Actions: Cut, Copy, Paste

@@ -448,37 +448,15 @@ fun EmojiPickerView(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .width(68.dp)
-                    .height(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(theme.keyNormalColor))
-                    .clickable {
-                        onTapFeedback()
-                        onClose()
-                    }
-                    .semantics { contentDescription = if (isEnglish) "Return to keyboard" else "কীবোর্ডে ফিরে যান" },
-                contentAlignment = Alignment.Center,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Keyboard,
-                        contentDescription = null,
-                        tint = textColor,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Text(
-                        text = "ABC",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = textColor,
-                    )
-                }
-            }
+            com.lekhani.android.ui.common.BackToKeyboardButton(
+                theme = theme,
+                isEnglish = isEnglish,
+                onClick = {
+                    onTapFeedback()
+                    onClose()
+                },
+                modifier = Modifier.width(68.dp),
+            )
 
             Box(
                 modifier = Modifier
