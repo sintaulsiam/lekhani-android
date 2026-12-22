@@ -17,6 +17,10 @@ pub fn load_english_dictionary_from_path(path: &str) -> bool {
     if ENGLISH_TRIE.get().is_some() {
         return true;
     }
+    if let Ok(trie) = PrefixTrie::load_mmap(path) {
+        let _ = ENGLISH_TRIE.set(trie);
+        return true;
+    }
     if let Ok(bytes) = std::fs::read(path) {
         if let Ok(trie) = PrefixTrie::from_binary(&bytes) {
             let _ = ENGLISH_TRIE.set(trie);
