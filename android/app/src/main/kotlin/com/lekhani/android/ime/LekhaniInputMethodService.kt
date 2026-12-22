@@ -200,16 +200,8 @@ class LekhaniInputMethodService : InputMethodService() {
     }
 
     /** Resolves the active theme, honoring any transient live preview from Theme Studio. */
-    private fun resolveActiveTheme(): com.lekhani.android.theme.KeyboardTheme {
-        val previewId = keyboardPrefs.previewThemeId
-        val activeThemeId = previewId.ifBlank { keyboardPrefs.themeId }
-        val activeRipple = if (previewId.isNotBlank()) {
-            keyboardPrefs.previewRippleStyle
-        } else {
-            keyboardPrefs.getRippleOverrideForTheme(activeThemeId)
-        }
-        return ThemeRegistry.resolveThemeWithOverrides(this, activeThemeId, activeRipple)
-    }
+    private fun resolveActiveTheme(): com.lekhani.android.theme.KeyboardTheme =
+        ThemeSyncController.resolveActiveTheme(this, keyboardPrefs)
 
     /** Dynamic theme StateFlow observed by CandidateStripView and auxiliary sheets. */
     private val _themeFlow by lazy {
@@ -603,15 +595,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 (key != null && key.startsWith("override_")) -> {
                     applyLayoutSpecificPreferences(session.getLayout())
                 }
-                key == KeyboardPreferences.KEY_THEME_ID ||
-                key == KeyboardPreferences.KEY_RIPPLE_STYLE_OVERRIDE ||
-                key == KeyboardPreferences.KEY_THEME_RIPPLE_OVERRIDES ||
-                key == KeyboardPreferences.KEY_CHROMA_TAP_EFFECT ||
-                key == KeyboardPreferences.KEY_PREVIEW_THEME_ID ||
-                key == KeyboardPreferences.KEY_PREVIEW_RIPPLE_STYLE ||
-                key == KeyboardPreferences.KEY_CUSTOM_WALLPAPER_URI ||
-                key == KeyboardPreferences.KEY_WALLPAPER_OPACITY ||
-                key == KeyboardPreferences.KEY_WALLPAPER_DIM -> {
+                ThemeSyncController.isThemePreferenceKey(key) -> {
                     val activeTheme = resolveActiveTheme()
                     _themeFlow.value = activeTheme
                     candidateStripCanvasView?.applyTheme(activeTheme)
@@ -4641,13 +4625,9 @@ class LekhaniInputMethodService : InputMethodService() {
     }
 
     private fun cycleTheme() {
-        val themeIds = ThemeRegistry.QUICK_TOOLBAR_THEME_IDS
-        val curId = keyboardPrefs.themeId
-        val idx = themeIds.indexOf(curId)
-        val nextId = if (idx == -1) themeIds.first() else themeIds[(idx + 1) % themeIds.size]
-        keyboardPrefs.themeId = nextId
-        val nextTheme = ThemeRegistry.resolveThemeWithOverrides(this, nextId, keyboardPrefs.rippleStyleOverride)
+        val nextTheme = ThemeSyncController.cycleQuickTheme(this, keyboardPrefs)
         _themeFlow.value = nextTheme
+        candidateStripCanvasView?.applyTheme(nextTheme)
         applyFloatingCardLayout(keyboardPrefs.formFactor)
         keyboardView?.applyTheme(nextTheme)
         keyboardView?.let { feedbackManager.onKeyFeedback(it) }
@@ -4664,9 +4644,10 @@ class LekhaniInputMethodService : InputMethodService() {
      * field), we restore the user's preferred layout from Device Protected Storage.
      */
     private fun applyInputTypePolicy(info: EditorInfo) {
-        val policy = InputTypePolicyResolver.resolve(info, keyboardPrefs.autoSwitchNumpad)
+        val resolved = InputPolicyController.resolve(info, keyboardPrefs.autoSwitchNumpad)
+        val policy = resolved.inputPolicy
         isCurrentFieldPrivate = policy.isPrivate
-        isCurrentFieldFormalApp = CandidateStripCoordinator.isFormalAppPackage(info.packageName)
+        isCurrentFieldFormalApp = resolved.isFormalApp
         isCurrentFieldLearningFrozen = policy.isLearningFrozen
         if (assetsReadyLatch.count == 0L) {
             session.setPrivateField(policy.isLearningFrozen)
