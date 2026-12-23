@@ -497,11 +497,42 @@ fun ExtraToolsSheetView(
                     }
                 }
 
+                val editScrollState = rememberScrollState()
+                var editScrollBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+                val edgeThresholdPx = with(androidx.compose.ui.platform.LocalDensity.current) { 42.dp.toPx() }
+                val maxScrollStepPx = with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() }
+
+                androidx.compose.runtime.LaunchedEffect(draggedTool != null) {
+                    while (draggedTool != null) {
+                        val y = currentTouchPosInRoot.y
+                        val top = editScrollBounds.top
+                        val bottom = editScrollBounds.bottom
+                        if (bottom > top) {
+                            when {
+                                y < top + edgeThresholdPx && editScrollState.value > 0 -> {
+                                    val factor = ((top + edgeThresholdPx - y) / edgeThresholdPx).coerceIn(0.2f, 1f)
+                                    val delta = -(maxScrollStepPx * factor)
+                                    editScrollState.scrollTo((editScrollState.value + delta).toInt().coerceAtLeast(0))
+                                }
+                                y > bottom - edgeThresholdPx && editScrollState.value < editScrollState.maxValue -> {
+                                    val factor = ((y - (bottom - edgeThresholdPx)) / edgeThresholdPx).coerceIn(0.2f, 1f)
+                                    val delta = maxScrollStepPx * factor
+                                    editScrollState.scrollTo((editScrollState.value + delta).toInt().coerceAtMost(editScrollState.maxValue))
+                                }
+                            }
+                        }
+                        kotlinx.coroutines.delay(16L)
+                    }
+                }
+
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .verticalScroll(rememberScrollState())
+                        .onGloballyPositioned { coords ->
+                            editScrollBounds = coords.boundsInRoot()
+                        }
+                        .verticalScroll(editScrollState)
                         .padding(bottom = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -716,39 +747,57 @@ fun ExtraToolsSheetView(
                                             }
                                         }
 
-                                        // ── ZERO-SHIFT OVERLAY INSERTION INDICATOR (Before item) ───
+                                        // ── ZERO-SHIFT GHOST PILL OUTLINE DROP TARGET ───
                                         if (showInsertionIndicator) {
                                             Box(
                                                 modifier = Modifier
-                                                    .align(Alignment.CenterStart)
-                                                    .offset(x = (-3.5).dp)
-                                                    .width(3.5.dp)
-                                                    .height(24.dp)
-                                                    .shadow(6.dp, CircleShape, spotColor = accentColor)
-                                                    .clip(CircleShape)
-                                                    .background(accentColor)
+                                                    .fillMaxSize()
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(accentColor.copy(alpha = 0.14f))
+                                                    .border(
+                                                        width = 2.dp,
+                                                        color = accentColor,
+                                                        shape = RoundedCornerShape(10.dp),
+                                                    )
                                                     .zIndex(100f)
                                             )
                                         }
 
-                                        // ── ZERO-SHIFT OVERLAY INSERTION INDICATOR (At end of row) ───
-                                        if (isHoveringToolbar && index == activeTools.lastIndex && toolbarDropIndex == activeTools.size) {
+                                        // ── ZERO-SHIFT GHOST PILL OUTLINE (End of active tools) ───
+                                        if (isHoveringToolbar && index == activeTools.lastIndex && toolbarDropIndex == activeTools.size && row.size == 3) {
                                             Box(
                                                 modifier = Modifier
                                                     .align(Alignment.CenterEnd)
-                                                    .offset(x = 3.5.dp)
-                                                    .width(3.5.dp)
-                                                    .height(24.dp)
-                                                    .shadow(6.dp, CircleShape, spotColor = accentColor)
+                                                    .width(6.dp)
+                                                    .height(26.dp)
                                                     .clip(CircleShape)
-                                                    .background(accentColor)
+                                                    .background(accentColor.copy(alpha = 0.9f))
                                                     .zIndex(100f)
                                             )
                                         }
                                     }
                                 }
-                                repeat(3 - row.size) {
-                                    Spacer(modifier = Modifier.weight(1f))
+                                repeat(3 - row.size) { emptyIdx ->
+                                    val isAppendTarget = isHoveringToolbar &&
+                                        rowIndex == toolbarChunked.lastIndex &&
+                                        toolbarDropIndex == activeTools.size &&
+                                        emptyIdx == 0
+                                    if (isAppendTarget) {
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(32.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(accentColor.copy(alpha = 0.14f))
+                                                .border(
+                                                    width = 2.dp,
+                                                    color = accentColor,
+                                                    shape = RoundedCornerShape(10.dp),
+                                                )
+                                        )
+                                    } else {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
                                 }
                             }
                         }
