@@ -5200,9 +5200,7 @@ class LekhaniInputMethodService : InputMethodService() {
                     }
                     is AvroInspectionResult.Update -> {
                         res.newPredictedContext?.let { lastPredictedContext = it }
-                        isFastCanvasStripActive = false
-                        _candidateState.value = CandidateStripState.Candidates(res.items, lpsChips = lpsChips)
-                        updateCandidatesVisibility()
+                        emitCandidateState(CandidateStripState.Candidates(res.items, lpsChips = lpsChips))
                     }
                 }
             }
