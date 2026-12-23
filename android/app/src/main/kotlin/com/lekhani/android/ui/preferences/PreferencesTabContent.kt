@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.automirrored.filled.MenuBook
@@ -259,7 +260,12 @@ fun PreferencesTabContent(
     val showPrivacy = (selectedCategory == PrefCategory.ALL || selectedCategory == PrefCategory.TOOLS) &&
             matchesSearch("privacy", "battery", "offline", "about", "telemetry", "নিরাপত্তা", "ব্যাটারি", "অফলাইন", "পরিচিতি")
 
+    val isHubView = selectedCategory == PrefCategory.ALL && query.isBlank()
     val anyCardShown = showDictionaryQuickCard || showAppearance || showTyping || showGestures || showDisplay || showSound || showFormFactor || showTools || showPrivacy
+
+    androidx.compose.runtime.LaunchedEffect(selectedCategory) {
+        scrollState.scrollTo(0)
+    }
 
     Column(
         modifier = modifier
@@ -329,38 +335,156 @@ fun PreferencesTabContent(
             }
         }
 
-        // ── Borderless Tonal Category Pills ───────────────────────────────────
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            PrefCategory.values().forEach { cat ->
-                val isSelected = (selectedCategory == cat && searchQuery.isEmpty())
+        // ── Sub-page Back Header (clean drill-down navigation) ────────────────
+        if (selectedCategory != PrefCategory.ALL && query.isBlank()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Surface(
+                    onClick = { selectedCategory = PrefCategory.ALL },
                     shape = CircleShape,
-                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable {
-                            selectedCategory = cat
-                            searchQuery = ""
-                        }
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.size(34.dp)
                 ) {
-                    Text(
-                        text = if (isEnglish) cat.titleEn else cat.titleBn,
-                        fontSize = 12.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = if (isEnglish) "Back" else "পিছনে",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                Text(
+                    text = if (isEnglish) selectedCategory.titleEn else selectedCategory.titleBn,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+
+        // ── Clean Grouped Preferences Hub (replaces long scroll wall) ─────────
+        if (isHubView) {
+            val fontLabel = when (fontStyle) {
+                KeyboardPreferences.FONT_HIND_SILIGURI -> if (isEnglish) "Hind Siliguri" else "হিন্দ শিলিগুড়ি"
+                KeyboardPreferences.FONT_BALOO_DA_2 -> if (isEnglish) "Baloo Da 2" else "বালু দা ২"
+                KeyboardPreferences.FONT_NOTO_SERIF_BENGALI -> if (isEnglish) "Noto Serif" else "নোটো সেরিফ"
+                KeyboardPreferences.FONT_TIRO_BANGLA -> if (isEnglish) "Tiro Bangla" else "তিরো বাংলা"
+                KeyboardPreferences.FONT_JETBRAINS_MONO -> "JetBrains Mono"
+                KeyboardPreferences.FONT_SPACE_MONO -> "Space Mono"
+                KeyboardPreferences.FONT_SERIF -> "Serif"
+                KeyboardPreferences.FONT_SANS_SERIF -> "Sans"
+                KeyboardPreferences.FONT_MONOSPACE -> "Mono"
+                else -> if (isEnglish) "Noto Sans" else "নোটো স্যান্স"
+            }
+            val hubRows = listOf(
+                Triple(
+                    PrefCategory.TYPING,
+                    Icons.Filled.Tune,
+                    (if (isEnglish) "Typing & Smart Input" else "টাইপিং ও স্মার্ট ইনপুট") to
+                        (if (isEnglish) "Suggestions, auto-correct, Bengali smart rules" else "সাজেশন, সংশোধন ও বাংলা স্মার্ট নিয়ম")
+                ),
+                Triple(
+                    PrefCategory.DISPLAY,
+                    Icons.Filled.Palette,
+                    (if (isEnglish) "Display & Fonts" else "ডিসপ্লে ও ফন্ট") to
+                        (if (isEnglish) "$fontLabel · App theme & key sizing" else "$fontLabel · থিম ও কী আকার")
+                ),
+                Triple(
+                    PrefCategory.GESTURES,
+                    Icons.Filled.Swipe,
+                    (if (isEnglish) "Gestures & Navigation" else "জেশ্চার ও নেভিগেশন") to
+                        (if (isEnglish) "Spacebar swipe, delete swipe, shortcuts" else "স্পেসবার, মোছা সোয়াইপ ও শর্টকাট")
+                ),
+                Triple(
+                    PrefCategory.SOUND,
+                    Icons.AutoMirrored.Filled.VolumeUp,
+                    (if (isEnglish) "Sound & Haptics" else "সাউন্ড ও হ্যাপটিক্স") to
+                        (if (isEnglish) "Vibration, sound style, volume" else "কম্পন, সাউন্ড স্টাইল ও ভলিউম")
+                ),
+                Triple(
+                    PrefCategory.FORM_FACTOR,
+                    Icons.Filled.Smartphone,
+                    (if (isEnglish) "Keyboard Modes" else "কীবোর্ড মোড") to
+                        (if (isEnglish) "Standard, one-handed, floating, split" else "সাধারণ, একহাতে, ভাসমান, বিভক্ত")
+                ),
+                Triple(
+                    PrefCategory.TOOLS,
+                    Icons.Filled.Security,
+                    (if (isEnglish) "Tools & Privacy" else "টুলস ও প্রাইভেসি") to
+                        (if (isEnglish) "Dictionary, backup, toolbar, reset" else "শব্দকোষ, ব্যাকআপ, টুলবার ও রিসেট")
+                ),
+            )
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    hubRows.forEachIndexed { idx, (cat, icon, copy) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { selectedCategory = cat }
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.size(38.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = copy.first,
+                                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = copy.second,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        if (idx < hubRows.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = 68.dp, end = 16.dp),
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f),
+                            )
+                        }
+                    }
                 }
             }
         }
 
         // ── Empty Search State ────────────────────────────────────────────────
-        if (!anyCardShown) {
+        if (!isHubView && !anyCardShown) {
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -394,6 +518,7 @@ fun PreferencesTabContent(
             }
         }
 
+        if (!isHubView) {
         // ── Quick Access: Personal Dictionary & Shortcuts ───────────────────
         // Show Personal Dictionary quick card only when searching (since Home already has Personal Dictionary)
         if (searchQuery.isNotEmpty() && showDictionaryQuickCard) {
@@ -786,6 +911,7 @@ fun PreferencesTabContent(
                 )
             }
         }
+        } // end if (!isHubView)
         Spacer(modifier = Modifier.height(16.dp))
     }
 
