@@ -108,6 +108,12 @@ class TouchGestureDispatcher(
         private set
     var isSpaceCursorMoving: Boolean = false
         private set
+    var isSpaceLayoutCarouselActive: Boolean = false
+        private set
+    var spaceLayoutDragOffsetPx: Float = 0f
+        private set
+    var spaceLayoutStepIndex: Int = 0
+        private set
     var spaceSlideLastX: Float = 0f
         private set
     private var swipeThresholdPx: Float = 0f
@@ -558,12 +564,12 @@ class TouchGestureDispatcher(
 
                     // Spacebar layout swipe detection (active when spacebarSwipeMode == LAYOUT_SWITCH, disabled on numpad)
                     if (key.action == KeyAction.Space && !host.isNumpad && host.spacebarSwipeMode == KeyboardPreferences.SpacebarSwipeMode.LAYOUT_SWITCH &&
-                        !isSpaceSwiping && !isSpaceCursorMoving && !isLongPressTriggered) {
+                        !isSpaceCursorMoving && !isLongPressTriggered) {
                         val dx = curX - spaceTouchStartX
                         val dy = curY - spaceTouchStartY
                         val absDx = kotlin.math.abs(dx)
                         val absDy = kotlin.math.abs(dy)
-                        if (dy < -swipeThresholdPx && absDy > absDx * 1.3f) {
+                        if (!isSpaceLayoutCarouselActive && !isSpaceSwiping && dy < -swipeThresholdPx && absDy > absDx * 1.3f) {
                             // Upward swipe on spacebar opens Cursor/Text Editor immediately
                             isSpaceSwiping = true
                             pressedKeyIndex = -1
@@ -572,22 +578,24 @@ class TouchGestureDispatcher(
                             host.view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                             host.keyListener?.onSpaceSwipeUp()
                             return true
-                        } else {
-                            val spaceWidth = host.resolvedKeys.getOrNull(pressedKeyIndex)?.bounds?.width() ?: (120f * host.density)
-                            val spaceSwipeThreshold = kotlin.math.max(54f * host.density, spaceWidth * 0.28f)
-                            if (absDx > spaceSwipeThreshold && absDx > absDy * 1.3f && host.keyListener?.canSwipeSwitchLayout() != false) {
+                        } else if (isSpaceLayoutCarouselActive || (absDx > 16f * host.density && absDx > absDy * 1.2f && host.keyListener?.canSwipeSwitchLayout() != false)) {
+                            if (!isSpaceLayoutCarouselActive) {
+                                isSpaceLayoutCarouselActive = true
                                 isSpaceSwiping = true
-                                pressedKeyIndex = -1
-                                pressedPointerId = -1
                                 host.view.removeCallbacks(longPressRunnable)
-                                host.view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                if (dx > 0) {
-                                    host.keyListener?.onSpaceSwipe(1)  // Next layout (forward)
-                                } else {
-                                    host.keyListener?.onSpaceSwipe(-1) // Previous layout (backward)
-                                }
-                                return true
+                                host.feedbackManager?.onTickFeedback(host.view)
+                                    ?: host.view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                             }
+                            spaceLayoutDragOffsetPx = dx
+                            val stepPx = 56f * host.density
+                            val newStep = kotlin.math.round(dx / stepPx).toInt()
+                            if (newStep != spaceLayoutStepIndex) {
+                                spaceLayoutStepIndex = newStep
+                                host.feedbackManager?.onTickFeedback(host.view)
+                                    ?: host.view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            }
+                            host.invalidate()
+                            return true
                         }
                     }
                 }
@@ -735,9 +743,19 @@ class TouchGestureDispatcher(
                 }
 
                 if (isSpaceSwiping) {
+                    val commitStep = if (isSpaceLayoutCarouselActive) spaceLayoutStepIndex else 0
+                    val wasCarousel = isSpaceLayoutCarouselActive
                     isSpaceSwiping = false
+                    isSpaceLayoutCarouselActive = false
+                    spaceLayoutDragOffsetPx = 0f
+                    spaceLayoutStepIndex = 0
                     pressedKeyIndex = -1
                     pressedPointerId = -1
+                    if (wasCarousel && commitStep != 0) {
+                        host.feedbackManager?.onKeyFeedback(host.view)
+                            ?: host.view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        host.keyListener?.onSpaceSwipe(commitStep)
+                    }
                     host.invalidate()
                     return true
                 }
@@ -884,6 +902,9 @@ class TouchGestureDispatcher(
                 backspaceDeletedWordCount = 0
                 host.keyListener?.onSwipeDeletePreview(0)
                 isSpaceSwiping = false
+                isSpaceLayoutCarouselActive = false
+                spaceLayoutDragOffsetPx = 0f
+                spaceLayoutStepIndex = 0
                 isFlickGestureActive = false
                 isFlickDownActive = false
                 pressedKeyIndex = -1

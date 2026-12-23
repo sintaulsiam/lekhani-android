@@ -815,7 +815,16 @@ class LekhaniInputMethodService : InputMethodService() {
         _themeFlow.value = activeTheme
         keyboardView?.setChromaTapEffect(keyboardPrefs.chromaTapEffect)
         keyboardView?.setGboardKarsActive(false)
-        keyboardView?.enabledLayoutsCount = getEnabledLayouts().size
+        val enabledSlots = getEnabledLayoutSlots()
+        keyboardView?.enabledLayoutsCount = enabledSlots.size
+        keyboardView?.enabledLayoutLabels = enabledSlots.map { slot ->
+            if (slot.baseType == LekhaniLayoutType.ENGLISH) {
+                "English"
+            } else {
+                com.lekhani.android.model.LayoutRegistry.getBengaliName(slot)
+            }
+        }
+        keyboardView?.enabledLayoutIndex = enabledSlots.indexOf(getCurrentLayoutSlot()).coerceAtLeast(0)
         // Self-healing synchronization: Ensure keyboardView's layout matches session layout
         val curLayout = if (engineReady) {
             val l = session.getLayout()
@@ -2585,8 +2594,8 @@ class LekhaniInputMethodService : InputMethodService() {
         val current = getCurrentLayoutSlot()
         val enabled = getEnabledLayoutSlots()
         val currentIndex = enabled.indexOf(current)
-        val nextIndex = if (currentIndex >= 0) {
-            (currentIndex + direction + enabled.size) % enabled.size
+        val nextIndex = if (currentIndex >= 0 && enabled.isNotEmpty()) {
+            ((currentIndex + direction) % enabled.size + enabled.size) % enabled.size
         } else {
             0
         }

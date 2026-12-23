@@ -264,7 +264,15 @@ class KeyboardCanvasView @JvmOverloads constructor(
         override val isLowRamDevice: Boolean get() = this@KeyboardCanvasView.cachedLowRamDevice
         override val isPasswordField: Boolean get() = this@KeyboardCanvasView.isPasswordField
         override val textLengthBeforeCursor: Int get() = this@KeyboardCanvasView.cachedTextLength
+        override val isSpaceLayoutCarouselActive: Boolean get() = touchGestureDispatcher.isSpaceLayoutCarouselActive
+        override val spaceLayoutDragOffsetPx: Float get() = touchGestureDispatcher.spaceLayoutDragOffsetPx
+        override val spaceLayoutStepIndex: Int get() = touchGestureDispatcher.spaceLayoutStepIndex
+        override val enabledLayoutLabels: List<String> get() = this@KeyboardCanvasView.enabledLayoutLabels
+        override val enabledLayoutIndex: Int get() = this@KeyboardCanvasView.enabledLayoutIndex
     }
+
+    var enabledLayoutLabels: List<String> = emptyList()
+    var enabledLayoutIndex: Int = 0
 
     @Volatile var isPasswordField: Boolean = false
         private set

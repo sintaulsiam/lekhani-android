@@ -91,6 +91,11 @@ class KeycapPaintPipelineTest {
         override var isLowRamDevice: Boolean = false
         override var isPasswordField: Boolean = false
         override var textLengthBeforeCursor: Int = -1
+        override var isSpaceLayoutCarouselActive: Boolean = false
+        override var spaceLayoutDragOffsetPx: Float = 0f
+        override var spaceLayoutStepIndex: Int = 0
+        override var enabledLayoutLabels: List<String> = emptyList()
+        override var enabledLayoutIndex: Int = 0
     }
 
     @Test

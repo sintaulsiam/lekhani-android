@@ -100,6 +100,11 @@ class KeycapPaintPipeline(
         val isLowRamDevice: Boolean
         val isPasswordField: Boolean
         val textLengthBeforeCursor: Int
+        val isSpaceLayoutCarouselActive: Boolean
+        val spaceLayoutDragOffsetPx: Float
+        val spaceLayoutStepIndex: Int
+        val enabledLayoutLabels: List<String>
+        val enabledLayoutIndex: Int
     }
 
     // ── Pre-allocated drawing primitives (ZERO allocation in onDraw) ──────────
@@ -764,6 +769,19 @@ class KeycapPaintPipeline(
     private val cityPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
+    // ── Pre-allocated Spacebar layout-carousel pill (zero-alloc) ──
+    private val carouselRect = RectF()
+    private val carouselBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val carouselBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val carouselTextPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+    }
+    private val carouselChevronPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    private val carouselChevronPath = Path()
 
     private fun updateLabelShadows() {
         if (lastSurfaceStyle == KeySurfaceStyle.DRAGON_SCALE && !lastLowRamDevice) {
@@ -2450,6 +2468,91 @@ class KeycapPaintPipeline(
             scratchRect.set(pad, pad, host.width - pad, host.height - pad)
             canvas.drawRoundRect(scratchRect, 10f * density, 10f * density, resizeGuidePaint)
         }
+
+        // ── Spacebar Layout-Carousel Pill (zero-alloc, clipped 1:1 scroll) ──
+        if (host.isSpaceLayoutCarouselActive && host.enabledLayoutLabels.size >= 2) {
+            renderSpacebarLayoutCarousel(canvas, host, activeTheme, density)
+        }
+    }
+
+    private fun renderSpacebarLayoutCarousel(
+        canvas: Canvas,
+        host: Host,
+        activeTheme: KeyboardTheme,
+        density: Float,
+    ) {
+        val spaceBounds = host.resolvedKeys.firstOrNull { it.key.action == KeyAction.Space }?.bounds ?: return
+        val labels = host.enabledLayoutLabels
+        val count = labels.size
+        val pillW = minOf(host.width - 32f * density, 196f * density).coerceAtLeast(136f * density)
+        val pillH = 36f * density
+        val pillCx = spaceBounds.centerX().coerceIn(pillW * 0.5f + 8f * density, host.width - pillW * 0.5f - 8f * density)
+        val pillBottom = (spaceBounds.top - 10f * density).coerceAtLeast(pillH + 4f * density)
+        carouselRect.set(pillCx - pillW * 0.5f, pillBottom - pillH, pillCx + pillW * 0.5f, pillBottom)
+        val corner = pillH * 0.5f
+
+        // Subtle drop shadow + solid pill body + accent hairline border
+        keyShadowPaint.color = if (activeTheme.isDark) 0x66000000 else 0x33000000
+        scratchRect.set(carouselRect.left, carouselRect.top + 3f * density, carouselRect.right, carouselRect.bottom + 3f * density)
+        canvas.drawRoundRect(scratchRect, corner, corner, keyShadowPaint)
+
+        carouselBgPaint.color = if (activeTheme.isDark) {
+            androidx.core.graphics.ColorUtils.blendARGB(activeTheme.backgroundColor, 0xFF1F242D.toInt(), 0.72f)
+        } else {
+            androidx.core.graphics.ColorUtils.blendARGB(activeTheme.backgroundColor, 0xFFFFFFFF.toInt(), 0.85f)
+        }
+        canvas.drawRoundRect(carouselRect, corner, corner, carouselBgPaint)
+        carouselBorderPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(activeTheme.accentColor, 0x88)
+        carouselBorderPaint.strokeWidth = 1.1f * density
+        canvas.drawRoundRect(carouselRect, corner, corner, carouselBorderPaint)
+
+        // End chevrons ‹ and ›
+        val chevW = 3.2f * density
+        val chevH = 4.5f * density
+        val chevCy = carouselRect.centerY()
+        carouselChevronPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(activeTheme.labelColor, 0x99)
+        carouselChevronPaint.strokeWidth = 1.5f * density
+        val leftChevX = carouselRect.left + 12f * density
+        carouselChevronPath.reset()
+        carouselChevronPath.moveTo(leftChevX + chevW, chevCy - chevH)
+        carouselChevronPath.lineTo(leftChevX, chevCy)
+        carouselChevronPath.lineTo(leftChevX + chevW, chevCy + chevH)
+        val rightChevX = carouselRect.right - 12f * density
+        carouselChevronPath.moveTo(rightChevX - chevW, chevCy - chevH)
+        carouselChevronPath.lineTo(rightChevX, chevCy)
+        carouselChevronPath.lineTo(rightChevX - chevW, chevCy + chevH)
+        canvas.drawPath(carouselChevronPath, carouselChevronPaint)
+
+        // Clipped 1:1 scrolling layout labels
+        val clipLeft = carouselRect.left + 20f * density
+        val clipRight = carouselRect.right - 20f * density
+        val itemSpacing = 86f * density
+        val stepPx = 56f * density
+        val fractionalOffset = (host.spaceLayoutDragOffsetPx / stepPx) * itemSpacing
+        carouselTextPaint.textSize = 13.5f * density
+        carouselTextPaint.typeface = labelPaintSmall.typeface
+        val baselineY = chevCy - (carouselTextPaint.ascent() + carouselTextPaint.descent()) * 0.5f
+
+        val save = canvas.save()
+        canvas.clipRect(clipLeft, carouselRect.top, clipRight, carouselRect.bottom)
+        val baseIdx = host.enabledLayoutIndex.coerceIn(0, count - 1)
+        val centerStep = kotlin.math.round(host.spaceLayoutDragOffsetPx / stepPx).toInt()
+        for (rel in (centerStep - 2)..(centerStep + 2)) {
+            val idx = ((baseIdx + rel) % count + count) % count
+            val x = pillCx + (rel * itemSpacing) - fractionalOffset
+            val dist = kotlin.math.abs(x - pillCx)
+            val normDist = (dist / (pillW * 0.45f)).coerceIn(0f, 1f)
+            val alpha = ((1f - normDist * 0.68f) * 255f).toInt().coerceIn(60, 255)
+            val isTarget = rel == centerStep
+            carouselTextPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                if (isTarget) activeTheme.accentColor else activeTheme.labelColor,
+                alpha,
+            )
+            carouselTextPaint.isFakeBoldText = isTarget
+            canvas.drawText(labels[idx], x, baselineY, carouselTextPaint)
+        }
+        carouselTextPaint.isFakeBoldText = false
+        canvas.restoreToCount(save)
     }
 
     private fun drawCurvedTopRim(
