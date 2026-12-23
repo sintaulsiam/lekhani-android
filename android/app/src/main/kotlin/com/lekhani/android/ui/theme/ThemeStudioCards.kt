@@ -823,11 +823,36 @@ internal fun ThemeGridThumbnailCard(
     DropdownMenu(
         expanded = showContextMenu,
         onDismissRequest = { showContextMenu = false },
+        shape = RoundedCornerShape(16.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+        shadowElevation = 8.dp,
     ) {
         if (!isSelected && onApply != null) {
             DropdownMenuItem(
-                text = { Text(if (isEnglish) "Apply" else "সেট করুন") },
-                leadingIcon = { Icon(Icons.Filled.Check, contentDescription = null) },
+                text = {
+                    Text(
+                        text = if (isEnglish) "Apply" else "সেট করুন",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                },
+                leadingIcon = {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                },
                 onClick = {
                     showContextMenu = false
                     onApply()
@@ -836,8 +861,28 @@ internal fun ThemeGridThumbnailCard(
         }
         if (onEdit != null) {
             DropdownMenuItem(
-                text = { Text(if (isEnglish) "Edit" else "এডিট করুন") },
-                leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                text = {
+                    Text(
+                        text = if (isEnglish) "Edit" else "এডিট করুন",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    )
+                },
+                leadingIcon = {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Edit,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                },
                 onClick = {
                     showContextMenu = false
                     onEdit()
@@ -845,18 +890,64 @@ internal fun ThemeGridThumbnailCard(
             )
         } else if (onFork != null) {
             DropdownMenuItem(
-                text = { Text(if (isEnglish) "Customize copy" else "কপি এডিট করুন") },
-                leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
+                text = {
+                    Text(
+                        text = if (isEnglish) "Customize copy" else "কপি এডিট করুন",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    )
+                },
+                leadingIcon = {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ContentCopy,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                },
                 onClick = {
                     showContextMenu = false
                     onFork()
                 },
             )
         }
+        if (onShare != null || onDelete != null) {
+            androidx.compose.material3.HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+            )
+        }
         if (onShare != null) {
             DropdownMenuItem(
-                text = { Text(if (isEnglish) "Share" else "শেয়ার করুন") },
-                leadingIcon = { Icon(Icons.Filled.Share, contentDescription = null) },
+                text = {
+                    Text(
+                        text = if (isEnglish) "Share" else "শেয়ার করুন",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    )
+                },
+                leadingIcon = {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Share,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                },
                 onClick = {
                     showContextMenu = false
                     onShare()
@@ -865,8 +956,29 @@ internal fun ThemeGridThumbnailCard(
         }
         if (onDelete != null) {
             DropdownMenuItem(
-                text = { Text(if (isEnglish) "Delete" else "মুছুন", color = MaterialTheme.colorScheme.error) },
-                leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                text = {
+                    Text(
+                        text = if (isEnglish) "Delete" else "মুছুন",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                },
+                leadingIcon = {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Delete,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                },
                 onClick = {
                     showContextMenu = false
                     onDelete()

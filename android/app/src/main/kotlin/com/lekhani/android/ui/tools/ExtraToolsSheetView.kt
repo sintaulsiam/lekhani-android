@@ -836,14 +836,30 @@ fun ExtraToolsSheetView(
             }
         }
 
-        // DETACHED FLOATING CARD: Renders at root level following finger
+        // DETACHED FLOATING CARD + DROP POINTER: Renders cleanly above finger so neither the card nor the slot hides
         if (draggedTool != null) {
             val activeTool = draggedTool!!
             val cardOffset = currentTouchPosInRoot - rootBounds.topLeft
+            // Subtle downward pointer dot directly under the floating card pointing toward the drop slot
             Box(
                 modifier = Modifier
                     .offset {
-                        val liftedY = (cardOffset.y - 84.dp.toPx()).roundToInt()
+                        val liftedY = (cardOffset.y - 60.dp.toPx()).roundToInt()
+                            .coerceAtLeast(4.dp.toPx().roundToInt())
+                        IntOffset(
+                            (cardOffset.x - 3.dp.toPx()).roundToInt(),
+                            liftedY + 34.dp.toPx().roundToInt()
+                        )
+                    }
+                    .zIndex(9998f)
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(accentColor)
+            )
+            Box(
+                modifier = Modifier
+                    .offset {
+                        val liftedY = (cardOffset.y - 60.dp.toPx()).roundToInt()
                             .coerceAtLeast(4.dp.toPx().roundToInt())
                         IntOffset(
                             (cardOffset.x - 42.dp.toPx()).roundToInt(),
