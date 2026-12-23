@@ -1157,6 +1157,21 @@ fun ThemeStudioSheet(
             }
             } // end Column
 
+            // Soft dim scrim while live keyboard testing is active (prevents half-sliced card noise)
+            AnimatedVisibility(
+                visible = previewTheme != null && isTestingLive,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier.matchParentSize(),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.45f))
+                        .clickable { isTestingLive = false }
+                )
+            }
+
             // ── Bottom-Anchored On-Demand Preview Bar ─────────────────────
             AnimatedVisibility(
                 visible = previewTheme != null,
@@ -1175,6 +1190,17 @@ fun ThemeStudioSheet(
                     val isApplied = selectedThemeId == theme.id &&
                         (!theme.isRgbChroma || theme.chromaMode != com.lekhani.android.theme.ChromaMode.REACTIVE_RIPPLE ||
                             effectiveRipple.name == savedForTheme)
+                    val cycleTheme: (Int) -> Unit = { delta ->
+                        if (filteredThemes.isNotEmpty()) {
+                            val curIdx = filteredThemes.indexOfFirst { it.id == theme.id }
+                            val nextIdx = if (curIdx < 0) 0 else (curIdx + delta + filteredThemes.size) % filteredThemes.size
+                            val next = filteredThemes[nextIdx]
+                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            previewThemeId = next.id
+                            previewRippleStyle = prefs.getRippleOverrideForTheme(next.id)
+                                .ifBlank { next.rippleStyle.name }
+                        }
+                    }
                     ThemePreviewBottomBar(
                         theme = theme,
                         isApplied = isApplied,
@@ -1189,6 +1215,8 @@ fun ThemeStudioSheet(
                         onToggleTestingLive = { isTestingLive = !isTestingLive },
                         testInput = testInput,
                         onTestInputChange = { testInput = it },
+                        onPrevTheme = if (filteredThemes.size > 1) ({ cycleTheme(-1) }) else null,
+                        onNextTheme = if (filteredThemes.size > 1) ({ cycleTheme(1) }) else null,
                         onApply = {
                             view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                             selectedThemeId = theme.id

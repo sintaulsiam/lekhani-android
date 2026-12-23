@@ -56,6 +56,8 @@ import androidx.compose.material.icons.filled.Animation
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -888,6 +890,8 @@ internal fun ThemePreviewBottomBar(
     onToggleTestingLive: () -> Unit = {},
     testInput: String = "",
     onTestInputChange: (String) -> Unit = {},
+    onPrevTheme: (() -> Unit)? = null,
+    onNextTheme: (() -> Unit)? = null,
     onApply: () -> Unit,
     onFork: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
@@ -951,10 +955,10 @@ internal fun ThemePreviewBottomBar(
                 .padding(
                     start = 14.dp,
                     end = 14.dp,
-                    top = if (isTestingLive) 7.dp else 10.dp,
-                    bottom = if (isTestingLive) 8.dp else 14.dp,
+                    top = if (isTestingLive) 9.dp else 10.dp,
+                    bottom = if (isTestingLive) 12.dp else 14.dp,
                 ),
-            verticalArrangement = Arrangement.spacedBy(if (isTestingLive) 6.dp else 10.dp)
+            verticalArrangement = Arrangement.spacedBy(if (isTestingLive) 8.dp else 10.dp)
         ) {
             // Drag handle (hidden while compact live test is open to reclaim vertical space)
             if (!isTestingLive) {
@@ -1089,37 +1093,99 @@ internal fun ThemePreviewBottomBar(
             }
 
             if (isTestingLive) {
-                Surface(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        if (testInput.isEmpty()) {
-                            Text(
-                                text = if (isEnglish) "Type here to test live theme..." else "লাইভ থিম পরীক্ষা করতে লিখুন...",
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                            )
+                    if (onPrevTheme != null) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onPrevTheme),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Filled.ChevronLeft,
+                                    contentDescription = if (isEnglish) "Previous theme" else "আগের থিম",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                         }
-                        androidx.compose.foundation.text.BasicTextField(
-                            value = testInput,
-                            onValueChange = onTestInputChange,
-                            singleLine = true,
-                            textStyle = androidx.compose.ui.text.TextStyle(
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            ),
-                            cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
+                    }
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    ) {
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .focusRequester(testFocusRequester),
-                        )
+                                .padding(start = 12.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier.weight(1f),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                if (testInput.isEmpty()) {
+                                    Text(
+                                        text = if (isEnglish) "Type here to test live theme..." else "লাইভ থিম পরীক্ষা করতে লিখুন...",
+                                        fontSize = 13.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                    )
+                                }
+                                androidx.compose.foundation.text.BasicTextField(
+                                    value = testInput,
+                                    onValueChange = onTestInputChange,
+                                    singleLine = true,
+                                    textStyle = androidx.compose.ui.text.TextStyle(
+                                        fontSize = 13.sp,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    ),
+                                    cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .focusRequester(testFocusRequester),
+                                )
+                            }
+                            if (testInput.isNotEmpty()) {
+                                IconButton(
+                                    onClick = { onTestInputChange("") },
+                                    modifier = Modifier.size(24.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Close,
+                                        contentDescription = if (isEnglish) "Clear" else "মুছুন",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (onNextTheme != null) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onNextTheme),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Filled.ChevronRight,
+                                    contentDescription = if (isEnglish) "Next theme" else "পরের থিম",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
                     }
                 }
             } else {
