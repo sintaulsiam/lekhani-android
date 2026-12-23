@@ -245,12 +245,16 @@ class CandidateStripCanvasView(context: Context) : View(context) {
         val btnCy = h * 0.5f
         val btnRadius = 13.5f * density
         canvas.drawCircle(btnCx, btnCy, btnRadius, if (toolbarBtnPressed) pressedPillPaint else toolbarBgPaint)
-        val arrowW = 3.2f * density
-        val arrowH = 5.2f * density
+        val arrowHalf = 5.0f * density
+        val headSize = 3.8f * density
         chevronPath.reset()
-        chevronPath.moveTo(btnCx - arrowW * 0.45f, btnCy - arrowH)
-        chevronPath.lineTo(btnCx + arrowW * 0.75f, btnCy)
-        chevronPath.lineTo(btnCx - arrowW * 0.45f, btnCy + arrowH)
+        // Horizontal shaft (matches Compose strip's ArrowForward icon)
+        chevronPath.moveTo(btnCx - arrowHalf, btnCy)
+        chevronPath.lineTo(btnCx + arrowHalf, btnCy)
+        // Arrowhead
+        chevronPath.moveTo(btnCx + arrowHalf - headSize, btnCy - headSize)
+        chevronPath.lineTo(btnCx + arrowHalf, btnCy)
+        chevronPath.lineTo(btnCx + arrowHalf - headSize, btnCy + headSize)
         canvas.drawPath(chevronPath, chevronPaint)
 
         // Subtle separator after toolbar button
