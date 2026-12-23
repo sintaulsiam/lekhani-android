@@ -258,12 +258,9 @@ class LekhaniInputMethodService : InputMethodService() {
 
     private fun observeVoiceAsrState() {
         serviceScope.launch {
-            voiceAsrEngine.state.collect { vState ->
+            voiceAsrEngine.state.collect { _ ->
                 withContext(Dispatchers.Main) {
                     updateCandidatesVisibility()
-                    if (vState is VoiceTypingState.Error && vState.message.isNotBlank()) {
-                        showNotice(vState.message, Icons.Filled.Mic)
-                    }
                 }
             }
         }
@@ -1243,9 +1240,10 @@ class LekhaniInputMethodService : InputMethodService() {
                 val isPhoneticClassic by _phoneticClassicFlow.collectAsState()
                 val isPhoneticApplicable by _phoneticModeApplicableFlow.collectAsState()
                 val voiceState by voiceAsrEngine.state.collectAsState()
-                val isVoiceListening = voiceState is VoiceTypingState.Listening
+                val isVoiceOverlayVisible = voiceState is VoiceTypingState.Listening || voiceState is VoiceTypingState.Error
+                val voiceLangBadge = if (voiceAsrEngine.languageTag.startsWith("en")) "EN" else "BN"
                 Box {
-                    if (!isVoiceListening) {
+                    if (!isVoiceOverlayVisible) {
                     CandidateStripView(
                         stateFlow = candidateState,
                         onCandidateClick = { text ->
@@ -1323,6 +1321,7 @@ class LekhaniInputMethodService : InputMethodService() {
                     VoiceWaveformOverlay(
                         voiceStateFlow = voiceAsrEngine.state,
                         isEnglish = keyboardPrefs.uiLanguage == "en",
+                        languageBadge = voiceLangBadge,
                         theme = currentTheme,
                         onDone = {
                             val result = voiceAsrEngine.stopListening()
@@ -1332,6 +1331,23 @@ class LekhaniInputMethodService : InputMethodService() {
                         onCancel = {
                             voiceAsrEngine.cancel()
                             updateCandidatesVisibility()
+                        },
+                        onRetry = {
+                            startVoiceTyping()
+                        },
+                        onDownloadPack = {
+                            val ok = com.lekhani.android.voice.SystemVoiceAsrEngine.triggerOfflineModelDownload(
+                                this@LekhaniInputMethodService,
+                                voiceAsrEngine.languageTag,
+                            )
+                            if (!ok) {
+                                val msg = if (keyboardPrefs.uiLanguage == "en") {
+                                    "Install offline voice pack in system Settings"
+                                } else {
+                                    "সিস্টেম সেটিংস থেকে অফলাইন ভয়েস প্যাক ডাউনলোড করুন"
+                                }
+                                showNotice(msg, Icons.Filled.Mic)
+                            }
                         },
                     )
                 }
@@ -2356,7 +2372,8 @@ class LekhaniInputMethodService : InputMethodService() {
 
     private fun updateCandidatesVisibility() {
         val isSymbols = isNumericMode || isMoreSymbolsMode
-        val isVoiceActive = voiceAsrEngine.state.value is VoiceTypingState.Listening
+        val isVoiceActive = voiceAsrEngine.state.value is VoiceTypingState.Listening ||
+            voiceAsrEngine.state.value is VoiceTypingState.Error
         val isStripActive = keyboardPrefs.isCandidateStripActive(activeLayoutFast())
         val show = isVoiceActive ||
                    ((currentMode == InputViewMode.KEYBOARD && !isSymbols && isStripActive) ||

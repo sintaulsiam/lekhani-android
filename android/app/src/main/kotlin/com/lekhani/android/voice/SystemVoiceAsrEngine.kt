@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -20,11 +21,12 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * Zero-download System Voice engine implementing [OfflineAsrEngine].
  *
- * - **Android 12+ (API 31+)**: strictly uses `SpeechRecognizer.createOnDeviceSpeechRecognizer()`
- *   (no silent cloud fallback).
+ * - **Android 12+ (API 31+)**: prefers `SpeechRecognizer.createOnDeviceSpeechRecognizer()`
+ *   and gracefully falls back to `SpeechRecognizer.createSpeechRecognizer()` with
+ *   `EXTRA_PREFER_OFFLINE = true` when on-device recognition is unavailable on the device.
  * - **Older Android (API < 31)**: uses `SpeechRecognizer.createSpeechRecognizer()` with
- *   `RecognizerIntent.EXTRA_PREFER_OFFLINE = true`.
- * - Pipes returned Bengali transcripts through local [AsrAudioProcessor.formatTranscript]
+ *   `EXTRA_PREFER_OFFLINE = true`.
+ * - Pipes returned Bengali transcripts through local [AsrAudioProcessor.restorePunctuation]
  *   for offline smart punctuation (`।`, `?`, `,`).
  */
 class SystemVoiceAsrEngine(
@@ -41,12 +43,13 @@ class SystemVoiceAsrEngine(
     private var recognizer: SpeechRecognizer? = null
     private var lastTranscript: String = ""
 
-    override fun isModelReady(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    fun isOnDeviceAvailable(): Boolean {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
-        } else {
-            SpeechRecognizer.isRecognitionAvailable(context)
-        }
+    }
+
+    override fun isModelReady(): Boolean {
+        return isOnDeviceAvailable() || SpeechRecognizer.isRecognitionAvailable(context)
     }
 
     override fun startListening() {
@@ -54,23 +57,19 @@ class SystemVoiceAsrEngine(
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED
             ) {
-                _state.value = VoiceTypingState.Error("Microphone permission not granted")
+                _state.value = VoiceTypingState.Error("Microphone permission required")
                 return@post
             }
             if (!isModelReady()) {
-                _state.value = VoiceTypingState.Error(
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        "On-device voice recognition unavailable on this device"
-                    } else {
-                        "System voice recognition unavailable"
-                    }
-                )
+                _state.value = VoiceTypingState.Error("Voice recognition unavailable on this device")
                 return@post
             }
             cancelInternal()
             lastTranscript = ""
             val sr = try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+                ) {
                     SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
                 } else {
                     SpeechRecognizer.createSpeechRecognizer(context)
@@ -159,11 +158,18 @@ class SystemVoiceAsrEngine(
             val msg = when (error) {
                 SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
                 SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE,
-                -> "Offline Bengali voice pack not installed"
+                -> if (languageTag.startsWith("en")) {
+                    "Offline English voice pack missing"
+                } else {
+                    "Offline Bengali voice pack missing"
+                }
                 SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission required"
                 SpeechRecognizer.ERROR_AUDIO -> "Audio recording error"
                 SpeechRecognizer.ERROR_NO_MATCH -> ""
                 SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> ""
+                SpeechRecognizer.ERROR_NETWORK,
+                SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
+                -> "Offline voice pack not available"
                 else -> "Voice recognition failed"
             }
             cancelInternal()
@@ -176,7 +182,11 @@ class SystemVoiceAsrEngine(
                 ?.trim()
                 .orEmpty()
             val punctuated = if (raw.isNotEmpty()) {
-                runCatching { audioProcessor.restorePunctuation(raw) }.getOrDefault(raw)
+                if (languageTag.startsWith("bn")) {
+                    runCatching { audioProcessor.restorePunctuation(raw) }.getOrDefault(raw)
+                } else {
+                    raw
+                }
             } else {
                 ""
             }
@@ -206,5 +216,33 @@ class SystemVoiceAsrEngine(
             }
         }
         override fun onEvent(eventType: Int, params: Bundle?) = Unit
+    }
+
+    companion object {
+        /**
+         * Requests the system speech service to download an offline voice pack for [languageTag]
+         * (`bn-BD` or `en-US`) on Android 13+, or opens system voice/input settings as fallback.
+         */
+        fun triggerOfflineModelDownload(context: Context, languageTag: String): Boolean {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+            ) {
+                val launched = runCatching {
+                    val sr = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
+                    }
+                    sr.triggerModelDownload(intent)
+                    sr.destroy()
+                }.isSuccess
+                if (launched) return true
+            }
+            return runCatching {
+                val settingsIntent = Intent(Settings.ACTION_INPUT_METHOD_SETTINGS).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(settingsIntent)
+            }.isSuccess
+        }
     }
 }

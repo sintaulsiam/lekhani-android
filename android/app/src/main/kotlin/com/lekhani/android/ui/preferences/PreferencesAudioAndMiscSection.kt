@@ -353,6 +353,44 @@ internal fun PreferencesAudioAndMiscSection(
                         )
                     }
             }
+
+            SettingsSectionCard(
+                title = if (isEnglish) "Offline Voice Packs" else "অফলাইন ভয়েস প্যাক",
+                icon = Icons.AutoMirrored.Filled.VolumeUp
+            ) {
+                Text(
+                    text = if (isEnglish) {
+                        "Uses Android's built-in speech recognizer (on-device when installed)."
+                    } else {
+                        "অ্যান্ড্রয়েডের বিল্ট-ইন স্পিচ রিকগনাইজার ব্যবহার করে (ইনস্টল থাকলে অফলাইনে কাজ করে)।"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            com.lekhani.android.voice.SystemVoiceAsrEngine.triggerOfflineModelDownload(context, "bn-BD")
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                    ) {
+                        Text(text = if (isEnglish) "Bangla (bn-BD)" else "বাংলা (bn-BD)", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            com.lekhani.android.voice.SystemVoiceAsrEngine.triggerOfflineModelDownload(context, "en-US")
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                    ) {
+                        Text(text = if (isEnglish) "English (en-US)" else "ইংরেজি (en-US)", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
         }
 
         // ── 5. Form Factor Card ────────────────────────────────────────────

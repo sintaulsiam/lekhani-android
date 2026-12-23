@@ -10,7 +10,9 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,10 +24,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.MicOff
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -49,8 +56,7 @@ private val RecordingRed = Color(0xFFFF453A)
 
 /**
  * Compact inline Voice Typing bar rendered directly inside the 44dp toolbar/candidate strip.
- * Matches the active [KeyboardTheme], uses Material 3 vector icons only (zero emojis),
- * and never pushes the keyboard layout vertically.
+ * Supports both Listening and Error states with BN/EN badge, reactive waveform, and action pill.
  */
 @Composable
 fun VoiceWaveformOverlay(
@@ -59,10 +65,13 @@ fun VoiceWaveformOverlay(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
     isEnglish: Boolean = false,
+    languageBadge: String = "BN",
     theme: KeyboardTheme? = null,
+    onRetry: (() -> Unit)? = null,
+    onDownloadPack: (() -> Unit)? = null,
 ) {
     val state by voiceStateFlow.collectAsState()
-    val isListening = state is VoiceTypingState.Listening
+    val visible = state is VoiceTypingState.Listening || state is VoiceTypingState.Error
 
     val bgColor = theme?.let { Color(it.backgroundColor) } ?: Color(0xFF161B22)
     val accentColor = theme?.let { Color(it.accentColor) } ?: Color(0xFF00D4A0)
@@ -72,89 +81,187 @@ fun VoiceWaveformOverlay(
     val onAccent = if (theme != null && !theme.isDark) Color.White else Color(0xFF090B0E)
 
     AnimatedVisibility(
-        visible = isListening,
+        visible = visible,
         enter = fadeIn(tween(120)),
         exit = fadeOut(tween(100)),
         modifier = modifier,
     ) {
-        val listeningState = state as? VoiceTypingState.Listening ?: return@AnimatedVisibility
+        when (val current = state) {
+            is VoiceTypingState.Listening -> {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .background(bgColor)
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .semantics {
+                            contentDescription = if (isEnglish) "Voice typing active. Speak now." else "ভয়েস টাইপিং চলছে। কথা বলুন।"
+                        },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    // Cancel
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(buttonBg)
+                            .clickable { onCancel() }
+                            .semantics {
+                                contentDescription = if (isEnglish) "Cancel voice typing" else "বাতিল করুন"
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = null,
+                            tint = textSecondary,
+                            modifier = Modifier.size(17.dp),
+                        )
+                    }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(44.dp)
-                .background(bgColor)
-                .padding(horizontal = 8.dp)
-                .semantics {
-                    contentDescription = if (isEnglish) "Voice typing active. Speak now." else "ভয়েস টাইপিং চলছে। কথা বলুন।"
-                },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            // Cancel button
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(buttonBg)
-                    .clickable { onCancel() }
-                    .semantics {
-                        contentDescription = if (isEnglish) "Cancel voice typing" else "বাতিল করুন"
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = null,
-                    tint = textSecondary,
-                    modifier = Modifier.size(18.dp),
-                )
+                    // Inner pill: Language badge + pulsing dot + waveform + live transcript
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(17.dp))
+                            .background(buttonBg.copy(alpha = 0.72f))
+                            .border(1.dp, accentColor.copy(alpha = 0.48f), RoundedCornerShape(17.dp))
+                            .padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = accentColor.copy(alpha = 0.18f),
+                        ) {
+                            Text(
+                                text = languageBadge,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = accentColor,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                            )
+                        }
+                        PulsingRecordingDot()
+                        AudioWaveformBars(rmsLevel = current.rmsLevel, accentColor = accentColor)
+                        Spacer(Modifier.width(1.dp))
+                        Text(
+                            text = if (current.partialTranscript.isNotBlank()) {
+                                current.partialTranscript
+                            } else {
+                                if (isEnglish) "Listening..." else "শুনছি..."
+                            },
+                            fontSize = 13.5.sp,
+                            fontWeight = if (current.partialTranscript.isNotBlank()) FontWeight.Medium else FontWeight.Normal,
+                            color = if (current.partialTranscript.isNotBlank()) textPrimary else textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    // Done / commit
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(accentColor)
+                            .clickable { onDone() }
+                            .semantics {
+                                contentDescription = if (isEnglish) "Done voice typing" else "সম্পন্ন করুন"
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = onAccent,
+                            modifier = Modifier.size(17.dp),
+                        )
+                    }
+                }
             }
 
-            // Pulsing indicator + compact RMS waveform
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                PulsingRecordingDot()
-                Spacer(Modifier.width(2.dp))
-                AudioWaveformBars(rmsLevel = listeningState.rmsLevel, accentColor = accentColor)
+            is VoiceTypingState.Error -> {
+                val isPackMissing = current.message.contains("pack", ignoreCase = true) ||
+                    current.message.contains("unavailable", ignoreCase = true)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .background(bgColor)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(buttonBg)
+                            .clickable { onCancel() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = null,
+                            tint = textSecondary,
+                            modifier = Modifier.size(17.dp),
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.MicOff,
+                        contentDescription = null,
+                        tint = RecordingRed,
+                        modifier = Modifier.size(17.dp),
+                    )
+                    Text(
+                        text = current.message,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    val actionClick = if (isPackMissing && onDownloadPack != null) onDownloadPack else onRetry
+                    if (actionClick != null) {
+                        Surface(
+                            onClick = actionClick,
+                            shape = RoundedCornerShape(10.dp),
+                            color = accentColor.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f)),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = if (isPackMissing) Icons.Rounded.Download else Icons.Rounded.Refresh,
+                                    contentDescription = null,
+                                    tint = accentColor,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = if (isPackMissing) {
+                                        if (isEnglish) "Pack" else "প্যাক"
+                                    } else {
+                                        if (isEnglish) "Retry" else "আবার"
+                                    },
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = accentColor,
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
-            // Single-line live partial transcript
-            Text(
-                text = if (listeningState.partialTranscript.isNotBlank()) {
-                    listeningState.partialTranscript
-                } else {
-                    if (isEnglish) "Listening..." else "শুনছি..."
-                },
-                fontSize = 14.sp,
-                fontWeight = if (listeningState.partialTranscript.isNotBlank()) FontWeight.Medium else FontWeight.Normal,
-                color = if (listeningState.partialTranscript.isNotBlank()) textPrimary else textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-
-            // Done / commit button
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(accentColor)
-                    .clickable { onDone() }
-                    .semantics {
-                        contentDescription = if (isEnglish) "Done voice typing" else "সম্পন্ন করুন"
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Check,
-                    contentDescription = null,
-                    tint = onAccent,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+            else -> Unit
         }
     }
 }
@@ -174,7 +281,7 @@ private fun PulsingRecordingDot() {
 
     Box(
         modifier = Modifier
-            .size(8.dp)
+            .size(7.dp)
             .scale(scale)
             .clip(CircleShape)
             .background(RecordingRed),
@@ -183,22 +290,22 @@ private fun PulsingRecordingDot() {
 
 @Composable
 private fun AudioWaveformBars(rmsLevel: Float, accentColor: Color) {
-    val weights = listOf(0.45f, 0.85f, 1.0f, 0.72f, 0.42f)
+    val weights = listOf(0.35f, 0.7f, 1.0f, 0.85f, 0.55f, 0.9f, 0.4f)
     Row(
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.height(22.dp),
+        modifier = Modifier.height(20.dp),
     ) {
         weights.forEachIndexed { idx, weight ->
-            val targetHeightDp = (5f + (rmsLevel * weight * 15f)).coerceIn(5f, 20f)
+            val targetHeightDp = (4f + (rmsLevel * weight * 14f)).coerceIn(4f, 18f)
             val animatedHeight by animateDpAsState(
                 targetValue = targetHeightDp.dp,
-                animationSpec = tween(durationMillis = 80),
+                animationSpec = tween(durationMillis = 75),
                 label = "bar$idx",
             )
             Box(
                 modifier = Modifier
-                    .width(3.dp)
+                    .width(2.5.dp)
                     .height(animatedHeight)
                     .clip(CircleShape)
                     .background(accentColor),
