@@ -91,8 +91,19 @@ fun DictionaryManagementSheet(
     var learnedWordsCount by remember { mutableIntStateOf(dictManager.getLearnedWordsCount()) }
     var showClearLearnedConfirm by remember { mutableStateOf(false) }
 
-    // Always reload fresh learned data & shortcuts from Device Protected Storage when opening
-    LaunchedEffect(dictManager) {
+    // Always reload fresh learned data & shortcuts from Device Protected Storage on open AND on resume
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var reloadNonce by remember { mutableIntStateOf(0) }
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                reloadNonce++
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(dictManager, reloadNonce) {
         val (freshWords, freshRules, freshLearnedCount) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             if (acFile.exists()) dictManager.loadAutocorrect(acFile.absolutePath)
             if (learnedFile.exists()) dictManager.loadLearned(learnedFile.absolutePath)
