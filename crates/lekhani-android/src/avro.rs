@@ -1106,8 +1106,7 @@ pub(crate) fn resolve_avro_candidates(
                 == lekhani_ai::VerbConjugationTier::Familiar
             && matches!(
                 lekhani_ai::AnvayaAgreementEngine::classify_verb_tier(&candidates[1]),
-                lekhani_ai::VerbConjugationTier::Formal
-                    | lekhani_ai::VerbConjugationTier::Intimate
+                lekhani_ai::VerbConjugationTier::Formal | lekhani_ai::VerbConjugationTier::Intimate
             );
         if has_anvaya_pair {
             if candidates.len() > 3 {
