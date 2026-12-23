@@ -25,10 +25,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.BrightnessAuto
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Gesture
@@ -51,12 +53,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -236,57 +240,138 @@ internal fun PreferencesGesturesAndDisplaySection(
                 icon = Icons.Filled.Palette
             ) {
 
-                    // Font Style
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = if (isEnglish) "Font Style" else "কী ফন্ট স্টাইল",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                    // Font Style — clean row opening a visual 2-column font preview sheet
+                    val fontOptions = remember(isEnglish) {
+                        listOf(
+                            Triple(KeyboardPreferences.FONT_SYSTEM, if (isEnglish) "Noto Sans" else "নোটো স্যান্স", androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(com.lekhani.android.R.font.noto_sans_bengali))),
+                            Triple(KeyboardPreferences.FONT_HIND_SILIGURI, if (isEnglish) "Hind Siliguri" else "হিন্দ শিলিগুড়ি", androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(com.lekhani.android.R.font.hind_siliguri))),
+                            Triple(KeyboardPreferences.FONT_BALOO_DA_2, if (isEnglish) "Baloo Da 2" else "বালু দা ২", androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(com.lekhani.android.R.font.baloo_da_2))),
+                            Triple(KeyboardPreferences.FONT_NOTO_SERIF_BENGALI, if (isEnglish) "Noto Serif" else "নোটো সেরিফ", androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(com.lekhani.android.R.font.noto_serif_bengali))),
+                            Triple(KeyboardPreferences.FONT_TIRO_BANGLA, if (isEnglish) "Tiro Bangla" else "তিরো বাংলা", androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(com.lekhani.android.R.font.tiro_bangla))),
+                            Triple(KeyboardPreferences.FONT_JETBRAINS_MONO, "JetBrains Mono", androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(com.lekhani.android.R.font.jetbrains_mono))),
+                            Triple(KeyboardPreferences.FONT_SPACE_MONO, "Space Mono", androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(com.lekhani.android.R.font.space_mono))),
+                            Triple(KeyboardPreferences.FONT_SANS_SERIF, "Sans", androidx.compose.ui.text.font.FontFamily.SansSerif),
+                            Triple(KeyboardPreferences.FONT_SERIF, "Serif", androidx.compose.ui.text.font.FontFamily.Serif),
+                            Triple(KeyboardPreferences.FONT_MONOSPACE, "Mono", androidx.compose.ui.text.font.FontFamily.Monospace),
                         )
-                        val fonts = listOf(
-                            Pair(KeyboardPreferences.FONT_SYSTEM, if (isEnglish) "Noto Sans" else "নোটো স্যান্স"),
-                            Pair(KeyboardPreferences.FONT_HIND_SILIGURI, if (isEnglish) "Hind Siliguri" else "হিন্দ শিলিগুড়ি"),
-                            Pair(KeyboardPreferences.FONT_BALOO_DA_2, if (isEnglish) "Baloo Da 2" else "বালু দা ২"),
-                            Pair(KeyboardPreferences.FONT_NOTO_SERIF_BENGALI, if (isEnglish) "Noto Serif" else "নোটো সেরিফ"),
-                            Pair(KeyboardPreferences.FONT_TIRO_BANGLA, if (isEnglish) "Tiro Bangla" else "তিরো বাংলা"),
-                            Pair(KeyboardPreferences.FONT_JETBRAINS_MONO, "JetBrains Mono"),
-                            Pair(KeyboardPreferences.FONT_SPACE_MONO, "Space Mono"),
-                            Pair(KeyboardPreferences.FONT_SANS_SERIF, "Sans"),
-                            Pair(KeyboardPreferences.FONT_SERIF, "Serif"),
-                            Pair(KeyboardPreferences.FONT_MONOSPACE, "Mono")
+                    }
+                    val activeFontLabel = fontOptions.firstOrNull { it.first == fontStyle }?.second
+                        ?: (if (isEnglish) "Noto Sans" else "নোটো স্যান্স")
+                    var showFontSheet by remember { mutableStateOf(false) }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .clickable { showFontSheet = true }
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = if (isEnglish) "Font Style" else "কী ফন্ট স্টাইল",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (isEnglish) "$activeFontLabel · Tap to preview all" else "$activeFontLabel · সব ফন্ট দেখুন",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    }
+
+                    if (showFontSheet) {
+                        @OptIn(ExperimentalMaterial3Api::class)
+                        ModalBottomSheet(
+                            onDismissRequest = { showFontSheet = false },
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                         ) {
-                            fonts.forEach { (style, label) ->
-                                val isSel = fontStyle == style
-                                Surface(
-                                    onClick = {
-                                        fontStyle = style
-                                        prefs.fontStyle = style
-                                    },
-                                    shape = CircleShape,
-                                    color = if (isSel) MaterialTheme.colorScheme.primaryContainer
-                                    else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    border = androidx.compose.foundation.BorderStroke(
-                                        1.dp,
-                                        if (isSel) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                                    )
-                                ) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
-                                            fontSize = 11.5.sp
-                                        ),
-                                        color = if (isSel) MaterialTheme.colorScheme.onPrimaryContainer
-                                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                                    )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp)
+                                    .padding(bottom = 24.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(
+                                    text = if (isEnglish) "Keycap Font" else "কী-ক্যাপ ফন্ট",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                fontOptions.chunked(2).forEach { pair ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        pair.forEach { (styleId, label, family) ->
+                                            val isSel = fontStyle == styleId
+                                            Surface(
+                                                onClick = {
+                                                    fontStyle = styleId
+                                                    prefs.fontStyle = styleId
+                                                    showFontSheet = false
+                                                },
+                                                modifier = Modifier.weight(1f),
+                                                shape = RoundedCornerShape(14.dp),
+                                                color = if (isSel) MaterialTheme.colorScheme.primaryContainer
+                                                else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                border = androidx.compose.foundation.BorderStroke(
+                                                    if (isSel) 1.5.dp else 1.dp,
+                                                    if (isSel) MaterialTheme.colorScheme.primary
+                                                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                                                )
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Text(
+                                                            text = "অ ক · Ab",
+                                                            fontFamily = family,
+                                                            fontSize = 18.sp,
+                                                            color = if (isSel) MaterialTheme.colorScheme.onPrimaryContainer
+                                                            else MaterialTheme.colorScheme.onSurface
+                                                        )
+                                                        if (isSel) {
+                                                            Icon(
+                                                                imageVector = Icons.Filled.Check,
+                                                                contentDescription = null,
+                                                                tint = MaterialTheme.colorScheme.primary,
+                                                                modifier = Modifier.size(16.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                    Text(
+                                                        text = label,
+                                                        style = MaterialTheme.typography.labelSmall.copy(
+                                                            fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium
+                                                        ),
+                                                        color = if (isSel) MaterialTheme.colorScheme.onPrimaryContainer
+                                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        maxLines = 1
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        if (pair.size == 1) {
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
+                                    }
                                 }
                             }
                         }
