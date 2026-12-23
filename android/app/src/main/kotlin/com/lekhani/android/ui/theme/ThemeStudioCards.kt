@@ -1520,6 +1520,63 @@ internal fun ThemePreviewBottomBar(
                         }
                     }
                 }
+                // Contextual Heatmap controls — shown ONLY when Heat effect is enabled
+                if ((selectedEffectsMask and com.lekhani.android.theme.PressEffect.HEATMAP.bit) != 0) {
+                    val heatCtx = androidx.compose.ui.platform.LocalContext.current
+                    val heatPrefs = remember(heatCtx) {
+                        com.lekhani.android.data.settings.KeyboardPreferences.get(heatCtx)
+                    }
+                    var heatPersist by remember { mutableStateOf(heatPrefs.heatmapPersistEnabled) }
+                    var heatCleared by remember { mutableStateOf(false) }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainer)
+                            .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = if (isEnglish) "Save counts" else "হিসাব সংরক্ষণ",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        androidx.compose.material3.Switch(
+                            checked = heatPersist,
+                            onCheckedChange = {
+                                heatPersist = it
+                                heatPrefs.heatmapPersistEnabled = it
+                                if (!it) heatPrefs.clearHeatmapData()
+                            },
+                            modifier = Modifier.height(26.dp),
+                        )
+                        Surface(
+                            onClick = {
+                                heatPrefs.clearHeatmapData()
+                                heatCleared = true
+                            },
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        ) {
+                            Text(
+                                text = if (heatCleared) {
+                                    if (isEnglish) "Cleared" else "মুছেছে"
+                                } else {
+                                    if (isEnglish) "Reset" else "রিসেট"
+                                },
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                }
             }
             } // end tweak Column
             } // end AnimatedVisibility(showTweaks)

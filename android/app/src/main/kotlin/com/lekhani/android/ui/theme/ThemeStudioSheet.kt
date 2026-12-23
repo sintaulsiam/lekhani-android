@@ -265,9 +265,9 @@ fun ThemeStudioSheet(
     )
 
     val filteredThemes = remember(selectedCategory, customThemes, allPresetThemes, searchQuery, toneFilter) {
-        val query = searchQuery.trim().lowercase()
+        val tokens = searchQuery.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
         val base = when {
-            query.isNotEmpty() -> customThemes + allPresetThemes
+            tokens.isNotEmpty() -> customThemes + allPresetThemes
             selectedCategory == ThemeCategory.ALL -> customThemes + allPresetThemes
             selectedCategory == ThemeCategory.CUSTOM -> customThemes
             else -> {
@@ -276,17 +276,54 @@ fun ThemeStudioSheet(
                 customsInCat + presetsInCat
             }
         }
-        base.filter { t ->
+        val filtered = base.filter { t ->
             val toneOk = when (toneFilter) {
                 1 -> t.isDark
                 2 -> !t.isDark
                 else -> true
             }
-            val queryOk = query.isEmpty() ||
-                t.nameEnglish.lowercase().contains(query) ||
-                t.nameBengali.lowercase().contains(query) ||
-                t.surfaceStyle.titleEnglish.lowercase().contains(query)
-            toneOk && queryOk
+            if (!toneOk) return@filter false
+            if (tokens.isEmpty()) return@filter true
+            val effectsText = buildString {
+                if (t.hasPressEffect(com.lekhani.android.theme.PressEffect.JELLY_SQUASH)) append(" jelly জেলি")
+                if (t.hasPressEffect(com.lekhani.android.theme.PressEffect.KEY_TILT)) append(" tilt টিল্ট origami")
+                if (t.hasPressEffect(com.lekhani.android.theme.PressEffect.LENGTH_METER)) append(" meter মিটার")
+                if (t.hasPressEffect(com.lekhani.android.theme.PressEffect.KEY_TRAIL)) append(" trail chalk ট্রেইল")
+                if (t.hasPressEffect(com.lekhani.android.theme.PressEffect.HEATMAP)) append(" heat heatmap হিট")
+                if (t.hasPressEffect(com.lekhani.android.theme.PressEffect.GOLD_SEAM_FLASH)) append(" gold kintsugi গোল্ড")
+            }
+            val haystack = buildString {
+                append(t.nameEnglish.lowercase())
+                append(' ')
+                append(t.nameBengali.lowercase())
+                append(' ')
+                append(t.surfaceStyle.titleEnglish.lowercase())
+                append(' ')
+                append(t.category.name.lowercase())
+                append(' ')
+                append(if (t.isDark) "dark night ডার্ক" else "light day লাইট")
+                if (t.isRgbChroma) append(" rgb chroma glow neon")
+                if (t.isCustom) append(" custom কাস্টম")
+                if (t.description.isNotBlank()) append(' ').append(t.description.lowercase())
+                if (t.author.isNotBlank()) append(' ').append(t.author.lowercase())
+                append(effectsText)
+            }
+            tokens.all { tok -> haystack.contains(tok) }
+        }
+        if (tokens.isEmpty()) {
+            filtered
+        } else {
+            val fullQuery = tokens.joinToString(" ")
+            filtered.sortedByDescending { t ->
+                val en = t.nameEnglish.lowercase()
+                val bn = t.nameBengali.lowercase()
+                when {
+                    en == fullQuery || bn == fullQuery -> 4
+                    en.startsWith(fullQuery) || bn.startsWith(fullQuery) -> 3
+                    en.contains(fullQuery) || bn.contains(fullQuery) -> 2
+                    else -> 1
+                }
+            }
         }
     }
 

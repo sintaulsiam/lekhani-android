@@ -112,8 +112,6 @@ internal fun PreferencesGesturesAndDisplaySection(
     var bottomRowKeyMode by remember { mutableStateOf(prefs.bottomRowKeyMode) }
     var swipeToDelete by remember { mutableStateOf(prefs.swipeToDeleteEnabled) }
     var showKeyPreviews by remember { mutableStateOf(prefs.showKeyPreviews) }
-    var heatmapPersistEnabled by remember { mutableStateOf(prefs.heatmapPersistEnabled) }
-    var heatmapResetDone by remember { mutableStateOf(false) }
     var showLayoutNameOnSpacebar by remember { mutableStateOf(prefs.showLayoutNameOnSpacebar) }
     var keyGlowRipple by remember { mutableStateOf(prefs.keyGlowRippleEnabled) }
     var showKeyHints by remember { mutableStateOf(prefs.showKeyHints) }
@@ -746,62 +744,7 @@ internal fun PreferencesGesturesAndDisplaySection(
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
 
-                    // Persist Typing Heatmap (per-layout counts only)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(
-                                text = if (isEnglish) "Persist Typing Heatmap" else "হিটম্যাপ সংরক্ষণ করুন",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
-                            )
-                            Text(
-                                text = if (isEnglish) "Save per-layout key tap counts locally (off in passwords)"
-                                       else "লেআউট অনুযায়ী কী চাপার হিসাব স্থানীয়ভাবে সংরক্ষণ করবে",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        LekhaniSwitch(
-                            checked = heatmapPersistEnabled,
-                            onCheckedChange = {
-                                heatmapPersistEnabled = it
-                                prefs.heatmapPersistEnabled = it
-                                if (!it) {
-                                    prefs.clearHeatmapData()
-                                }
-                            }
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = if (heatmapResetDone) {
-                                if (isEnglish) "Heatmap data cleared" else "হিটম্যাপ ডেটা মুছে ফেলা হয়েছে"
-                            } else {
-                                if (isEnglish) "Clear saved heatmap counts" else "সংরক্ষিত হিটম্যাপ হিসাব মুছুন"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f).padding(end = 8.dp)
-                        )
-                        androidx.compose.material3.TextButton(
-                            onClick = {
-                                prefs.clearHeatmapData()
-                                heatmapResetDone = true
-                            }
-                        ) {
-                            Text(text = if (isEnglish) "Reset" else "রিসেট")
-                        }
-                    }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                    // Key Subscripts (Hints)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,

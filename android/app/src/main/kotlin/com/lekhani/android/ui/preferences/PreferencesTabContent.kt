@@ -226,39 +226,43 @@ fun PreferencesTabContent(
         )
     }
 
-    // Helper search matching
+    // Multi-token search matching (matches e.g. "voice mode", "dark theme", "key height")
     val query = searchQuery.trim()
+    val queryTokens = remember(query) {
+        query.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    }
     fun matchesSearch(vararg terms: String): Boolean {
-        if (query.isBlank()) return true
-        return terms.any { it.contains(query, ignoreCase = true) }
+        if (queryTokens.isEmpty()) return true
+        val haystack = terms.joinToString(" ").lowercase()
+        return queryTokens.all { token -> haystack.contains(token) }
     }
 
     val showDictionaryQuickCard = (selectedCategory == PrefCategory.ALL || selectedCategory == PrefCategory.TOOLS) &&
-            matchesSearch("dictionary", "vocabulary", "shortcut", "autocorrect", "personal", "শব্দকোষ", "ডিকশনারি", "শর্টকাট", "নিয়ম", "কাস্টম শব্দ")
+            matchesSearch("dictionary", "vocabulary", "shortcut", "autocorrect", "personal", "custom word", "learned", "শব্দকোষ", "ডিকশনারি", "শর্টকাট", "নিয়ম", "কাস্টম শব্দ")
 
-    val showAppearance = query.isBlank() &&
-            (selectedCategory == PrefCategory.ALL || selectedCategory == PrefCategory.DISPLAY)
+    val showAppearance = (selectedCategory == PrefCategory.ALL || selectedCategory == PrefCategory.DISPLAY) &&
+            (queryTokens.isEmpty() || matchesSearch("appearance", "theme", "app theme", "dark", "light", "system", "match", "dynamic", "material", "color", "heatmap", "heat", "থিম", "ডার্ক", "লাইট", "রং"))
 
     val showTyping = (selectedCategory == PrefCategory.ALL || selectedCategory == PrefCategory.TYPING) &&
-            matchesSearch("typing", "keyboard", "number row", "numpad", "spacing", "dari", "spacebar", "autocomplete", "autocorrect", "candidate", "strip", "prediction", "learn", "glide", "code shield", "avro", "probaho", "smart initial kar", "hasanta", "conjunct", "geminate", "double tap", "যুক্তবর্ণ", "কার", "হসন্ত", "দ্বিত্ব", "টাইপিং", "সংখ্যা সারি", "নম্বর", "দাঁড়ি", "সাজেশন", "কোড শিল্ড", "ক্যান্ডিডেট বার", "অটোকারেক্ট", "ভবিষ্যদ্বাণী")
+            matchesSearch("typing", "keyboard", "number row", "numpad", "spacing", "dari", "spacebar", "autocomplete", "autocorrect", "candidate", "strip", "prediction", "next word", "learn", "auto learn", "glide", "code shield", "avro", "lps", "classic", "smart", "probaho", "smart initial kar", "hasanta", "conjunct", "geminate", "double tap", "যুক্তবর্ণ", "কার", "হসন্ত", "দ্বিত্ব", "টাইপিং", "সংখ্যা সারি", "নম্বর", "দাঁড়ি", "সাজেশন", "কোড শিল্ড", "ক্যান্ডিডেট বার", "অটোকারেক্ট", "ভবিষ্যদ্বাণী")
 
     val showGestures = (selectedCategory == PrefCategory.ALL || selectedCategory == PrefCategory.GESTURES) &&
-            matchesSearch("gestures", "key", "keys", "swipe", "spacebar swipe", "cursor slide", "delete", "bottom row", "volume", "volume key", "জেশ্চার", "সোয়াইপ", "স্পেসবার", "কার্সর", "মোছা", "ভলিউম")
+            matchesSearch("gestures", "key", "keys", "swipe", "spacebar swipe", "carousel", "cursor slide", "delete", "bottom row", "volume", "volume key", "জেশ্চার", "সোয়াইপ", "স্পেসবার", "কার্সর", "মোছা", "ভলিউম")
 
     val showDisplay = (selectedCategory == PrefCategory.ALL || selectedCategory == PrefCategory.DISPLAY) &&
-            matchesSearch("display", "key", "keys", "keyboard", "height", "font", "scale", "borders", "popups", "previews", "spacebar label", "hints", "subscripts", "flick", "ripple", "copy", "paste", "clipboard", "ডিসপ্লে", "ফন্ট", "স্কেল", "বর্ডার", "প্রিভিউ", "সংকেত", "সাবস্ক্রিপ্ট", "ফ্লিক", "কপি", "পেস্ট")
+            matchesSearch("display", "key", "keys", "keyboard", "height", "size", "font", "font style", "hind siliguri", "baloo", "serif", "mono", "jetbrains", "scale", "borders", "popups", "previews", "spacebar label", "hints", "subscripts", "flick", "ripple", "copy", "paste", "clipboard", "ডিসপ্লে", "ফন্ট", "স্কেল", "বর্ডার", "প্রিভিউ", "সংকেত", "সাবস্ক্রিপ্ট", "ফ্লিক", "কপি", "পেস্ট")
 
     val showSound = (selectedCategory == PrefCategory.ALL || selectedCategory == PrefCategory.SOUND) &&
-            matchesSearch("sound", "key", "keypress", "haptics", "vibration", "volume", "bubble", "mechanical", "system", "সাউন্ড", "ভাইব্রেশন", "কম্পন", "শব্দ", "ভলিউম")
+            matchesSearch("sound", "key", "keypress", "haptics", "vibration", "volume", "bubble", "mechanical", "system", "voice", "mic", "microphone", "speech", "offline", "pack", "model", "bangla", "english", "auto", "recognition", "সাউন্ড", "ভাইব্রেশন", "কম্পন", "শব্দ", "ভলিউম", "ভয়েস", "মাইক", "প্যাক", "অফলাইন")
 
     val showFormFactor = (selectedCategory == PrefCategory.ALL || selectedCategory == PrefCategory.FORM_FACTOR) &&
-            matchesSearch("form factor", "modes", "standard", "one-handed", "floating", "split", "কীবোর্ড মোড", "সাধারণ", "একহাতে", "ভাসমান", "বিভক্ত")
+            matchesSearch("form factor", "modes", "standard", "one-handed", "floating", "split", "resize", "কীবোর্ড মোড", "সাধারণ", "একহাতে", "ভাসমান", "বিভক্ত")
 
     val showTools = (selectedCategory == PrefCategory.ALL || selectedCategory == PrefCategory.TOOLS) &&
-            matchesSearch("tools", "vocabulary", "toolbar", "dictionary", "typo", "clipboard", "backup", "restore", "export", "import", "টুলবার", "শব্দকোষ", "ডিকশনারি", "ক্লিপবোর্ড", "ব্যাকআপ", "রিস্টোর")
+            matchesSearch("tools", "vocabulary", "toolbar", "dictionary", "typo", "clipboard", "backup", "restore", "export", "import", "qr", "share", "টুলবার", "শব্দকোষ", "ডিকশনারি", "ক্লিপবোর্ড", "ব্যাকআপ", "রিস্টোর")
 
     val showPrivacy = (selectedCategory == PrefCategory.ALL || selectedCategory == PrefCategory.TOOLS) &&
-            matchesSearch("privacy", "battery", "offline", "about", "telemetry", "নিরাপত্তা", "ব্যাটারি", "অফলাইন", "পরিচিতি")
+            matchesSearch("privacy", "battery", "offline", "about", "telemetry", "password", "incognito", "clear", "reset", "নিরাপত্তা", "ব্যাটারি", "অফলাইন", "পরিচিতি")
 
     val isHubView = selectedCategory == PrefCategory.ALL && query.isBlank()
     val anyCardShown = showDictionaryQuickCard || showAppearance || showTyping || showGestures || showDisplay || showSound || showFormFactor || showTools || showPrivacy
