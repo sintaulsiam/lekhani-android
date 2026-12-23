@@ -1157,21 +1157,6 @@ fun ThemeStudioSheet(
             }
             } // end Column
 
-            // Soft dim scrim while live keyboard testing is active (prevents half-sliced card noise)
-            AnimatedVisibility(
-                visible = previewTheme != null && isTestingLive,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier.matchParentSize(),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.45f))
-                        .clickable { isTestingLive = false }
-                )
-            }
-
             // ── Bottom-Anchored On-Demand Preview Bar ─────────────────────
             AnimatedVisibility(
                 visible = previewTheme != null,
