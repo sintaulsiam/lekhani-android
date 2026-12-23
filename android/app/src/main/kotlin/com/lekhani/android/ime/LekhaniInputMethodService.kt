@@ -512,8 +512,8 @@ class LekhaniInputMethodService : InputMethodService() {
                         com.lekhani.android.ffi.PhoneticEngineMode.SMART
                     }
                 )
-                session.setAutoLearnEnabled(keyboardPrefs.autoLearnWordsEnabled)
-                session.setPrivateField(isCurrentFieldLearningFrozen)
+                session.setAutoLearnEnabled(keyboardPrefs.autoLearnWordsEnabled && !isCurrentFieldLearningFrozen)
+                session.setPrivateField(isCurrentFieldPrivate)
                 session.setSmartInitialKarEnabled(keyboardPrefs.isSmartInitialKarActive(saved))
                 session.setGeminateDoubleTapEnabled(keyboardPrefs.isGeminateDoubleTapActive(saved))
                 val hasantaConjuncts = if (saved == LekhaniLayoutType.NATIONAL) {
@@ -856,7 +856,7 @@ class LekhaniInputMethodService : InputMethodService() {
         updateWindowSystemBars(theme = activeTheme)
         syncNavBarInsets()
         if (engineReady) {
-            session.setAutoLearnEnabled(keyboardPrefs.autoLearnWordsEnabled)
+            session.setAutoLearnEnabled(keyboardPrefs.autoLearnWordsEnabled && !isCurrentFieldLearningFrozen)
         }
         updateCandidatesVisibility()
         checkAndShowQuickChip()
@@ -3983,6 +3983,7 @@ class LekhaniInputMethodService : InputMethodService() {
         undo: UndoInfo? = null,
         annotateHomophones: Boolean = true,
     ) {
+        android.util.Log.i("LekhaniNW", "publishCandidates count=${raw.size} layout=${session.getLayout()} mode=$currentMode priv=$isCurrentFieldPrivate")
         if (currentMode == InputViewMode.EMOJI_SEARCH || isCurrentFieldPrivate) return
         if (undo != null) {
             undoController.setUndo(undo)
@@ -4716,7 +4717,10 @@ class LekhaniInputMethodService : InputMethodService() {
         isCurrentFieldFormalApp = resolved.isFormalApp
         isCurrentFieldLearningFrozen = policy.isLearningFrozen
         if (assetsReadyLatch.count == 0L) {
-            session.setPrivateField(policy.isLearningFrozen)
+            // Only password/PIN fields set is_private_field (hides all predictions).
+            // NO_SUGGESTIONS / NO_PERSONALIZED_LEARNING still freeze 100% of learning via setAutoLearnEnabled(false).
+            session.setPrivateField(policy.isPrivate)
+            session.setAutoLearnEnabled(keyboardPrefs.autoLearnWordsEnabled && !policy.isLearningFrozen)
         }
 
         if (policy.isPrivate) {
@@ -4974,6 +4978,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 // It is cleared on the first keystroke of the next word, preventing the
                 // "post-space flash" where predictions briefly overwrite the empty strip.
                 val allowNextWordNow = keyboardPrefs.isNextWordActive(queryLayout)
+                android.util.Log.i("LekhaniNW", "refreshCtx layout=$queryLayout allow=$allowNextWordNow suppress=$suppressNextWordAfterCommit ctx='$effectiveContext' lastPred='$lastPredictedContext'")
                 if (!isCurrentFieldPrivate && preeditShadow.isEmpty() &&
                     effectiveContext.isNotBlank() && (!suppressNextWordAfterCommit || allowNextWordNow)) {
                     val retroCorrection = try {
@@ -5147,6 +5152,27 @@ class LekhaniInputMethodService : InputMethodService() {
                 lastBeforeChar.isWhitespace() ||
                 lastBeforeChar in SMART_PUNCTUATION_CHARS
             if (cursorAtWordBoundary) {
+                val trimmedBefore = before.trimEnd()
+                val lastTrimmed = trimmedBefore.lastOrNull()
+                val isSentenceBoundary = lastTrimmed == '।' || lastTrimmed == '॥' ||
+                    lastTrimmed == '.' || lastTrimmed == '?' || lastTrimmed == '!'
+                val nextWords = if (trimmedBefore.isNotEmpty() &&
+                    !isSentenceBoundary &&
+                    keyboardPrefs.isNextWordActive(initialLayout)
+                ) {
+                    withContext(Dispatchers.Default) {
+                        session.setContext(trimmedBefore)
+                        session.setRightContext(after)
+                        try {
+                            session.predictNextWords(5u)
+                        } catch (_: Exception) {
+                            emptyList()
+                        }
+                    }
+                } else {
+                    emptyList()
+                }
+                android.util.Log.i("LekhaniNW", "avroStrip boundary layout=$initialLayout before='$before' next=${nextWords.size} $nextWords gen=$avroGen/${refreshContextGen.get()} comp=${session.isComposing()} pre='$preeditShadow' raw='$rawInputBuffer'")
                 withContext(Dispatchers.Main) {
                     if (avroGen == refreshContextGen.get() &&
                         currentMode == InputViewMode.KEYBOARD &&
@@ -5154,7 +5180,12 @@ class LekhaniInputMethodService : InputMethodService() {
                         preeditShadow.isEmpty() &&
                         rawInputBuffer.isEmpty()
                     ) {
-                        clearCandidates()
+                        if (nextWords.isNotEmpty()) {
+                            lastPredictedContext = trimmedBefore
+                            publishCandidates(nextWords, annotateHomophones = false)
+                        } else {
+                            clearCandidates()
+                        }
                     }
                 }
                 return@launch

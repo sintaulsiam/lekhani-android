@@ -1740,7 +1740,10 @@ impl AndroidLekhaniSession {
             // in the target application's InputConnection.
             // Check for rapid backspace mistake penalty (<1500 ms).
             if let Some(action) = state.last_commit_action.take() {
-                if action.is_rapid_backspace(1500) && !state.is_private_field {
+                if action.is_rapid_backspace(1500)
+                    && !state.is_private_field
+                    && state.auto_learn_enabled
+                {
                     let db = get_core_database();
                     if let Ok(mut learner) = db.learner.write() {
                         learner.penalize_mistake(
@@ -1787,7 +1790,11 @@ impl AndroidLekhaniSession {
             // the composing buffer shrinking to zero capacity after `take`.
             state.composing_buffer = String::with_capacity(64);
             let pending_taps = std::mem::take(&mut state.pending_touch_samples);
-            if chosen_candidate.is_none() && !state.is_private_field && !state.is_classic_mode() {
+            if chosen_candidate.is_none()
+                && !state.is_private_field
+                && state.auto_learn_enabled
+                && !state.is_classic_mode()
+            {
                 for (tap_key, tx, ty) in pending_taps {
                     state.spatial_model.record_touch_sample(&tap_key, tx, ty);
                 }
