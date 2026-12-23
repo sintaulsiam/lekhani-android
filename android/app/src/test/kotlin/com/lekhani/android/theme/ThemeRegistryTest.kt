@@ -12,7 +12,14 @@ class ThemeRegistryTest {
     fun testPresetThemesIntegrity() {
         val presets = ThemeRegistry.PRESET_THEMES
         assertTrue(presets.isNotEmpty())
-        assertEquals(92, presets.size)
+        assertEquals(95, presets.size)
+
+        val tapWaveDark = presets.firstOrNull { it.id == ThemeRegistry.ID_TAP_WAVE_DARK }
+        assertNotNull(tapWaveDark)
+        assertEquals(RippleStyle.BEHIND_KEY_WAVE, tapWaveDark!!.rippleStyle)
+        assertTrue(tapWaveDark.isDark)
+        assertNotNull(presets.firstOrNull { it.id == ThemeRegistry.ID_TAP_WAVE_LIGHT })
+        assertNotNull(presets.firstOrNull { it.id == ThemeRegistry.ID_TAP_WAVE_AURORA })
 
         val glassThemes = presets.filter { it.category == ThemeCategory.GLASS_GRADIENT }
         assertEquals(8, glassThemes.size)
@@ -152,7 +159,7 @@ class ThemeRegistryTest {
 
         // Dynamic RGB Chroma themes
         val chromaThemes = presets.filter { it.category == ThemeCategory.RGB_CHROMA }
-        assertEquals(20, chromaThemes.size)
+        assertEquals(23, chromaThemes.size)
         for (ct in chromaThemes) {
             assertTrue("Chroma theme ${ct.id} must have isRgbChroma = true", ct.isRgbChroma)
             assertTrue("Chroma theme ${ct.id} must have non-NONE chromaMode", ct.chromaMode != ChromaMode.NONE)

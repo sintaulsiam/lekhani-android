@@ -27,6 +27,36 @@ class LekhaniDictionaryManager(
 
     companion object {
         private const val TAG = "LekhaniDictMgr"
+
+        /**
+         * Returns the canonical Device Protected Storage files directory shared by
+         * the IME process and the `:settings` process so learned data, shortcuts,
+         * stats, and backups always read/write the exact same files.
+         */
+        fun getStorageFilesDir(context: Context): java.io.File {
+            val appCtx = context.applicationContext ?: context
+            return appCtx.createDeviceProtectedStorageContext().filesDir
+        }
+
+        fun getUserLearnedFile(context: Context): java.io.File {
+            val dpsDir = getStorageFilesDir(context)
+            val dpsFile = java.io.File(dpsDir, "user_learned.bin")
+            val legacyFile = java.io.File((context.applicationContext ?: context).filesDir, "user_learned.bin")
+            if (!dpsFile.exists() && legacyFile.exists()) {
+                return legacyFile
+            }
+            return dpsFile
+        }
+
+        fun getUserAutocorrectFile(context: Context): java.io.File {
+            val dpsDir = getStorageFilesDir(context)
+            val dpsFile = java.io.File(dpsDir, "user_autocorrect.json")
+            val legacyFile = java.io.File((context.applicationContext ?: context).filesDir, "user_autocorrect.json")
+            if (!dpsFile.exists() && legacyFile.exists()) {
+                return legacyFile
+            }
+            return dpsFile
+        }
     }
 
     /**
@@ -347,7 +377,7 @@ class LekhaniDictionaryManager(
      */
     fun sanitizeUserAutocorrect(context: Context) {
         try {
-            val acFile = java.io.File(context.filesDir, "user_autocorrect.json")
+            val acFile = getUserAutocorrectFile(context)
             if (!acFile.exists()) return
 
             val content = acFile.readText(Charsets.UTF_8).trim()

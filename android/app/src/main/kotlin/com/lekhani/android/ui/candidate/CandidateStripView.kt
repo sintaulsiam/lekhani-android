@@ -239,20 +239,28 @@ fun CandidateStripView(
                         modifier = Modifier.fillMaxSize(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Persistent toolbar expand button on far left
+                        // Persistent toolbar expand button on far left (matches CandidateStripCanvasView)
                         Box(
                             modifier = Modifier
-                                .size(StripHeight)
-                                .clip(CircleShape)
+                                .width(40.dp)
+                                .height(StripHeight)
                                 .clickable { showToolbarOverride = true },
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = if (isEnglish) "Show Toolbar" else "টুলবার প্রদর্শন",
-                                tint = stripForegroundColor(theme).copy(alpha = 0.7f),
-                                modifier = Modifier.size(18.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(27.dp)
+                                    .clip(CircleShape)
+                                    .background(stripForegroundColor(theme).copy(alpha = 0.08f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = if (isEnglish) "Show Toolbar" else "টুলবার প্রদর্শন",
+                                    tint = stripForegroundColor(theme).copy(alpha = 0.87f),
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
                         }
 
                         currentMode.candidates.undoInfo?.let { undo: UndoInfo ->

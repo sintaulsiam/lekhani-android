@@ -116,20 +116,25 @@ internal fun LiveKeyboardMiniPreview(
     var previewEnglish by remember(isEnglish) { mutableStateOf(isEnglish) }
     var previewShifted by remember { mutableStateOf(false) }
 
-    val duration = ThemeChromaUtils.getCycleDuration(theme.chromaMode).toInt()
-    val infiniteTransition = rememberInfiniteTransition(label = "ChromaFlow")
-    val phase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = duration, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "PhaseAnim"
-    )
-
     val isReactiveRipple = theme.isRgbChroma && theme.chromaMode == ChromaMode.REACTIVE_RIPPLE
     val isContinuousChroma = theme.isRgbChroma && !isReactiveRipple
+
+    val phase = if (theme.isRgbChroma) {
+        val duration = ThemeChromaUtils.getCycleDuration(theme.chromaMode).toInt()
+        val infiniteTransition = rememberInfiniteTransition(label = "ChromaFlow")
+        val animatedPhase by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = duration, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "PhaseAnim"
+        )
+        animatedPhase
+    } else {
+        0f
+    }
 
     val animatedBorderColor = if (theme.isRgbChroma) {
         remember(phase, theme.chromaMode) {
@@ -203,6 +208,11 @@ internal fun LiveKeyboardMiniPreview(
                     val u = (dist - waveR) / 0.10f
                     kotlin.math.exp(-u * u * 3.0f) * (inv * 0.9f + 0.1f)
                 }
+                com.lekhani.android.theme.RippleStyle.BEHIND_KEY_WAVE -> {
+                    val waveR = t * 0.60f
+                    val u = (dist - waveR) / 0.12f
+                    kotlin.math.exp(-u * u * 2.8f) * (inv * 0.85f)
+                }
             }
             if (strength > 0.12f) {
                 val color = if (theme.rippleHueStep <= 0.01f) {
@@ -240,9 +250,22 @@ internal fun LiveKeyboardMiniPreview(
     }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (theme.hasGradient()) {
+                    Modifier.background(
+                        androidx.compose.ui.graphics.Brush.linearGradient(
+                            colors = listOf(Color(theme.bgGradStart), Color(theme.bgGradEnd)),
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                    )
+                } else Modifier
+            ),
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(theme.backgroundColor)),
+        colors = CardDefaults.cardColors(
+            containerColor = if (theme.hasGradient()) Color.Transparent else Color(theme.backgroundColor)
+        ),
         border = BorderStroke(
             width = 1.dp,
             color = if (isContinuousChroma) {

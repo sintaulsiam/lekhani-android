@@ -836,6 +836,62 @@ fun ThemeStudioSheet(
 
             Spacer(modifier = Modifier.height(8.dp))
 
+            // ── Compact Active Theme Indicator Pill ───────────────────────
+            val activeThemeObj = remember(selectedThemeId, customThemes, allPresetThemes) {
+                customThemes.firstOrNull { it.id == selectedThemeId }
+                    ?: allPresetThemes.firstOrNull { it.id == selectedThemeId }
+                    ?: ThemeRegistry.resolveTheme(context, selectedThemeId)
+            }
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable {
+                        previewThemeId = activeThemeObj.id
+                        previewRippleStyle = prefs.getRippleOverrideForTheme(activeThemeObj.id)
+                            .ifBlank { activeThemeObj.rippleStyle.name }
+                    },
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, Color(activeThemeObj.accentColor).copy(alpha = 0.45f)),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(16.dp)
+                            .clip(CircleShape)
+                            .background(Color(activeThemeObj.accentColor))
+                            .border(1.5.dp, MaterialTheme.colorScheme.surface, CircleShape)
+                    )
+                    Text(
+                        text = if (isEnglish) "Active:" else "সক্রিয়:",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = if (isEnglish) activeThemeObj.nameEnglish else activeThemeObj.nameBengali,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        tint = Color(activeThemeObj.accentColor),
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+
             // ── 2-Column Visual Keyboard Grid ─────────────────────────────
             LazyColumn(
                 state = gridState,
@@ -843,6 +899,82 @@ fun ThemeStudioSheet(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(bottom = if (previewTheme != null) (if (isTestingLive) 150.dp else 260.dp) else 12.dp)
             ) {
+                // Curated "Our Best" showcase shelf (shown on unfiltered All view)
+                if (selectedCategory == ThemeCategory.ALL && searchQuery.isBlank() && toneFilter == 0) {
+                    item(key = "featured_shelf") {
+                        val featuredThemes = remember(allPresetThemes) {
+                            ThemeRegistry.FEATURED_THEME_IDS.mapNotNull { fid ->
+                                allPresetThemes.firstOrNull { it.id == fid }
+                            }
+                        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Star,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = if (isEnglish) "Our Best" else "সেরা থিম",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                                Text(
+                                    text = "${featuredThemes.size}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                featuredThemes.forEach { ft ->
+                                    Box(modifier = Modifier.width(156.dp)) {
+                                        ThemeGridThumbnailCard(
+                                            theme = ft,
+                                            isSelected = selectedThemeId == ft.id,
+                                            isPreviewing = previewThemeId == ft.id,
+                                            isEnglish = isEnglish,
+                                            sharedChromaPhase = sharedChromaPhase,
+                                            onSelect = {
+                                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                                previewThemeId = ft.id
+                                                previewRippleStyle = prefs.getRippleOverrideForTheme(ft.id)
+                                                    .ifBlank { ft.rippleStyle.name }
+                                            },
+                                            onApply = {
+                                                selectedThemeId = ft.id
+                                                prefs.themeId = ft.id
+                                                prefs.clearThemePreview()
+                                                onThemeChanged?.invoke(ft.id)
+                                                if (!isTestingLive) {
+                                                    previewThemeId = null
+                                                    previewRippleStyle = null
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 if (filteredThemes.isEmpty()) {
                     item {
                         Surface(

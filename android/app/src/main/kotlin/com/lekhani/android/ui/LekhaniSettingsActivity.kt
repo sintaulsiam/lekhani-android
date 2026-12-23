@@ -329,11 +329,11 @@ fun LekhaniSettingsScreen(
     LaunchedEffect(dictManager) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             dictManager.sanitizeUserAutocorrect(context)
-            val userAc = java.io.File(context.filesDir, "user_autocorrect.json")
+            val userAc = com.lekhani.android.data.dictionary.LekhaniDictionaryManager.getUserAutocorrectFile(context)
             if (userAc.exists()) {
                 dictManager.loadAutocorrect(userAc.absolutePath)
             }
-            val userLearned = java.io.File(context.filesDir, "user_learned.bin")
+            val userLearned = com.lekhani.android.data.dictionary.LekhaniDictionaryManager.getUserLearnedFile(context)
             if (userLearned.exists()) {
                 dictManager.loadLearned(userLearned.absolutePath)
             }
@@ -985,6 +985,8 @@ private fun SettingsHomeHub(
     val activeLayoutName = remember(activeLayout, isEnglish) {
         if (isEnglish) LayoutRegistry.getEnglishName(activeLayout) else LayoutRegistry.getBengaliName(activeLayout)
     }
+    val activeTheme = remember(keyboardPrefs.themeId) { ThemeRegistry.resolveTheme(context, keyboardPrefs.themeId) }
+    val activeThemeName = if (isEnglish) activeTheme.nameEnglish else activeTheme.nameBengali
     val supportsPhoneticModes = activeLayout == LekhaniLayoutType.AVRO || activeLayout == LekhaniLayoutType.LPS_PHONETIC
 
     data class HubItem(
@@ -1009,7 +1011,7 @@ private fun SettingsHomeHub(
         ),
         HubItem(
             title = if (isEnglish) "Theme Studio" else "থিম স্টুডিও",
-            subtitle = if (isEnglish) "Colors, animations & Material You" else "রঙ, অ্যানিমেশন ও ম্যাটেরিয়াল ইউ",
+            subtitle = if (isEnglish) "Active: $activeThemeName" else "সক্রিয়: $activeThemeName",
             icon = Icons.Filled.Palette,
             keywords = "theme color dark light material you rgb",
             onClick = { onNavigateTab(2) }

@@ -515,13 +515,42 @@ internal fun ThemeGridThumbnailCard(
                     .fillMaxWidth()
                     .height(82.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(theme.backgroundColor))
+                    .then(
+                        if (theme.hasGradient()) {
+                            Modifier.background(
+                                androidx.compose.ui.graphics.Brush.linearGradient(
+                                    colors = listOf(Color(theme.bgGradStart), Color(theme.bgGradEnd)),
+                                )
+                            )
+                        } else {
+                            Modifier.background(Color(theme.backgroundColor))
+                        }
+                    )
             ) {
                 ThemeBackdropPreviewLayer(
                     theme = theme,
                     cornerRadius = 10.dp,
                     modifier = Modifier.matchParentSize()
                 )
+                if (theme.isRgbChroma && theme.chromaMode == ChromaMode.REACTIVE_RIPPLE &&
+                    theme.rippleStyle == com.lekhani.android.theme.RippleStyle.BEHIND_KEY_WAVE
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .size(62.dp)
+                            .clip(CircleShape)
+                            .background(
+                                androidx.compose.ui.graphics.Brush.radialGradient(
+                                    colors = listOf(
+                                        Color(theme.accentColor).copy(alpha = 0.0f),
+                                        Color(theme.accentColor).copy(alpha = 0.42f),
+                                        Color(theme.accentColor).copy(alpha = 0.0f),
+                                    )
+                                )
+                            )
+                    )
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -558,15 +587,30 @@ internal fun ThemeGridThumbnailCard(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        repeat(5) {
+                        repeat(5) { idx ->
+                            val isLabelWave = isContinuousChroma && theme.chromaStyle == com.lekhani.android.theme.ChromaStyle.LABEL_WAVE
+                            val keyWaveColor = if (isLabelWave) {
+                                computeChromaComposeColor(theme.chromaMode, (sharedChromaPhase + idx * 0.14f) % 1f, idx / 4f)
+                            } else Color.Unspecified
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(16.dp)
                                     .clip(keyShape)
                                     .background(previewKeyBrush(theme, Color(theme.keyNormalColor)))
-                                    .then(if (keyBorder != null) Modifier.border(keyBorder, keyShape) else Modifier)
-                            )
+                                    .then(if (keyBorder != null && !isLabelWave) Modifier.border(keyBorder, keyShape) else Modifier),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (isLabelWave) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(8.dp)
+                                            .height(2.5.dp)
+                                            .clip(CircleShape)
+                                            .background(keyWaveColor)
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -577,15 +621,30 @@ internal fun ThemeGridThumbnailCard(
                             .padding(horizontal = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        repeat(5) {
+                        repeat(5) { idx ->
+                            val isLabelWave = isContinuousChroma && theme.chromaStyle == com.lekhani.android.theme.ChromaStyle.LABEL_WAVE
+                            val keyWaveColor = if (isLabelWave) {
+                                computeChromaComposeColor(theme.chromaMode, (sharedChromaPhase + idx * 0.14f) % 1f, idx / 4f)
+                            } else Color.Unspecified
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(16.dp)
                                     .clip(keyShape)
                                     .background(previewKeyBrush(theme, Color(theme.keyNormalColor)))
-                                    .then(if (keyBorder != null) Modifier.border(keyBorder, keyShape) else Modifier)
-                            )
+                                    .then(if (keyBorder != null && !isLabelWave) Modifier.border(keyBorder, keyShape) else Modifier),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (isLabelWave) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(8.dp)
+                                            .height(2.5.dp)
+                                            .clip(CircleShape)
+                                            .background(keyWaveColor)
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -631,22 +690,30 @@ internal fun ThemeGridThumbnailCard(
                     }
                 }
 
-                // Selected Checkmark Badge
+                // Selected "Active" Pill Badge
                 if (isSelected) {
-                    Box(
+                    Row(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(2.dp)
-                            .size(18.dp)
+                            .padding(3.dp)
                             .clip(CircleShape)
-                            .background(cardAccentColor),
-                        contentAlignment = Alignment.Center
+                            .background(cardAccentColor)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
+                        val fg = com.lekhani.android.theme.ThemeContrastUtils.bestForeground(cardAccentColor)
                         Icon(
                             imageVector = Icons.Default.Check,
                             contentDescription = null,
-                            tint = com.lekhani.android.theme.ThemeContrastUtils.bestForeground(cardAccentColor),
-                            modifier = Modifier.size(12.dp)
+                            tint = fg,
+                            modifier = Modifier.size(10.dp)
+                        )
+                        Text(
+                            text = if (isEnglish) "Active" else "সক্রিয়",
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = fg,
                         )
                     }
                 }

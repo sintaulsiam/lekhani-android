@@ -69,7 +69,8 @@ enum class RippleStyle(val titleBengali: String, val titleEnglish: String) {
     BLOOM("সফট ব্লুম", "Soft Bloom"),
     CROSS("ক্রসহেয়ার", "Crosshair"),
     SWEEP("সুইপ ওয়েভ", "Sweep"),
-    BORDER_WAVE("বর্ডার ওয়েভ", "Border Wave");
+    BORDER_WAVE("বর্ডার ওয়েভ", "Border Wave"),
+    BEHIND_KEY_WAVE("আন্ডার-গ্লাস ওয়েভ", "Under-Glass Wave");
 }
 
 /**
@@ -289,6 +290,9 @@ object ThemeRegistry {
     const val ID_RGB_WAVE_AMOLED = "rgb_wave_amoled"
     const val ID_BORDER_WAVE_LIGHT = "border_wave_light"
     const val ID_BORDER_WAVE_AMOLED = "border_wave_amoled"
+    const val ID_TAP_WAVE_DARK = "tap_wave_dark"
+    const val ID_TAP_WAVE_LIGHT = "tap_wave_light"
+    const val ID_TAP_WAVE_AURORA = "tap_wave_aurora"
 
     // Balanced Light & Solid Classics
     const val ID_PURE_CHALK = "pure_chalk"
@@ -1804,18 +1808,18 @@ object ThemeRegistry {
         id = ID_BRUTALIST,
         nameBengali = "ব্রুটালিস্ট",
         nameEnglish = "Brutalist",
-        backgroundColor = 0xFFFFE600.toInt(),
-        keyNormalColor = 0xFFFFFFFF.toInt(),
-        keyShiftColor = 0xFF00D1FF.toInt(),
-        keySpaceColor = 0xFFFFFFFF.toInt(),
-        keyHasantaColor = 0xFFFF3D81.toInt(),
-        keyBorderColor = 0xFF000000.toInt(),
-        labelColor = 0xFF000000.toInt(),
-        labelDimColor = 0xFF333333.toInt(),
-        accentColor = 0xFFFF3D81.toInt(),
-        rippleColor = 0x4500D1FF.toInt(),
-        glideStrokeColor = 0xFF000000.toInt(),
-        glideGlowColor = 0x40FF3D81.toInt(),
+        backgroundColor = 0xFFEDE0C8.toInt(),
+        keyNormalColor = 0xFFFFFBF2.toInt(),
+        keyShiftColor = 0xFFE3D0B2.toInt(),
+        keySpaceColor = 0xFFFFFBF2.toInt(),
+        keyHasantaColor = 0xFFD9C3A1.toInt(),
+        keyBorderColor = 0xFF1A1816.toInt(),
+        labelColor = 0xFF141210.toInt(),
+        labelDimColor = 0xFF4A443C.toInt(),
+        accentColor = 0xFFC0392B.toInt(),
+        rippleColor = 0x38C0392B.toInt(),
+        glideStrokeColor = 0xFF1A1816.toInt(),
+        glideGlowColor = 0x35C0392B.toInt(),
         isDark = false,
         category = ThemeCategory.MATERIALS,
         surfaceStyle = KeySurfaceStyle.BRUTALIST,
@@ -2235,7 +2239,7 @@ object ThemeRegistry {
         keyShiftColor = 0x5CFFFFFF.toInt(),
         keySpaceColor = 0x8CFFFFFF.toInt(),
         keyHasantaColor = 0x66C7D2FE.toInt(),
-        keyBorderColor = 0x40FFFFFF.toInt(),
+        keyBorderColor = 0x301E1B4B.toInt(),
         labelColor = 0xFF1E1B4B.toInt(),
         labelDimColor = 0xFF312E81.toInt(),
         accentColor = 0xFF4F46E5.toInt(),
@@ -2260,7 +2264,7 @@ object ThemeRegistry {
         keyShiftColor = 0x5CFFFFFF.toInt(),
         keySpaceColor = 0x8CFFFFFF.toInt(),
         keyHasantaColor = 0x66FBCFE8.toInt(),
-        keyBorderColor = 0x40FFFFFF.toInt(),
+        keyBorderColor = 0x2E4C0519.toInt(),
         labelColor = 0xFF4C0519.toInt(),
         labelDimColor = 0xFF881337.toInt(),
         accentColor = 0xFFEC4899.toInt(),
@@ -2285,7 +2289,7 @@ object ThemeRegistry {
         keyShiftColor = 0x5CFFFFFF.toInt(),
         keySpaceColor = 0x8CFFFFFF.toInt(),
         keyHasantaColor = 0x66A7F3D0.toInt(),
-        keyBorderColor = 0x40FFFFFF.toInt(),
+        keyBorderColor = 0x2E064E3B.toInt(),
         labelColor = 0xFF064E3B.toInt(),
         labelDimColor = 0xFF0F766E.toInt(),
         accentColor = 0xFF0D9488.toInt(),
@@ -2310,7 +2314,7 @@ object ThemeRegistry {
         keyShiftColor = 0x5CFFFFFF.toInt(),
         keySpaceColor = 0x8CFFFFFF.toInt(),
         keyHasantaColor = 0x66FED7AA.toInt(),
-        keyBorderColor = 0x40FFFFFF.toInt(),
+        keyBorderColor = 0x2E7C2D12.toInt(),
         labelColor = 0xFF7C2D12.toInt(),
         labelDimColor = 0xFF9A3412.toInt(),
         accentColor = 0xFFEA580C.toInt(),
@@ -2524,6 +2528,93 @@ object ThemeRegistry {
         category = ThemeCategory.RGB_CHROMA,
     )
 
+    val THEME_TAP_WAVE_DARK = KeyboardTheme(
+        id = ID_TAP_WAVE_DARK,
+        nameBengali = "ট্যাপ ওয়েভ ডার্ক",
+        nameEnglish = "Tap Wave Dark",
+        backgroundColor = 0xFF000000.toInt(),
+        keyNormalColor = 0xB2121216.toInt(),
+        keyShiftColor = 0xB81A171C.toInt(),
+        keySpaceColor = 0xB4141418.toInt(),
+        keyHasantaColor = 0xBA24151B.toInt(),
+        keyBorderColor = 0x22FFFFFF.toInt(),
+        labelColor = 0xFFF8FAFC.toInt(),
+        labelDimColor = 0xFFCBD5E1.toInt(),
+        accentColor = 0xFFFF5C8A.toInt(),
+        rippleColor = 0x4DFF9E64.toInt(),
+        glideStrokeColor = 0xFFFF7EB3.toInt(),
+        glideGlowColor = 0x55FF9E64.toInt(),
+        isDark = true,
+        isRgbChroma = true,
+        chromaMode = ChromaMode.REACTIVE_RIPPLE,
+        chromaStyle = ChromaStyle.CLEAN_MINIMAL,
+        rippleStyle = RippleStyle.BEHIND_KEY_WAVE,
+        surfaceStyle = KeySurfaceStyle.FROSTED_GLASS,
+        rippleRadiusScale = 1.15f,
+        rippleDurationMs = 900,
+        rippleHueStep = 48f,
+        isFlat = true,
+        category = ThemeCategory.RGB_CHROMA,
+    )
+
+    val THEME_TAP_WAVE_LIGHT = KeyboardTheme(
+        id = ID_TAP_WAVE_LIGHT,
+        nameBengali = "ট্যাপ ওয়েভ লাইট",
+        nameEnglish = "Tap Wave Light",
+        backgroundColor = 0xFFFFF7F2.toInt(),
+        keyNormalColor = 0xC8FFFFFF.toInt(),
+        keyShiftColor = 0xC0F5EAE4.toInt(),
+        keySpaceColor = 0xCCFFFFFF.toInt(),
+        keyHasantaColor = 0xC8FFE4DC.toInt(),
+        keyBorderColor = 0x267C2D12.toInt(),
+        labelColor = 0xFF1F1614.toInt(),
+        labelDimColor = 0xFF6B4F47.toInt(),
+        accentColor = 0xFFEA580C.toInt(),
+        rippleColor = 0x40FB7185.toInt(),
+        glideStrokeColor = 0xFFEA580C.toInt(),
+        glideGlowColor = 0x44FB923C.toInt(),
+        isDark = false,
+        isRgbChroma = true,
+        chromaMode = ChromaMode.REACTIVE_RIPPLE,
+        chromaStyle = ChromaStyle.CLEAN_MINIMAL,
+        rippleStyle = RippleStyle.BEHIND_KEY_WAVE,
+        surfaceStyle = KeySurfaceStyle.FROSTED_GLASS,
+        rippleRadiusScale = 1.12f,
+        rippleDurationMs = 860,
+        rippleHueStep = 44f,
+        isFlat = true,
+        category = ThemeCategory.RGB_CHROMA,
+    )
+
+    val THEME_TAP_WAVE_AURORA = KeyboardTheme(
+        id = ID_TAP_WAVE_AURORA,
+        nameBengali = "ট্যাপ ওয়েভ অরোরা",
+        nameEnglish = "Tap Wave Aurora",
+        backgroundColor = 0xFF040814.toInt(),
+        keyNormalColor = 0xC40F172A.toInt(),
+        keyShiftColor = 0xC4162036.toInt(),
+        keySpaceColor = 0xC8111A2E.toInt(),
+        keyHasantaColor = 0xC4163042.toInt(),
+        keyBorderColor = 0x2E7DD3FC.toInt(),
+        labelColor = 0xFFF0F9FF.toInt(),
+        labelDimColor = 0xFFBAE6FD.toInt(),
+        accentColor = 0xFF22D3EE.toInt(),
+        rippleColor = 0x45A855F7.toInt(),
+        glideStrokeColor = 0xFF2DD4BF.toInt(),
+        glideGlowColor = 0x55818CF8.toInt(),
+        isDark = true,
+        isRgbChroma = true,
+        chromaMode = ChromaMode.REACTIVE_RIPPLE,
+        chromaStyle = ChromaStyle.CLEAN_MINIMAL,
+        rippleStyle = RippleStyle.BEHIND_KEY_WAVE,
+        surfaceStyle = KeySurfaceStyle.FROSTED_GLASS,
+        rippleRadiusScale = 1.18f,
+        rippleDurationMs = 920,
+        rippleHueStep = 56f,
+        isFlat = true,
+        category = ThemeCategory.RGB_CHROMA,
+    )
+
     // ── Balanced Light & Solid Classics ───────────────────────────────────────
 
     val THEME_PURE_CHALK = KeyboardTheme(
@@ -2614,11 +2705,11 @@ object ThemeRegistry {
         id = ID_COBALT_DEPTH,
         nameBengali = "কোবাল্ট ডেপথ",
         nameEnglish = "Cobalt Depth",
-        backgroundColor = 0xFF2165B4.toInt(),
-        keyNormalColor = 0xFF3E80CA.toInt(),
-        keyShiftColor = 0xFF2970C0.toInt(),
-        keySpaceColor = 0xFF3B7CC4.toInt(),
-        keyHasantaColor = 0xFF1D569A.toInt(),
+        backgroundColor = 0xFF1B5294.toInt(),
+        keyNormalColor = 0xFF2868B0.toInt(),
+        keyShiftColor = 0xFF1F5899.toInt(),
+        keySpaceColor = 0xFF2663A8.toInt(),
+        keyHasantaColor = 0xFF17457D.toInt(),
         keyBorderColor = 0x28FFFFFF.toInt(),
         labelColor = 0xFFFFFFFF.toInt(),
         labelDimColor = 0xFFDBEAFE.toInt(),
@@ -2635,11 +2726,11 @@ object ThemeRegistry {
         id = ID_OCEANIC_TEAL,
         nameBengali = "ওশানিক টিল",
         nameEnglish = "Oceanic Teal",
-        backgroundColor = 0xFF066C60.toInt(),
-        keyNormalColor = 0xFF2E8479.toInt(),
-        keyShiftColor = 0xFF147468.toInt(),
-        keySpaceColor = 0xFF277F74.toInt(),
-        keyHasantaColor = 0xFF0A5C52.toInt(),
+        backgroundColor = 0xFF065E53.toInt(),
+        keyNormalColor = 0xFF1A6F64.toInt(),
+        keyShiftColor = 0xFF0E6257.toInt(),
+        keySpaceColor = 0xFF186B60.toInt(),
+        keyHasantaColor = 0xFF084F46.toInt(),
         keyBorderColor = 0x28FFFFFF.toInt(),
         labelColor = 0xFFFFFFFF.toInt(),
         labelDimColor = 0xFFCCFBF1.toInt(),
@@ -2753,6 +2844,9 @@ object ThemeRegistry {
         THEME_RGB_WAVE_AMOLED,
         THEME_BORDER_WAVE_LIGHT,
         THEME_BORDER_WAVE_AMOLED,
+        THEME_TAP_WAVE_DARK,
+        THEME_TAP_WAVE_LIGHT,
+        THEME_TAP_WAVE_AURORA,
 
         // Balanced Light & Solid Classics
         THEME_PURE_CHALK,
@@ -2761,6 +2855,25 @@ object ThemeRegistry {
         THEME_BLUE_HYDRANGEA,
         THEME_COBALT_DEPTH,
         THEME_OCEANIC_TEAL,
+    )
+
+    /**
+     * Curated showcase of Lekhani's best, most polished themes (verified via real renders).
+     * Shown in the "Featured" shelf at the top of Theme Studio.
+     */
+    val FEATURED_THEME_IDS: List<String> = listOf(
+        ID_TAP_WAVE_DARK,
+        ID_TAP_WAVE_AURORA,
+        ID_RGB_WAVE_AMOLED,
+        ID_CRYSTAL_DAYBREAK,
+        ID_CYBER_SYNTHWAVE_GLASS,
+        ID_FIRE_DRAGON,
+        ID_ALPONA_NAKSHA,
+        ID_CONSTELLATION_DRIFT,
+        ID_ASTRAL_MIRAGE,
+        ID_CUPERTINO_SLATE,
+        ID_FLOW_TEAL,
+        ID_NEUMORPHIC_DARK,
     )
 
     /**

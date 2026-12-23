@@ -74,26 +74,34 @@ class CandidateStripCanvasView(context: Context) : View(context) {
         typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
     }
     private val subLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-        textAlign = Paint.Align.LEFT
-        textSize = 11.5f * density
-        typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        textAlign = Paint.Align.CENTER
+        textSize = 10.5f * density
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    }
+    private val subPillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+    private val toolbarBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
     }
     private val chevronPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 1.9f * density
+        strokeWidth = 1.6f * density
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
     private val chevronPath = android.graphics.Path()
-    private val toolbarBtnW = 36f * density
+    private val toolbarBtnW = 40f * density
     private var toolbarBtnPressed = false
     private val slotSubLabels = arrayOfNulls<String>(maxSlots)
     private val slotTextWidths = FloatArray(maxSlots)
     private val slotSubWidths = FloatArray(maxSlots)
+    private val slotSubStartX = FloatArray(maxSlots)
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val scratchRect = RectF()
     private val hPad = 14f * density
-    private val inlineSubGap = 5f * density
+    private val inlineSubGap = 6f * density
+    private val subPillHPad = 5.5f * density
     private val minSlotW = 54f * density
     private val pillInsetV = 6f * density
     private val pillInsetH = 3f * density
@@ -109,9 +117,9 @@ class CandidateStripCanvasView(context: Context) : View(context) {
     fun applyTheme(theme: KeyboardTheme, transparentBackground: Boolean = false) {
         activeTheme = theme
         val baseStripColor = if (theme.hasGradient()) theme.bgGradStart else theme.backgroundColor
-        val useTransparent = transparentBackground ||
-            (!theme.hasGradient() && theme.surfaceStyle == com.lekhani.android.theme.KeySurfaceStyle.FROSTED_GLASS)
-        bgPaint.color = if (useTransparent) android.graphics.Color.TRANSPARENT else baseStripColor
+        // Only go transparent in floating mode; on docked keyboards (including FROSTED_GLASS
+        // and Tap Wave presets) always fill the strip so candidate labels stay crisp over any app.
+        bgPaint.color = if (transparentBackground) android.graphics.Color.TRANSPARENT else baseStripColor
         primaryPillPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.accentColor, 0x2E)
         primaryPillBorderPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.accentColor, 0xAA)
         pressedPillPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.labelColor, 0x1A)
@@ -119,8 +127,10 @@ class CandidateStripCanvasView(context: Context) : View(context) {
         textPaint.color = theme.labelColor
         val primaryBg = androidx.core.graphics.ColorUtils.compositeColors(primaryPillPaint.color, baseStripColor)
         primaryTextPaint.color = ThemeContrastUtils.bestForegroundArgb(primaryBg)
-        subLabelPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.labelColor, 0xA8)
-        chevronPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.labelColor, 0xCC)
+        subLabelPaint.color = theme.accentColor
+        subPillPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.accentColor, 0x24)
+        toolbarBgPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.labelColor, 0x14)
+        chevronPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.labelColor, 0xDF)
         dotPaint.color = theme.accentColor
         invalidate()
     }
@@ -130,22 +140,33 @@ class CandidateStripCanvasView(context: Context) : View(context) {
         val nextPrimary = items.firstOrNull()?.text
         val count = items.size.coerceAtMost(maxSlots)
         slotCount = count
+        // Pre-scan visible texts so we never display a redundant homophone badge
+        // when the alternate word is already its own tappable candidate slot (e.g. কি & কী).
+        val visibleTexts = HashSet<String>(count * 2)
+        for (i in 0 until count) {
+            visibleTexts.add(items[i].text)
+        }
         var x = 6f * density
         for (i in 0 until count) {
             val item = items[i]
             slotItems[i] = item
-            val sub = item.homophones?.takeIf { it.isNotBlank() }
+            val candidateSub = item.homophones?.takeIf { it.isNotBlank() && it !in visibleTexts }
                 ?: item.domainHint?.takeIf { it.isNotBlank() }
-            slotSubLabels[i] = sub
+            slotSubLabels[i] = candidateSub
             val paint = if (item.isPrimary) primaryTextPaint else textPaint
             val textW = paint.measureText(item.text)
-            val subW = if (sub != null) subLabelPaint.measureText(sub) else 0f
+            val subW = if (candidateSub != null) subLabelPaint.measureText(candidateSub) + subPillHPad * 2f else 0f
             slotTextWidths[i] = textW
             slotSubWidths[i] = subW
-            val contentW = if (sub != null) textW + inlineSubGap + subW else textW
+            val contentW = if (candidateSub != null) textW + inlineSubGap + subW else textW
             val w = (contentW + hPad * 2f).coerceAtLeast(minSlotW)
             slotWidths[i] = w
             slotRects[i].set(x, 0f, x + w, height.toFloat())
+            slotSubStartX[i] = if (candidateSub != null) {
+                (x + w * 0.5f) - contentW * 0.5f + textW + inlineSubGap
+            } else {
+                Float.MAX_VALUE
+            }
             x += w
         }
         for (i in count until maxSlots) {
@@ -153,6 +174,7 @@ class CandidateStripCanvasView(context: Context) : View(context) {
             slotSubLabels[i] = null
             slotTextWidths[i] = 0f
             slotSubWidths[i] = 0f
+            slotSubStartX[i] = Float.MAX_VALUE
         }
         totalContentWidth = x + 6f * density
         val viewportW = (width - toolbarBtnW).coerceAtLeast(0f)
@@ -218,17 +240,17 @@ class CandidateStripCanvasView(context: Context) : View(context) {
         val primaryBaselineY = h * 0.5f - (primaryTextPaint.ascent() + primaryTextPaint.descent()) * 0.5f
         val subBaselineY = h * 0.5f - (subLabelPaint.ascent() + subLabelPaint.descent()) * 0.5f
 
-        // Fixed left toolbar-expand chevron button
+        // Fixed left toolbar-expand icon button inside a subtle circular Material 3 container
         val btnCx = toolbarBtnW * 0.5f
         val btnCy = h * 0.5f
-        if (toolbarBtnPressed) {
-            canvas.drawCircle(btnCx, btnCy, 14f * density, pressedPillPaint)
-        }
-        val arrowHalf = 4.5f * density
+        val btnRadius = 13.5f * density
+        canvas.drawCircle(btnCx, btnCy, btnRadius, if (toolbarBtnPressed) pressedPillPaint else toolbarBgPaint)
+        val arrowW = 3.2f * density
+        val arrowH = 5.2f * density
         chevronPath.reset()
-        chevronPath.moveTo(btnCx - arrowHalf * 0.55f, btnCy - arrowHalf)
-        chevronPath.lineTo(btnCx + arrowHalf * 0.55f, btnCy)
-        chevronPath.lineTo(btnCx - arrowHalf * 0.55f, btnCy + arrowHalf)
+        chevronPath.moveTo(btnCx - arrowW * 0.45f, btnCy - arrowH)
+        chevronPath.lineTo(btnCx + arrowW * 0.75f, btnCy)
+        chevronPath.lineTo(btnCx - arrowW * 0.45f, btnCy + arrowH)
         canvas.drawPath(chevronPath, chevronPaint)
 
         // Subtle separator after toolbar button
@@ -257,6 +279,9 @@ class CandidateStripCanvasView(context: Context) : View(context) {
                 )
                 val r = (h - pillInsetV * 2f) * 0.5f
                 canvas.drawRoundRect(scratchRect, r, r, primaryPillPaint)
+                if (i == pressedIndex) {
+                    canvas.drawRoundRect(scratchRect, r, r, pressedPillPaint)
+                }
                 canvas.drawRoundRect(scratchRect, r, r, primaryPillBorderPaint)
             } else if (i == pressedIndex) {
                 scratchRect.set(
@@ -275,17 +300,22 @@ class CandidateStripCanvasView(context: Context) : View(context) {
             val cx = rect.centerX()
             if (subLabel != null) {
                 val mainW = slotTextWidths[i]
-                val subW = slotSubWidths[i]
-                val totalW = mainW + inlineSubGap + subW
+                val subPillW = slotSubWidths[i]
+                val totalW = mainW + inlineSubGap + subPillW
                 val startX = cx - totalW * 0.5f
                 val mainCx = startX + mainW * 0.5f
-                val subStartX = startX + mainW + inlineSubGap
+                val pillLeft = startX + mainW + inlineSubGap
+                val pillRight = pillLeft + subPillW
+                val pillTop = h * 0.5f - 8.5f * density
+                val pillBottom = h * 0.5f + 8.5f * density
                 if (item.isPrimary) {
                     canvas.drawText(item.text, mainCx, primaryBaselineY, primaryTextPaint)
                 } else {
                     canvas.drawText(item.text, mainCx, textBaselineY, textPaint)
                 }
-                canvas.drawText(subLabel, subStartX, subBaselineY, subLabelPaint)
+                scratchRect.set(pillLeft, pillTop, pillRight, pillBottom)
+                canvas.drawRoundRect(scratchRect, (pillBottom - pillTop) * 0.5f, (pillBottom - pillTop) * 0.5f, subPillPaint)
+                canvas.drawText(subLabel, (pillLeft + pillRight) * 0.5f, subBaselineY, subLabelPaint)
             } else {
                 if (item.isPrimary) {
                     canvas.drawText(item.text, cx, primaryBaselineY, primaryTextPaint)
@@ -379,7 +409,19 @@ class CandidateStripCanvasView(context: Context) : View(context) {
                     scroller.fling(scrollXOffset.toInt(), 0, vx, 0, 0, maxScroll, 0, 0)
                     postInvalidateOnAnimation()
                 } else if (!longPressFired && pressedIndex in 0 until slotCount) {
-                    slotItems[pressedIndex]?.let { onCandidateClick?.invoke(it) }
+                    val tapped = slotItems[pressedIndex]
+                    if (tapped != null) {
+                        val contentX = event.x - toolbarBtnW + scrollXOffset
+                        val partner = tapped.homophones
+                        val hitInlineSub = !partner.isNullOrBlank() &&
+                            slotSubLabels[pressedIndex] == partner &&
+                            contentX >= slotSubStartX[pressedIndex]
+                        if (hitInlineSub) {
+                            onCandidateClick?.invoke(CandidateItem(text = partner!!, isPrimary = false))
+                        } else {
+                            onCandidateClick?.invoke(tapped)
+                        }
+                    }
                 }
                 pressedIndex = -1
                 velocityTracker?.clear()

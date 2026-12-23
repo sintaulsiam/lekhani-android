@@ -58,6 +58,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -105,10 +106,27 @@ fun BackupRestoreSheet(
     var exportPreferences by remember { mutableStateOf(true) }
     var exportClipboard by remember { mutableStateOf(true) }
 
-    // Live counts
-    val userWordsCount = remember { dictManager.getUserWords().size }
-    val learnedCount = remember { dictManager.getLearnedWordsCount() }
-    val shortcutsCount = remember { dictManager.getAutocorrectRules().size }
+    // Live counts (reloaded from Device Protected Storage whenever the sheet opens)
+    var userWordsCount by remember { mutableIntStateOf(dictManager.getUserWords().size) }
+    var learnedCount by remember { mutableIntStateOf(dictManager.getLearnedWordsCount()) }
+    var shortcutsCount by remember { mutableIntStateOf(dictManager.getAutocorrectRules().size) }
+
+    LaunchedEffect(dictManager) {
+        val (uCount, lCount, sCount) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val acFile = LekhaniDictionaryManager.getUserAutocorrectFile(context)
+            val learnedFile = LekhaniDictionaryManager.getUserLearnedFile(context)
+            if (acFile.exists()) dictManager.loadAutocorrect(acFile.absolutePath)
+            if (learnedFile.exists()) dictManager.loadLearned(learnedFile.absolutePath)
+            Triple(
+                dictManager.getUserWords().size,
+                dictManager.getLearnedWordsCount(),
+                dictManager.getAutocorrectRules().size,
+            )
+        }
+        userWordsCount = uCount
+        learnedCount = lCount
+        shortcutsCount = sCount
+    }
 
     // Restore State
     var rawImportJson by remember { mutableStateOf<String?>(null) }

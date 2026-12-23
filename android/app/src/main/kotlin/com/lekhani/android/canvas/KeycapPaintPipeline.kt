@@ -215,15 +215,9 @@ class KeycapPaintPipeline(
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
-    private val frostedSheenShader = LinearGradient(
-        0f, 0f, 180f, 120f,
-        intArrayOf(0x24FFFFFF, 0x08FFFFFF, 0x1AFFFFFF),
-        null,
-        Shader.TileMode.MIRROR,
-    )
-    private val frostedSheenPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
+    private val frostedSheenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        shader = frostedSheenShader
+        color = 0x10FFFFFF
     }
     private val dotMatrixBitmap: Bitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888).apply {
         setPixel(4, 4, 0x1AFFFFFF)
@@ -429,8 +423,8 @@ class KeycapPaintPipeline(
     private var lastShockwavePressedIndex = -1
     private val SHOCKWAVE_DURATION_MS = 320L
 
-    // Zero-alloc fixed ring buffer for REACTIVE_RIPPLE themes (Stealth RGB / Pearl RGB)
-    private val REACTIVE_SLOTS = 6
+    // Zero-alloc fixed ring buffer for REACTIVE_RIPPLE themes (Stealth RGB / Pearl RGB / Tap Wave)
+    private val REACTIVE_SLOTS = 10
     private val reactiveX = FloatArray(REACTIVE_SLOTS)
     private val reactiveY = FloatArray(REACTIVE_SLOTS)
     private val reactiveStartMs = LongArray(REACTIVE_SLOTS)
@@ -627,6 +621,16 @@ class KeycapPaintPipeline(
     private var cachedBgGradAngle = -1f
     private var cachedBgGradW = 0f
     private var cachedBgGradH = 0f
+    /** Pre-allocated paints for zero-alloc behind-key radial wave rings ([RippleStyle.BEHIND_KEY_WAVE]). */
+    private val behindWaveHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+    }
+    private val behindWaveRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+    }
+    private val behindWaveCorePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
     /** Continuous chroma tap effect mode: 0 = Shockwave, 1 = Key Glow, 2 = Off. */
     private var chromaTapEffectMode: Int = 0
 
@@ -797,8 +801,8 @@ class KeycapPaintPipeline(
             dragonCrestBasePath.transform(dragonCrestMatrix, dragonCrestDrawPath)
 
             // Soft concentric aura behind the Ryu-Mon crest (zero-alloc)
-            val glowAlpha1 = if (activeTheme.isDark) 0x22 else 0x14
-            val glowAlpha2 = if (activeTheme.isDark) 0x12 else 0x0A
+            val glowAlpha1 = if (activeTheme.isDark) 0x22 else 0x0C
+            val glowAlpha2 = if (activeTheme.isDark) 0x12 else 0x06
             dragonCrestGlowPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(activeTheme.accentColor, glowAlpha2)
             canvas.drawCircle(cx, cy, 225f * crestScale, dragonCrestGlowPaint)
             dragonCrestGlowPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(activeTheme.accentColor, glowAlpha1)
@@ -1125,6 +1129,108 @@ class KeycapPaintPipeline(
             }
         }
 
+        // ── Behind-Key Under-Glass Radial Wave Pass (Zero-Alloc) ─────────
+        if (isReactiveRipple &&
+            activeTheme.rippleStyle == RippleStyle.BEHIND_KEY_WAVE &&
+            hasActiveReactiveRipples
+        ) {
+            val sat = if (activeTheme.isDark) 0.80f else 0.72f
+            val valBright = if (activeTheme.isDark) 1.0f else 0.92f
+            val isTapWaveDark = activeTheme.id == ThemeRegistry.ID_TAP_WAVE_DARK
+            val isTapWaveLight = activeTheme.id == ThemeRegistry.ID_TAP_WAVE_LIGHT
+            val isTapWaveAurora = activeTheme.id == ThemeRegistry.ID_TAP_WAVE_AURORA
+            for (s in 0 until REACTIVE_SLOTS) {
+                val st = reactiveStartMs[s]
+                if (st <= 0L) continue
+                val elapsed = now - st
+                if (elapsed !in 0L until reactiveDurMs) continue
+                val t = elapsed.toFloat() / reactiveDurMs
+                val inv = 1f - t
+                // Liquid, weighted sine-out expansion instead of abrupt cubic pop
+                val eased = kotlin.math.sin(t * (Math.PI.toFloat() * 0.5f))
+                val maxR = (if (reactiveIsSpace[s]) 245f else 195f) * reactiveRadScale * density
+                val waveR = (14f * density) + eased * maxR
+                val cx = reactiveX[s]
+                val cy = reactiveY[s]
+
+                // Smooth ramp-in (first ~11% of duration) + silky tail fade-out
+                val fadeIn = (t / 0.11f).coerceIn(0f, 1f)
+                val smoothIn = fadeIn * fadeIn * (3f - 2f * fadeIn)
+                val tail = inv * kotlin.math.sqrt(inv.coerceAtLeast(0f)) // ~inv^1.5
+                val envelope = (smoothIn * tail).coerceIn(0f, 1f)
+
+                // Cohesive curated palette arc for Tap Wave presets; full rainbow for custom themes
+                val slotPhase = (reactiveHue[s] % 360f) / 360f
+                val baseHue = when {
+                    isTapWaveDark -> (336f + slotPhase * 68f) % 360f   // rose -> coral -> amber -> gold
+                    isTapWaveLight -> (350f + slotPhase * 48f) % 360f  // coral -> peach -> warm orange
+                    isTapWaveAurora -> 158f + slotPhase * 116f         // emerald -> cyan -> indigo -> violet
+                    else -> reactiveHue[s]
+                }
+                val outerHue = if (reactiveHueIncrement <= 0.01f) {
+                    baseHue
+                } else {
+                    (baseHue + 22f * eased) % 360f
+                }
+
+                reactiveHsv[0] = outerHue
+                reactiveHsv[1] = sat
+                reactiveHsv[2] = valBright
+                val outerCol = Color.HSVToColor(reactiveHsv)
+
+                reactiveHsv[0] = baseHue
+                reactiveHsv[1] = (sat * 0.88f).coerceAtMost(1f)
+                reactiveHsv[2] = valBright
+                val crestCol = Color.HSVToColor(reactiveHsv)
+
+                val darkScale = if (activeTheme.isDark) 1.0f else 0.72f
+
+                // 5-layer feathered optical glow (zero-alloc, smooth soft edges behind glass)
+                // 1. Wide atmospheric outer haze
+                behindWaveHaloPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                    outerCol,
+                    (envelope * 0x1E * darkScale).toInt().coerceIn(0, 0x30),
+                )
+                behindWaveHaloPaint.strokeWidth = (66f + 28f * eased) * density
+                canvas.drawCircle(cx, cy, waveR, behindWaveHaloPaint)
+
+                // 2. Soft mid-bloom halo
+                behindWaveHaloPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                    outerCol,
+                    (envelope * 0x34 * darkScale).toInt().coerceIn(0, 0x48),
+                )
+                behindWaveHaloPaint.strokeWidth = (36f + 16f * eased) * density
+                canvas.drawCircle(cx, cy, waveR, behindWaveHaloPaint)
+
+                // 3. Feathered crest shoulder
+                behindWaveRingPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                    crestCol,
+                    (envelope * 0x56 * darkScale).toInt().coerceIn(0, 0x6E),
+                )
+                behindWaveRingPaint.strokeWidth = (18f + 6f * inv) * density
+                canvas.drawCircle(cx, cy, waveR, behindWaveRingPaint)
+
+                // 4. Delicate luminous core filament
+                behindWaveRingPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                    crestCol,
+                    (envelope * 0x8C * darkScale).toInt().coerceIn(0, 0xA8),
+                )
+                behindWaveRingPaint.strokeWidth = (5.5f + 3.0f * inv) * density
+                canvas.drawCircle(cx, cy, waveR, behindWaveRingPaint)
+
+                // 5. Soft fading tap glow at origin
+                if (t < 0.42f) {
+                    val coreT = 1f - t / 0.42f
+                    val coreFade = coreT * coreT * (3f - 2f * coreT)
+                    behindWaveCorePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                        crestCol,
+                        (coreFade * 0x4C * darkScale).toInt().coerceIn(0, 0x64),
+                    )
+                    canvas.drawCircle(cx, cy, (22f + 20f * eased) * density, behindWaveCorePaint)
+                }
+            }
+        }
+
         // ── Keys Rendering ────────────────────────────────────────────────
         for (i in host.resolvedKeys.indices) {
             val resolved = host.resolvedKeys[i]
@@ -1239,10 +1345,11 @@ class KeycapPaintPipeline(
                 } else if (chromaTapEffectMode == 1 && i == host.pressedKeyIndex) {
                     shockwaveBoost = 0.95f
                 }
-                val showGlow = activeTheme.chromaStyle != ChromaStyle.CLEAN_MINIMAL &&
-                    activeTheme.chromaStyle != ChromaStyle.LABEL_WAVE ||
-                    key.action == KeyAction.Enter ||
-                    key.action == KeyAction.Space
+                val showGlow = when (activeTheme.chromaStyle) {
+                    ChromaStyle.LABEL_WAVE -> false
+                    ChromaStyle.CLEAN_MINIMAL -> key.action == KeyAction.Enter || key.action == KeyAction.Space
+                    else -> true
+                }
                 if (showGlow) {
                     val baseGlowAlpha = if (activeTheme.chromaStyle == ChromaStyle.AMBIENT_BREATHE) 0x1A else 0x26
                     val glowAlpha = (baseGlowAlpha + (shockwaveBoost * 0x4E).toInt()).coerceIn(0, 0x80)
@@ -1270,7 +1377,10 @@ class KeycapPaintPipeline(
                         if (elapsed !in 0L until reactiveDurMs) continue
                         val t = elapsed.toFloat() / reactiveDurMs
                         val inv = 1f - t
-                        val eased = 1f - inv * inv * inv
+                        val eased = kotlin.math.sin(t * (Math.PI.toFloat() * 0.5f))
+                        val fadeIn = (t / 0.11f).coerceIn(0f, 1f)
+                        val smoothIn = fadeIn * fadeIn * (3f - 2f * fadeIn)
+                        val smoothTail = smoothIn * inv * kotlin.math.sqrt(inv.coerceAtLeast(0f))
                         val dx = kcx - reactiveX[s]
                         val dy = kcy - reactiveY[s]
                         val dist = kotlin.math.hypot(dx, dy)
@@ -1278,51 +1388,51 @@ class KeycapPaintPipeline(
 
                         val strength = when (style) {
                             RippleStyle.RING -> {
-                                // Crisp, unmistakable expanding shockwave ring across the board
-                                val band = 28f * density
+                                // Smooth liquid expanding shockwave ring across the board
+                                val band = 32f * density
                                 val waveR = eased * maxR
                                 val u = (dist - waveR) / band
-                                val gauss = kotlin.math.exp(-u * u * 2.8f)
-                                val core = if (dist < 24f * density && t < 0.28f) (1f - t / 0.28f) * 0.9f else 0f
-                                maxOf(gauss * (inv * 0.85f + 0.15f), core)
+                                val gauss = kotlin.math.exp(-u * u * 2.4f)
+                                val core = if (dist < 26f * density && t < 0.32f) (1f - t / 0.32f) * smoothIn * 0.85f else 0f
+                                maxOf(gauss * smoothTail, core)
                             }
                             RippleStyle.KEY_FADE -> {
-                                // Strictly the originating key: crisp mechanical afterglow, zero spill
+                                // Strictly the originating key: smooth mechanical afterglow, zero spill
                                 val hitW = if (reactiveIsSpace[s]) 72f * density else 20f * density
                                 val hitH = 22f * density
                                 if (kotlin.math.abs(dx) < hitW && kotlin.math.abs(dy) < hitH) {
-                                    inv * inv
+                                    smoothTail
                                 } else 0f
                             }
                             RippleStyle.BLOOM -> {
-                                // Tight, cozy 1-ring halo around the pressed key & direct neighbors
-                                val radius = 58f * reactiveRadScale * density
+                                // Soft cozy 1-ring halo around the pressed key & direct neighbors
+                                val radius = 64f * reactiveRadScale * density
                                 val u = dist / radius
-                                if (u < 1.2f) {
-                                    kotlin.math.exp(-u * u * 2.4f) * inv
+                                if (u < 1.3f) {
+                                    kotlin.math.exp(-u * u * 2.2f) * smoothTail
                                 } else 0f
                             }
                             RippleStyle.CROSS -> {
-                                // Razor-clean 1-key-wide row + column crosshair pulse
+                                // Smooth 1-key-wide row + column crosshair pulse
                                 val onRow = kotlin.math.abs(dy) < 16f * density
                                 val onCol = kotlin.math.abs(dx) < 16f * density
                                 val wavePos = eased * maxR
                                 val rowHit = if (onRow) {
-                                    val u = (kotlin.math.abs(dx) - wavePos) / (30f * density)
-                                    kotlin.math.exp(-u * u * 2.8f) * inv
+                                    val u = (kotlin.math.abs(dx) - wavePos) / (34f * density)
+                                    kotlin.math.exp(-u * u * 2.4f) * smoothTail
                                 } else 0f
                                 val colHit = if (onCol) {
-                                    val u = (kotlin.math.abs(dy) - wavePos * 0.68f) / (26f * density)
-                                    kotlin.math.exp(-u * u * 2.8f) * inv
+                                    val u = (kotlin.math.abs(dy) - wavePos * 0.68f) / (30f * density)
+                                    kotlin.math.exp(-u * u * 2.4f) * smoothTail
                                 } else 0f
-                                val core = if (dist < 22f * density && t < 0.25f) (1f - t / 0.25f) else 0f
+                                val core = if (dist < 24f * density && t < 0.28f) (1f - t / 0.28f) * smoothIn else 0f
                                 maxOf(rowHit, colHit, core)
                             }
                             RippleStyle.SWEEP -> {
-                                // Clean full-height vertical light bar sweeping left & right
+                                // Smooth full-height vertical light bar sweeping left & right
                                 val wavePos = eased * maxR
-                                val u = (kotlin.math.abs(dx) - wavePos) / (26f * density)
-                                kotlin.math.exp(-u * u * 2.8f) * (inv * 0.85f + 0.15f)
+                                val u = (kotlin.math.abs(dx) - wavePos) / (30f * density)
+                                kotlin.math.exp(-u * u * 2.4f) * smoothTail
                             }
                             RippleStyle.BORDER_WAVE -> {
                                 // Crisp border-only shockwave ring (face wash skipped below)
@@ -1332,6 +1442,16 @@ class KeycapPaintPipeline(
                                 val gauss = kotlin.math.exp(-u * u * 3.0f)
                                 val core = if (dist < 24f * density && t < 0.25f) (1f - t / 0.25f) * 0.95f else 0f
                                 maxOf(gauss * (inv * 0.9f + 0.1f), core)
+                            }
+                            RippleStyle.BEHIND_KEY_WAVE -> {
+                                // Smooth edge rim-light synced with the sine-out behind-key wave crest
+                                val band = 28f * density
+                                val sinEased = kotlin.math.sin(t * (Math.PI.toFloat() * 0.5f))
+                                val waveR = (14f * density) + sinEased * (if (reactiveIsSpace[s]) 245f else 195f) * reactiveRadScale * density
+                                val fadeIn = (t / 0.11f).coerceIn(0f, 1f)
+                                val smoothIn = fadeIn * fadeIn * (3f - 2f * fadeIn)
+                                val u = (dist - waveR) / band
+                                kotlin.math.exp(-u * u * 2.6f) * smoothIn * inv * 0.62f
                             }
                         }
 
@@ -1385,8 +1505,11 @@ class KeycapPaintPipeline(
 
             canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, bgPaint)
 
-            // Subtle translucent RGB surface shockwave on reactive ripple themes (keeps labels crisp; skipped on BORDER_WAVE)
-            if (isReactiveRipple && reactiveIntensity > 0.03f && activeTheme.rippleStyle != RippleStyle.BORDER_WAVE) {
+            // Subtle translucent RGB surface shockwave on reactive ripple themes (keeps labels crisp; skipped on BORDER_WAVE & BEHIND_KEY_WAVE)
+            if (isReactiveRipple && reactiveIntensity > 0.03f &&
+                activeTheme.rippleStyle != RippleStyle.BORDER_WAVE &&
+                activeTheme.rippleStyle != RippleStyle.BEHIND_KEY_WAVE
+            ) {
                 val maxTint = if (activeTheme.isDark) 0x3C else 0x28
                 reactiveTintPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
                     reactiveColor,
@@ -1398,10 +1521,11 @@ class KeycapPaintPipeline(
             when (activeTheme.surfaceStyle) {
                 KeySurfaceStyle.FROSTED_GLASS, KeySurfaceStyle.AURORA_BLOBS -> {
                     val isFrosted = activeTheme.surfaceStyle == KeySurfaceStyle.FROSTED_GLASS
+                    frostedSheenPaint.color = if (activeTheme.isDark) 0x0CFFFFFF else 0x18FFFFFF
                     canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, frostedSheenPaint)
-                    surfaceGrainPaint.alpha = if (isFrosted) 24 else 22
+                    surfaceGrainPaint.alpha = if (isFrosted) 18 else 16
                     canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, surfaceGrainPaint)
-                    drawCurvedTopRim(canvas, drawBounds, keyCorner, density, alpha = if (isFrosted) 0x3A else 0x3E, strokeDp = 0.85f)
+                    drawCurvedTopRim(canvas, drawBounds, keyCorner, density, alpha = if (isFrosted) 0x36 else 0x3A, strokeDp = 0.8f)
                 }
                 KeySurfaceStyle.LIQUID_CRYSTAL -> {
                     canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, liquidCrystalPaint)
@@ -1596,7 +1720,7 @@ class KeycapPaintPipeline(
                         ChromaStyle.FULL_BORDER -> true
                         ChromaStyle.AMBIENT_BREATHE -> true
                         ChromaStyle.CLEAN_MINIMAL -> key.action == KeyAction.Enter || key.action == KeyAction.Space
-                        ChromaStyle.LABEL_WAVE -> false
+                        ChromaStyle.LABEL_WAVE -> activeTheme.keyBorderColor != 0
                     }
                 }
                 activeTheme.surfaceStyle == KeySurfaceStyle.DRAGON_SCALE && host.themeBackdropBitmap != null -> {
@@ -1618,20 +1742,26 @@ class KeycapPaintPipeline(
                         keyBorderPaint.strokeWidth = themeBorderDp * density
                     }
                 } else if (isContinuousChroma) {
-                    val borderAlpha = if (activeTheme.chromaStyle == ChromaStyle.AMBIENT_BREATHE) {
-                        (0x99 + (shockwaveBoost * 0x66).toInt()).coerceIn(0, 255)
+                    if (activeTheme.chromaStyle == ChromaStyle.LABEL_WAVE) {
+                        // Keep subtle static border on RGB Label Wave while AMOLED variant stays borderless
+                        keyBorderPaint.color = activeTheme.keyBorderColor
+                        keyBorderPaint.strokeWidth = themeBorderDp * density
                     } else {
-                        255
-                    }
-                    keyBorderPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(keyChromaColor, borderAlpha)
-                    if (shockwaveBoost > 0.05f && activeTheme.chromaStyle != ChromaStyle.CLEAN_MINIMAL) {
-                        keyBorderPaint.strokeWidth = (1.6f + shockwaveBoost * 0.9f) * density
-                    } else {
-                        keyBorderPaint.strokeWidth = when (activeTheme.chromaStyle) {
-                            ChromaStyle.FULL_BORDER -> 1.6f * density
-                            ChromaStyle.AMBIENT_BREATHE -> 0.9f * density
-                            ChromaStyle.CLEAN_MINIMAL -> 1.0f * density
-                            ChromaStyle.LABEL_WAVE -> 1.0f * density
+                        val borderAlpha = when (activeTheme.chromaStyle) {
+                            ChromaStyle.AMBIENT_BREATHE -> (0x7A + (shockwaveBoost * 0x58).toInt()).coerceIn(0, 220)
+                            ChromaStyle.FULL_BORDER -> (0xB0 + (shockwaveBoost * 0x45).toInt()).coerceIn(0, 240)
+                            else -> 255
+                        }
+                        keyBorderPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(keyChromaColor, borderAlpha)
+                        if (shockwaveBoost > 0.05f && activeTheme.chromaStyle != ChromaStyle.CLEAN_MINIMAL) {
+                            keyBorderPaint.strokeWidth = (1.25f + shockwaveBoost * 0.7f) * density
+                        } else {
+                            keyBorderPaint.strokeWidth = when (activeTheme.chromaStyle) {
+                                ChromaStyle.FULL_BORDER -> 1.15f * density
+                                ChromaStyle.AMBIENT_BREATHE -> 0.85f * density
+                                ChromaStyle.CLEAN_MINIMAL -> 1.0f * density
+                                ChromaStyle.LABEL_WAVE -> 1.0f * density
+                            }
                         }
                     }
                 } else {
@@ -1697,6 +1827,22 @@ class KeycapPaintPipeline(
             val cy = drawBounds.centerY() - (labelPaint.ascent() + labelPaint.descent()) / 2f
             val cySmall = drawBounds.centerY() - (labelPaintSmall.ascent() + labelPaintSmall.descent()) / 2f
 
+            val isLabelWaveKey = isContinuousChroma && activeTheme.chromaStyle == ChromaStyle.LABEL_WAVE
+            // Lift dark blue/indigo chroma hues toward white so every LABEL_WAVE glyph stays vivid on AMOLED black
+            val labelWaveColor = if (isLabelWaveKey) {
+                androidx.core.graphics.ColorUtils.blendARGB(keyChromaColor, 0xFFFFFFFF.toInt(), 0.34f)
+            } else {
+                keyChromaColor
+            }
+            val prevVecStroke = if (isLabelWaveKey) vectorIconStrokePaint.color else 0
+            val prevVecFill = if (isLabelWaveKey) vectorIconFillPaint.color else 0
+            val prevHintCol = if (isLabelWaveKey) hintPaint.color else 0
+            if (isLabelWaveKey) {
+                vectorIconStrokePaint.color = labelWaveColor
+                vectorIconFillPaint.color = labelWaveColor
+                hintPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(labelWaveColor, 0xCC)
+            }
+
             when (key.action) {
                 KeyAction.Backspace -> {
                     val iconSize = (drawBounds.height() * 0.42f).coerceAtLeast(16f * density)
@@ -1740,8 +1886,10 @@ class KeycapPaintPipeline(
                         EnterKeyResolver.ActionIcon.DONE -> keyboardPainter.drawVectorDone(canvas, cx, drawBounds.centerY(), iconSize, enterPaint)
                         EnterKeyResolver.ActionIcon.NEWLINE -> keyboardPainter.drawVectorEnter(canvas, cx, drawBounds.centerY(), iconSize, enterPaint)
                     }
-                    if (isContinuousChroma) {
+                    if (isContinuousChroma && !isLabelWaveKey) {
                         vectorIconStrokePaint.color = activeTheme.labelColor
+                    } else if (isLabelWaveKey) {
+                        vectorIconStrokePaint.color = labelWaveColor
                     }
                 }
                 KeyAction.SwitchLayout -> {
@@ -1769,7 +1917,7 @@ class KeycapPaintPipeline(
                 KeyAction.Space -> {
                     val isLabelWave = isContinuousChroma && activeTheme.chromaStyle == ChromaStyle.LABEL_WAVE
                     val prevSmall = if (isLabelWave) labelPaintSmall.color else 0
-                    if (isLabelWave) labelPaintSmall.color = keyChromaColor
+                    if (isLabelWave) labelPaintSmall.color = labelWaveColor
                     if (!host.isNumpad && host.spacebarSwipeMode == KeyboardPreferences.SpacebarSwipeMode.LAYOUT_SWITCH && host.enabledLayoutsCount > 1 && !host.isSpaceCursorMoving) {
                         canvas.drawText("‹   $labelText   ›", cx, cySmall, labelPaintSmall)
                     } else {
@@ -1780,14 +1928,14 @@ class KeycapPaintPipeline(
                 KeyAction.SwitchNumeric -> {
                     val isLabelWave = isContinuousChroma && activeTheme.chromaStyle == ChromaStyle.LABEL_WAVE
                     val prevSmall = if (isLabelWave) labelPaintSmall.color else 0
-                    if (isLabelWave) labelPaintSmall.color = keyChromaColor
+                    if (isLabelWave) labelPaintSmall.color = labelWaveColor
                     canvas.drawText(labelText, cx, cySmall, labelPaintSmall)
                     if (isLabelWave) labelPaintSmall.color = prevSmall
                 }
                 KeyAction.SwitchMoreSymbols, KeyAction.SwitchAlpha, KeyAction.ToggleBengaliDigits -> {
                     val isLabelWave = isContinuousChroma && activeTheme.chromaStyle == ChromaStyle.LABEL_WAVE
                     val prevSmall = if (isLabelWave) labelPaintSmall.color else 0
-                    if (isLabelWave) labelPaintSmall.color = keyChromaColor
+                    if (isLabelWave) labelPaintSmall.color = labelWaveColor
                     canvas.drawText(labelText, cx, cySmall, labelPaintSmall)
                     if (isLabelWave) labelPaintSmall.color = prevSmall
                     if (host.showKeyHints) {
@@ -1824,7 +1972,7 @@ class KeycapPaintPipeline(
                     } else {
                         val isLabelWave = isContinuousChroma && activeTheme.chromaStyle == ChromaStyle.LABEL_WAVE
                         val prevLabel = if (isLabelWave) labelPaint.color else 0
-                        if (isLabelWave) labelPaint.color = keyChromaColor
+                        if (isLabelWave) labelPaint.color = labelWaveColor
                         canvas.drawText(labelText, cx, cy, labelPaint)
                         if (isLabelWave) labelPaint.color = prevLabel
                         if (host.showKeyHints) {
@@ -1847,6 +1995,12 @@ class KeycapPaintPipeline(
                         }
                     }
                 }
+            }
+
+            if (isLabelWaveKey) {
+                vectorIconStrokePaint.color = prevVecStroke
+                vectorIconFillPaint.color = prevVecFill
+                hintPaint.color = prevHintCol
             }
 
             if (host.isSpaceCursorMoving && key.action == KeyAction.Space) {

@@ -189,6 +189,10 @@ class LekhaniInputMethodService : InputMethodService() {
             state.items.isNotEmpty()
         if (useFastCanvas) {
             isFastCanvasStripActive = true
+            // Clear stale Compose state so returning to the toolbar never flashes old candidates
+            if (_candidateState.value != CandidateStripState.Empty) {
+                _candidateState.value = CandidateStripState.Empty
+            }
             canvasStrip!!.setCandidates((state as CandidateStripState.Candidates).items)
             updateCandidatesVisibility()
             return
@@ -347,7 +351,8 @@ class LekhaniInputMethodService : InputMethodService() {
             getCurrentSelEnd = { currentSelEnd },
             publishPreviewState = { state ->
                 _candidateState.value = state
-                candidateStripComposeView?.visibility = View.VISIBLE
+                isFastCanvasStripActive = false
+                updateCandidatesVisibility()
             },
             restoreStateAfterCancel = {
                 restoreStateAfterSwipeDeleteCancel()
@@ -358,7 +363,8 @@ class LekhaniInputMethodService : InputMethodService() {
             onWordDeletedWithUndo = { undo ->
                 undoController.setUndo(undo)
                 _candidateState.value = CandidateStripState.Undo(undo)
-                candidateStripComposeView?.visibility = View.VISIBLE
+                isFastCanvasStripActive = false
+                updateCandidatesVisibility()
             },
             onCommitCleanup = { refreshSurroundingContext() },
         )
@@ -401,6 +407,7 @@ class LekhaniInputMethodService : InputMethodService() {
         )
     }
     private var refreshContextJob: kotlinx.coroutines.Job? = null
+    private val refreshContextGen = java.util.concurrent.atomic.AtomicLong(0L)
     private var avroStripJob: kotlinx.coroutines.Job? = null
     private var lastSpaceTapTime: Long = 0L
     private var pendingDoubleSpaceRevert: String? = null
@@ -607,8 +614,15 @@ class LekhaniInputMethodService : InputMethodService() {
                 }
                 ThemeSyncController.isThemePreferenceKey(key) -> {
                     val activeTheme = resolveActiveTheme()
+                    val isFloating = keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING
+                    val stripBg = when {
+                        isFloating -> android.graphics.Color.TRANSPARENT
+                        activeTheme.hasGradient() -> activeTheme.bgGradStart
+                        else -> activeTheme.backgroundColor
+                    }
                     _themeFlow.value = activeTheme
-                    candidateStripCanvasView?.applyTheme(activeTheme)
+                    candidateStripComposeView?.setBackgroundColor(stripBg)
+                    candidateStripCanvasView?.applyTheme(activeTheme, transparentBackground = isFloating)
                     keyboardView?.setChromaTapEffect(keyboardPrefs.chromaTapEffect)
                     keyboardView?.applyTheme(activeTheme)
                     keyboardView?.loadWallpaper(
@@ -1023,7 +1037,8 @@ class LekhaniInputMethodService : InputMethodService() {
                     refreshSurroundingContext()
                 }
             )
-            candidateStripComposeView?.visibility = View.VISIBLE
+            isFastCanvasStripActive = false
+            updateCandidatesVisibility()
         } else if (_candidateState.value is CandidateStripState.Selection) {
             _candidateState.value = CandidateStripState.Empty
             updateCandidatesVisibility()
@@ -1904,7 +1919,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 keyboardView?.isResizeVisualGuide = false
                 resizeOverlayComposeView?.visibility = View.GONE
                 crossfadeViewMode(keyboardView, emojiPickerView, clipboardView, textEditorView, toolsMenuView)
-                candidateStripComposeView?.visibility = View.VISIBLE
+                isFastCanvasStripActive = false
                 inlineAutofillController.showIfPopulated()
                 emojiSearchQuery = ""
                 emojiSearchRawQuery = ""
@@ -1917,7 +1932,8 @@ class LekhaniInputMethodService : InputMethodService() {
                 resizeOverlayComposeView?.visibility = View.GONE
                 inlineAutofillController.hide()
                 crossfadeViewMode(keyboardView, emojiPickerView, clipboardView, textEditorView, toolsMenuView)
-                candidateStripComposeView?.visibility = View.VISIBLE
+                isFastCanvasStripActive = false
+                updateCandidatesVisibility()
                 emojiSearchQuery = initialQuery
                 emojiSearchCommittedPrefix = initialQuery
                 emojiSearchRawQuery = initialQuery
@@ -4857,14 +4873,15 @@ class LekhaniInputMethodService : InputMethodService() {
         }
         refreshContextJob?.cancel()
         avroStripJob?.cancel()
+        val gen = refreshContextGen.incrementAndGet()
         refreshContextJob = serviceScope.launch {
             kotlinx.coroutines.delay(120L)
-            if (isCurrentFieldPrivate || (currentMode != InputViewMode.KEYBOARD && currentMode != InputViewMode.EMOJI_SEARCH)) return@launch
+            if (gen != refreshContextGen.get() || isCurrentFieldPrivate || (currentMode != InputViewMode.KEYBOARD && currentMode != InputViewMode.EMOJI_SEARCH)) return@launch
 
             val isIdleOnMain = withContext(Dispatchers.Main) {
                 !isCurrentFieldPrivate && preeditShadow.isEmpty() && rawInputBuffer.isEmpty() && !session.isComposing()
             }
-            if (!isIdleOnMain) return@launch
+            if (!isIdleOnMain || gen != refreshContextGen.get()) return@launch
 
             val (contextText, afterText) = withContext(Dispatchers.IO) {
                 try {
@@ -4891,7 +4908,7 @@ class LekhaniInputMethodService : InputMethodService() {
             val effectiveContext = safeContextText
             val queryLayout = session.getLayout()
             withContext(Dispatchers.Default) {
-                if (isCurrentFieldPrivate || preeditShadow.isNotEmpty() || session.isComposing()) {
+                if (gen != refreshContextGen.get() || isCurrentFieldPrivate || preeditShadow.isNotEmpty() || session.isComposing()) {
                     return@withContext
                 }
                 // Only overwrite session context if IPC returned genuine text;

@@ -64,8 +64,8 @@ fun DictionaryManagementSheet(
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
-    val acFile = remember { File(context.filesDir, "user_autocorrect.json") }
-    val learnedFile = remember { File(context.filesDir, "user_learned.bin") }
+    val acFile = remember { LekhaniDictionaryManager.getUserAutocorrectFile(context) }
+    val learnedFile = remember { LekhaniDictionaryManager.getUserLearnedFile(context) }
 
     var selectedSubTab by remember { mutableIntStateOf(0) }
 
@@ -90,6 +90,22 @@ fun DictionaryManagementSheet(
     // Tab 2: Learned Memory
     var learnedWordsCount by remember { mutableIntStateOf(dictManager.getLearnedWordsCount()) }
     var showClearLearnedConfirm by remember { mutableStateOf(false) }
+
+    // Always reload fresh learned data & shortcuts from Device Protected Storage when opening
+    LaunchedEffect(dictManager) {
+        val (freshWords, freshRules, freshLearnedCount) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            if (acFile.exists()) dictManager.loadAutocorrect(acFile.absolutePath)
+            if (learnedFile.exists()) dictManager.loadLearned(learnedFile.absolutePath)
+            Triple(
+                dictManager.getUserWords(),
+                dictManager.getAutocorrectRules(),
+                dictManager.getLearnedWordsCount(),
+            )
+        }
+        userWords = freshWords
+        autocorrectRules = freshRules
+        learnedWordsCount = freshLearnedCount
+    }
 
     // File picker launcher for JSON/Text import
     val filePickerLauncher = rememberLauncherForActivityResult(

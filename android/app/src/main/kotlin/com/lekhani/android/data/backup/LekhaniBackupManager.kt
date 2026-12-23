@@ -232,8 +232,8 @@ object LekhaniBackupManager {
                 restoredLearnedWords = importedCount
             }
 
-            // Persist merged learner to disk
-            val learnedFile = File(context.filesDir, "user_learned.bin")
+            // Persist merged learner to Device Protected Storage (shared with IME process)
+            val learnedFile = LekhaniDictionaryManager.getUserLearnedFile(context)
             dictManager.saveLearned(learnedFile.absolutePath)
         }
 
