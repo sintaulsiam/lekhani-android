@@ -83,6 +83,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -109,6 +110,7 @@ internal fun LiveKeyboardMiniPreview(
     theme: KeyboardTheme,
     isEnglish: Boolean = false,
     prefs: KeyboardPreferences,
+    showKeyBordersOverride: Boolean = prefs.showKeyBorders,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -120,7 +122,8 @@ internal fun LiveKeyboardMiniPreview(
     val isContinuousChroma = theme.isRgbChroma && !isReactiveRipple
 
     val phase = if (theme.isRgbChroma) {
-        val duration = ThemeChromaUtils.getCycleDuration(theme.chromaMode).toInt()
+        val speedScale = theme.chromaSpeedScale.coerceIn(0.4f, 2.2f)
+        val duration = (ThemeChromaUtils.getCycleDuration(theme.chromaMode) / speedScale).toInt().coerceAtLeast(600)
         val infiniteTransition = rememberInfiniteTransition(label = "ChromaFlow")
         val animatedPhase by infiniteTransition.animateFloat(
             initialValue = 0f,
@@ -215,12 +218,16 @@ internal fun LiveKeyboardMiniPreview(
                 }
             }
             if (strength > 0.12f) {
+                val glowScale = theme.glowIntensity.coerceIn(0.3f, 1.6f)
                 val color = if (theme.rippleHueStep <= 0.01f) {
                     Color(theme.accentColor)
                 } else {
                     computeChromaComposeColor(theme.chromaMode, phase, xRatio)
                 }
-                BorderStroke(1.3.dp, color.copy(alpha = (strength * 0.95f).coerceIn(0.2f, 0.95f)))
+                BorderStroke(
+                    (1.2f * glowScale).coerceIn(0.8f, 1.9f).dp,
+                    color.copy(alpha = (strength * 0.90f * glowScale).coerceIn(0.18f, 0.98f)),
+                )
             } else {
                 BorderStroke(0.7.dp, Color(theme.keyBorderColor).copy(alpha = 0.7f))
             }
@@ -244,7 +251,7 @@ internal fun LiveKeyboardMiniPreview(
             }
         } else if (theme.surfaceStyle != com.lekhani.android.theme.KeySurfaceStyle.STANDARD) {
             previewKeyBorder(theme, isSpace = isSpaceOrEnter && xRatio < 0.8f, isAction = isShiftOrAction || (isSpaceOrEnter && xRatio >= 0.8f))
-        } else if (prefs.showKeyBorders) {
+        } else if (showKeyBordersOverride) {
             BorderStroke(0.8.dp, Color(theme.keyBorderColor).copy(alpha = 0.45f))
         } else null
     }
@@ -299,7 +306,13 @@ internal fun LiveKeyboardMiniPreview(
                 ThemeBackdropPreviewLayer(
                     theme = theme,
                     cornerRadius = 12.dp,
-                    modifier = Modifier.matchParentSize()
+                    modifier = Modifier
+                        .matchParentSize()
+                        .then(
+                            if (theme.surfaceStyle == com.lekhani.android.theme.KeySurfaceStyle.DRAGON_SCALE) {
+                                Modifier.alpha(theme.artworkOpacity.coerceIn(0.25f, 1f))
+                            } else Modifier
+                        )
                 )
             }
 

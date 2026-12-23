@@ -369,58 +369,68 @@ internal fun previewKeyCorner(surfaceStyle: KeySurfaceStyle, baseDp: androidx.co
         else -> baseDp
     }
 
-internal fun previewKeyBrush(theme: KeyboardTheme, baseColor: Color): androidx.compose.ui.graphics.Brush =
-    when (theme.surfaceStyle) {
+internal fun previewKeyBrush(theme: KeyboardTheme, baseColor: Color): androidx.compose.ui.graphics.Brush {
+    val isGlassOrGrad = theme.surfaceStyle == KeySurfaceStyle.FROSTED_GLASS ||
+        theme.surfaceStyle == KeySurfaceStyle.LIQUID_CRYSTAL ||
+        theme.hasGradient()
+    val effectiveBase = if (isGlassOrGrad) {
+        val scaledAlpha = (baseColor.alpha * theme.glassOpacity.coerceIn(0.4f, 1.4f)).coerceIn(0.18f, 1f)
+        baseColor.copy(alpha = scaledAlpha)
+    } else {
+        baseColor
+    }
+    return when (theme.surfaceStyle) {
         KeySurfaceStyle.LIQUID_CHROME -> androidx.compose.ui.graphics.Brush.verticalGradient(
-            listOf(Color(0xFF4A5568), baseColor, Color(0xFF10141B), Color(0xFF2D3748))
+            listOf(Color(0xFF4A5568), effectiveBase, Color(0xFF10141B), Color(0xFF2D3748))
         )
         KeySurfaceStyle.LIQUID_CRYSTAL -> androidx.compose.ui.graphics.Brush.verticalGradient(
-            listOf(baseColor.copy(alpha = 0.92f), baseColor.copy(alpha = 0.72f))
+            listOf(effectiveBase.copy(alpha = (effectiveBase.alpha * 0.96f).coerceIn(0.18f, 1f)), effectiveBase.copy(alpha = (effectiveBase.alpha * 0.72f).coerceIn(0.14f, 1f)))
         )
         KeySurfaceStyle.CLAYMORPHIC -> androidx.compose.ui.graphics.Brush.verticalGradient(
             listOf(
-                androidx.compose.ui.graphics.lerp(baseColor, Color.White, 0.14f),
-                baseColor,
-                androidx.compose.ui.graphics.lerp(baseColor, Color.Black, 0.10f),
+                androidx.compose.ui.graphics.lerp(effectiveBase, Color.White, 0.14f),
+                effectiveBase,
+                androidx.compose.ui.graphics.lerp(effectiveBase, Color.Black, 0.10f),
             )
         )
         KeySurfaceStyle.MECHANICAL_KEYCAP -> androidx.compose.ui.graphics.Brush.verticalGradient(
             listOf(
-                androidx.compose.ui.graphics.lerp(baseColor, Color.White, 0.10f),
-                baseColor,
-                androidx.compose.ui.graphics.lerp(baseColor, Color.Black, 0.18f),
+                androidx.compose.ui.graphics.lerp(effectiveBase, Color.White, 0.10f),
+                effectiveBase,
+                androidx.compose.ui.graphics.lerp(effectiveBase, Color.Black, 0.18f),
             )
         )
         KeySurfaceStyle.CERAMIC -> androidx.compose.ui.graphics.Brush.verticalGradient(
             listOf(
                 Color.White.copy(alpha = 0.98f),
-                baseColor,
-                androidx.compose.ui.graphics.lerp(baseColor, Color.Black, 0.08f),
+                effectiveBase,
+                androidx.compose.ui.graphics.lerp(effectiveBase, Color.Black, 0.08f),
             )
         )
         KeySurfaceStyle.NEUMORPHIC -> androidx.compose.ui.graphics.Brush.linearGradient(
             listOf(
-                androidx.compose.ui.graphics.lerp(baseColor, Color.White, if (theme.isDark) 0.08f else 0.35f),
-                baseColor,
-                androidx.compose.ui.graphics.lerp(baseColor, Color.Black, if (theme.isDark) 0.28f else 0.09f),
+                androidx.compose.ui.graphics.lerp(effectiveBase, Color.White, if (theme.isDark) 0.08f else 0.35f),
+                effectiveBase,
+                androidx.compose.ui.graphics.lerp(effectiveBase, Color.Black, if (theme.isDark) 0.28f else 0.09f),
             )
         )
         KeySurfaceStyle.ACRYLIC_BLOCK -> androidx.compose.ui.graphics.Brush.verticalGradient(
             listOf(
-                androidx.compose.ui.graphics.lerp(baseColor, Color.White, 0.16f),
-                baseColor,
-                androidx.compose.ui.graphics.lerp(baseColor, Color.Black, 0.35f),
+                androidx.compose.ui.graphics.lerp(effectiveBase, Color.White, 0.16f),
+                effectiveBase,
+                androidx.compose.ui.graphics.lerp(effectiveBase, Color.Black, 0.35f),
             )
         )
         KeySurfaceStyle.ANODIZED_CNC -> androidx.compose.ui.graphics.Brush.verticalGradient(
             listOf(
-                androidx.compose.ui.graphics.lerp(baseColor, Color.White, if (theme.isDark) 0.08f else 0.22f),
-                baseColor,
-                androidx.compose.ui.graphics.lerp(baseColor, Color.Black, if (theme.isDark) 0.16f else 0.08f),
+                androidx.compose.ui.graphics.lerp(effectiveBase, Color.White, if (theme.isDark) 0.08f else 0.22f),
+                effectiveBase,
+                androidx.compose.ui.graphics.lerp(effectiveBase, Color.Black, if (theme.isDark) 0.16f else 0.08f),
             )
         )
-        else -> androidx.compose.ui.graphics.SolidColor(baseColor)
+        else -> androidx.compose.ui.graphics.SolidColor(effectiveBase)
     }
+}
 
 internal fun previewKeyBorder(theme: KeyboardTheme, isSpace: Boolean, isAction: Boolean): BorderStroke? =
     when (theme.surfaceStyle) {
@@ -884,6 +894,33 @@ internal fun ThemePreviewBottomBar(
     val testFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
 
+    var glowOvr by remember(theme.id) { mutableFloatStateOf(prefs.themeGlowOverride) }
+    var speedOvr by remember(theme.id) { mutableFloatStateOf(prefs.themeChromaSpeedOverride) }
+    var glassOvr by remember(theme.id) { mutableFloatStateOf(prefs.themeGlassOverride) }
+    var artOvr by remember(theme.id) { mutableFloatStateOf(prefs.themeArtworkOverride) }
+    var bordersEnabled by remember(theme.id) { mutableStateOf(prefs.showKeyBorders) }
+    var flatOvr by remember(theme.id) { mutableStateOf(prefs.themeFlatOverride) }
+
+    val effectivePreviewTheme = remember(theme, selectedRippleStyle, glowOvr, speedOvr, glassOvr, artOvr, flatOvr) {
+        theme.copy(
+            rippleStyle = selectedRippleStyle,
+            glowIntensity = if (glowOvr > 0f) glowOvr else theme.glowIntensity,
+            chromaSpeedScale = if (speedOvr > 0f) speedOvr else theme.chromaSpeedScale,
+            glassOpacity = if (glassOvr > 0f) glassOvr else theme.glassOpacity,
+            artworkOpacity = if (artOvr > 0f) artOvr else theme.artworkOpacity,
+            isFlat = when (flatOvr) {
+                "flat" -> true
+                "elevated" -> false
+                else -> theme.isFlat
+            },
+            keyShadowDp = when (flatOvr) {
+                "flat" -> 0f
+                "elevated" -> if (theme.keyShadowDp < 1.2f) 1.5f else theme.keyShadowDp
+                else -> theme.keyShadowDp
+            },
+        )
+    }
+
     androidx.compose.runtime.LaunchedEffect(isTestingLive) {
         if (isTestingLive) {
             testFocusRequester.requestFocus()
@@ -1091,18 +1128,17 @@ internal fun ThemePreviewBottomBar(
             } else {
                 // Live interactive mini keyboard preview (authentic 4-row layout)
                 LiveKeyboardMiniPreview(
-                    theme = if (theme.rippleStyle == selectedRippleStyle) theme else theme.copy(rippleStyle = selectedRippleStyle),
+                    theme = effectivePreviewTheme,
                     isEnglish = isEnglish,
                     prefs = prefs,
+                    showKeyBordersOverride = bordersEnabled,
                 )
             }
 
-            // Quick tap feedback & per-theme tweak pills (unified Material 3 segmented pills)
+            // Quick tap feedback & per-theme tweak rows (full-width labeled Material 3 segmented controls)
             if (theme.isRgbChroma && theme.chromaMode == ChromaMode.REACTIVE_RIPPLE) {
-                var glowOvr by remember(theme.id) { mutableFloatStateOf(prefs.themeGlowOverride) }
-                val effectiveGlow = if (glowOvr > 0f) glowOvr else theme.glowIntensity
-                val glowKey = if (effectiveGlow < 0.9f) 0.65f else 1.25f
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val glowKey = if (effectivePreviewTheme.glowIntensity < 0.9f) 0.65f else 1.25f
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1114,8 +1150,9 @@ internal fun ThemePreviewBottomBar(
                             Surface(
                                 shape = CircleShape,
                                 color = if (active) MaterialTheme.colorScheme.primaryContainer
-                                else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                border = if (active) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
+                                else MaterialTheme.colorScheme.surfaceContainerHighest,
+                                border = if (active) BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                                else BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
                                 modifier = Modifier
                                     .clip(CircleShape)
                                     .clickable {
@@ -1133,10 +1170,11 @@ internal fun ThemePreviewBottomBar(
                             }
                         }
                     }
-                    QuickSegmentedPill(
+                    LabeledSegmentedRow(
+                        label = if (isEnglish) "Glow" else "গ্লো",
                         options = listOf(
-                            0.65f to (if (isEnglish) "Subtle glow" else "হালকা গ্লো"),
-                            1.25f to (if (isEnglish) "Rich glow" else "উজ্জ্বল গ্লো"),
+                            0.65f to (if (isEnglish) "Subtle" else "হালকা"),
+                            1.25f to (if (isEnglish) "Rich" else "উজ্জ্বল"),
                         ),
                         selectedValue = glowKey,
                         onSelect = { value ->
@@ -1147,21 +1185,14 @@ internal fun ThemePreviewBottomBar(
                 }
             } else if (theme.isRgbChroma) {
                 var chromaTap by remember { mutableStateOf(prefs.chromaTapEffect) }
-                var speedOvr by remember(theme.id) { mutableFloatStateOf(prefs.themeChromaSpeedOverride) }
-                val effectiveSpeed = if (speedOvr > 0f) speedOvr else theme.chromaSpeedScale
                 val speedKey = when {
-                    effectiveSpeed < 0.85f -> 0.65f
-                    effectiveSpeed > 1.2f -> 1.45f
+                    effectivePreviewTheme.chromaSpeedScale < 0.85f -> 0.65f
+                    effectivePreviewTheme.chromaSpeedScale > 1.2f -> 1.45f
                     else -> 1.0f
                 }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    QuickSegmentedPill(
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LabeledSegmentedRow(
+                        label = if (isEnglish) "Tap" else "ট্যাপ",
                         options = listOf(
                             KeyboardPreferences.CHROMA_TAP_SHOCKWAVE to (if (isEnglish) "Shockwave" else "শকওয়েভ"),
                             KeyboardPreferences.CHROMA_TAP_KEY_GLOW to (if (isEnglish) "Glow" else "গ্লো"),
@@ -1173,7 +1204,8 @@ internal fun ThemePreviewBottomBar(
                             prefs.chromaTapEffect = key
                         },
                     )
-                    QuickSegmentedPill(
+                    LabeledSegmentedRow(
+                        label = if (isEnglish) "Speed" else "গতি",
                         options = listOf(
                             0.65f to (if (isEnglish) "Calm" else "ধীর"),
                             1.0f to (if (isEnglish) "Normal" else "স্বাভাবিক"),
@@ -1191,14 +1223,13 @@ internal fun ThemePreviewBottomBar(
                 theme.surfaceStyle == KeySurfaceStyle.LIQUID_CRYSTAL ||
                 theme.hasGradient()
             ) {
-                var glassOvr by remember(theme.id) { mutableFloatStateOf(prefs.themeGlassOverride) }
-                val effectiveGlass = if (glassOvr > 0f) glassOvr else theme.glassOpacity
                 val glassKey = when {
-                    effectiveGlass < 0.85f -> 0.65f
-                    effectiveGlass > 1.15f -> 1.3f
+                    effectivePreviewTheme.glassOpacity < 0.85f -> 0.65f
+                    effectivePreviewTheme.glassOpacity > 1.15f -> 1.3f
                     else -> 1.0f
                 }
-                QuickSegmentedPill(
+                LabeledSegmentedRow(
+                    label = if (isEnglish) "Glass" else "গ্লাস",
                     options = listOf(
                         0.65f to (if (isEnglish) "Airy" else "হালকা"),
                         1.0f to (if (isEnglish) "Balanced" else "সুষম"),
@@ -1211,16 +1242,15 @@ internal fun ThemePreviewBottomBar(
                     },
                 )
             } else if (theme.surfaceStyle == KeySurfaceStyle.DRAGON_SCALE) {
-                var artOvr by remember(theme.id) { mutableFloatStateOf(prefs.themeArtworkOverride) }
-                val effectiveArt = if (artOvr > 0f) artOvr else theme.artworkOpacity
                 val artKey = when {
-                    effectiveArt < 0.7f -> 0.5f
-                    effectiveArt > 1.05f -> 1.2f
+                    effectivePreviewTheme.artworkOpacity < 0.7f -> 0.5f
+                    effectivePreviewTheme.artworkOpacity > 1.05f -> 1.2f
                     else -> 0.85f
                 }
-                QuickSegmentedPill(
+                LabeledSegmentedRow(
+                    label = if (isEnglish) "Artwork" else "আর্ট",
                     options = listOf(
-                        0.5f to (if (isEnglish) "Subtle art" else "হালকা আর্ট"),
+                        0.5f to (if (isEnglish) "Subtle" else "হালকা"),
                         0.85f to (if (isEnglish) "Medium" else "মাঝারি"),
                         1.2f to (if (isEnglish) "Bold" else "স্পষ্ট"),
                     ),
@@ -1231,24 +1261,17 @@ internal fun ThemePreviewBottomBar(
                     },
                 )
             } else if (theme.surfaceStyle == KeySurfaceStyle.STANDARD) {
-                var bordersEnabled by remember { mutableStateOf(prefs.showKeyBorders) }
-                var flatOvr by remember(theme.id) { mutableStateOf(prefs.themeFlatOverride) }
                 val effectiveFlat = when (flatOvr) {
                     "flat" -> "flat"
                     "elevated" -> "elevated"
                     else -> if (theme.isFlat) "flat" else "elevated"
                 }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    QuickSegmentedPill(
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LabeledSegmentedRow(
+                        label = if (isEnglish) "Borders" else "বর্ডার",
                         options = listOf(
-                            true to (if (isEnglish) "Borders" else "বর্ডার"),
-                            false to (if (isEnglish) "Borderless" else "বর্ডারহীন"),
+                            true to (if (isEnglish) "On" else "চালু"),
+                            false to (if (isEnglish) "Off" else "বন্ধ"),
                         ),
                         selectedValue = bordersEnabled,
                         onSelect = { enabled ->
@@ -1256,7 +1279,8 @@ internal fun ThemePreviewBottomBar(
                             prefs.showKeyBorders = enabled
                         },
                     )
-                    QuickSegmentedPill(
+                    LabeledSegmentedRow(
+                        label = if (isEnglish) "Depth" else "উচ্চতা",
                         options = listOf(
                             "flat" to (if (isEnglish) "Flat" else "ফ্ল্যাট"),
                             "elevated" to (if (isEnglish) "Elevated" else "উঁচু"),
@@ -1276,38 +1300,63 @@ internal fun ThemePreviewBottomBar(
 }
 
 @Composable
-private fun <T> QuickSegmentedPill(
+private fun <T> LabeledSegmentedRow(
+    label: String,
     options: List<Pair<T, String>>,
     selectedValue: T,
     onSelect: (T) -> Unit,
 ) {
-    Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.height(34.dp),
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
-            modifier = Modifier.padding(3.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(56.dp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+            modifier = Modifier
+                .weight(1f)
+                .height(34.dp),
         ) {
-            options.forEach { (value, label) ->
-                val active = selectedValue == value
-                Surface(
-                    shape = CircleShape,
-                    color = if (active) MaterialTheme.colorScheme.surface else Color.Transparent,
-                    shadowElevation = if (active) 1.dp else 0.dp,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable { onSelect(value) },
-                ) {
-                    Text(
-                        text = label,
-                        fontSize = 11.5.sp,
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (active) MaterialTheme.colorScheme.onSurface
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                    )
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(2.5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                options.forEach { (value, optionLabel) ->
+                    val active = selectedValue == value
+                    Surface(
+                        shape = CircleShape,
+                        color = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                        border = if (active) BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)) else null,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .clickable { onSelect(value) },
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = optionLabel,
+                                fontSize = 11.5.sp,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (active) MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
             }
         }
