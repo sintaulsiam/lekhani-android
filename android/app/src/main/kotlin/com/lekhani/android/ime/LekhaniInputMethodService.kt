@@ -925,6 +925,7 @@ class LekhaniInputMethodService : InputMethodService() {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         currentSelStart = newSelStart
         currentSelEnd = newSelEnd
+        keyboardView?.updateTextLength(if (newSelEnd >= 0) newSelEnd else -1)
         if (newSelStart == 0 && newSelEnd == 0) {
             cachedSurroundingContext = ""
         }
@@ -4822,12 +4823,14 @@ class LekhaniInputMethodService : InputMethodService() {
         }
 
         val variation = inputType and InputType.TYPE_MASK_VARIATION
+        val isPasswordInput = variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+            variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+            variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+        kv.setPasswordField(isPasswordInput)
         if (variation == InputType.TYPE_TEXT_VARIATION_URI ||
             variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
             variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS ||
-            variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
-            variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
-            variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
+            isPasswordInput ||
             variation == InputType.TYPE_TEXT_VARIATION_FILTER) {
             kv.setShifted(false)
             return

@@ -23,6 +23,7 @@ import com.lekhani.android.theme.ChromaMode
 import com.lekhani.android.theme.ChromaStyle
 import com.lekhani.android.theme.KeySurfaceStyle
 import com.lekhani.android.theme.KeyboardTheme
+import com.lekhani.android.theme.PressEffect
 import com.lekhani.android.theme.RippleStyle
 import com.lekhani.android.theme.ThemeRegistry
 
@@ -97,6 +98,8 @@ class KeycapPaintPipeline(
         fun postInvalidateDelayed(delayMs: Long)
         val isPowerSaveMode: Boolean
         val isLowRamDevice: Boolean
+        val isPasswordField: Boolean
+        val textLengthBeforeCursor: Int
     }
 
     // ── Pre-allocated drawing primitives (ZERO allocation in onDraw) ──────────
@@ -729,6 +732,15 @@ class KeycapPaintPipeline(
     }
 
     private var lastLowRamDevice: Boolean = false
+    // ── Pre-allocated Jelly Squash & Length Meter state (zero-alloc) ──
+    private var jellyKeyIndex: Int = -1
+    private var jellyStartMs: Long = 0L
+    private var jellyLastPressedIndex: Int = -1
+    private val meterFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = 0xFFF2B84B.toInt()
+    }
+    private val meterClipPath = Path()
 
     private fun updateLabelShadows() {
         if (lastSurfaceStyle == KeySurfaceStyle.DRAGON_SCALE && !lastLowRamDevice) {
@@ -1097,9 +1109,20 @@ class KeycapPaintPipeline(
             }
         }
 
-        val isReactiveRipple = activeTheme.isRgbChroma && activeTheme.chromaMode == ChromaMode.REACTIVE_RIPPLE
-        val isContinuousChroma = activeTheme.isRgbChroma && !isReactiveRipple
+        val isReactiveRipple = activeTheme.isRgbChroma && activeTheme.chromaMode == ChromaMode.REACTIVE_RIPPLE && !host.isPasswordField
+        val isContinuousChroma = activeTheme.isRgbChroma && !isReactiveRipple && !host.isPasswordField
         val animatorsEnabled = android.animation.ValueAnimator.areAnimatorsEnabled() && !host.isPowerSaveMode
+        // Track Jelly Squash trigger (fixed touch rect; drawing-only scale)
+        if (activeTheme.pressEffect == PressEffect.JELLY_SQUASH && !host.isPasswordField && animatorsEnabled) {
+            if (host.pressedKeyIndex in host.resolvedKeys.indices && host.pressedKeyIndex != jellyLastPressedIndex) {
+                jellyKeyIndex = host.pressedKeyIndex
+                jellyStartMs = SystemClock.uptimeMillis()
+            }
+            jellyLastPressedIndex = host.pressedKeyIndex
+        } else {
+            jellyKeyIndex = -1
+            jellyLastPressedIndex = -1
+        }
         val themeCornerScale = activeTheme.cornerRadiusScale.coerceIn(0.4f, 1.8f)
         val themeBorderDp = activeTheme.borderWidthDp.coerceIn(0f, 3.0f)
         val reactiveDurMs = activeTheme.rippleDurationMs.coerceIn(180, 1000).toLong()
@@ -1604,6 +1627,41 @@ class KeycapPaintPipeline(
                 canvas.drawRoundRect(scratchRect, keyCorner, keyCorner, keyShadowPaint)
             }
 
+            val jellyActive = activeTheme.pressEffect == PressEffect.JELLY_SQUASH &&
+                i == jellyKeyIndex &&
+                !host.isPasswordField &&
+                animatorsEnabled
+            var jellySaved = false
+            if (jellyActive) {
+                val el = now - jellyStartMs
+                if (el in 0L until 260L) {
+                    val sx: Float
+                    val sy: Float
+                    when {
+                        el < 80L -> {
+                            val p = el / 80f
+                            sx = 1.0f + 0.15f * p
+                            sy = 1.0f - 0.15f * p
+                        }
+                        el < 160L -> {
+                            val p = (el - 80L) / 80f
+                            sx = 1.15f - 0.23f * p
+                            sy = 0.85f + 0.23f * p
+                        }
+                        else -> {
+                            val p = (el - 160L) / 100f
+                            sx = 0.92f + 0.08f * p
+                            sy = 1.08f - 0.08f * p
+                        }
+                    }
+                    canvas.save()
+                    canvas.scale(sx, sy, drawBounds.centerX(), drawBounds.centerY())
+                    jellySaved = true
+                    host.postInvalidateOnAnimation()
+                } else {
+                    jellyKeyIndex = -1
+                }
+            }
             val glassScale = activeTheme.glassOpacity.coerceIn(0.4f, 1.4f)
             val useGlassAlpha = (activeTheme.surfaceStyle == KeySurfaceStyle.FROSTED_GLASS || activeTheme.hasGradient()) &&
                 kotlin.math.abs(glassScale - 1.0f) > 0.02f
@@ -2035,7 +2093,31 @@ class KeycapPaintPipeline(
                     val isLabelWave = isContinuousChroma && activeTheme.chromaStyle == ChromaStyle.LABEL_WAVE
                     val prevSmall = if (isLabelWave) labelPaintSmall.color else 0
                     if (isLabelWave) labelPaintSmall.color = labelWaveColor
-                    if (!host.isNumpad && host.spacebarSwipeMode == KeyboardPreferences.SpacebarSwipeMode.LAYOUT_SWITCH && host.enabledLayoutsCount > 1 && !host.isSpaceCursorMoving) {
+                    val showLengthMeter = activeTheme.pressEffect == PressEffect.LENGTH_METER &&
+                        !host.isPasswordField &&
+                        host.textLengthBeforeCursor >= 0
+                    if (showLengthMeter) {
+                        val len = host.textLengthBeforeCursor
+                        val over = len > 160
+                        val frac = (len.toFloat() / 160f).coerceIn(0f, 1f)
+                        meterFillPaint.color = if (over) 0xFFC0392B.toInt() else 0xFFF2B84B.toInt()
+                        val saveCount = canvas.save()
+                        meterClipPath.reset()
+                        meterClipPath.addRoundRect(drawBounds, keyCorner, keyCorner, Path.Direction.CW)
+                        canvas.clipPath(meterClipPath)
+                        canvas.drawRect(
+                            drawBounds.left,
+                            drawBounds.top,
+                            drawBounds.left + drawBounds.width() * frac,
+                            drawBounds.bottom,
+                            meterFillPaint,
+                        )
+                        canvas.restoreToCount(saveCount)
+                        val prevMeterText = labelPaintSmall.color
+                        labelPaintSmall.color = if (over) Color.WHITE else activeTheme.labelColor
+                        canvas.drawText("$len / 160", cx, cySmall, labelPaintSmall)
+                        labelPaintSmall.color = prevMeterText
+                    } else if (!host.isNumpad && host.spacebarSwipeMode == KeyboardPreferences.SpacebarSwipeMode.LAYOUT_SWITCH && host.enabledLayoutsCount > 1 && !host.isSpaceCursorMoving) {
                         canvas.drawText("‹   $labelText   ›", cx, cySmall, labelPaintSmall)
                     } else {
                         canvas.drawText(labelText, cx, cySmall, labelPaintSmall)
@@ -2130,6 +2212,9 @@ class KeycapPaintPipeline(
                 }
             }
 
+            if (jellySaved) {
+                canvas.restore()
+            }
             if (isLabelWaveKey) {
                 vectorIconStrokePaint.color = prevVecStroke
                 vectorIconFillPaint.color = prevVecFill

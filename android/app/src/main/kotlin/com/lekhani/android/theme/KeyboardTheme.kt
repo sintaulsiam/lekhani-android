@@ -74,6 +74,16 @@ enum class RippleStyle(val titleBengali: String, val titleEnglish: String) {
 }
 
 /**
+ * PressEffect
+ * Composable zero-alloc press physics & utility feedback layered onto any theme.
+ */
+enum class PressEffect(val titleBengali: String, val titleEnglish: String) {
+    NONE("সাধারণ", "Standard"),
+    JELLY_SQUASH("জেলি বাউন্স", "Jelly Squash"),
+    LENGTH_METER("দৈর্ঘ্য মিটার", "Length Meter");
+}
+
+/**
  * KeySurfaceStyle
  * Physical surface material & shader rendering modes for 120 FPS zero-alloc keycaps.
  */
@@ -154,6 +164,7 @@ data class KeyboardTheme(
     val glowIntensity: Float = 1.0f,
     val artworkOpacity: Float = 1.0f,
     val glassOpacity: Float = 1.0f,
+    val pressEffect: PressEffect = PressEffect.NONE,
     val extensionsJson: String = "",
 ) {
     /** True when the theme defines a static two-stop background gradient. */
@@ -306,6 +317,11 @@ object ThemeRegistry {
     const val ID_BLUE_HYDRANGEA = "blue_hydrangea"
     const val ID_COBALT_DEPTH = "cobalt_depth"
     const val ID_OCEANIC_TEAL = "oceanic_teal"
+
+    // Signature Interactive Presets (v1 Spec Trio)
+    const val ID_JELLY_KEYS = "jelly_keys"
+    const val ID_RIPPLE_POND = "ripple_pond"
+    const val ID_LENGTH_METER = "length_meter"
 
     // Legacy Aliases
     const val ID_SAKURA_DUSK = ID_SAKURA_BLOSSOM
@@ -2685,6 +2701,82 @@ object ThemeRegistry {
         keyShadowDp = 2f,
     )
 
+    // ── Signature Interactive Trio (Jelly Keys / Ripple Pond / Length Meter) ──
+
+    val THEME_JELLY_KEYS = KeyboardTheme(
+        id = ID_JELLY_KEYS,
+        nameBengali = "জেলি কিজ",
+        nameEnglish = "Jelly Keys",
+        backgroundColor = 0xFFECCDFB.toInt(),
+        keyNormalColor = 0xFFFFC4DF.toInt(),
+        keyShiftColor = 0xFFB9E6FF.toInt(),
+        keySpaceColor = 0xFFFFC4DF.toInt(),
+        keyHasantaColor = 0xFFB9E6FF.toInt(),
+        keyBorderColor = 0x333A1E4D.toInt(),
+        labelColor = 0xFF3A1E4D.toInt(),
+        labelDimColor = 0xFF5D3A73.toInt(),
+        accentColor = 0xFF7B3FA0.toInt(),
+        rippleColor = 0x407B3FA0.toInt(),
+        glideStrokeColor = 0xFF7B3FA0.toInt(),
+        glideGlowColor = 0x337B3FA0.toInt(),
+        isDark = false,
+        category = ThemeCategory.AESTHETIC,
+        surfaceStyle = KeySurfaceStyle.CLAYMORPHIC,
+        cornerRadiusScale = 1.4f,
+        pressEffect = PressEffect.JELLY_SQUASH,
+        keyShadowDp = 2f,
+    )
+
+    val THEME_RIPPLE_POND = KeyboardTheme(
+        id = ID_RIPPLE_POND,
+        nameBengali = "রিপল পন্ড",
+        nameEnglish = "Ripple Pond",
+        backgroundColor = 0xFF08262D.toInt(),
+        keyNormalColor = 0xFF24505A.toInt(),
+        keyShiftColor = 0xFF2F6B68.toInt(),
+        keySpaceColor = 0xFF24505A.toInt(),
+        keyHasantaColor = 0xFF2F6B68.toInt(),
+        keyBorderColor = 0x409FE8E0.toInt(),
+        labelColor = 0xFFEFFFFC.toInt(),
+        labelDimColor = 0xFFB7DDD9.toInt(),
+        accentColor = 0xFF9FE8E0.toInt(),
+        rippleColor = 0xCC9FE8E0.toInt(),
+        glideStrokeColor = 0xFF9FE8E0.toInt(),
+        glideGlowColor = 0x339FE8E0.toInt(),
+        isDark = true,
+        isRgbChroma = true,
+        chromaMode = ChromaMode.REACTIVE_RIPPLE,
+        rippleStyle = RippleStyle.RING,
+        rippleDurationMs = 450,
+        rippleHueStep = 0f,
+        rippleRadiusScale = 1.0f,
+        cornerRadiusScale = 1.6f,
+        category = ThemeCategory.RGB_CHROMA,
+    )
+
+    val THEME_LENGTH_METER = KeyboardTheme(
+        id = ID_LENGTH_METER,
+        nameBengali = "লেন্থ মিটার",
+        nameEnglish = "Length Meter",
+        backgroundColor = 0xFFE8E1D5.toInt(),
+        keyNormalColor = 0xFFFFFFFF.toInt(),
+        keyShiftColor = 0xFFD9D0C1.toInt(),
+        keySpaceColor = 0xFFFFFFFF.toInt(),
+        keyHasantaColor = 0xFFD9D0C1.toInt(),
+        keyBorderColor = 0x26000000.toInt(),
+        labelColor = 0xFF222222.toInt(),
+        labelDimColor = 0xFF555555.toInt(),
+        accentColor = 0xFFC88719.toInt(),
+        rippleColor = 0x33F2B84B.toInt(),
+        glideStrokeColor = 0xFFC88719.toInt(),
+        glideGlowColor = 0x33F2B84B.toInt(),
+        isDark = false,
+        category = ThemeCategory.CLASSIC,
+        cornerRadiusScale = 0.6f,
+        pressEffect = PressEffect.LENGTH_METER,
+        keyShadowDp = 1.5f,
+    )
+
     val THEME_ASTRAL_MIRAGE = KeyboardTheme(
         id = ID_ASTRAL_MIRAGE,
         nameBengali = "অ্যাস্ট্রাল মিরাজ",
@@ -2882,6 +2974,9 @@ object ThemeRegistry {
         THEME_BLUE_HYDRANGEA,
         THEME_COBALT_DEPTH,
         THEME_OCEANIC_TEAL,
+        THEME_JELLY_KEYS,
+        THEME_RIPPLE_POND,
+        THEME_LENGTH_METER,
     )
 
     /**
@@ -2890,6 +2985,9 @@ object ThemeRegistry {
      */
     val FEATURED_THEME_IDS: List<String> = listOf(
         ID_TAP_WAVE_DARK,
+        ID_JELLY_KEYS,
+        ID_RIPPLE_POND,
+        ID_LENGTH_METER,
         ID_TAP_WAVE_AURORA,
         ID_RGB_WAVE_AMOLED,
         ID_CRYSTAL_DAYBREAK,

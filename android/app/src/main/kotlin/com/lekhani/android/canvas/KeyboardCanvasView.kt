@@ -260,6 +260,29 @@ class KeyboardCanvasView @JvmOverloads constructor(
         override fun postInvalidateDelayed(delayMs: Long) = this@KeyboardCanvasView.postInvalidateDelayed(delayMs)
         override val isPowerSaveMode: Boolean get() = this@KeyboardCanvasView.cachedPowerSaveMode
         override val isLowRamDevice: Boolean get() = this@KeyboardCanvasView.cachedLowRamDevice
+        override val isPasswordField: Boolean get() = this@KeyboardCanvasView.isPasswordField
+        override val textLengthBeforeCursor: Int get() = this@KeyboardCanvasView.cachedTextLength
+    }
+
+    @Volatile var isPasswordField: Boolean = false
+        private set
+    @Volatile var cachedTextLength: Int = -1
+        private set
+
+    fun setPasswordField(enabled: Boolean) {
+        if (isPasswordField != enabled) {
+            isPasswordField = enabled
+            invalidate()
+        }
+    }
+
+    fun updateTextLength(length: Int) {
+        if (cachedTextLength != length) {
+            cachedTextLength = length
+            if (activeTheme.pressEffect == com.lekhani.android.theme.PressEffect.LENGTH_METER) {
+                invalidate()
+            }
+        }
     }
 
     private val powerManager by lazy {

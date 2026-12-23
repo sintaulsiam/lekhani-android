@@ -12,7 +12,7 @@ class ThemeRegistryTest {
     fun testPresetThemesIntegrity() {
         val presets = ThemeRegistry.PRESET_THEMES
         assertTrue(presets.isNotEmpty())
-        assertEquals(96, presets.size)
+        assertEquals(99, presets.size)
 
         val tapWaveDark = presets.firstOrNull { it.id == ThemeRegistry.ID_TAP_WAVE_DARK }
         assertNotNull(tapWaveDark)
@@ -159,7 +159,7 @@ class ThemeRegistryTest {
 
         // Dynamic RGB Chroma themes
         val chromaThemes = presets.filter { it.category == ThemeCategory.RGB_CHROMA }
-        assertEquals(23, chromaThemes.size)
+        assertEquals(24, chromaThemes.size)
         for (ct in chromaThemes) {
             assertTrue("Chroma theme ${ct.id} must have isRgbChroma = true", ct.isRgbChroma)
             assertTrue("Chroma theme ${ct.id} must have non-NONE chromaMode", ct.chromaMode != ChromaMode.NONE)
@@ -250,6 +250,23 @@ class ThemeRegistryTest {
         for (theme in ThemeRegistry.PRESET_THEMES) {
             assertFalse("Preset ${theme.id} should not be marked as custom", theme.isCustom)
         }
+    }
+
+    @Test
+    fun testV1SignatureTrioRoundTripAndEffects() {
+        val jelly = ThemeRegistry.PRESET_THEMES.firstOrNull { it.id == ThemeRegistry.ID_JELLY_KEYS }
+        val pond = ThemeRegistry.PRESET_THEMES.firstOrNull { it.id == ThemeRegistry.ID_RIPPLE_POND }
+        val meter = ThemeRegistry.PRESET_THEMES.firstOrNull { it.id == ThemeRegistry.ID_LENGTH_METER }
+        assertNotNull(jelly)
+        assertNotNull(pond)
+        assertNotNull(meter)
+        assertEquals(PressEffect.JELLY_SQUASH, jelly!!.pressEffect)
+        assertEquals(PressEffect.LENGTH_METER, meter!!.pressEffect)
+        assertEquals(ChromaMode.REACTIVE_RIPPLE, pond!!.chromaMode)
+        assertEquals(450, pond.rippleDurationMs)
+        assertEquals(0f, pond.rippleHueStep, 0.001f)
+        assertEquals(PressEffect.JELLY_SQUASH, KeyboardTheme.fromJson(jelly.toJson()).pressEffect)
+        assertEquals(PressEffect.LENGTH_METER, KeyboardTheme.fromJson(meter.toJson()).pressEffect)
     }
 
     @Test

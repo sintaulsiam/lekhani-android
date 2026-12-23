@@ -89,6 +89,8 @@ class KeycapPaintPipelineTest {
 
         override var isPowerSaveMode: Boolean = false
         override var isLowRamDevice: Boolean = false
+        override var isPasswordField: Boolean = false
+        override var textLengthBeforeCursor: Int = -1
     }
 
     @Test

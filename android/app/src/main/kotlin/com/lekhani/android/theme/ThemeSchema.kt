@@ -145,6 +145,9 @@ object ThemeSchema {
             put("glowIntensity", theme.glowIntensity.toDouble())
             put("artworkOpacity", theme.artworkOpacity.toDouble())
             put("glassOpacity", theme.glassOpacity.toDouble())
+            if (theme.pressEffect != PressEffect.NONE) {
+                put("pressEffect", theme.pressEffect.name)
+            }
             if (theme.hasGradient()) {
                 put("bgGradStart", formatColorHex(theme.bgGradStart))
                 put("bgGradEnd", formatColorHex(theme.bgGradEnd))
@@ -620,6 +623,17 @@ object ThemeSchema {
         val glassOpacity = (styleObj?.optDouble("glassOpacity", obj.optDouble("glassOpacity", 1.0)) ?: 1.0)
             .toFloat()
             .let { if (it.isFinite()) it.coerceIn(0.4f, 1.4f) else 1.0f }
+        val rawPressEffect = (styleObj?.optString("pressEffect", "") ?: obj.optString("pressEffect", "")).trim()
+        val pressEffect = if (rawPressEffect.isEmpty()) {
+            PressEffect.NONE
+        } else {
+            try {
+                PressEffect.valueOf(rawPressEffect)
+            } catch (_: Exception) {
+                warnings.add("Unknown pressEffect '$rawPressEffect', used NONE")
+                PressEffect.NONE
+            }
+        }
 
         // Forward-compatible custom extensions bag
         val extensionsJson = obj.optJSONObject("extensions")?.toString() ?: ""
@@ -672,6 +686,7 @@ object ThemeSchema {
             glowIntensity = glowIntensity,
             artworkOpacity = artworkOpacity,
             glassOpacity = glassOpacity,
+            pressEffect = pressEffect,
             extensionsJson = extensionsJson,
         )
 
