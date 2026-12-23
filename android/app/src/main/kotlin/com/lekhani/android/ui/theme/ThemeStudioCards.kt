@@ -1110,11 +1110,11 @@ internal fun ThemePreviewBottomBar(
             if (theme.isRgbChroma && theme.chromaMode == ChromaMode.REACTIVE_RIPPLE) {
                 val glowKey = if (effectivePreviewTheme.glowIntensity < 0.9f) 0.65f else 1.25f
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         RippleStyle.values().forEach { style ->
                             val active = selectedRippleStyle == style
