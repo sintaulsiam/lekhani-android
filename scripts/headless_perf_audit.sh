@@ -40,12 +40,13 @@ print_mem_row() {
     local label="$1"
     local raw
     raw="$(adb shell dumpsys meminfo "${PKG}" 2>/dev/null || true)"
-    local priv_dirty rss total_pss
-    priv_dirty="$(echo "${raw}" | awk '/TOTAL / {print $3; exit}')"
-    total_pss="$(echo "${raw}" | awk '/TOTAL / {print $2; exit}')"
-    rss="$(echo "${raw}" | awk '/TOTAL RSS:/ {print $3; exit}')"
-    printf "%-26s | PSS: %8s KB | PrivDirty: %8s KB | RSS: %8s KB\n" \
-        "${label}" "${total_pss:-N/A}" "${priv_dirty:-N/A}" "${rss:-N/A}"
+    local pss priv_dirty swap_pss rss
+    pss="$(echo "${raw}" | awk '/^        TOTAL / {print $2; exit}')"
+    priv_dirty="$(echo "${raw}" | awk '/^        TOTAL / {print $3; exit}')"
+    swap_pss="$(echo "${raw}" | awk '/^        TOTAL / {print $5; exit}')"
+    rss="$(echo "${raw}" | awk '/^        TOTAL / {print $6; exit}')"
+    printf "%-26s | PSS: %7s KB | PrivDirty: %7s KB | SwapPss: %7s KB | RSS: %7s KB\n" \
+        "${label}" "${pss:-N/A}" "${priv_dirty:-N/A}" "${swap_pss:-N/A}" "${rss:-N/A}"
 }
 
 echo ""

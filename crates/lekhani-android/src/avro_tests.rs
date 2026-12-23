@@ -325,7 +325,8 @@ fn test_advanced_phonetic_expansion() {
     let (_, bash_cands) = transliterate_avro("bash");
     assert!(
         bash_cands.contains(&"বাঁশ".to_string()),
-        "bash should offer বাঁশ"
+        "bash should offer বাঁশ, got: {:?}",
+        bash_cands
     );
 
     let (_, dat_cands) = transliterate_avro("dat");

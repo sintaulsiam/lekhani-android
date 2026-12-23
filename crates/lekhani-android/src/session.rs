@@ -1994,8 +1994,8 @@ impl AndroidLekhaniSession {
                     && !typed_buffer.eq_ignore_ascii_case(&normalized)
                     && !is_honorific_shift_internal(&typed_buffer, &normalized)
                 {
-                    learner.record_candidate_selection(&typed_buffer, &normalized);
-                    learner.record_input_error(&typed_buffer, &normalized);
+                    learner.record_candidate_selection_direct(&typed_buffer, &normalized);
+                    learner.record_input_error_direct(&typed_buffer, &normalized);
                     if let Some(ref p) = prev_word {
                         crate::avro_helpers::record_bigram_memory(p, &typed_buffer, &normalized);
                     }
