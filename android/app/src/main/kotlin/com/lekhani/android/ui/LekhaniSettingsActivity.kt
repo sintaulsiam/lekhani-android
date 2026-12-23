@@ -475,7 +475,7 @@ fun LekhaniSettingsScreen(
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            if (selectedTab != 2) {
+            if (selectedTab == 0) {
             Column {
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
@@ -1641,7 +1641,7 @@ private fun LayoutsTabContent(
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
                     )
                 }
-                Button(
+                FilledTonalButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onOpenLayoutFlow()
@@ -1737,7 +1737,7 @@ private fun LayoutsTabContent(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     )
-                                    if (type == LekhaniLayoutType.LPS_PHONETIC || type == LekhaniLayoutType.AVRO) {
+                                    if (isChecked && (type == LekhaniLayoutType.LPS_PHONETIC || type == LekhaniLayoutType.AVRO)) {
                                         val kbP = remember { KeyboardPreferences.get(context) }
                                         var isClassic by remember {
                                             mutableStateOf(
@@ -1748,7 +1748,6 @@ private fun LayoutsTabContent(
                                         Surface(
                                             shape = CircleShape,
                                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                            modifier = Modifier.graphicsLayer { alpha = if (isChecked) 1f else 0.45f }
                                         ) {
                                             Row(
                                                 modifier = Modifier.padding(3.dp),
@@ -1800,7 +1799,14 @@ private fun LayoutsTabContent(
                                         },
                                         modifier = Modifier.size(18.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .width(1.dp)
+                                            .height(22.dp)
+                                            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
                                     LekhaniSwitch(
                                         checked = isChecked,
                                         enabled = !isChecked || enabledLayouts.size > 1,
