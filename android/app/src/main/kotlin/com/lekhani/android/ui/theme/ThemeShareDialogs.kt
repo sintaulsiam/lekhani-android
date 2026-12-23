@@ -54,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -148,6 +149,24 @@ fun ThemeShareDialog(
                     Icon(Icons.Filled.Link, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(if (isEnglish) "Share Link" else "লিংক শেয়ার করুন")
+                }
+
+                val qrBitmap = remember(shareLink) { renderThemeQrBitmap(shareLink, 384) }
+                if (qrBitmap != null) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                    ) {
+                        androidx.compose.foundation.Image(
+                            bitmap = qrBitmap.asImageBitmap(),
+                            contentDescription = if (isEnglish) "Offline theme QR code" else "অফলাইন থিম কিউআর কোড",
+                            modifier = Modifier
+                                .size(156.dp)
+                                .padding(8.dp),
+                        )
+                    }
                 }
 
                 Row(
@@ -697,7 +716,33 @@ private fun MiniColorDots(theme: KeyboardTheme) {
     }
 }
 
+private fun renderThemeQrBitmap(content: String, sizePx: Int): android.graphics.Bitmap? {
+    if (content.isBlank()) return null
+    return runCatching {
+        val hints = mapOf(
+            com.google.zxing.EncodeHintType.MARGIN to 1,
+            com.google.zxing.EncodeHintType.CHARACTER_SET to "UTF-8",
+        )
+        val matrix = com.google.zxing.qrcode.QRCodeWriter().encode(
+            content,
+            com.google.zxing.BarcodeFormat.QR_CODE,
+            sizePx,
+            sizePx,
+            hints,
+        )
+        val pixels = IntArray(sizePx * sizePx)
+        for (y in 0 until sizePx) {
+            val offset = y * sizePx
+            for (x in 0 until sizePx) {
+                pixels[offset + x] = if (matrix.get(x, y)) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+            }
+        }
+        android.graphics.Bitmap.createBitmap(pixels, sizePx, sizePx, android.graphics.Bitmap.Config.ARGB_8888)
+    }.getOrNull()
+}
+
 private fun copyToClipboard(context: Context, label: String, text: String) {
+
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
     cm.setPrimaryClip(ClipData.newPlainText(label, text))
 }

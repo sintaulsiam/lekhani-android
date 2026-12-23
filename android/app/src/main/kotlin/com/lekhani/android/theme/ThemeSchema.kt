@@ -157,6 +157,12 @@ object ThemeSchema {
             if (theme.pairedThemeId.isNotBlank()) {
                 put("pairedThemeId", theme.pairedThemeId)
             }
+            if (theme.soundPack.isNotBlank()) {
+                put("soundPack", theme.soundPack)
+            }
+            if (theme.hapticDurationMs >= 0) {
+                put("hapticDurationMs", theme.hapticDurationMs)
+            }
             if (theme.hasGradient()) {
                 put("bgGradStart", formatColorHex(theme.bgGradStart))
                 put("bgGradEnd", formatColorHex(theme.bgGradEnd))
@@ -649,6 +655,10 @@ object ThemeSchema {
             ?: obj.optString("fontStyle", "").trim()
         val pairedThemeId = styleObj?.optString("pairedThemeId", obj.optString("pairedThemeId", ""))?.trim()
             ?: obj.optString("pairedThemeId", "").trim()
+        val soundPack = styleObj?.optString("soundPack", obj.optString("soundPack", ""))?.trim()
+            ?: obj.optString("soundPack", "").trim()
+        val hapticDurationMs = styleObj?.optInt("hapticDurationMs", obj.optInt("hapticDurationMs", -1))
+            ?: obj.optInt("hapticDurationMs", -1)
 
         // Forward-compatible custom extensions bag
         val extensionsJson = obj.optJSONObject("extensions")?.toString() ?: ""
@@ -705,6 +715,8 @@ object ThemeSchema {
             pressEffectsMask = pressEffectsMask,
             fontStyle = fontStyle,
             pairedThemeId = pairedThemeId,
+            soundPack = soundPack,
+            hapticDurationMs = hapticDurationMs,
             extensionsJson = extensionsJson,
         )
 

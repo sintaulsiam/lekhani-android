@@ -194,6 +194,8 @@ data class KeyboardTheme(
     val pressEffectsMask: Int = pressEffect.bit,
     val fontStyle: String = "",
     val pairedThemeId: String = "",
+    val soundPack: String = "",
+    val hapticDurationMs: Int = -1,
     val extensionsJson: String = "",
 ) {
     /** True when the theme has [effect] active (zero-alloc bitwise check). */

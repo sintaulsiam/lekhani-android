@@ -319,6 +319,7 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.kotlinx.coroutines.android)
     implementation("sh.calvin.reorderable:reorderable:2.4.0")
+    implementation("com.google.zxing:core:3.5.3")
 
     // UniFFI JNA runtime — required by the generated Kotlin bindings to load
     // liblekhani_android.so from the jniLibs directory.

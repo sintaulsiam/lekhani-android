@@ -291,6 +291,10 @@ class KeyboardPreferences private constructor(context: Context) {
         SYSTEM_DEFAULT,
     }
 
+    var allowThemeTactileOverrides: Boolean
+        get() = prefs.getBoolean(KEY_ALLOW_THEME_TACTILE_OVERRIDES, false)
+        set(value) = prefs.edit().putBoolean(KEY_ALLOW_THEME_TACTILE_OVERRIDES, value).apply()
+
     var voiceRecognitionMode: VoiceRecognitionMode
         get() {
             val raw = prefs.getString(KEY_VOICE_RECOGNITION_MODE, VoiceRecognitionMode.AUTO_FALLBACK.name)
@@ -1056,6 +1060,7 @@ class KeyboardPreferences private constructor(context: Context) {
         const val KEY_HEATMAP_COUNTS_RAW = "pref_heatmap_counts_raw"
         const val KEY_HEATMAP_RESET_TOKEN = "pref_heatmap_reset_token"
         const val KEY_VOICE_RECOGNITION_MODE = "pref_voice_recognition_mode"
+        const val KEY_ALLOW_THEME_TACTILE_OVERRIDES = "pref_allow_theme_tactile_overrides"
         const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
 
         const val FONT_SYSTEM = "SYSTEM_DEFAULT"
