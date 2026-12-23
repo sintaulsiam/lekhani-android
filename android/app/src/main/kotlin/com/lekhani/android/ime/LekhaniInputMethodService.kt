@@ -815,16 +815,7 @@ class LekhaniInputMethodService : InputMethodService() {
         _themeFlow.value = activeTheme
         keyboardView?.setChromaTapEffect(keyboardPrefs.chromaTapEffect)
         keyboardView?.setGboardKarsActive(false)
-        val enabledSlots = getEnabledLayoutSlots()
-        keyboardView?.enabledLayoutsCount = enabledSlots.size
-        keyboardView?.enabledLayoutLabels = enabledSlots.map { slot ->
-            if (slot.baseType == LekhaniLayoutType.ENGLISH) {
-                "English"
-            } else {
-                com.lekhani.android.model.LayoutRegistry.getBengaliName(slot)
-            }
-        }
-        keyboardView?.enabledLayoutIndex = enabledSlots.indexOf(getCurrentLayoutSlot()).coerceAtLeast(0)
+        syncEnabledLayoutCarousel()
         // Self-healing synchronization: Ensure keyboardView's layout matches session layout
         val curLayout = if (engineReady) {
             val l = session.getLayout()
@@ -2585,6 +2576,20 @@ class LekhaniInputMethodService : InputMethodService() {
         return LayoutRegistry.LayoutSlot(cur, isClassicVariant = isClassic)
     }
 
+    private fun syncEnabledLayoutCarousel() {
+        val enabledSlots = getEnabledLayoutSlots()
+        keyboardView?.enabledLayoutsCount = enabledSlots.size
+        keyboardView?.enabledLayoutLabels = enabledSlots.map { slot ->
+            val isClassic = slot.isClassicVariant || when (slot.baseType) {
+                LekhaniLayoutType.AVRO -> keyboardPrefs.pureAvroMode
+                LekhaniLayoutType.LPS_PHONETIC -> keyboardPrefs.lpsClassicMode
+                else -> false
+            }
+            LayoutRegistry.getSpacebarNativeName(slot.baseType, isClassic)
+        }
+        keyboardView?.enabledLayoutIndex = enabledSlots.indexOf(getCurrentLayoutSlot()).coerceAtLeast(0)
+    }
+
     fun switchLayoutSlot(slot: LayoutRegistry.LayoutSlot, persist: Boolean = true) {
         keyboardPrefs.activeClassicVariant = slot.isClassicVariant
         switchLayoutInternal(slot.baseType, persist = persist, resetClassicVariant = false)
@@ -3877,6 +3882,7 @@ class LekhaniInputMethodService : InputMethodService() {
         emojiSearchSession?.setLayout(layout)
         keyboardView?.setLayout(LayoutRegistry.get(layout), layout, shifted = false)
         keyboardView?.setGboardKarsActive(false)
+        syncEnabledLayoutCarousel()
         if (layout == LekhaniLayoutType.ENGLISH) {
             ensureEnglishDictionaryLoaded()
         } else {
@@ -4172,6 +4178,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 )
                 syncPhoneticModeState(curLayout)
                 keyboardView?.setClassicVariant(nowClassic)
+                syncEnabledLayoutCarousel()
                 updateCandidatesVisibility()
                 val label = if (keyboardPrefs.uiLanguage == "en") {
                     if (nowClassic) "Classic Mode" else "Smart Mode"
