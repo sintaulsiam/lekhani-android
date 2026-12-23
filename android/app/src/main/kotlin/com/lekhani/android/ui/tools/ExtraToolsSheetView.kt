@@ -172,76 +172,50 @@ fun ExtraToolsSheetView(
     val isHoveringToolbar = (draggedTool != null && currentTouchPosInRoot.y < vaultTop)
     val isHoveringVault = (draggedTool != null && currentTouchPosInRoot.y >= vaultTop)
 
-    // Calculate Toolbar placement target index (row-aware 2D grid insertion)
+    // Calculate Toolbar placement target index (exact 4-col nearest-cell hit-testing)
     val toolbarPlacement = remember(currentTouchPosInRoot, activeTools.size, isHoveringToolbar) {
         if (!isHoveringToolbar || activeTools.isEmpty()) {
             Triple(0, 0, activeTools.size)
         } else {
-            val chunked = activeTools.chunked(3)
-            var closestRow = 0
-            var minRowDist = Float.MAX_VALUE
-            for (r in chunked.indices) {
-                val firstItemIdx = r * 3
-                val b = (0 until chunked[r].size).firstNotNullOfOrNull { c -> toolbarItemBounds[firstItemIdx + c] } ?: continue
-                val distY = kotlin.math.abs(b.center.y - currentTouchPosInRoot.y)
-                if (distY < minRowDist) {
-                    minRowDist = distY
-                    closestRow = r
+            val cols = 4
+            var bestIdx = activeTools.size
+            var minDistSq = Float.MAX_VALUE
+            for (i in activeTools.indices) {
+                val b = toolbarItemBounds[i] ?: continue
+                val dx = b.center.x - currentTouchPosInRoot.x
+                val dy = b.center.y - currentTouchPosInRoot.y
+                val dSq = dx * dx + dy * dy
+                if (dSq < minDistSq) {
+                    minDistSq = dSq
+                    bestIdx = i
                 }
             }
-
-            val rowTools = chunked[closestRow]
-            val rowStartIdx = closestRow * 3
-            var rowTarget = rowTools.size
-            for (c in rowTools.indices) {
-                val itemIdx = rowStartIdx + c
-                val b = toolbarItemBounds[itemIdx] ?: continue
-                if (currentTouchPosInRoot.x < b.center.x) {
-                    rowTarget = c
-                    break
-                }
-            }
-
-            val flatIdx = (rowStartIdx + rowTarget).coerceIn(0, activeTools.size)
-            Triple(closestRow, rowTarget, flatIdx)
+            Triple(bestIdx / cols, bestIdx % cols, bestIdx)
         }
     }
     val toolbarDropRow = toolbarPlacement.first
     val toolbarDropCol = toolbarPlacement.second
     val toolbarDropIndex = toolbarPlacement.third
 
-    // Calculate Vault placement target index (row-aware 2D grid insertion)
+    // Calculate Vault placement target index (exact 4-col nearest-cell hit-testing)
     val vaultPlacement = remember(currentTouchPosInRoot, vaultTools.size, isHoveringVault) {
         if (!isHoveringVault || vaultTools.isEmpty()) {
             Triple(0, 0, vaultTools.size)
         } else {
-            val chunked = vaultTools.chunked(3)
-            var closestRow = 0
-            var minRowDist = Float.MAX_VALUE
-            for (r in chunked.indices) {
-                val firstItemIdx = r * 3
-                val b = (0 until chunked[r].size).firstNotNullOfOrNull { c -> vaultItemBounds[firstItemIdx + c] } ?: continue
-                val distY = kotlin.math.abs(b.center.y - currentTouchPosInRoot.y)
-                if (distY < minRowDist) {
-                    minRowDist = distY
-                    closestRow = r
+            val cols = 4
+            var bestIdx = vaultTools.size
+            var minDistSq = Float.MAX_VALUE
+            for (i in vaultTools.indices) {
+                val b = vaultItemBounds[i] ?: continue
+                val dx = b.center.x - currentTouchPosInRoot.x
+                val dy = b.center.y - currentTouchPosInRoot.y
+                val dSq = dx * dx + dy * dy
+                if (dSq < minDistSq) {
+                    minDistSq = dSq
+                    bestIdx = i
                 }
             }
-
-            val rowTools = chunked[closestRow]
-            val rowStartIdx = closestRow * 3
-            var rowTarget = rowTools.size
-            for (c in rowTools.indices) {
-                val itemIdx = rowStartIdx + c
-                val b = vaultItemBounds[itemIdx] ?: continue
-                if (currentTouchPosInRoot.x < b.center.x) {
-                    rowTarget = c
-                    break
-                }
-            }
-
-            val flatIdx = (rowStartIdx + rowTarget).coerceIn(0, vaultTools.size)
-            Triple(closestRow, rowTarget, flatIdx)
+            Triple(bestIdx / cols, bestIdx % cols, bestIdx)
         }
     }
     val vaultDropRow = vaultPlacement.first
@@ -555,10 +529,9 @@ fun ExtraToolsSheetView(
                         .onGloballyPositioned { coords ->
                             toolbarZoneBounds = coords.boundsInRoot()
                         }
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(toolbarBgColor)
-                        .border(if (isHoveringToolbar) 1.5.dp else 1.dp, toolbarBorderColor, RoundedCornerShape(12.dp))
-                        .padding(horizontal = 8.dp, vertical = 5.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (isHoveringToolbar) accentColor.copy(alpha = 0.06f) else Color.Transparent)
+                        .padding(horizontal = 2.dp, vertical = 2.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -591,7 +564,7 @@ fun ExtraToolsSheetView(
 
                     Spacer(modifier = Modifier.height(4.dp))
 
-                    val toolbarChunked = activeTools.chunked(3)
+                    val toolbarChunked = activeTools.chunked(4)
                     Column(
                         verticalArrangement = Arrangement.spacedBy(5.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -602,7 +575,7 @@ fun ExtraToolsSheetView(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                val rowStartIdx = rowIndex * 3
+                                val rowStartIdx = rowIndex * 4
                                 row.forEachIndexed { colIndex, tool ->
                                     val index = rowStartIdx + colIndex
                                     val isThisBeingDragged = (draggedTool == tool)
@@ -764,7 +737,7 @@ fun ExtraToolsSheetView(
                                         }
 
                                         // ── ZERO-SHIFT GHOST PILL OUTLINE (End of active tools) ───
-                                        if (isHoveringToolbar && index == activeTools.lastIndex && toolbarDropIndex == activeTools.size && row.size == 3) {
+                                        if (isHoveringToolbar && index == activeTools.lastIndex && toolbarDropIndex == activeTools.size && row.size == 4) {
                                             Box(
                                                 modifier = Modifier
                                                     .align(Alignment.CenterEnd)
@@ -777,7 +750,7 @@ fun ExtraToolsSheetView(
                                         }
                                     }
                                 }
-                                repeat(3 - row.size) { emptyIdx ->
+                                repeat(4 - row.size) { emptyIdx ->
                                     val isAppendTarget = isHoveringToolbar &&
                                         rowIndex == toolbarChunked.lastIndex &&
                                         toolbarDropIndex == activeTools.size &&
@@ -816,16 +789,17 @@ fun ExtraToolsSheetView(
                     label = "vBg"
                 )
 
+                HorizontalDivider(color = borderColor.copy(alpha = 0.5f), thickness = 0.5.dp)
+
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .onGloballyPositioned { coords ->
                             vaultZoneBounds = coords.boundsInRoot()
                         }
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(vaultBgColor)
-                        .border(if (isHoveringVault) 1.5.dp else 1.dp, vaultBorderColor, RoundedCornerShape(12.dp))
-                        .padding(horizontal = 8.dp, vertical = 5.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (isHoveringVault) accentColor.copy(alpha = 0.08f) else Color.Transparent)
+                        .padding(horizontal = 2.dp, vertical = 2.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -893,7 +867,7 @@ fun ExtraToolsSheetView(
                             }
                         }
                     } else {
-                        val chunked = vaultTools.chunked(3)
+                        val chunked = vaultTools.chunked(4)
                         Column(
                             verticalArrangement = Arrangement.spacedBy(5.dp),
                             modifier = Modifier.fillMaxWidth()
@@ -904,7 +878,7 @@ fun ExtraToolsSheetView(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    val rowStartIdx = rowIndex * 3
+                                    val rowStartIdx = rowIndex * 4
                                     row.forEachIndexed { colIndex, tool ->
                                         val index = rowStartIdx + colIndex
                                         val isThisBeingDragged = (draggedTool == tool)
@@ -1077,7 +1051,7 @@ fun ExtraToolsSheetView(
                                         }
                                     }
 
-                                    repeat(3 - row.size) {
+                                    repeat(4 - row.size) {
                                         Spacer(modifier = Modifier.weight(1f))
                                     }
                                 }
