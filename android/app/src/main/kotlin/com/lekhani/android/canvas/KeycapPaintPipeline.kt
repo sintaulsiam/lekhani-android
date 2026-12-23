@@ -1773,7 +1773,7 @@ class KeycapPaintPipeline(
                 } else {
                     jellyKeyIndex = -1
                 }
-            } else if (activeTheme.hasPressEffect(PressEffect.KEY_TILT) && i == host.pressedKeyIndex && animatorsEnabled) {
+            } else if (activeTheme.hasPressEffect(PressEffect.KEY_TILT) && i == host.pressedKeyIndex && !host.isPasswordField && animatorsEnabled) {
                 canvas.save()
                 canvas.scale(1.0f, 0.94f, drawBounds.centerX(), drawBounds.bottom)
                 jellySaved = true

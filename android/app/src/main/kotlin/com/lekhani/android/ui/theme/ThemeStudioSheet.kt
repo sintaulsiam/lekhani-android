@@ -857,6 +857,7 @@ fun ThemeStudioSheet(
                         previewThemeId = activeThemeObj.id
                         previewRippleStyle = prefs.getRippleOverrideForTheme(activeThemeObj.id)
                             .ifBlank { activeThemeObj.rippleStyle.name }
+                        previewEffectsMask = null
                     },
                 shape = RoundedCornerShape(14.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -1000,6 +1001,7 @@ fun ThemeStudioSheet(
                                                 previewThemeId = ft.id
                                                 previewRippleStyle = prefs.getRippleOverrideForTheme(ft.id)
                                                     .ifBlank { ft.rippleStyle.name }
+                                                previewEffectsMask = null
                                             },
                                             onApply = {
                                                 selectedThemeId = ft.id
@@ -1009,6 +1011,7 @@ fun ThemeStudioSheet(
                                                 if (!isTestingLive) {
                                                     previewThemeId = null
                                                     previewRippleStyle = null
+                                                    previewEffectsMask = null
                                                 }
                                             },
                                         )
@@ -1095,10 +1098,12 @@ fun ThemeStudioSheet(
                                         if (!isTestingLive && previewThemeId == themeItem.id) {
                                             previewThemeId = null
                                             previewRippleStyle = null
+                                            previewEffectsMask = null
                                         } else {
                                             previewThemeId = themeItem.id
                                             previewRippleStyle = prefs.getRippleOverrideForTheme(themeItem.id)
                                                 .ifBlank { themeItem.rippleStyle.name }
+                                            previewEffectsMask = null
                                         }
                                     },
                                     onApply = {
@@ -1109,6 +1114,7 @@ fun ThemeStudioSheet(
                                         if (!isTestingLive) {
                                             previewThemeId = null
                                             previewRippleStyle = null
+                                            previewEffectsMask = null
                                         }
                                     },
                                     onFork = if (!themeItem.isCustom) {
@@ -1255,6 +1261,7 @@ fun ThemeStudioSheet(
                             isTestingLive = false
                             previewThemeId = null
                             previewRippleStyle = null
+                            previewEffectsMask = null
                             prefs.clearThemePreview()
                             showEditorDialog = true
                         },
@@ -1265,6 +1272,7 @@ fun ThemeStudioSheet(
                             isTestingLive = false
                             previewThemeId = null
                             previewRippleStyle = null
+                            previewEffectsMask = null
                             prefs.clearThemePreview()
                         }
                     )
