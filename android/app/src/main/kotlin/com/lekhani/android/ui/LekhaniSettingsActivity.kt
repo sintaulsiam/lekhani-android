@@ -475,6 +475,7 @@ fun LekhaniSettingsScreen(
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
+            if (selectedTab != 2) {
             Column {
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
@@ -587,6 +588,7 @@ fun LekhaniSettingsScreen(
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
                     thickness = 0.5.dp
                 )
+            }
             }
         },
         bottomBar = {

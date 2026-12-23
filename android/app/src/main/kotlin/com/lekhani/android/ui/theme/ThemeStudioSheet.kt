@@ -879,15 +879,31 @@ fun ThemeStudioSheet(
                                 }
                             )
                             .border(0.6.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(5.dp)),
-                        contentAlignment = Alignment.BottomEnd,
+                        contentAlignment = if (activeThemeObj.isRgbChroma && activeThemeObj.chromaStyle == ChromaStyle.LABEL_WAVE) Alignment.Center else Alignment.BottomEnd,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .padding(3.dp)
-                                .size(width = 9.dp, height = 5.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(Color(activeThemeObj.accentColor))
-                        )
+                        if (activeThemeObj.isRgbChroma && activeThemeObj.chromaStyle == ChromaStyle.LABEL_WAVE) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                listOf(0xFFFB7185, 0xFF4ADE80, 0xFF38BDF8).forEach { col ->
+                                    Box(
+                                        modifier = Modifier
+                                            .size(width = 5.dp, height = 2.5.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(col))
+                                    )
+                                }
+                            }
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .padding(3.dp)
+                                    .size(width = 9.dp, height = 5.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(Color(activeThemeObj.accentColor))
+                            )
+                        }
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(

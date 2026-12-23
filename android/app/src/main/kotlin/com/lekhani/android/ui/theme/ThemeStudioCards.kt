@@ -772,8 +772,10 @@ internal fun ThemeGridThumbnailCard(
                             Text(
                                 text = if (isEnglish) theme.surfaceStyle.titleEnglish else theme.surfaceStyle.titleBengali,
                                 fontSize = 10.sp,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Medium
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Normal,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         } else {
                             Text(
