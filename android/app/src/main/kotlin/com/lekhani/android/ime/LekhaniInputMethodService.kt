@@ -773,6 +773,7 @@ class LekhaniInputMethodService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        keyboardView?.updateTextLength(info.initialSelEnd.coerceAtLeast(0))
         val engineReady = assetsReadyLatch.count == 0L
         // Defer clipboard Binder IPC and expiry pruning until after the first frame
         // so opening the keyboard never stalls on ClipboardManager or JSON serialization.

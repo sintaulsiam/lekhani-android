@@ -2295,17 +2295,17 @@ class KeycapPaintPipeline(
                 }
                 KeyAction.SwitchNumeric -> {
                     val isLabelWave = isContinuousChroma && activeTheme.chromaStyle == ChromaStyle.LABEL_WAVE
-                    val prevSmall = if (isLabelWave) labelPaintSmall.color else 0
-                    if (isLabelWave) labelPaintSmall.color = labelWaveColor
+                    val prevSmall = labelPaintSmall.color
+                    labelPaintSmall.color = if (isLabelWave) labelWaveColor else activeTheme.labelColor
                     canvas.drawText(labelText, cx, cySmall, labelPaintSmall)
-                    if (isLabelWave) labelPaintSmall.color = prevSmall
+                    labelPaintSmall.color = prevSmall
                 }
                 KeyAction.SwitchMoreSymbols, KeyAction.SwitchAlpha, KeyAction.ToggleBengaliDigits -> {
                     val isLabelWave = isContinuousChroma && activeTheme.chromaStyle == ChromaStyle.LABEL_WAVE
-                    val prevSmall = if (isLabelWave) labelPaintSmall.color else 0
-                    if (isLabelWave) labelPaintSmall.color = labelWaveColor
+                    val prevSmall = labelPaintSmall.color
+                    labelPaintSmall.color = if (isLabelWave) labelWaveColor else activeTheme.labelColor
                     canvas.drawText(labelText, cx, cySmall, labelPaintSmall)
-                    if (isLabelWave) labelPaintSmall.color = prevSmall
+                    labelPaintSmall.color = prevSmall
                     if (host.showKeyHints) {
                         val hint = key.displayHint(host.isShifted)?.let { com.lekhani.android.model.BengaliDiacriticsFormatter.formatForDisplay(it) }
                         if (hint != null) {
