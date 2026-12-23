@@ -755,12 +755,70 @@ class KeycapPaintPipeline(
         style = Paint.Style.STROKE
         color = 0xFFF4D35E.toInt()
     }
-    private val heatmapCounts = IntArray(64)
+    private val heatmapLayoutCount = com.lekhani.android.ffi.LekhaniLayoutType.entries.size
+    private val heatmapByLayout: Array<IntArray> = Array(heatmapLayoutCount) { IntArray(64) }
+    private val heatmapMaxByLayout = IntArray(heatmapLayoutCount) { 1 }
     private var heatmapLastPressed: Int = -1
-    private var heatmapMaxCount: Int = 1
+    private var heatmapLastLayoutOrdinal: Int = -1
+    private var heatmapDirty: Boolean = false
     private val heatmapFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
+
+    fun resetHeatmap() {
+        for (arr in heatmapByLayout) arr.fill(0)
+        heatmapMaxByLayout.fill(1)
+        heatmapLastPressed = -1
+        heatmapLastLayoutOrdinal = -1
+        heatmapDirty = false
+    }
+
+    fun exportHeatmapState(): String {
+        val sb = StringBuilder(256)
+        val entries = com.lekhani.android.ffi.LekhaniLayoutType.entries
+        for (li in entries.indices) {
+            val arr = heatmapByLayout[li]
+            var hasAny = false
+            for (v in arr) {
+                if (v > 0) { hasAny = true; break }
+            }
+            if (!hasAny) continue
+            if (sb.isNotEmpty()) sb.append(';')
+            sb.append(entries[li].name).append(':')
+            for (k in arr.indices) {
+                if (k > 0) sb.append(',')
+                sb.append(arr[k])
+            }
+        }
+        heatmapDirty = false
+        return sb.toString()
+    }
+
+    fun importHeatmapState(raw: String) {
+        resetHeatmap()
+        if (raw.isBlank()) return
+        val entries = com.lekhani.android.ffi.LekhaniLayoutType.entries
+        for (section in raw.split(';')) {
+            val sep = section.indexOf(':')
+            if (sep <= 0) continue
+            val name = section.substring(0, sep)
+            val li = entries.indexOfFirst { it.name == name }
+            if (li < 0) continue
+            val arr = heatmapByLayout[li]
+            var maxVal = 1
+            val parts = section.substring(sep + 1).split(',')
+            val limit = minOf(arr.size, parts.size)
+            for (k in 0 until limit) {
+                val v = parts[k].toIntOrNull()?.coerceAtLeast(0) ?: 0
+                arr[k] = v
+                if (v > maxVal) maxVal = v
+            }
+            heatmapMaxByLayout[li] = maxVal
+        }
+        heatmapDirty = false
+    }
+
+    fun isHeatmapDirty(): Boolean = heatmapDirty
     private val kintsugiPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
@@ -1249,16 +1307,23 @@ class KeycapPaintPipeline(
         } else {
             trailLastPressed = -1
         }
-        // Track Typing Heatmap (in-memory integer counts only, skipped in password fields)
+        // Track per-layout Typing Heatmap (integer counts only, skipped in password fields)
+        val heatmapLayoutOrd = host.layoutType.ordinal.coerceIn(0, heatmapLayoutCount - 1)
+        val activeHeatmap = heatmapByLayout[heatmapLayoutOrd]
+        val activeHeatmapMax = heatmapMaxByLayout[heatmapLayoutOrd]
         if (activeTheme.hasPressEffect(PressEffect.HEATMAP) && !host.isPasswordField) {
-            if (host.pressedKeyIndex in 0 until heatmapCounts.size && host.pressedKeyIndex != heatmapLastPressed) {
-                val c = heatmapCounts[host.pressedKeyIndex] + 1
-                heatmapCounts[host.pressedKeyIndex] = c
-                if (c > heatmapMaxCount) heatmapMaxCount = c
+            val changedKey = host.pressedKeyIndex != heatmapLastPressed || heatmapLayoutOrd != heatmapLastLayoutOrdinal
+            if (host.pressedKeyIndex in 0 until activeHeatmap.size && changedKey) {
+                val c = activeHeatmap[host.pressedKeyIndex] + 1
+                activeHeatmap[host.pressedKeyIndex] = c
+                if (c > activeHeatmapMax) heatmapMaxByLayout[heatmapLayoutOrd] = c
+                heatmapDirty = true
             }
             heatmapLastPressed = host.pressedKeyIndex
+            heatmapLastLayoutOrdinal = heatmapLayoutOrd
         } else {
             heatmapLastPressed = -1
+            heatmapLastLayoutOrdinal = heatmapLayoutOrd
         }
         val themeCornerScale = activeTheme.cornerRadiusScale.coerceIn(0.4f, 1.8f)
         val themeBorderDp = activeTheme.borderWidthDp.coerceIn(0f, 3.0f)
@@ -1814,11 +1879,12 @@ class KeycapPaintPipeline(
             if (useGlassAlpha) {
                 bgPaint.alpha = prevBgAlpha
             }
-            // Typing Heatmap subtle tinted wash (counts only, skipped in password fields)
-            if (activeTheme.hasPressEffect(PressEffect.HEATMAP) && !host.isPasswordField && i in 0 until heatmapCounts.size) {
-                val count = heatmapCounts[i]
-                if (count > 0 && heatmapMaxCount > 0) {
-                    val heat = (count.toFloat() / heatmapMaxCount.toFloat()).coerceIn(0f, 1f)
+            // Typing Heatmap subtle tinted wash (per-layout counts only, skipped in password fields)
+            if (activeTheme.hasPressEffect(PressEffect.HEATMAP) && !host.isPasswordField && i in 0 until activeHeatmap.size) {
+                val count = activeHeatmap[i]
+                val maxForLayout = heatmapMaxByLayout[heatmapLayoutOrd]
+                if (count > 0 && maxForLayout > 0) {
+                    val heat = (count.toFloat() / maxForLayout.toFloat()).coerceIn(0f, 1f)
                     val heatColor = if (activeTheme.isDark) {
                         if (heat < 0.5f) {
                             androidx.core.graphics.ColorUtils.blendARGB(0x38FDE68A, 0x55F59E0B, heat * 2f)
@@ -2495,7 +2561,9 @@ class KeycapPaintPipeline(
             .coerceAtLeast(124f * density)
         val pillH = 31f * density
         val pillCx = spaceBounds.centerX().coerceIn(pillW * 0.5f + 8f * density, host.width - pillW * 0.5f - 8f * density)
-        val pillBottom = (spaceBounds.top - 8f * density).coerceAtLeast(pillH + 4f * density)
+        // Lift the carousel pill above the bottom letter row so it stays visible above the dragging thumb.
+        val pillBottom = (spaceBounds.top - spaceBounds.height() - 12f * density)
+            .coerceAtLeast(pillH + 4f * density)
         carouselRect.set(pillCx - pillW * 0.5f, pillBottom - pillH, pillCx + pillW * 0.5f, pillBottom)
         val corner = pillH * 0.5f
 

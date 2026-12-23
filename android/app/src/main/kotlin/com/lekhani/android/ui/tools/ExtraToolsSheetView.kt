@@ -843,9 +843,11 @@ fun ExtraToolsSheetView(
             Box(
                 modifier = Modifier
                     .offset {
+                        val liftedY = (cardOffset.y - 84.dp.toPx()).roundToInt()
+                            .coerceAtLeast(4.dp.toPx().roundToInt())
                         IntOffset(
                             (cardOffset.x - 42.dp.toPx()).roundToInt(),
-                            (cardOffset.y - 54.dp.toPx()).roundToInt()
+                            liftedY
                         )
                     }
                     .zIndex(9999f)

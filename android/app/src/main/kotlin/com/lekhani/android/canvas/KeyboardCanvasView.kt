@@ -204,6 +204,40 @@ class KeyboardCanvasView @JvmOverloads constructor(
     private val resolvedKeys = ArrayList<ResolvedKey>(50)
 
     // ── Keycap & Hardware Canvas Rendering Pipeline ───────────────────────────
+    private var heatmapLoadedOnce: Boolean = false
+    private var lastHeatmapResetToken: Long = -1L
+
+    fun syncHeatmapPrefs(prefs: KeyboardPreferences) {
+        val token = prefs.heatmapResetToken
+        if (lastHeatmapResetToken != -1L && token != lastHeatmapResetToken) {
+            keycapPaintPipeline.resetHeatmap()
+            lastHeatmapResetToken = token
+            heatmapLoadedOnce = true
+            invalidate()
+            return
+        }
+        lastHeatmapResetToken = token
+        if (!prefs.heatmapPersistEnabled) {
+            heatmapLoadedOnce = true
+            return
+        }
+        if (!heatmapLoadedOnce) {
+            keycapPaintPipeline.importHeatmapState(prefs.heatmapCountsRaw)
+            heatmapLoadedOnce = true
+        }
+    }
+
+    fun persistHeatmapIfDirty(prefs: KeyboardPreferences) {
+        if (!prefs.heatmapPersistEnabled) return
+        if (!keycapPaintPipeline.isHeatmapDirty()) return
+        prefs.heatmapCountsRaw = keycapPaintPipeline.exportHeatmapState()
+    }
+
+    fun resetHeatmap() {
+        keycapPaintPipeline.resetHeatmap()
+        invalidate()
+    }
+
     private val keycapPaintPipeline = KeycapPaintPipeline(keyboardPainter)
 
     private val paintHost = object : KeycapPaintPipeline.Host {
@@ -565,6 +599,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
         this.showKeyHints = prefs.showKeyHints
         this.swipeUpFlickEnabled = prefs.isSwipeUpFlickActive(layoutType)
         this.longPressClipboardShortcuts = prefs.longPressClipboardShortcuts
+        syncHeatmapPrefs(prefs)
 
         val styleId = prefs.fontStyle
         val tf = if (styleId == cachedFontStyleId && cachedFontTypeface != null) {

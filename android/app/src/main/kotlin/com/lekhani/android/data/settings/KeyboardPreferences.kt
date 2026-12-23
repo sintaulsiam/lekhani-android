@@ -289,6 +289,25 @@ class KeyboardPreferences private constructor(context: Context) {
         get() = prefs.getBoolean(KEY_SHOW_KEY_PREVIEWS, true)
         set(value) = prefs.edit().putBoolean(KEY_SHOW_KEY_PREVIEWS, value).apply()
 
+    var heatmapPersistEnabled: Boolean
+        get() = prefs.getBoolean(KEY_HEATMAP_PERSIST_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_HEATMAP_PERSIST_ENABLED, value).apply()
+
+    var heatmapCountsRaw: String
+        get() = prefs.getString(KEY_HEATMAP_COUNTS_RAW, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_HEATMAP_COUNTS_RAW, value).apply()
+
+    var heatmapResetToken: Long
+        get() = prefs.getLong(KEY_HEATMAP_RESET_TOKEN, 0L)
+        set(value) = prefs.edit().putLong(KEY_HEATMAP_RESET_TOKEN, value).apply()
+
+    fun clearHeatmapData() {
+        prefs.edit()
+            .remove(KEY_HEATMAP_COUNTS_RAW)
+            .putLong(KEY_HEATMAP_RESET_TOKEN, System.currentTimeMillis())
+            .apply()
+    }
+
     var showLayoutNameOnSpacebar: Boolean
         get() = prefs.getBoolean(KEY_SHOW_LAYOUT_NAME_ON_SPACEBAR, true)
         set(value) = prefs.edit().putBoolean(KEY_SHOW_LAYOUT_NAME_ON_SPACEBAR, value).apply()
@@ -1018,6 +1037,9 @@ class KeyboardPreferences private constructor(context: Context) {
 
         const val KEY_TOOLBAR_TOOLS = "toolbar_tools"
         const val KEY_VAULT_TOOLS = "vault_tools"
+        const val KEY_HEATMAP_PERSIST_ENABLED = "pref_heatmap_persist_enabled"
+        const val KEY_HEATMAP_COUNTS_RAW = "pref_heatmap_counts_raw"
+        const val KEY_HEATMAP_RESET_TOKEN = "pref_heatmap_reset_token"
         const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
 
         const val FONT_SYSTEM = "SYSTEM_DEFAULT"

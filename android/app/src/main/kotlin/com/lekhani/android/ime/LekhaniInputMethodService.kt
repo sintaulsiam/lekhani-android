@@ -2307,6 +2307,7 @@ class LekhaniInputMethodService : InputMethodService() {
         refreshContextJob = null
         avroStripJob = null
         persistUserLearnedAsync()
+        keyboardView?.persistHeatmapIfDirty(keyboardPrefs)
         try {
             val spatialJson = session.exportSpatialCalibration()
             if (spatialJson.isNotBlank() && spatialJson != "{}") {
