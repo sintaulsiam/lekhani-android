@@ -243,38 +243,38 @@ internal fun PreferencesGesturesAndDisplaySection(
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
                         )
                         val fonts = listOf(
-                            Pair(KeyboardPreferences.FONT_SYSTEM, if (isEnglish) "System" else "সিস্টেম"),
+                            Pair(KeyboardPreferences.FONT_SYSTEM, if (isEnglish) "Noto Sans" else "নোটো স্যান্স"),
+                            Pair(KeyboardPreferences.FONT_HIND_SILIGURI, if (isEnglish) "Hind Siliguri" else "হিন্দ শিলিগুড়ি"),
+                            Pair(KeyboardPreferences.FONT_BALOO_DA_2, if (isEnglish) "Baloo Da 2" else "বালু দা ২"),
+                            Pair(KeyboardPreferences.FONT_NOTO_SERIF_BENGALI, if (isEnglish) "Noto Serif" else "নোটো সেরিফ"),
+                            Pair(KeyboardPreferences.FONT_TIRO_BANGLA, if (isEnglish) "Tiro Bangla" else "তিরো বাংলা"),
+                            Pair(KeyboardPreferences.FONT_JETBRAINS_MONO, "JetBrains Mono"),
+                            Pair(KeyboardPreferences.FONT_SPACE_MONO, "Space Mono"),
                             Pair(KeyboardPreferences.FONT_SANS_SERIF, "Sans"),
                             Pair(KeyboardPreferences.FONT_SERIF, "Serif"),
                             Pair(KeyboardPreferences.FONT_MONOSPACE, "Mono")
                         )
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(3.dp),
-                                horizontalArrangement = Arrangement.spacedBy(3.dp)
-                            ) {
                             fonts.forEach { (style, label) ->
                                 val isSel = fontStyle == style
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(CircleShape)
-                                        .background(
-                                            if (isSel) MaterialTheme.colorScheme.primaryContainer
-                                            else Color.Transparent
-                                        )
-                                        .clickable {
-                                            fontStyle = style
-                                            prefs.fontStyle = style
-                                        }
-                                        .padding(vertical = 7.dp, horizontal = 2.dp),
-                                    contentAlignment = Alignment.Center
+                                Surface(
+                                    onClick = {
+                                        fontStyle = style
+                                        prefs.fontStyle = style
+                                    },
+                                    shape = CircleShape,
+                                    color = if (isSel) MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    border = androidx.compose.foundation.BorderStroke(
+                                        1.dp,
+                                        if (isSel) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                    )
                                 ) {
                                     Text(
                                         text = label,
@@ -283,13 +283,11 @@ internal fun PreferencesGesturesAndDisplaySection(
                                             fontSize = 11.5.sp
                                         ),
                                         color = if (isSel) MaterialTheme.colorScheme.onPrimaryContainer
-                                               else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        textAlign = TextAlign.Center
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                                     )
                                 }
-                            }
                             }
                         }
                     }

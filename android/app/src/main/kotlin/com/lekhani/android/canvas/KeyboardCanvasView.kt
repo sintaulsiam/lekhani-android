@@ -161,6 +161,8 @@ class KeyboardCanvasView @JvmOverloads constructor(
     private var themeBackdropBitmap: Bitmap? = null
     private var loadedThemeBackdropId: String = ""
     private var notoBengaliTypeface: Typeface? = null
+    private var cachedFontStyleId: String = ""
+    private var cachedFontTypeface: Typeface? = null
     private var loadedWallpaperUri: String = ""
     private var wallpaperOpacity: Float = 0.35f
     private var wallpaperDim: Float = 0.25f
@@ -556,18 +558,44 @@ class KeyboardCanvasView @JvmOverloads constructor(
         this.swipeUpFlickEnabled = prefs.isSwipeUpFlickActive(layoutType)
         this.longPressClipboardShortcuts = prefs.longPressClipboardShortcuts
 
-        val tf = when (prefs.fontStyle) {
-            KeyboardPreferences.FONT_SERIF -> Typeface.SERIF
-            KeyboardPreferences.FONT_SANS_SERIF -> Typeface.SANS_SERIF
-            KeyboardPreferences.FONT_MONOSPACE -> Typeface.MONOSPACE
-            else -> {
-                if (notoBengaliTypeface == null) {
-                    notoBengaliTypeface = runCatching {
-                        androidx.core.content.res.ResourcesCompat.getFont(context, com.lekhani.android.R.font.noto_sans_bengali)
-                    }.getOrNull()
+        val styleId = prefs.fontStyle
+        val tf = if (styleId == cachedFontStyleId && cachedFontTypeface != null) {
+            cachedFontTypeface!!
+        } else {
+            val loaded = when (styleId) {
+                KeyboardPreferences.FONT_SERIF -> Typeface.SERIF
+                KeyboardPreferences.FONT_SANS_SERIF -> Typeface.SANS_SERIF
+                KeyboardPreferences.FONT_MONOSPACE -> Typeface.MONOSPACE
+                KeyboardPreferences.FONT_HIND_SILIGURI -> runCatching {
+                    androidx.core.content.res.ResourcesCompat.getFont(context, com.lekhani.android.R.font.hind_siliguri)
+                }.getOrNull()
+                KeyboardPreferences.FONT_BALOO_DA_2 -> runCatching {
+                    androidx.core.content.res.ResourcesCompat.getFont(context, com.lekhani.android.R.font.baloo_da_2)
+                }.getOrNull()
+                KeyboardPreferences.FONT_NOTO_SERIF_BENGALI -> runCatching {
+                    androidx.core.content.res.ResourcesCompat.getFont(context, com.lekhani.android.R.font.noto_serif_bengali)
+                }.getOrNull()
+                KeyboardPreferences.FONT_TIRO_BANGLA -> runCatching {
+                    androidx.core.content.res.ResourcesCompat.getFont(context, com.lekhani.android.R.font.tiro_bangla)
+                }.getOrNull()
+                KeyboardPreferences.FONT_JETBRAINS_MONO -> runCatching {
+                    androidx.core.content.res.ResourcesCompat.getFont(context, com.lekhani.android.R.font.jetbrains_mono)
+                }.getOrNull()
+                KeyboardPreferences.FONT_SPACE_MONO -> runCatching {
+                    androidx.core.content.res.ResourcesCompat.getFont(context, com.lekhani.android.R.font.space_mono)
+                }.getOrNull()
+                else -> {
+                    if (notoBengaliTypeface == null) {
+                        notoBengaliTypeface = runCatching {
+                            androidx.core.content.res.ResourcesCompat.getFont(context, com.lekhani.android.R.font.noto_sans_bengali)
+                        }.getOrNull()
+                    }
+                    notoBengaliTypeface
                 }
-                notoBengaliTypeface ?: Typeface.DEFAULT
-            }
+            } ?: Typeface.DEFAULT
+            cachedFontStyleId = styleId
+            cachedFontTypeface = loaded
+            loaded
         }
         keycapPaintPipeline.setTypeface(tf)
 

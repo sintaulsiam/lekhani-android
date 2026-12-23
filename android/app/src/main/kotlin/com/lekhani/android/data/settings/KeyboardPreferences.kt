@@ -1024,6 +1024,12 @@ class KeyboardPreferences private constructor(context: Context) {
         const val FONT_SERIF = "SERIF"
         const val FONT_SANS_SERIF = "SANS_SERIF"
         const val FONT_MONOSPACE = "MONOSPACE"
+        const val FONT_HIND_SILIGURI = "HIND_SILIGURI"
+        const val FONT_BALOO_DA_2 = "BALOO_DA_2"
+        const val FONT_NOTO_SERIF_BENGALI = "NOTO_SERIF_BENGALI"
+        const val FONT_TIRO_BANGLA = "TIRO_BANGLA"
+        const val FONT_JETBRAINS_MONO = "JETBRAINS_MONO"
+        const val FONT_SPACE_MONO = "SPACE_MONO"
 
         const val SOUND_SYSTEM = "SYSTEM"
         const val SOUND_BUBBLE = "BUBBLE"
