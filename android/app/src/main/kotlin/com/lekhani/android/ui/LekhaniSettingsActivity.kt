@@ -78,7 +78,9 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -1042,7 +1044,7 @@ private fun SettingsHomeHub(
         HubItem(
             title = if (isEnglish) "Personal Dictionary" else "ব্যক্তিগত শব্দকোষ",
             subtitle = if (isEnglish) "Custom words & text shortcuts" else "নিজস্ব শব্দ ও টেক্সট শর্টকাট",
-            icon = Icons.Filled.Lock,
+            icon = Icons.Filled.MenuBook,
             keywords = "dictionary words shortcuts custom",
             onClick = onOpenDictionaryManager
         ),
@@ -1056,7 +1058,7 @@ private fun SettingsHomeHub(
         HubItem(
             title = if (isEnglish) "Setup Wizard" else "সেটআপ উইজার্ড",
             subtitle = if (isEnglish) "Re-run initial keyboard & theme setup" else "প্রাথমিক কীবোর্ড ও থিম সেটআপ আবার চালান",
-            icon = Icons.Filled.Shield,
+            icon = Icons.Filled.AutoAwesome,
             keywords = "wizard setup onboarding personalize",
             onClick = onRunWizard
         ),
@@ -1090,16 +1092,98 @@ private fun SettingsHomeHub(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Search pill
+        // Priority #1: Auto-collapsing IME status / activation banner ABOVE search
+        if (isEnabled && isActive) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.CheckCircle,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = if (isEnglish) "Active Keyboard · 100% Offline" else "সক্রিয় কীবোর্ড · শতভাগ অফলাইন",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilledTonalButton(
+                        onClick = onOpenTestTyping,
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+                        modifier = Modifier.height(30.dp)
+                    ) {
+                        Text(
+                            text = if (isEnglish) "Test" else "পরীক্ষা",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                        )
+                    }
+                }
+            }
+        } else {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text(
+                            text = if (!isEnabled) {
+                                if (isEnglish) "Enable Lekhani Keyboard" else "লেখনী কীবোর্ড চালু করুন"
+                            } else {
+                                if (isEnglish) "Select Lekhani as Active" else "লেখনী কীবোর্ড নির্বাচন করুন"
+                            },
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                        Text(
+                            text = if (isEnglish) "Tap to complete activation" else "সক্রিয় করতে ট্যাপ করুন",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                        )
+                    }
+                    Button(
+                        onClick = { if (!isEnabled) onOpenImeSettings() else onOpenImePicker() },
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                        modifier = Modifier.height(36.dp),
+                    ) {
+                        Text(
+                            text = if (!isEnabled) (if (isEnglish) "Enable" else "চালু করুন") else (if (isEnglish) "Select" else "বেছে নিন"),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        )
+                    }
+                }
+            }
+        }
+
+        // Search pill (sits cleanly right beneath activation banner, or at top once active)
         Surface(
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(46.dp)
+                .height(44.dp)
         ) {
             Row(
                 modifier = Modifier
@@ -1140,77 +1224,6 @@ private fun SettingsHomeHub(
                             contentDescription = if (isEnglish) "Clear" else "মুছুন",
                             modifier = Modifier.size(16.dp)
                         )
-                    }
-                }
-            }
-        }
-
-        // Auto-collapsing IME status pill
-        if (isEnabled && isActive) {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.CheckCircle,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = if (isEnglish) "Active Keyboard · 100% Offline" else "সক্রিয় কীবোর্ড · শতভাগ অফলাইন",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        ),
-                        modifier = Modifier.weight(1f)
-                    )
-                    FilledTonalButton(
-                        onClick = onOpenTestTyping,
-                        shape = CircleShape,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
-                        modifier = Modifier.height(30.dp)
-                    ) {
-                        Text(
-                            text = if (isEnglish) "Test" else "পরীক্ষা",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
-                        )
-                    }
-                }
-            }
-        } else {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.75f),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text(
-                            text = if (!isEnabled) {
-                                if (isEnglish) "Enable Lekhani Keyboard" else "লেখনী কীবোর্ড চালু করুন"
-                            } else {
-                                if (isEnglish) "Select Lekhani as Active" else "লেখনী কীবোর্ড নির্বাচন করুন"
-                            },
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                        )
-                        Text(
-                            text = if (isEnglish) "Tap to complete activation" else "সক্রিয় করতে ট্যাপ করুন",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    Button(onClick = { if (!isEnabled) onOpenImeSettings() else onOpenImePicker() }) {
-                        Text(if (!isEnabled) (if (isEnglish) "Enable" else "চালু করুন") else (if (isEnglish) "Select" else "বেছে নিন"))
                     }
                 }
             }
