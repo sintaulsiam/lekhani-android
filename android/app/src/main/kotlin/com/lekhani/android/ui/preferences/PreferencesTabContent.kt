@@ -279,7 +279,7 @@ fun PreferencesTabContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(44.dp),
-            shape = CircleShape,
+            shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Row(
@@ -421,7 +421,7 @@ fun PreferencesTabContent(
             )
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -489,7 +489,7 @@ fun PreferencesTabContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 12.dp),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow
             ) {
                 Column(
@@ -525,9 +525,9 @@ fun PreferencesTabContent(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .clickable { onOpenDictionaryManager() },
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow
             ) {
                 Row(
@@ -596,7 +596,7 @@ fun PreferencesTabContent(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(CircleShape)
+                            .clip(RoundedCornerShape(10.dp))
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                             .padding(3.dp),
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -606,13 +606,13 @@ fun PreferencesTabContent(
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(CircleShape)
+                                    .clip(RoundedCornerShape(8.dp))
                                     .clickable {
                                         appThemeMode = mode
                                         prefs.appThemeMode = mode
                                         onAppThemeModeChanged?.invoke(mode)
                                     },
-                                shape = CircleShape,
+                                shape = RoundedCornerShape(8.dp),
                                 color = if (isSel) MaterialTheme.colorScheme.surface else androidx.compose.ui.graphics.Color.Transparent,
                             ) {
                                 Row(

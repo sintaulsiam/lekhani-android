@@ -88,7 +88,7 @@ fun SettingsSectionCard(
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
@@ -287,7 +287,7 @@ fun <T> SettingsSegmentedRow(
             )
         }
         Surface(
-            shape = CircleShape,
+            shape = RoundedCornerShape(10.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHighest,
             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
             modifier = Modifier
@@ -303,13 +303,13 @@ fun <T> SettingsSegmentedRow(
                 options.forEach { (value, optionLabel) ->
                     val active = selectedValue == value
                     Surface(
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(8.dp),
                         color = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
                         border = if (active) BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)) else null,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .clip(CircleShape)
+                            .clip(RoundedCornerShape(8.dp))
                             .clickable { onSelect(value) },
                     ) {
                         Box(contentAlignment = Alignment.Center) {

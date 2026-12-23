@@ -1074,7 +1074,7 @@ internal fun ThemePreviewBottomBar(
                     } else {
                         Button(
                             onClick = onApply,
-                            shape = CircleShape,
+                            shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.height(34.dp),
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                         ) {
@@ -1119,13 +1119,13 @@ internal fun ThemePreviewBottomBar(
                         RippleStyle.values().forEach { style ->
                             val active = selectedRippleStyle == style
                             Surface(
-                                shape = CircleShape,
+                                shape = RoundedCornerShape(8.dp),
                                 color = if (active) MaterialTheme.colorScheme.primaryContainer
                                 else MaterialTheme.colorScheme.surfaceContainerHighest,
                                 border = if (active) BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
                                 else BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
                                 modifier = Modifier
-                                    .clip(CircleShape)
+                                    .clip(RoundedCornerShape(8.dp))
                                     .clickable {
                                         onRippleStyleSelected(style)
                                     },
@@ -1304,7 +1304,7 @@ internal fun ThemePreviewBottomBar(
                                     com.lekhani.android.theme.PressEffect.toggleInMask(selectedEffectsMask, effect)
                                 )
                             },
-                            shape = CircleShape,
+                            shape = RoundedCornerShape(8.dp),
                             color = if (active) MaterialTheme.colorScheme.primaryContainer
                             else MaterialTheme.colorScheme.surfaceContainerHigh,
                             border = BorderStroke(
@@ -1339,7 +1339,7 @@ internal fun ThemePreviewBottomBar(
                     if (selectedEffectsMask != theme.pressEffectsMask) {
                         Surface(
                             onClick = { onEffectsMaskChanged(theme.pressEffectsMask) },
-                            shape = CircleShape,
+                            shape = RoundedCornerShape(8.dp),
                             color = MaterialTheme.colorScheme.surfaceContainer,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                         ) {
