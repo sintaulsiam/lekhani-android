@@ -218,6 +218,9 @@ pub(crate) fn get_context_words<'a>(context: &'a str, buffer: &mut [&'a str; 16]
 pub(crate) fn get_bengali_next_words(context: &str, right_context: Option<&str>) -> Vec<String> {
     let mut words_buf = [""; 16];
     let count = get_context_words(context, &mut words_buf);
+    if count == 0 {
+        return Vec::new();
+    }
     let words = &words_buf[..count];
     let last_word = words.last().copied();
 
@@ -739,8 +742,8 @@ impl AndroidLekhaniSession {
             && (db.is_exact_dictionary_word(&updated) || db.trie.contains_exact(&updated))
         {
             if let Ok(mut learner) = db.learner.write() {
-                learner.record_candidate_selection_direct(&state.composing_buffer, &updated);
-                learner.record_input_error_direct(&state.composing_buffer, &updated);
+                learner.record_candidate_selection(&state.composing_buffer, &updated);
+                learner.record_input_error(&state.composing_buffer, &updated);
             }
         }
 
@@ -1982,8 +1985,8 @@ impl AndroidLekhaniSession {
                     && !typed_buffer.eq_ignore_ascii_case(&normalized)
                     && !is_honorific_shift_internal(&typed_buffer, &normalized)
                 {
-                    learner.record_candidate_selection_direct(&typed_buffer, &normalized);
-                    learner.record_input_error_direct(&typed_buffer, &normalized);
+                    learner.record_candidate_selection(&typed_buffer, &normalized);
+                    learner.record_input_error(&typed_buffer, &normalized);
                     if let Some(ref p) = prev_word {
                         crate::avro_helpers::record_bigram_memory(p, &typed_buffer, &normalized);
                     }
@@ -1993,6 +1996,13 @@ impl AndroidLekhaniSession {
                     if let Some(ref p) = prev_word {
                         learner.observe_committed_pair(p, &normalized);
                     }
+                }
+                let now_secs = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0);
+                if now_secs > 0 {
+                    learner.decay_if_needed(now_secs);
                 }
             }
             state.last_commit_action = Some(CommitAction::new(prev_word, normalized.clone()));
