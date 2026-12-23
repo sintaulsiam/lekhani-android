@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
@@ -489,13 +490,16 @@ fun ExtraToolsSheetView(
                     currentTouchPosInRoot.y < (toolbarZoneBounds.bottom + 24f).takeIf { toolbarZoneBounds.bottom > 0f }
                         .let { it ?: (rootBounds.top + 130f) }
                 )
+                val leadingCloseSlotDp = 36.dp
+                val leadingCloseSlotPx = with(LocalDensity.current) { leadingCloseSlotDp.toPx() + 6.dp.toPx() }
                 val stripDropIdx = remember(currentTouchPosInRoot, stripToolsWithoutDragged.size, isOverStrip, toolbarZoneBounds) {
                     if (!isOverStrip) -1
                     else if (stripToolsWithoutDragged.isEmpty()) 0
                     else {
-                        val w = (toolbarZoneBounds.width - 16f).coerceAtLeast(1f)
+                        val startX = toolbarZoneBounds.left + 6f + leadingCloseSlotPx
+                        val w = (toolbarZoneBounds.right - 6f - startX).coerceAtLeast(1f)
                         val count = stripToolsWithoutDragged.size + 1
-                        val relX = (currentTouchPosInRoot.x - toolbarZoneBounds.left - 8f).coerceIn(0f, w)
+                        val relX = (currentTouchPosInRoot.x - startX).coerceIn(0f, w)
                         ((relX / w) * count).toInt().coerceIn(0, stripToolsWithoutDragged.size)
                     }
                 }
@@ -534,10 +538,13 @@ fun ExtraToolsSheetView(
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
                                 val downId = down.id
+                                val startX = 6f + leadingCloseSlotPx
+                                // Ignore touches inside the leading Close button slot
+                                if (down.position.x < startX) return@awaitEachGesture
                                 val toolsAtDown = liveActiveTools
                                 if (toolsAtDown.isEmpty()) return@awaitEachGesture
-                                val w = (size.width - 12f).coerceAtLeast(1f)
-                                val relX = (down.position.x - 6f).coerceIn(0f, w)
+                                val w = (size.width - 6f - startX).coerceAtLeast(1f)
+                                val relX = (down.position.x - startX).coerceIn(0f, w)
                                 val hitIdx = ((relX / w) * toolsAtDown.size).toInt().coerceIn(0, toolsAtDown.lastIndex)
                                 val hitTool = toolsAtDown[hitIdx]
                                 val slop = viewConfiguration.touchSlop
@@ -588,6 +595,26 @@ fun ExtraToolsSheetView(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
+                        // Leading Close/Menu slot — 1:1 spacing match with the real keyboard strip!
+                        Box(
+                            modifier = Modifier
+                                .size(leadingCloseSlotDp)
+                                .clip(CircleShape)
+                                .background(accentColor.copy(alpha = 0.14f))
+                                .clickable {
+                                    draggedTool = null
+                                    isEditMode = false
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = if (isEnglish) "Exit edit mode" else "এডিট মোড বন্ধ করুন",
+                                tint = accentColor,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(2.dp))
                         if (displaySlots.isEmpty()) {
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Text(

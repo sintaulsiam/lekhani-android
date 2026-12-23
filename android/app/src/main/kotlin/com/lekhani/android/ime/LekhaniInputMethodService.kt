@@ -2110,10 +2110,29 @@ class LekhaniInputMethodService : InputMethodService() {
                         setInputViewMode(InputViewMode.KEYBOARD)
                     },
                     onEditModeChanged = { editing ->
+                        val v = toolsMenuView
+                        val stripH = maxOf(
+                            candidateStripComposeView?.height ?: 0,
+                            candidateStripCanvasView?.height ?: 0,
+                        ).takeIf { it > 0 } ?: (42f * resources.displayMetrics.density).toInt()
                         if (editing) {
                             candidateStripComposeView?.visibility = View.GONE
                             candidateStripCanvasView?.visibility = View.GONE
+                            v?.let { view ->
+                                val lp = view.layoutParams
+                                if (lp != null) {
+                                    lp.height = kbHeight + stripH
+                                    view.layoutParams = lp
+                                }
+                            }
                         } else {
+                            v?.let { view ->
+                                val lp = view.layoutParams
+                                if (lp != null) {
+                                    lp.height = kbHeight
+                                    view.layoutParams = lp
+                                }
+                            }
                             updateCandidatesVisibility()
                         }
                     },
