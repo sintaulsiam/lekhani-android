@@ -807,7 +807,11 @@ class KeycapPaintPipeline(
             updateLabelShadows()
         }
 
-        // ── Keyboard Canvas Background ─────────────────────────────────────
+        renderBackground(canvas, host, activeTheme, density)
+        renderRestOfFrame(canvas, host, activeTheme, density)
+    }
+
+    private fun renderBackground(canvas: Canvas, host: Host, activeTheme: KeyboardTheme, density: Float) {
         if (activeTheme.hasGradient() && host.width > 0f && host.height > 0f) {
             if (cachedBgGradStart != activeTheme.bgGradStart ||
                 cachedBgGradEnd != activeTheme.bgGradEnd ||
@@ -1198,6 +1202,9 @@ class KeycapPaintPipeline(
                 else -> Unit
             }
         }
+    }
+
+    private fun renderRestOfFrame(canvas: Canvas, host: Host, activeTheme: KeyboardTheme, density: Float) {
 
         val isReactiveRipple = activeTheme.isRgbChroma && activeTheme.chromaMode == ChromaMode.REACTIVE_RIPPLE && !host.isPasswordField
         val isContinuousChroma = activeTheme.isRgbChroma && !isReactiveRipple && !host.isPasswordField
@@ -2495,7 +2502,7 @@ class KeycapPaintPipeline(
         specularEdgePaint.color = 0x55FFFFFF
     }
 
-    private inline fun drawBakedStaticBackground(
+    private fun drawBakedStaticBackground(
         canvas: Canvas,
         theme: KeyboardTheme,
         width: Float,
