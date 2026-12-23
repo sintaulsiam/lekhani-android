@@ -68,6 +68,7 @@ import androidx.compose.material.icons.filled.Forest
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Wallpaper
@@ -910,6 +911,7 @@ internal fun ThemePreviewBottomBar(
     var artOvr by remember(theme.id) { mutableFloatStateOf(prefs.themeArtworkOverride) }
     var bordersEnabled by remember(theme.id) { mutableStateOf(prefs.showKeyBorders) }
     var flatOvr by remember(theme.id) { mutableStateOf(prefs.themeFlatOverride) }
+    var showTweaks by remember(theme.id) { mutableStateOf(false) }
 
     val effectivePreviewTheme = remember(theme, selectedRippleStyle, glowOvr, speedOvr, glassOvr, artOvr, flatOvr) {
         theme.copy(
@@ -1023,6 +1025,21 @@ internal fun ThemePreviewBottomBar(
                             modifier = Modifier.size(18.dp),
                         )
                     }
+                    IconButton(
+                        onClick = { showTweaks = !showTweaks },
+                        modifier = Modifier.size(30.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Tune,
+                            contentDescription = if (isEnglish) "Customize effects" else "ইফেক্ট কাস্টমাইজ করুন",
+                            tint = if (showTweaks || selectedEffectsMask != theme.pressEffectsMask) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(17.dp),
+                        )
+                    }
                     if (onFork != null) {
                         IconButton(onClick = onFork, modifier = Modifier.size(30.dp)) {
                             Icon(
@@ -1106,7 +1123,9 @@ internal fun ThemePreviewBottomBar(
                 )
             }
 
-            // Quick tap feedback & per-theme tweak rows (full-width labeled Material 3 segmented controls)
+            // Quick tap feedback & per-theme tweak rows (collapsed by default behind Tune button)
+            AnimatedVisibility(visible = showTweaks) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (theme.isRgbChroma && theme.chromaMode == ChromaMode.REACTIVE_RIPPLE) {
                 val glowKey = if (effectivePreviewTheme.glowIntensity < 0.9f) 0.65f else 1.25f
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1265,26 +1284,24 @@ internal fun ThemePreviewBottomBar(
                 }
             }
 
-            // Composable Press Effects (aligned label + CircleShape pills matching SettingsSegmentedRow)
+            // Composable Press Effects (compact 1-row layout aligned with SettingsSegmentedRow)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
                     text = if (isEnglish) "Effects" else "ইফেক্ট",
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .width(56.dp)
-                        .padding(top = 6.dp),
+                    modifier = Modifier.width(46.dp),
                     maxLines = 1,
                 )
                 @OptIn(ExperimentalLayoutApi::class)
                 FlowRow(
                     modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     val allEffects = remember {
                         listOf(
@@ -1292,7 +1309,7 @@ internal fun ThemePreviewBottomBar(
                             com.lekhani.android.theme.PressEffect.KEY_TILT to ("Tilt" to "টিল্ট"),
                             com.lekhani.android.theme.PressEffect.LENGTH_METER to ("Meter" to "মিটার"),
                             com.lekhani.android.theme.PressEffect.KEY_TRAIL to ("Trail" to "ট্রেইল"),
-                            com.lekhani.android.theme.PressEffect.HEATMAP to ("Heatmap" to "হিটম্যাপ"),
+                            com.lekhani.android.theme.PressEffect.HEATMAP to ("Heat" to "হিট"),
                             com.lekhani.android.theme.PressEffect.GOLD_SEAM_FLASH to ("Gold" to "গোল্ড"),
                         )
                     }
@@ -1314,21 +1331,21 @@ internal fun ThemePreviewBottomBar(
                             ),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
                             ) {
                                 if (active) {
                                     Icon(
                                         imageVector = Icons.Filled.Check,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(12.dp),
+                                        modifier = Modifier.size(11.dp),
                                     )
                                 }
                                 Text(
                                     text = if (isEnglish) labels.first else labels.second,
-                                    fontSize = 11.sp,
+                                    fontSize = 10.5.sp,
                                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                                     color = if (active) MaterialTheme.colorScheme.onPrimaryContainer
                                     else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1345,14 +1362,16 @@ internal fun ThemePreviewBottomBar(
                         ) {
                             Text(
                                 text = if (isEnglish) "Reset" else "রিসেট",
-                                fontSize = 11.sp,
+                                fontSize = 10.5.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
                             )
                         }
                     }
                 }
             }
+            } // end tweak Column
+            } // end AnimatedVisibility(showTweaks)
 
             // Bottom-anchored unified live test & theme switcher strip (never jumps vertically across themes)
             if (isTestingLive) {
