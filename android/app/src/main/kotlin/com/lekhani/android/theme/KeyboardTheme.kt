@@ -118,7 +118,9 @@ enum class KeySurfaceStyle(val titleBengali: String, val titleEnglish: String) {
     ACRYLIC_BLOCK("অ্যাক্রিলিক", "Acrylic Block"),
     ANODIZED_CNC("সিএনসি মেটাল", "Anodized CNC"),
     KINTSUGI("কিন্টসুগি", "Kintsugi"),
-    TINY_CITY("টাইনি সিটি", "Tiny City");
+    TINY_CITY("টাইনি সিটি", "Tiny City"),
+    GARDEN_BLOOM("গার্ডেন ব্লুম", "Garden Bloom"),
+    CLOCKWORK("ক্লকওয়ার্ক", "Clockwork");
 }
 
 /**
@@ -335,6 +337,11 @@ object ThemeRegistry {
     const val ID_KINTSUGI = "kintsugi"
     const val ID_TINY_CITY = "tiny_city"
     const val ID_WIND_DOWN = "wind_down"
+
+    // Optional Showcase Pack
+    const val ID_GROW_GARDEN = "grow_a_garden"
+    const val ID_CLOCKWORK = "clockwork"
+    const val ID_DEEP_SEA = "deep_sea"
 
     // Legacy Aliases
     const val ID_SAKURA_DUSK = ID_SAKURA_BLOSSOM
@@ -2903,6 +2910,79 @@ object ThemeRegistry {
         keyShadowDp = 1f,
     )
 
+    // ── Optional Showcase Pack (Reactive, Zero-Alloc, Calm at Rest) ──────────
+
+    val THEME_GROW_GARDEN = KeyboardTheme(
+        id = ID_GROW_GARDEN,
+        nameBengali = "গ্রো আ গার্ডেন",
+        nameEnglish = "Grow a Garden",
+        backgroundColor = 0xFFEAF6E6.toInt(),
+        keyNormalColor = 0xFFFFFFFF.toInt(),
+        keyShiftColor = 0xFF3E7A46.toInt(),
+        keySpaceColor = 0xFFFFFFFF.toInt(),
+        keyHasantaColor = 0xFF3E7A46.toInt(),
+        keyBorderColor = 0x263E7A46.toInt(),
+        labelColor = 0xFF1F3B22.toInt(),
+        labelDimColor = 0xFF456949.toInt(),
+        accentColor = 0xFF3E7A46.toInt(),
+        rippleColor = 0x333E7A46.toInt(),
+        glideStrokeColor = 0xFF3E7A46.toInt(),
+        glideGlowColor = 0x263E7A46.toInt(),
+        isDark = false,
+        category = ThemeCategory.CONTRAST_NATURE,
+        surfaceStyle = KeySurfaceStyle.GARDEN_BLOOM,
+        cornerRadiusScale = 1.25f,
+        keyShadowDp = 1.5f,
+    )
+
+    val THEME_CLOCKWORK = KeyboardTheme(
+        id = ID_CLOCKWORK,
+        nameBengali = "ক্লকওয়ার্ক",
+        nameEnglish = "Clockwork",
+        backgroundColor = 0xFF2B1D12.toInt(),
+        keyNormalColor = 0xFF46301E.toInt(),
+        keyShiftColor = 0xFF5D4028.toInt(),
+        keySpaceColor = 0xFF46301E.toInt(),
+        keyHasantaColor = 0xFF5D4028.toInt(),
+        keyBorderColor = 0x55C9973E.toInt(),
+        labelColor = 0xFFF7EBD2.toInt(),
+        labelDimColor = 0xFFCDB996.toInt(),
+        accentColor = 0xFFE0B354.toInt(),
+        rippleColor = 0x44E0B354.toInt(),
+        glideStrokeColor = 0xFFE0B354.toInt(),
+        glideGlowColor = 0x33E0B354.toInt(),
+        isDark = true,
+        category = ThemeCategory.MATERIALS,
+        surfaceStyle = KeySurfaceStyle.CLOCKWORK,
+        cornerRadiusScale = 1.15f,
+        keyShadowDp = 2f,
+    )
+
+    val THEME_DEEP_SEA = KeyboardTheme(
+        id = ID_DEEP_SEA,
+        nameBengali = "ডিপ সি",
+        nameEnglish = "Deep Sea",
+        backgroundColor = 0xFF04141F.toInt(),
+        keyNormalColor = 0xFF0B293C.toInt(),
+        keyShiftColor = 0xFF103A52.toInt(),
+        keySpaceColor = 0xFF0B293C.toInt(),
+        keyHasantaColor = 0xFF103A52.toInt(),
+        keyBorderColor = 0x3838BDF8.toInt(),
+        labelColor = 0xFFE6F6FF.toInt(),
+        labelDimColor = 0xFF9ACCE6.toInt(),
+        accentColor = 0xFF22D3EE.toInt(),
+        rippleColor = 0x6622D3EE.toInt(),
+        glideStrokeColor = 0xFF22D3EE.toInt(),
+        glideGlowColor = 0x4422D3EE.toInt(),
+        isDark = true,
+        isRgbChroma = true,
+        chromaMode = ChromaMode.REACTIVE_RIPPLE,
+        rippleStyle = RippleStyle.BEHIND_KEY_WAVE,
+        rippleDurationMs = 520,
+        rippleHueStep = 24f,
+        category = ThemeCategory.RGB_CHROMA,
+    )
+
     val THEME_ASTRAL_MIRAGE = KeyboardTheme(
         id = ID_ASTRAL_MIRAGE,
         nameBengali = "অ্যাস্ট্রাল মিরাজ",
@@ -3108,6 +3188,9 @@ object ThemeRegistry {
         THEME_KINTSUGI,
         THEME_TINY_CITY,
         THEME_WIND_DOWN,
+        THEME_GROW_GARDEN,
+        THEME_CLOCKWORK,
+        THEME_DEEP_SEA,
     )
 
     /**

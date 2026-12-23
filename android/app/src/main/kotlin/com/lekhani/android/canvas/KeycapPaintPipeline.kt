@@ -978,6 +978,37 @@ class KeycapPaintPipeline(
                         }
                     }
                 }
+                KeySurfaceStyle.GARDEN_BLOOM -> {
+                    drawBakedStaticBackground(canvas, activeTheme, host.width, host.height, density) { c, w, h ->
+                        cityPaint.color = 0x333E7A46
+                        val stems = floatArrayOf(0.12f, 0.32f, 0.54f, 0.74f, 0.90f)
+                        val heights = floatArrayOf(0.30f, 0.44f, 0.36f, 0.48f, 0.28f)
+                        for (si in stems.indices) {
+                            val sx = w * stems[si]
+                            val topY = h * (1f - heights[si])
+                            c.drawRect(sx - 1.5f * density, topY, sx + 1.5f * density, h, cityPaint)
+                            cityPaint.color = if (si % 2 == 0) 0x55F472B6 else 0x55F59E0B
+                            c.drawCircle(sx, topY, 7f * density, cityPaint)
+                            cityPaint.color = 0x333E7A46
+                        }
+                    }
+                }
+                KeySurfaceStyle.CLOCKWORK -> {
+                    drawBakedStaticBackground(canvas, activeTheme, host.width, host.height, density) { c, w, h ->
+                        kintsugiPaint.color = 0x44C9973E
+                        kintsugiPaint.strokeWidth = 2.0f * density
+                        val cx1 = w * 0.28f
+                        val cy1 = h * 0.48f
+                        val r1 = minOf(w, h) * 0.32f
+                        c.drawCircle(cx1, cy1, r1, kintsugiPaint)
+                        c.drawCircle(cx1, cy1, r1 * 0.58f, kintsugiPaint)
+                        val cx2 = w * 0.76f
+                        val cy2 = h * 0.56f
+                        val r2 = minOf(w, h) * 0.24f
+                        c.drawCircle(cx2, cy2, r2, kintsugiPaint)
+                        c.drawCircle(cx2, cy2, r2 * 0.52f, kintsugiPaint)
+                    }
+                }
                 KeySurfaceStyle.AURORA_BLOBS -> {
                     val w = host.width
                     val h = host.height
@@ -1817,7 +1848,7 @@ class KeycapPaintPipeline(
             }
 
             when (activeTheme.surfaceStyle) {
-                KeySurfaceStyle.KINTSUGI, KeySurfaceStyle.TINY_CITY -> Unit
+                KeySurfaceStyle.KINTSUGI, KeySurfaceStyle.TINY_CITY, KeySurfaceStyle.GARDEN_BLOOM, KeySurfaceStyle.CLOCKWORK -> Unit
                 KeySurfaceStyle.FROSTED_GLASS, KeySurfaceStyle.AURORA_BLOBS -> {
                     val isFrosted = activeTheme.surfaceStyle == KeySurfaceStyle.FROSTED_GLASS
                     frostedSheenPaint.color = if (activeTheme.isDark) 0x0CFFFFFF else 0x18FFFFFF
