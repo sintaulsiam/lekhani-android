@@ -259,6 +259,7 @@ object ThemeRegistry {
     const val ID_E_INK_PAPER = "e_ink_paper"
     const val ID_RETRO_PIXEL = "retro_pixel"
     const val ID_BRUTALIST = "brutalist"
+    const val ID_BRUTALIST_HARSH = "brutalist_harsh"
     const val ID_CLAY_PUFF = "clay_puff"
     const val ID_GUMDROP = "gumdrop"
     const val ID_TYPEWRITER = "typewriter"
@@ -1829,6 +1830,27 @@ object ThemeRegistry {
         surfaceStyle = KeySurfaceStyle.BRUTALIST,
     )
 
+    val THEME_BRUTALIST_HARSH = KeyboardTheme(
+        id = ID_BRUTALIST_HARSH,
+        nameBengali = "ব্রুটালিস্ট হার্শ",
+        nameEnglish = "Brutalist Harsh",
+        backgroundColor = 0xFFFFE600.toInt(),
+        keyNormalColor = 0xFFFFFFFF.toInt(),
+        keyShiftColor = 0xFF00D1FF.toInt(),
+        keySpaceColor = 0xFFFFFFFF.toInt(),
+        keyHasantaColor = 0xFFFF3D81.toInt(),
+        keyBorderColor = 0xFF000000.toInt(),
+        labelColor = 0xFF000000.toInt(),
+        labelDimColor = 0xFF333333.toInt(),
+        accentColor = 0xFFFF3D81.toInt(),
+        rippleColor = 0x4500D1FF.toInt(),
+        glideStrokeColor = 0xFF000000.toInt(),
+        glideGlowColor = 0x40FF3D81.toInt(),
+        isDark = false,
+        category = ThemeCategory.MATERIALS,
+        surfaceStyle = KeySurfaceStyle.BRUTALIST,
+    )
+
     val THEME_CLAY_PUFF = KeyboardTheme(
         id = ID_CLAY_PUFF,
         nameBengali = "ক্লে পাফ",
@@ -2812,6 +2834,7 @@ object ThemeRegistry {
         THEME_E_INK_PAPER,
         THEME_RETRO_PIXEL,
         THEME_BRUTALIST,
+        THEME_BRUTALIST_HARSH,
         THEME_CLAY_PUFF,
         THEME_GUMDROP,
         THEME_TYPEWRITER,

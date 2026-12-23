@@ -325,7 +325,15 @@ class CandidateStripCanvasView(context: Context) : View(context) {
             }
 
             if (item.hasVerbParadigm) {
-                canvas.drawCircle(rect.right - 9f * density, pillInsetV + 6f * density, dotRadius, dotPaint)
+                val prevAlpha = dotPaint.alpha
+                dotPaint.alpha = (prevAlpha * 0.55f).toInt().coerceIn(80, 180)
+                canvas.drawCircle(
+                    rect.right - 7f * density,
+                    pillInsetV + 6.5f * density,
+                    dotRadius * 0.8f,
+                    dotPaint,
+                )
+                dotPaint.alpha = prevAlpha
             }
         }
 

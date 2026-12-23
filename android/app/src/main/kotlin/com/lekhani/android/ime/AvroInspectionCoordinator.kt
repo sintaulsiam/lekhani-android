@@ -173,7 +173,7 @@ class AvroInspectionCoordinator(
 
         if (totalWordLen == 0) {
             val trimmedBefore = before.trimEnd()
-            if (trimmedBefore.isNotEmpty() && !suppressNextWordAfterCommit &&
+            if (trimmedBefore.isNotEmpty() &&
                 keyboardPrefs.isNextWordActive(mainSession.getLayout())) {
                 if (trimmedBefore == lastPredictedContext && !currentCandidateItems.isNullOrEmpty()) {
                     return AvroInspectionResult.NoChange
@@ -205,7 +205,7 @@ class AvroInspectionCoordinator(
         val isAsciiWord = !isBengali && word.isNotEmpty() && word.all { it in 'a'..'z' || it in 'A'..'Z' }
         if (!isBengali && !isAsciiWord) {
             val trimmedBefore = before.trimEnd()
-            if (trimmedBefore.isNotEmpty() && !suppressNextWordAfterCommit &&
+            if (trimmedBefore.isNotEmpty() &&
                 keyboardPrefs.isNextWordActive(mainSession.getLayout())) {
                 mainSession.setContext(trimmedBefore)
                 val nextWords = try { mainSession.predictNextWords(5u) } catch (_: Exception) { emptyList() }
@@ -232,7 +232,7 @@ class AvroInspectionCoordinator(
         }
         if (rawEnglish.isBlank()) {
             val trimmedBefore = before.trimEnd()
-            if (trimmedBefore.isNotEmpty() && !suppressNextWordAfterCommit &&
+            if (trimmedBefore.isNotEmpty() &&
                 keyboardPrefs.isNextWordActive(mainSession.getLayout())) {
                 mainSession.setContext(trimmedBefore)
                 val nextWords = try { mainSession.predictNextWords(5u) } catch (_: Exception) { emptyList() }

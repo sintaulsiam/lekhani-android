@@ -867,7 +867,10 @@ class LekhaniInputMethodService : InputMethodService() {
         // Android 11+ background privacy monitors and OEM battery keepers to kill the process.
         audioManager.cancelStreaming()
 
-        // 2. Drop transient auxiliary engine sessions and candidate strip arrays.
+        // 2. Flush learned vocabulary/stats to DPS so Settings (:settings) sees fresh data.
+        persistUserLearnedAsync()
+
+        // 3. Drop transient auxiliary engine sessions and candidate strip arrays.
         destroyEmojiSearchSession()
         clearInlineAutofillSuggestions()
         _candidateState.value = CandidateStripState.Empty

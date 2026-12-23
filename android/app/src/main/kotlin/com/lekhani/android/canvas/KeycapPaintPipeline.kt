@@ -1954,11 +1954,20 @@ class KeycapPaintPipeline(
                     if (host.showKeyHints) {
                         val hint = key.displayHint(host.isShifted)?.let { com.lekhani.android.model.BengaliDiacriticsFormatter.formatForDisplay(it) }
                         if (hint != null) {
-                            val hintX = drawBounds.right - 5f * density
-                            val hintY = drawBounds.top + 13f * density
+                            val isCapsuleKey = activeTheme.surfaceStyle == KeySurfaceStyle.TYPEWRITER ||
+                                activeTheme.surfaceStyle == KeySurfaceStyle.DOT_MATRIX ||
+                                activeTheme.surfaceStyle == KeySurfaceStyle.CLAYMORPHIC
+                            val hintX = if (isCapsuleKey) {
+                                cx + 2f * density
+                            } else {
+                                drawBounds.right - 5f * density
+                            }
+                            val hintY = if (isCapsuleKey) drawBounds.top + 11.5f * density else drawBounds.top + 13f * density
                             val isShiftedSpecialHint =
                                 (host.isShifted && key.shiftedHintLabel != null) || hint == "`"
                             val drawY = if (hint == "`") drawBounds.top + 15.5f * density else hintY
+                            val prevAlign = if (isCapsuleKey) hintPaint.textAlign else null
+                            if (isCapsuleKey) hintPaint.textAlign = Paint.Align.CENTER
                             if (isShiftedSpecialHint) {
                                 val prevColor = hintPaint.color
                                 hintPaint.color = activeTheme.accentColor
@@ -1967,6 +1976,7 @@ class KeycapPaintPipeline(
                             } else {
                                 canvas.drawText(hint, hintX, drawY, hintPaint)
                             }
+                            if (prevAlign != null) hintPaint.textAlign = prevAlign
                         }
                     }
                 }
@@ -1991,11 +2001,16 @@ class KeycapPaintPipeline(
                         if (host.showKeyHints) {
                             val hint = key.displayHint(host.isShifted)?.let { com.lekhani.android.model.BengaliDiacriticsFormatter.formatForDisplay(it) }
                             if (hint != null) {
-                                val hintX = drawBounds.right - 5f * density
-                                val hintY = drawBounds.top + 13f * density
+                                val isCapsuleKey = activeTheme.surfaceStyle == KeySurfaceStyle.TYPEWRITER ||
+                                    activeTheme.surfaceStyle == KeySurfaceStyle.DOT_MATRIX ||
+                                    activeTheme.surfaceStyle == KeySurfaceStyle.CLAYMORPHIC
+                                val hintX = if (isCapsuleKey) cx else drawBounds.right - 5f * density
+                                val hintY = if (isCapsuleKey) drawBounds.top + 11.5f * density else drawBounds.top + 13f * density
                                 val isShiftedSpecialHint =
                                     (host.isShifted && key.shiftedHintLabel != null) || hint == "`"
                                 val drawY = if (hint == "`") drawBounds.top + 15.5f * density else hintY
+                                val prevAlign = if (isCapsuleKey) hintPaint.textAlign else null
+                                if (isCapsuleKey) hintPaint.textAlign = Paint.Align.CENTER
                                 if (isShiftedSpecialHint) {
                                     val prevColor = hintPaint.color
                                     hintPaint.color = activeTheme.accentColor
@@ -2004,6 +2019,7 @@ class KeycapPaintPipeline(
                                 } else {
                                     canvas.drawText(hint, hintX, drawY, hintPaint)
                                 }
+                                if (prevAlign != null) hintPaint.textAlign = prevAlign
                             }
                         }
                     }

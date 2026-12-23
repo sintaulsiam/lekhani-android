@@ -12,7 +12,7 @@ class ThemeRegistryTest {
     fun testPresetThemesIntegrity() {
         val presets = ThemeRegistry.PRESET_THEMES
         assertTrue(presets.isNotEmpty())
-        assertEquals(95, presets.size)
+        assertEquals(96, presets.size)
 
         val tapWaveDark = presets.firstOrNull { it.id == ThemeRegistry.ID_TAP_WAVE_DARK }
         assertNotNull(tapWaveDark)
@@ -69,7 +69,7 @@ class ThemeRegistryTest {
         assertEquals(ChromaMode.REACTIVE_RIPPLE, KeyboardTheme.fromJson(pearlRgb.toJson()).chromaMode)
 
         val materials = presets.filter { it.category == ThemeCategory.MATERIALS }
-        assertEquals(28, materials.size)
+        assertEquals(29, materials.size)
         for (mat in materials) {
             val roundTrip = KeyboardTheme.fromJson(mat.toJson())
             assertEquals(mat.surfaceStyle, roundTrip.surfaceStyle)

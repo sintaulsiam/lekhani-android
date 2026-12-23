@@ -25,17 +25,40 @@ class CustomThemeManager private constructor(context: Context) {
     }
 
     private val prefs = deviceContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val storageFile = File(deviceContext.filesDir, "custom_themes.json")
+    @Volatile private var cachedThemes: List<KeyboardTheme> = emptyList()
+    @Volatile private var cachedLastModified: Long = -1L
 
     fun getAllCustomThemes(): List<KeyboardTheme> {
-        val jsonStr = prefs.getString(KEY_CUSTOM_THEMES_JSON, null) ?: return emptyList()
-        return try {
+        // Cross-process safe: reload from real file whenever :settings or IME writes an update.
+        val fileExists = storageFile.exists()
+        val mod = if (fileExists) storageFile.lastModified() else 0L
+        if (fileExists && mod == cachedLastModified && cachedLastModified > 0L) {
+            return cachedThemes
+        }
+        val jsonStr = if (fileExists) {
+            try {
+                storageFile.readText(Charsets.UTF_8)
+            } catch (_: Exception) {
+                null
+            }
+        } else {
+            // One-time migration from legacy SharedPreferences (which was stale across :settings & IME)
+            prefs.getString(KEY_CUSTOM_THEMES_JSON, null)?.also { legacy ->
+                try {
+                    storageFile.parentFile?.mkdirs()
+                    storageFile.writeText(legacy, Charsets.UTF_8)
+                } catch (_: Exception) {}
+            }
+        } ?: return emptyList()
+        val parsed = try {
             val jsonArray = JSONArray(jsonStr)
             val list = mutableListOf<KeyboardTheme>()
             for (i in 0 until jsonArray.length()) {
                 val obj = jsonArray.optJSONObject(i) ?: continue
                 try {
-                    val parsed = ThemeSchema.parseThemeObject(obj).theme
-                    list.add(if (!parsed.isCustom) parsed.copy(isCustom = true) else parsed)
+                    val t = ThemeSchema.parseThemeObject(obj).theme
+                    list.add(if (!t.isCustom) t.copy(isCustom = true) else t)
                 } catch (_: Exception) {
                     // Isolate corrupted entry so other saved themes remain intact
                 }
@@ -44,6 +67,9 @@ class CustomThemeManager private constructor(context: Context) {
         } catch (_: Exception) {
             emptyList()
         }
+        cachedThemes = parsed
+        cachedLastModified = if (storageFile.exists()) storageFile.lastModified() else 0L
+        return parsed
     }
 
     fun getCustomTheme(id: String): KeyboardTheme? {
@@ -194,12 +220,25 @@ class CustomThemeManager private constructor(context: Context) {
 
     private fun persistThemes(themes: List<KeyboardTheme>) {
         val snapshot = ArrayList(themes)
+        cachedThemes = snapshot
+        // Write synchronously to atomic temp file + rename so cross-process reads in IME see it immediately
+        val jsonArray = JSONArray()
+        for (theme in snapshot) {
+            jsonArray.put(ThemeSchema.encodeThemeObject(theme))
+        }
+        val payload = jsonArray.toString()
         ioExecutor.execute {
-            val jsonArray = JSONArray()
-            for (theme in snapshot) {
-                jsonArray.put(ThemeSchema.encodeThemeObject(theme))
-            }
-            prefs.edit { putString(KEY_CUSTOM_THEMES_JSON, jsonArray.toString()) }
+            try {
+                storageFile.parentFile?.mkdirs()
+                val tmp = File(storageFile.parentFile, "custom_themes.json.tmp")
+                tmp.writeText(payload, Charsets.UTF_8)
+                if (!tmp.renameTo(storageFile)) {
+                    storageFile.writeText(payload, Charsets.UTF_8)
+                    tmp.delete()
+                }
+                cachedLastModified = storageFile.lastModified()
+            } catch (_: Exception) {}
+            prefs.edit { putString(KEY_CUSTOM_THEMES_JSON, payload) }
         }
     }
 
