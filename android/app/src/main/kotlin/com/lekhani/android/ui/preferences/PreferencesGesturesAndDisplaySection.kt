@@ -135,45 +135,21 @@ internal fun PreferencesGesturesAndDisplaySection(
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.primary
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        val swipeOptions = listOf(
-                            Pair(
-                                if (isEnglish) "Cursor Navigation" else "কার্সর সরানো",
-                                KeyboardPreferences.SpacebarSwipeMode.CURSOR_NAV
-                            ),
-                            Pair(
-                                if (isEnglish) "Switch Layout" else "লেআউট পরিবর্তন",
-                                KeyboardPreferences.SpacebarSwipeMode.LAYOUT_SWITCH
-                            ),
-                            Pair(
-                                if (isEnglish) "Off" else "বন্ধ",
-                                KeyboardPreferences.SpacebarSwipeMode.DISABLED
-                            )
-                        )
-                        swipeOptions.forEach { pair ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable {
-                                        spacebarSwipeMode = pair.second
-                                        prefs.spacebarSwipeMode = pair.second
-                                    }
-                                    .padding(vertical = 4.dp, horizontal = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(
-                                    selected = spacebarSwipeMode == pair.second,
-                                    onClick = {
-                                        spacebarSwipeMode = pair.second
-                                        prefs.spacebarSwipeMode = pair.second
-                                    }
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(text = pair.first, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
-                            }
-                        }
-                    }
+                    com.lekhani.android.ui.components.SettingsSegmentedRow(
+                        options = listOf(
+                            KeyboardPreferences.SpacebarSwipeMode.CURSOR_NAV to
+                                (if (isEnglish) "Cursor" else "কার্সর"),
+                            KeyboardPreferences.SpacebarSwipeMode.LAYOUT_SWITCH to
+                                (if (isEnglish) "Layout" else "লেআউট"),
+                            KeyboardPreferences.SpacebarSwipeMode.DISABLED to
+                                (if (isEnglish) "Off" else "বন্ধ"),
+                        ),
+                        selectedValue = spacebarSwipeMode,
+                        onSelect = { mode ->
+                            spacebarSwipeMode = mode
+                            prefs.spacebarSwipeMode = mode
+                        },
+                    )
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
 
@@ -183,45 +159,21 @@ internal fun PreferencesGesturesAndDisplaySection(
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.primary
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        val bottomKeyOptions = listOf(
-                            Pair(
-                                if (isEnglish) "Language / Layout Switcher" else "ভাষা ও লেআউট সুইচার",
-                                KeyboardPreferences.BottomRowKeyMode.LANGUAGE_SWITCH
-                            ),
-                            Pair(
-                                if (isEnglish) "Emoji Key" else "ইমোজি কী",
-                                KeyboardPreferences.BottomRowKeyMode.EMOJI
-                            ),
-                            Pair(
-                                if (isEnglish) "Comma (,)" else "কমা (,)",
-                                KeyboardPreferences.BottomRowKeyMode.SMART
-                            )
-                        )
-                        bottomKeyOptions.forEach { pair ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable {
-                                        bottomRowKeyMode = pair.second
-                                        prefs.bottomRowKeyMode = pair.second
-                                    }
-                                    .padding(vertical = 4.dp, horizontal = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(
-                                    selected = bottomRowKeyMode == pair.second,
-                                    onClick = {
-                                        bottomRowKeyMode = pair.second
-                                        prefs.bottomRowKeyMode = pair.second
-                                    }
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(text = pair.first, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
-                            }
-                        }
-                    }
+                    com.lekhani.android.ui.components.SettingsSegmentedRow(
+                        options = listOf(
+                            KeyboardPreferences.BottomRowKeyMode.LANGUAGE_SWITCH to
+                                (if (isEnglish) "Globe" else "ভাষা"),
+                            KeyboardPreferences.BottomRowKeyMode.EMOJI to
+                                (if (isEnglish) "Emoji" else "ইমোজি"),
+                            KeyboardPreferences.BottomRowKeyMode.SMART to
+                                (if (isEnglish) "Comma (,)" else "কমা (,)"),
+                        ),
+                        selectedValue = bottomRowKeyMode,
+                        onSelect = { mode ->
+                            bottomRowKeyMode = mode
+                            prefs.bottomRowKeyMode = mode
+                        },
+                    )
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
 
@@ -259,45 +211,21 @@ internal fun PreferencesGesturesAndDisplaySection(
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.primary
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        val volOptions = listOf(
-                            Pair(
-                                if (isEnglish) "Off" else "বন্ধ",
-                                KeyboardPreferences.VolumeKeyCursorMode.DISABLED
-                            ),
-                            Pair(
-                                if (isEnglish) "Up = Left, Down = Right" else "ভলিউম আপ = বামে, ডাউন = ডানে",
-                                KeyboardPreferences.VolumeKeyCursorMode.UP_LEFT_DOWN_RIGHT
-                            ),
-                            Pair(
-                                if (isEnglish) "Up = Right, Down = Left" else "ভলিউম আপ = ডানে, ডাউন = বামে",
-                                KeyboardPreferences.VolumeKeyCursorMode.UP_RIGHT_DOWN_LEFT
-                            )
-                        )
-                        volOptions.forEach { pair ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable {
-                                        volumeKeyCursorMode = pair.second
-                                        prefs.volumeKeyCursorMode = pair.second
-                                    }
-                                    .padding(vertical = 4.dp, horizontal = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(
-                                    selected = volumeKeyCursorMode == pair.second,
-                                    onClick = {
-                                        volumeKeyCursorMode = pair.second
-                                        prefs.volumeKeyCursorMode = pair.second
-                                    }
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(text = pair.first, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
-                            }
-                        }
-                    }
+                    com.lekhani.android.ui.components.SettingsSegmentedRow(
+                        options = listOf(
+                            KeyboardPreferences.VolumeKeyCursorMode.DISABLED to
+                                (if (isEnglish) "Off" else "বন্ধ"),
+                            KeyboardPreferences.VolumeKeyCursorMode.UP_LEFT_DOWN_RIGHT to
+                                (if (isEnglish) "Up = Left" else "আপ = বামে"),
+                            KeyboardPreferences.VolumeKeyCursorMode.UP_RIGHT_DOWN_LEFT to
+                                (if (isEnglish) "Up = Right" else "আপ = ডানে"),
+                        ),
+                        selectedValue = volumeKeyCursorMode,
+                        onSelect = { mode ->
+                            volumeKeyCursorMode = mode
+                            prefs.volumeKeyCursorMode = mode
+                        },
+                    )
             }
         }
 
