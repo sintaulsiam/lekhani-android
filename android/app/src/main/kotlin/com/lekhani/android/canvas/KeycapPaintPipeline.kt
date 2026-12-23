@@ -2594,7 +2594,7 @@ class KeycapPaintPipeline(
         }
         val pillW = minOf(host.width - 28f * density, maxOf(140f * density, maxLabelW + 52f * density))
             .coerceAtLeast(116f * density)
-        val pillH = 29f * density
+        val pillH = 32f * density
         val pillCx = spaceBounds.centerX().coerceIn(pillW * 0.5f + 8f * density, host.width - pillW * 0.5f - 8f * density)
         // Sweet spot: slightly lifted above the lower letter row's center so it stays clear of the thumb
         // while remaining visually anchored to the Spacebar.
