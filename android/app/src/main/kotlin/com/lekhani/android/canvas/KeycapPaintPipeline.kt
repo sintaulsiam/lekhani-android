@@ -2484,7 +2484,15 @@ class KeycapPaintPipeline(
         val spaceBounds = host.resolvedKeys.firstOrNull { it.key.action == KeyAction.Space }?.bounds ?: return
         val labels = host.enabledLayoutLabels
         val count = labels.size
-        val pillW = minOf(host.width - 32f * density, 196f * density).coerceAtLeast(136f * density)
+        carouselTextPaint.textSize = 13.5f * density
+        carouselTextPaint.typeface = labelPaintSmall.typeface
+        var maxLabelW = 0f
+        for (li in 0 until count) {
+            val lw = carouselTextPaint.measureText(labels[li])
+            if (lw > maxLabelW) maxLabelW = lw
+        }
+        val pillW = minOf(host.width - 28f * density, maxOf(196f * density, maxLabelW + 84f * density))
+            .coerceAtLeast(136f * density)
         val pillH = 36f * density
         val pillCx = spaceBounds.centerX().coerceIn(pillW * 0.5f + 8f * density, host.width - pillW * 0.5f - 8f * density)
         val pillBottom = (spaceBounds.top - 10f * density).coerceAtLeast(pillH + 4f * density)
@@ -2523,14 +2531,12 @@ class KeycapPaintPipeline(
         carouselChevronPath.lineTo(rightChevX - chevW, chevCy + chevH)
         canvas.drawPath(carouselChevronPath, carouselChevronPaint)
 
-        // Clipped 1:1 scrolling layout labels
+        // Clipped 1:1 scrolling layout labels (dynamic spacing prevents overlap on long names)
         val clipLeft = carouselRect.left + 20f * density
         val clipRight = carouselRect.right - 20f * density
-        val itemSpacing = 86f * density
+        val itemSpacing = maxOf(92f * density, maxLabelW + 28f * density)
         val stepPx = 56f * density
         val fractionalOffset = (host.spaceLayoutDragOffsetPx / stepPx) * itemSpacing
-        carouselTextPaint.textSize = 13.5f * density
-        carouselTextPaint.typeface = labelPaintSmall.typeface
         val baselineY = chevCy - (carouselTextPaint.ascent() + carouselTextPaint.descent()) * 0.5f
 
         val save = canvas.save()
