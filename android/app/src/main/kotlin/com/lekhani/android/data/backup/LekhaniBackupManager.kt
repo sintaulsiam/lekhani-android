@@ -387,8 +387,5 @@ object LekhaniBackupManager {
     }
 
     private fun getDevicePrefs(context: Context) =
-        context.createDeviceProtectedStorageContext().getSharedPreferences(
-            KeyboardPreferences.PREFS_NAME,
-            Context.MODE_PRIVATE
-        )
+        com.lekhani.android.data.settings.LekhaniPrefsProvider.getDevicePrefs(context)
 }

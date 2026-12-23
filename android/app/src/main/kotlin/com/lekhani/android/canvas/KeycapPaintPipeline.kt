@@ -1913,9 +1913,15 @@ class KeycapPaintPipeline(
                         keyboardPainter.drawVectorGlobe(canvas, cx, drawBounds.centerY(), iconSize, vectorIconStrokePaint)
                         val hint = key.hintLabel?.let { com.lekhani.android.model.BengaliDiacriticsFormatter.formatForDisplay(it) }
                         if (hint != null) {
-                            val hintX = drawBounds.right - 5f * density
-                            val hintY = drawBounds.top + 13f * density
+                            val isCapsuleKey = activeTheme.surfaceStyle == KeySurfaceStyle.TYPEWRITER ||
+                                activeTheme.surfaceStyle == KeySurfaceStyle.DOT_MATRIX ||
+                                activeTheme.surfaceStyle == KeySurfaceStyle.CLAYMORPHIC
+                            val hintX = if (isCapsuleKey) cx else drawBounds.right - 5f * density
+                            val hintY = if (isCapsuleKey) drawBounds.top + 11.5f * density else drawBounds.top + 13f * density
+                            val prevAlign = if (isCapsuleKey) hintPaint.textAlign else null
+                            if (isCapsuleKey) hintPaint.textAlign = Paint.Align.CENTER
                             canvas.drawText(hint, hintX, hintY, hintPaint)
+                            if (prevAlign != null) hintPaint.textAlign = prevAlign
                         }
                     }
                 }

@@ -459,8 +459,7 @@ class LekhaniInputMethodService : InputMethodService() {
      * screen.
      */
     private val devicePrefs by lazy {
-        createDeviceProtectedStorageContext()
-            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        com.lekhani.android.data.settings.LekhaniPrefsProvider.getDevicePrefs(this)
     }
 
     private val keyboardPrefs by lazy {
@@ -2186,7 +2185,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 currentSelEnd = extracted.selectionEnd
             } else {
                 val beforeLen = try {
-                    ic.getTextBeforeCursor(10000, 0)?.length ?: 0
+                    ic.getTextBeforeCursor(512, 0)?.length ?: 0
                 } catch (_: Exception) {
                     0
                 }
@@ -2232,7 +2231,7 @@ class LekhaniInputMethodService : InputMethodService() {
             }
             KeyEvent.KEYCODE_MOVE_END -> {
                 val textAfter = try {
-                    ic.getTextAfterCursor(10000, 0)?.length ?: 0
+                    ic.getTextAfterCursor(512, 0)?.length ?: 0
                 } catch (_: Exception) {
                     0
                 }
