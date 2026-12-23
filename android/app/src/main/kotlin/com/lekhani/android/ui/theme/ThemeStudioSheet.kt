@@ -378,7 +378,8 @@ fun ThemeStudioSheet(
                     .fillMaxSize()
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
-            // ── Clean Header ──────────────────────────────────────────────
+            // ── Clean Header (hidden during live keyboard test to maximize card space) ──
+            if (!isTestingLive) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -500,6 +501,7 @@ fun ThemeStudioSheet(
                         )
                     }
                 }
+            }
             }
 
             // ── Collapsible Wallpaper Panel ───────────────────────────────
@@ -836,7 +838,8 @@ fun ThemeStudioSheet(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // ── Understated Active Theme Row (Material 3 surface, zero neon outline) ──
+            // ── Understated Active Theme Row (hidden during live test to save space) ──
+            if (!isTestingLive) {
             val activeThemeObj = remember(selectedThemeId, customThemes, allPresetThemes) {
                 customThemes.firstOrNull { it.id == selectedThemeId }
                     ?: allPresetThemes.firstOrNull { it.id == selectedThemeId }
@@ -926,6 +929,7 @@ fun ThemeStudioSheet(
                         modifier = Modifier.size(16.dp),
                     )
                 }
+            }
             }
 
             // ── 2-Column Visual Keyboard Grid ─────────────────────────────
