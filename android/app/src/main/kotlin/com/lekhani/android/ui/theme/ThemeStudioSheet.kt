@@ -295,6 +295,8 @@ fun ThemeStudioSheet(
     // isTestingLive / testInput live here so theme switches and Apply never tear down keyboard focus.
     var previewThemeId by remember { mutableStateOf<String?>(null) }
     var previewRippleStyle by remember { mutableStateOf<String?>(null) }
+    var previewEffectsMask by remember { mutableStateOf<Int?>(null) }
+    var effectsOverrideVersion by remember { mutableIntStateOf(0) }
     var isTestingLive by remember { mutableStateOf(false) }
     var testInput by remember { mutableStateOf("") }
     val previewTheme = remember(previewThemeId, customThemes, allPresetThemes) {
@@ -306,9 +308,10 @@ fun ThemeStudioSheet(
     }
 
     // Sync temporary preview directly to the real IME without overwriting saved prefs.
-    androidx.compose.runtime.LaunchedEffect(previewThemeId, previewRippleStyle) {
+    androidx.compose.runtime.LaunchedEffect(previewThemeId, previewRippleStyle, previewEffectsMask) {
         val pid = previewThemeId
         if (pid != null) {
+            prefs.previewEffectsMask = previewEffectsMask ?: -1
             prefs.setThemePreview(pid, previewRippleStyle.orEmpty())
         } else {
             prefs.clearThemePreview()
@@ -1176,9 +1179,14 @@ fun ThemeStudioSheet(
                         val raw = previewRippleStyle ?: savedForTheme
                         runCatching { com.lekhani.android.theme.RippleStyle.valueOf(raw) }.getOrDefault(theme.rippleStyle)
                     }
+                    val savedEffectsMask = remember(theme.id, effectsOverrideVersion) {
+                        prefs.getEffectsOverrideForTheme(theme.id)
+                    }
+                    val effectiveEffectsMask = previewEffectsMask ?: savedEffectsMask ?: theme.pressEffectsMask
                     val isApplied = selectedThemeId == theme.id &&
                         (!theme.isRgbChroma || theme.chromaMode != com.lekhani.android.theme.ChromaMode.REACTIVE_RIPPLE ||
-                            effectiveRipple.name == savedForTheme)
+                            effectiveRipple.name == savedForTheme) &&
+                        effectiveEffectsMask == (savedEffectsMask ?: theme.pressEffectsMask)
                     val cycleTheme: (Int) -> Unit = { delta ->
                         if (filteredThemes.isNotEmpty()) {
                             val curIdx = filteredThemes.indexOfFirst { it.id == theme.id }
@@ -1188,6 +1196,7 @@ fun ThemeStudioSheet(
                             previewThemeId = next.id
                             previewRippleStyle = prefs.getRippleOverrideForTheme(next.id)
                                 .ifBlank { next.rippleStyle.name }
+                            previewEffectsMask = null
                         }
                     }
                     ThemePreviewBottomBar(
@@ -1199,6 +1208,11 @@ fun ThemeStudioSheet(
                         onRippleStyleSelected = { style ->
                             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                             previewRippleStyle = style.name
+                        },
+                        selectedEffectsMask = effectiveEffectsMask,
+                        onEffectsMaskChanged = { mask ->
+                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            previewEffectsMask = mask
                         },
                         isTestingLive = isTestingLive,
                         onToggleTestingLive = { isTestingLive = !isTestingLive },
@@ -1215,11 +1229,15 @@ fun ThemeStudioSheet(
                                 prefs.setRippleOverrideForTheme(theme.id, nextOverride)
                                 rippleOverrideVersion++
                             }
+                            val nextEffectsOverride = if (effectiveEffectsMask == theme.pressEffectsMask) null else effectiveEffectsMask
+                            prefs.setEffectsOverrideForTheme(theme.id, nextEffectsOverride)
+                            effectsOverrideVersion++
                             prefs.clearThemePreview()
                             onThemeChanged?.invoke(theme.id)
                             if (!isTestingLive) {
                                 previewThemeId = null
                                 previewRippleStyle = null
+                                previewEffectsMask = null
                             }
                         },
                         onFork = {

@@ -886,6 +886,8 @@ internal fun ThemePreviewBottomBar(
     prefs: KeyboardPreferences,
     selectedRippleStyle: RippleStyle = theme.rippleStyle,
     onRippleStyleSelected: (RippleStyle) -> Unit = {},
+    selectedEffectsMask: Int = theme.pressEffectsMask,
+    onEffectsMaskChanged: (Int) -> Unit = {},
     isTestingLive: Boolean = false,
     onToggleTestingLive: () -> Unit = {},
     testInput: String = "",
@@ -1258,6 +1260,74 @@ internal fun ThemePreviewBottomBar(
                             prefs.themeFlatOverride = value
                         },
                     )
+                }
+            }
+
+            // Composable Press Effects row (combine ANY theme with Jelly/Tilt + Meter/Trail/Heatmap/Gold Flash)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (isEnglish) "Effects" else "ইফেক্ট",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 2.dp),
+                )
+                val allEffects = remember {
+                    listOf(
+                        com.lekhani.android.theme.PressEffect.JELLY_SQUASH to ("Jelly" to "জেলি"),
+                        com.lekhani.android.theme.PressEffect.KEY_TILT to ("Tilt" to "টিল্ট"),
+                        com.lekhani.android.theme.PressEffect.LENGTH_METER to ("Meter" to "মিটার"),
+                        com.lekhani.android.theme.PressEffect.KEY_TRAIL to ("Trail" to "ট্রেইল"),
+                        com.lekhani.android.theme.PressEffect.HEATMAP to ("Heatmap" to "হিটম্যাপ"),
+                        com.lekhani.android.theme.PressEffect.GOLD_SEAM_FLASH to ("Gold" to "গোল্ড"),
+                    )
+                }
+                for ((effect, labels) in allEffects) {
+                    val active = (selectedEffectsMask and effect.bit) != 0
+                    Surface(
+                        onClick = {
+                            onEffectsMaskChanged(
+                                com.lekhani.android.theme.PressEffect.toggleInMask(selectedEffectsMask, effect)
+                            )
+                        },
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (active) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(
+                            1.dp,
+                            if (active) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                        ),
+                    ) {
+                        Text(
+                            text = if (isEnglish) labels.first else labels.second,
+                            fontSize = 11.sp,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (active) MaterialTheme.colorScheme.onPrimaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+                if (selectedEffectsMask != theme.pressEffectsMask) {
+                    Surface(
+                        onClick = { onEffectsMaskChanged(theme.pressEffectsMask) },
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    ) {
+                        Text(
+                            text = if (isEnglish) "Reset" else "রিসেট",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        )
+                    }
                 }
             }
 
