@@ -248,6 +248,7 @@ internal object ImeSheetOverlayHost {
         onToolSelected: (KeyboardPreferences.ToolbarTool) -> Unit,
         onToolsUpdated: (List<KeyboardPreferences.ToolbarTool>) -> Unit,
         onClose: () -> Unit,
+        onEditModeChanged: (Boolean) -> Unit = {},
     ): ComposeView = ensureOverlayView(context, container, existing, attachLifecycle, heightPx = kbHeightPx) {
         val theme by themeFlow.collectAsState()
         ExtraToolsSheetView(
@@ -257,6 +258,7 @@ internal object ImeSheetOverlayHost {
             onToolSelected = onToolSelected,
             onToolsUpdated = onToolsUpdated,
             onClose = onClose,
+            onEditModeChanged = onEditModeChanged,
         )
     }
 

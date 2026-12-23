@@ -1,7 +1,10 @@
 package com.lekhani.android.ui.tools
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -78,6 +81,7 @@ fun ExtraToolsSheetView(
     onToolSelected: (ToolbarTool) -> Unit,
     onToolsUpdated: (List<ToolbarTool>) -> Unit,
     onClose: () -> Unit,
+    onEditModeChanged: (Boolean) -> Unit = {},
 ) {
     val haptic = LocalHapticFeedback.current
     val bgColor = Color(theme.backgroundColor)
@@ -88,6 +92,12 @@ fun ExtraToolsSheetView(
     val borderColor = textColor.copy(alpha = 0.12f)
 
     var isEditMode by remember { mutableStateOf(false) }
+    LaunchedEffect(isEditMode) {
+        onEditModeChanged(isEditMode)
+    }
+    DisposableEffect(Unit) {
+        onDispose { onEditModeChanged(false) }
+    }
     var activeTools by remember { mutableStateOf(prefs.getActiveToolbarTools()) }
     var vaultTools by remember {
         mutableStateOf(prefs.getVaultTools().filter { !prefs.getActiveToolbarTools().contains(it) })
@@ -650,19 +660,31 @@ fun ExtraToolsSheetView(
                                 val isActive = activeTools.contains(tool)
                                 val isThisDragged = draggedTool == tool
                                 var tileCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+                                val tileBg by animateColorAsState(
+                                    targetValue = when {
+                                        isThisDragged -> accentColor.copy(alpha = 0.08f)
+                                        isActive -> accentColor.copy(alpha = 0.14f)
+                                        else -> cardBg.copy(alpha = 0.78f)
+                                    },
+                                    animationSpec = tween(durationMillis = 150),
+                                    label = "tileBg",
+                                )
+                                val tileScale by animateFloatAsState(
+                                    targetValue = if (isThisDragged) 0.94f else 1f,
+                                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                                    label = "tileScale",
+                                )
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(48.dp)
+                                        .graphicsLayer {
+                                            scaleX = tileScale
+                                            scaleY = tileScale
+                                        }
                                         .onGloballyPositioned { tileCoords = it }
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(
-                                            when {
-                                                isThisDragged -> accentColor.copy(alpha = 0.08f)
-                                                isActive -> accentColor.copy(alpha = 0.14f)
-                                                else -> cardBg.copy(alpha = 0.78f)
-                                            }
-                                        )
+                                        .background(tileBg)
                                         .pointerInput(tool, isActive) {
                                             awaitEachGesture {
                                                 val down = awaitFirstDown(requireUnconsumed = false)

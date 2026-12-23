@@ -2105,7 +2105,18 @@ class LekhaniInputMethodService : InputMethodService() {
                         handleToolbarToolClick(tool)
                     },
                     onToolsUpdated = { newTools -> _toolsFlow.value = newTools },
-                    onClose = { setInputViewMode(InputViewMode.KEYBOARD) },
+                    onClose = {
+                        updateCandidatesVisibility()
+                        setInputViewMode(InputViewMode.KEYBOARD)
+                    },
+                    onEditModeChanged = { editing ->
+                        if (editing) {
+                            candidateStripComposeView?.visibility = View.GONE
+                            candidateStripCanvasView?.visibility = View.GONE
+                        } else {
+                            updateCandidatesVisibility()
+                        }
+                    },
                 )
                 applySheetBottomInset(toolsMenuView)
                 crossfadeViewMode(toolsMenuView, keyboardView, emojiPickerView, clipboardView, textEditorView)
