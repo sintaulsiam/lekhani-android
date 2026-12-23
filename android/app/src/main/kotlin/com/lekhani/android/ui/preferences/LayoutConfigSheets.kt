@@ -90,63 +90,19 @@ fun LayoutOverrideRow(
         }
 
         val items = listOf(
-            Triple(
-                KeyboardPreferences.SettingOverride.FOLLOW_GLOBAL,
-                if (isEnglish) "Global ($globalStateText)" else "গ্লোবাল ($globalStateText)",
-                override == KeyboardPreferences.SettingOverride.FOLLOW_GLOBAL
-            ),
-            Triple(
-                KeyboardPreferences.SettingOverride.ALWAYS_ON,
-                if (isEnglish) "Always On" else "সর্বদা চালু",
-                override == KeyboardPreferences.SettingOverride.ALWAYS_ON
-            ),
-            Triple(
-                KeyboardPreferences.SettingOverride.ALWAYS_OFF,
-                if (isEnglish) "Always Off" else "সর্বদা বন্ধ",
-                override == KeyboardPreferences.SettingOverride.ALWAYS_OFF
-            )
+            KeyboardPreferences.SettingOverride.FOLLOW_GLOBAL to
+                (if (isEnglish) "Global ($globalStateText)" else "গ্লোবাল ($globalStateText)"),
+            KeyboardPreferences.SettingOverride.ALWAYS_ON to
+                (if (isEnglish) "Always On" else "সর্বদা চালু"),
+            KeyboardPreferences.SettingOverride.ALWAYS_OFF to
+                (if (isEnglish) "Always Off" else "সর্বদা বন্ধ"),
         )
 
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                items.forEach { (option, label, isSelected) ->
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(CircleShape)
-                            .background(
-                                if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                                else Color.Transparent
-                            )
-                            .clickable { onOverrideChanged(option) }
-                            .padding(vertical = 7.dp, horizontal = 2.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                            fontSize = 11.sp
-                        ),
-                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
-                               else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
-            }
-        }
+        com.lekhani.android.ui.components.SettingsSegmentedRow(
+            options = items,
+            selectedValue = override,
+            onSelect = onOverrideChanged,
+        )
     }
 }
 

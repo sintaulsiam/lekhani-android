@@ -1170,7 +1170,7 @@ internal fun ThemePreviewBottomBar(
                             }
                         }
                     }
-                    LabeledSegmentedRow(
+                    com.lekhani.android.ui.components.SettingsSegmentedRow(
                         label = if (isEnglish) "Glow" else "গ্লো",
                         options = listOf(
                             0.65f to (if (isEnglish) "Subtle" else "হালকা"),
@@ -1191,7 +1191,7 @@ internal fun ThemePreviewBottomBar(
                     else -> 1.0f
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LabeledSegmentedRow(
+                    com.lekhani.android.ui.components.SettingsSegmentedRow(
                         label = if (isEnglish) "Tap" else "ট্যাপ",
                         options = listOf(
                             KeyboardPreferences.CHROMA_TAP_SHOCKWAVE to (if (isEnglish) "Shockwave" else "শকওয়েভ"),
@@ -1204,7 +1204,7 @@ internal fun ThemePreviewBottomBar(
                             prefs.chromaTapEffect = key
                         },
                     )
-                    LabeledSegmentedRow(
+                    com.lekhani.android.ui.components.SettingsSegmentedRow(
                         label = if (isEnglish) "Speed" else "গতি",
                         options = listOf(
                             0.65f to (if (isEnglish) "Calm" else "ধীর"),
@@ -1228,7 +1228,7 @@ internal fun ThemePreviewBottomBar(
                     effectivePreviewTheme.glassOpacity > 1.15f -> 1.3f
                     else -> 1.0f
                 }
-                LabeledSegmentedRow(
+                com.lekhani.android.ui.components.SettingsSegmentedRow(
                     label = if (isEnglish) "Glass" else "গ্লাস",
                     options = listOf(
                         0.65f to (if (isEnglish) "Airy" else "হালকা"),
@@ -1247,7 +1247,7 @@ internal fun ThemePreviewBottomBar(
                     effectivePreviewTheme.artworkOpacity > 1.05f -> 1.2f
                     else -> 0.85f
                 }
-                LabeledSegmentedRow(
+                com.lekhani.android.ui.components.SettingsSegmentedRow(
                     label = if (isEnglish) "Artwork" else "আর্ট",
                     options = listOf(
                         0.5f to (if (isEnglish) "Subtle" else "হালকা"),
@@ -1267,7 +1267,7 @@ internal fun ThemePreviewBottomBar(
                     else -> if (theme.isFlat) "flat" else "elevated"
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LabeledSegmentedRow(
+                    com.lekhani.android.ui.components.SettingsSegmentedRow(
                         label = if (isEnglish) "Borders" else "বর্ডার",
                         options = listOf(
                             true to (if (isEnglish) "On" else "চালু"),
@@ -1279,7 +1279,7 @@ internal fun ThemePreviewBottomBar(
                             prefs.showKeyBorders = enabled
                         },
                     )
-                    LabeledSegmentedRow(
+                    com.lekhani.android.ui.components.SettingsSegmentedRow(
                         label = if (isEnglish) "Depth" else "উচ্চতা",
                         options = listOf(
                             "flat" to (if (isEnglish) "Flat" else "ফ্ল্যাট"),
@@ -1295,70 +1295,6 @@ internal fun ThemePreviewBottomBar(
             }
 
             Spacer(modifier = Modifier.height(2.dp))
-        }
-    }
-}
-
-@Composable
-private fun <T> LabeledSegmentedRow(
-    label: String,
-    options: List<Pair<T, String>>,
-    selectedValue: T,
-    onSelect: (T) -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(56.dp),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-            modifier = Modifier
-                .weight(1f)
-                .height(34.dp),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(2.5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                options.forEach { (value, optionLabel) ->
-                    val active = selectedValue == value
-                    Surface(
-                        shape = CircleShape,
-                        color = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                        border = if (active) BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)) else null,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clip(CircleShape)
-                            .clickable { onSelect(value) },
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = optionLabel,
-                                fontSize = 11.5.sp,
-                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (active) MaterialTheme.colorScheme.onPrimaryContainer
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-            }
         }
     }
 }

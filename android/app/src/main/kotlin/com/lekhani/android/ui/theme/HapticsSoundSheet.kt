@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -81,36 +82,17 @@ fun HapticsSoundSheet(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(20.dp)
+                .padding(horizontal = 16.dp)
         ) {
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onClose) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = if (isEnglish) "Back" else "ফিরে যান",
-                        tint = MaterialTheme.colorScheme.onBackground
-                    )
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Column {
-                    Text(
-                        text = if (isEnglish) "Haptics & Sound Profiles" else "হ্যাপটিক্স ও সাউন্ড প্রোফাইল",
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = if (isEnglish) "Control keypress vibration and audio feedback" else "বাটনে চাপলে কম্পন এবং অডিও ফিডব্যাক নিয়ন্ত্রণ করুন",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+            com.lekhani.android.ui.components.SettingsSheetHeader(
+                title = if (isEnglish) "Haptics & Sound" else "হ্যাপটিক্স ও সাউন্ড",
+                subtitle = if (isEnglish) "Control vibration and keypress audio" else "কম্পন ও অডিও ফিডব্যাক নিয়ন্ত্রণ করুন",
+                onBack = onClose,
+                backContentDescription = if (isEnglish) "Back" else "ফিরে যান",
+                modifier = Modifier.padding(horizontal = 0.dp),
+            )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             LazyColumn(
                 modifier = Modifier.weight(1f),
@@ -186,48 +168,19 @@ fun HapticsSoundSheet(
                                     },
                                     valueRange = 5f..60f
                                 )
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = androidx.compose.foundation.shape.CircleShape,
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(3.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        listOf(
-                                            10 to (if (isEnglish) "Light (10 ms)" else "হালকা (১০ ms)"),
-                                            25 to (if (isEnglish) "Medium (25 ms)" else "মাঝারি (২৫ ms)"),
-                                            45 to (if (isEnglish) "Strong (45 ms)" else "জোরালো (৪৫ ms)")
-                                        ).forEach { (ms, label) ->
-                                            val isSelected = hapticDuration == ms
-                                            Surface(
-                                                shape = androidx.compose.foundation.shape.CircleShape,
-                                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .clip(androidx.compose.foundation.shape.CircleShape)
-                                                    .clickable {
-                                                        hapticDuration = ms
-                                                        prefs.hapticDurationMs = ms
-                                                        feedbackManager.onKeyFeedback(view)
-                                                    }
-                                            ) {
-                                                Text(
-                                                    text = label,
-                                                    fontSize = 11.sp,
-                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    maxLines = 1,
-                                                    textAlign = TextAlign.Center,
-                                                    modifier = Modifier.padding(vertical = 7.dp, horizontal = 4.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
+                                com.lekhani.android.ui.components.SettingsSegmentedRow(
+                                    options = listOf(
+                                        10 to (if (isEnglish) "Light" else "হালকা"),
+                                        25 to (if (isEnglish) "Medium" else "মাঝারি"),
+                                        45 to (if (isEnglish) "Strong" else "জোরালো"),
+                                    ),
+                                    selectedValue = hapticDuration,
+                                    onSelect = { ms ->
+                                        hapticDuration = ms
+                                        prefs.hapticDurationMs = ms
+                                        feedbackManager.onKeyFeedback(view)
+                                    },
+                                )
                             }
                         }
                     }
@@ -385,6 +338,8 @@ fun HapticsSoundSheet(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(bottom = 10.dp)
                     .height(50.dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
