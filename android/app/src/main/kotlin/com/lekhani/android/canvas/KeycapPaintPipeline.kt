@@ -741,6 +741,29 @@ class KeycapPaintPipeline(
         color = 0xFFF2B84B.toInt()
     }
     private val meterClipPath = Path()
+    // ── Pre-allocated Milestone 3 effect buffers (zero-alloc, in-memory only) ──
+    private val trailKeyIndices = IntArray(3) { -1 }
+    private val trailTimeMs = LongArray(3)
+    private var trailCursor: Int = 0
+    private var trailLastPressed: Int = -1
+    private val trailStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = 0xFFF4D35E.toInt()
+    }
+    private val heatmapCounts = IntArray(64)
+    private var heatmapLastPressed: Int = -1
+    private var heatmapMaxCount: Int = 1
+    private val heatmapFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+    private val kintsugiPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        color = 0x77D4AF37
+    }
+    private val cityPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
 
     private fun updateLabelShadows() {
         if (lastSurfaceStyle == KeySurfaceStyle.DRAGON_SCALE && !lastLowRamDevice) {
@@ -917,6 +940,42 @@ class KeycapPaintPipeline(
                         c.drawLine(vx, 0f, w * 0.82f, h, synthGridPaint)
                         c.drawLine(vx, 0f, -w * 0.08f, h, synthGridPaint)
                         c.drawLine(vx, 0f, w * 1.08f, h, synthGridPaint)
+                    }
+                }
+                KeySurfaceStyle.KINTSUGI -> {
+                    drawBakedStaticBackground(canvas, activeTheme, host.width, host.height, density) { c, w, h ->
+                        kintsugiPaint.color = 0x55D4AF37
+                        kintsugiPaint.strokeWidth = 1.4f * density
+                        c.drawLine(w * 0.06f, h * 0.78f, w * 0.42f, h * 0.34f, kintsugiPaint)
+                        c.drawLine(w * 0.42f, h * 0.34f, w * 0.68f, h * 0.52f, kintsugiPaint)
+                        c.drawLine(w * 0.68f, h * 0.52f, w * 0.94f, h * 0.18f, kintsugiPaint)
+                        c.drawLine(w * 0.24f, h * 0.12f, w * 0.42f, h * 0.34f, kintsugiPaint)
+                        c.drawLine(w * 0.52f, h * 0.88f, w * 0.68f, h * 0.52f, kintsugiPaint)
+                    }
+                }
+                KeySurfaceStyle.TINY_CITY -> {
+                    drawBakedStaticBackground(canvas, activeTheme, host.width, host.height, density) { c, w, h ->
+                        cityPaint.color = 0xFF10132A.toInt()
+                        val bars = floatArrayOf(0.14f, 0.26f, 0.38f, 0.22f, 0.34f, 0.18f, 0.40f, 0.24f, 0.30f)
+                        val bw = w / bars.size
+                        for (bi in bars.indices) {
+                            val left = bi * bw + 1f
+                            val top = h * (1f - bars[bi])
+                            c.drawRect(left, top, left + bw - 2f, h, cityPaint)
+                        }
+                        cityPaint.color = 0x3DFCD34D
+                        val winW = 4f * density
+                        val winH = 5f * density
+                        for (bi in bars.indices) {
+                            val left = bi * bw + 8f * density
+                            val top = h * (1f - bars[bi]) + 10f * density
+                            if (left + winW < (bi + 1) * bw - 4f) {
+                                c.drawRect(left, top, left + winW, top + winH, cityPaint)
+                                if (top + 14f * density + winH < h) {
+                                    c.drawRect(left + 10f * density, top + 14f * density, left + 10f * density + winW, top + 14f * density + winH, cityPaint)
+                                }
+                            }
+                        }
                     }
                 }
                 KeySurfaceStyle.AURORA_BLOBS -> {
@@ -1122,6 +1181,28 @@ class KeycapPaintPipeline(
         } else {
             jellyKeyIndex = -1
             jellyLastPressedIndex = -1
+        }
+        // Track Chalk Trail (last 3 pressed keys, in-memory only, skipped in password fields)
+        if (activeTheme.pressEffect == PressEffect.KEY_TRAIL && !host.isPasswordField) {
+            if (host.pressedKeyIndex in host.resolvedKeys.indices && host.pressedKeyIndex != trailLastPressed) {
+                trailKeyIndices[trailCursor] = host.pressedKeyIndex
+                trailTimeMs[trailCursor] = SystemClock.uptimeMillis()
+                trailCursor = (trailCursor + 1) % 3
+            }
+            trailLastPressed = host.pressedKeyIndex
+        } else {
+            trailLastPressed = -1
+        }
+        // Track Typing Heatmap (in-memory integer counts only, skipped in password fields)
+        if (activeTheme.pressEffect == PressEffect.HEATMAP && !host.isPasswordField) {
+            if (host.pressedKeyIndex in 0 until heatmapCounts.size && host.pressedKeyIndex != heatmapLastPressed) {
+                val c = heatmapCounts[host.pressedKeyIndex] + 1
+                heatmapCounts[host.pressedKeyIndex] = c
+                if (c > heatmapMaxCount) heatmapMaxCount = c
+            }
+            heatmapLastPressed = host.pressedKeyIndex
+        } else {
+            heatmapLastPressed = -1
         }
         val themeCornerScale = activeTheme.cornerRadiusScale.coerceIn(0.4f, 1.8f)
         val themeBorderDp = activeTheme.borderWidthDp.coerceIn(0f, 3.0f)
@@ -1661,6 +1742,10 @@ class KeycapPaintPipeline(
                 } else {
                     jellyKeyIndex = -1
                 }
+            } else if (activeTheme.pressEffect == PressEffect.KEY_TILT && i == host.pressedKeyIndex && animatorsEnabled) {
+                canvas.save()
+                canvas.scale(1.0f, 0.94f, drawBounds.centerX(), drawBounds.bottom)
+                jellySaved = true
             }
             val glassScale = activeTheme.glassOpacity.coerceIn(0.4f, 1.4f)
             val useGlassAlpha = (activeTheme.surfaceStyle == KeySurfaceStyle.FROSTED_GLASS || activeTheme.hasGradient()) &&
@@ -1672,6 +1757,50 @@ class KeycapPaintPipeline(
             canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, bgPaint)
             if (useGlassAlpha) {
                 bgPaint.alpha = prevBgAlpha
+            }
+            // Typing Heatmap subtle tinted wash (counts only, skipped in password fields)
+            if (activeTheme.pressEffect == PressEffect.HEATMAP && !host.isPasswordField && i in 0 until heatmapCounts.size) {
+                val count = heatmapCounts[i]
+                if (count > 0 && heatmapMaxCount > 0) {
+                    val heat = (count.toFloat() / heatmapMaxCount.toFloat()).coerceIn(0f, 1f)
+                    val heatColor = if (heat < 0.5f) {
+                        androidx.core.graphics.ColorUtils.blendARGB(0x44FDE68A, 0x66F59E0B, heat * 2f)
+                    } else {
+                        androidx.core.graphics.ColorUtils.blendARGB(0x66F59E0B, 0x77EF4444, (heat - 0.5f) * 2f)
+                    }
+                    heatmapFillPaint.color = heatColor
+                    canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, heatmapFillPaint)
+                }
+            }
+            // Chalk Trail fading outline on last 3 pressed keys
+            if (activeTheme.pressEffect == PressEffect.KEY_TRAIL && !host.isPasswordField) {
+                for (ti in 0 until 3) {
+                    if (trailKeyIndices[ti] == i) {
+                        val elapsed = now - trailTimeMs[ti]
+                        if (elapsed in 0L until 1200L) {
+                            val fade = 1f - elapsed / 1200f
+                            trailStrokePaint.strokeWidth = 2.0f * density
+                            trailStrokePaint.alpha = (fade * 215f).toInt().coerceIn(0, 215)
+                            canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, trailStrokePaint)
+                            if (animatorsEnabled) host.postInvalidateDelayed(33L)
+                        } else {
+                            trailKeyIndices[ti] = -1
+                        }
+                        break
+                    }
+                }
+            }
+            // Kintsugi gold seam flash on press
+            if (activeTheme.pressEffect == PressEffect.GOLD_SEAM_FLASH && i == host.pressedKeyIndex && !host.isPasswordField) {
+                kintsugiPaint.color = 0xDDE5BE56.toInt()
+                kintsugiPaint.strokeWidth = 1.6f * density
+                canvas.drawLine(
+                    drawBounds.left + drawBounds.width() * 0.15f,
+                    drawBounds.bottom - drawBounds.height() * 0.22f,
+                    drawBounds.right - drawBounds.width() * 0.18f,
+                    drawBounds.top + drawBounds.height() * 0.24f,
+                    kintsugiPaint,
+                )
             }
 
             // Subtle translucent RGB surface shockwave on reactive ripple themes (keeps labels crisp; skipped on BORDER_WAVE & BEHIND_KEY_WAVE)
@@ -1688,6 +1817,7 @@ class KeycapPaintPipeline(
             }
 
             when (activeTheme.surfaceStyle) {
+                KeySurfaceStyle.KINTSUGI, KeySurfaceStyle.TINY_CITY -> Unit
                 KeySurfaceStyle.FROSTED_GLASS, KeySurfaceStyle.AURORA_BLOBS -> {
                     val isFrosted = activeTheme.surfaceStyle == KeySurfaceStyle.FROSTED_GLASS
                     frostedSheenPaint.color = if (activeTheme.isDark) 0x0CFFFFFF else 0x18FFFFFF

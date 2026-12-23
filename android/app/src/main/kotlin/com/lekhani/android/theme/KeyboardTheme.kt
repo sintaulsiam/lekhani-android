@@ -80,7 +80,11 @@ enum class RippleStyle(val titleBengali: String, val titleEnglish: String) {
 enum class PressEffect(val titleBengali: String, val titleEnglish: String) {
     NONE("সাধারণ", "Standard"),
     JELLY_SQUASH("জেলি বাউন্স", "Jelly Squash"),
-    LENGTH_METER("দৈর্ঘ্য মিটার", "Length Meter");
+    LENGTH_METER("দৈর্ঘ্য মিটার", "Length Meter"),
+    KEY_TRAIL("চক ট্রেইল", "Chalk Trail"),
+    HEATMAP("হিটম্যাপ", "Typing Heatmap"),
+    KEY_TILT("পেপার টিল্ট", "Paper Tilt"),
+    GOLD_SEAM_FLASH("কিন্টসুগি ফ্ল্যাশ", "Gold Seam Flash");
 }
 
 /**
@@ -112,7 +116,9 @@ enum class KeySurfaceStyle(val titleBengali: String, val titleEnglish: String) {
     NEUMORPHIC("নিউমরফিক", "Neumorphic"),
     CERAMIC("সিরামিক", "Ceramic"),
     ACRYLIC_BLOCK("অ্যাক্রিলিক", "Acrylic Block"),
-    ANODIZED_CNC("সিএনসি মেটাল", "Anodized CNC");
+    ANODIZED_CNC("সিএনসি মেটাল", "Anodized CNC"),
+    KINTSUGI("কিন্টসুগি", "Kintsugi"),
+    TINY_CITY("টাইনি সিটি", "Tiny City");
 }
 
 /**
@@ -322,6 +328,13 @@ object ThemeRegistry {
     const val ID_JELLY_KEYS = "jelly_keys"
     const val ID_RIPPLE_POND = "ripple_pond"
     const val ID_LENGTH_METER = "length_meter"
+
+    // Lightweight Creative & Utility Pack
+    const val ID_CHALK_TRAIL = "chalk_trail"
+    const val ID_TYPING_HEATMAP = "typing_heatmap"
+    const val ID_KINTSUGI = "kintsugi"
+    const val ID_TINY_CITY = "tiny_city"
+    const val ID_WIND_DOWN = "wind_down"
 
     // Legacy Aliases
     const val ID_SAKURA_DUSK = ID_SAKURA_BLOSSOM
@@ -2159,6 +2172,7 @@ object ThemeRegistry {
         isDark = false,
         category = ThemeCategory.MATERIALS,
         surfaceStyle = KeySurfaceStyle.ORIGAMI,
+        pressEffect = PressEffect.KEY_TILT,
     )
 
     val THEME_SYNTHWAVE_GRID = KeyboardTheme(
@@ -2777,6 +2791,118 @@ object ThemeRegistry {
         keyShadowDp = 1.5f,
     )
 
+    // ── Lightweight Creative & Utility Pack ──────────────────────────────────
+
+    val THEME_CHALK_TRAIL = KeyboardTheme(
+        id = ID_CHALK_TRAIL,
+        nameBengali = "চক ট্রেইল",
+        nameEnglish = "Chalk Trail",
+        backgroundColor = 0xFF1D332B.toInt(),
+        keyNormalColor = 0xFF2A453B.toInt(),
+        keyShiftColor = 0xFF223930.toInt(),
+        keySpaceColor = 0xFF2A453B.toInt(),
+        keyHasantaColor = 0xFF223930.toInt(),
+        keyBorderColor = 0x38E2F1E8.toInt(),
+        labelColor = 0xFFF3F8F5.toInt(),
+        labelDimColor = 0xFFB8CDC2.toInt(),
+        accentColor = 0xFFF4D35E.toInt(),
+        rippleColor = 0x40F4D35E.toInt(),
+        glideStrokeColor = 0xFFF4D35E.toInt(),
+        glideGlowColor = 0x33F4D35E.toInt(),
+        isDark = true,
+        category = ThemeCategory.CONTRAST_NATURE,
+        pressEffect = PressEffect.KEY_TRAIL,
+        keyShadowDp = 1.5f,
+    )
+
+    val THEME_TYPING_HEATMAP = KeyboardTheme(
+        id = ID_TYPING_HEATMAP,
+        nameBengali = "টাইপিং হিটম্যাপ",
+        nameEnglish = "Typing Heatmap",
+        backgroundColor = 0xFFEBE4D9.toInt(),
+        keyNormalColor = 0xFFFFFFFF.toInt(),
+        keyShiftColor = 0xFFDAD1C4.toInt(),
+        keySpaceColor = 0xFFFFFFFF.toInt(),
+        keyHasantaColor = 0xFFDAD1C4.toInt(),
+        keyBorderColor = 0x24000000.toInt(),
+        labelColor = 0xFF1F2429.toInt(),
+        labelDimColor = 0xFF525A63.toInt(),
+        accentColor = 0xFFD9534F.toInt(),
+        rippleColor = 0x33F59E0B.toInt(),
+        glideStrokeColor = 0xFFD9534F.toInt(),
+        glideGlowColor = 0x33F59E0B.toInt(),
+        isDark = false,
+        category = ThemeCategory.CLASSIC,
+        pressEffect = PressEffect.HEATMAP,
+        keyShadowDp = 1.5f,
+    )
+
+    val THEME_KINTSUGI = KeyboardTheme(
+        id = ID_KINTSUGI,
+        nameBengali = "কিন্টসুগি",
+        nameEnglish = "Kintsugi",
+        backgroundColor = 0xFF151618.toInt(),
+        keyNormalColor = 0xFF232528.toInt(),
+        keyShiftColor = 0xFF33291E.toInt(),
+        keySpaceColor = 0xFF232528.toInt(),
+        keyHasantaColor = 0xFF33291E.toInt(),
+        keyBorderColor = 0x45D4AF37.toInt(),
+        labelColor = 0xFFF5F1E6.toInt(),
+        labelDimColor = 0xFFC0B69C.toInt(),
+        accentColor = 0xFFE5BE56.toInt(),
+        rippleColor = 0x55E5BE56.toInt(),
+        glideStrokeColor = 0xFFE5BE56.toInt(),
+        glideGlowColor = 0x40E5BE56.toInt(),
+        isDark = true,
+        category = ThemeCategory.MATERIALS,
+        surfaceStyle = KeySurfaceStyle.KINTSUGI,
+        pressEffect = PressEffect.GOLD_SEAM_FLASH,
+        keyShadowDp = 2f,
+    )
+
+    val THEME_TINY_CITY = KeyboardTheme(
+        id = ID_TINY_CITY,
+        nameBengali = "টাইনি সিটি",
+        nameEnglish = "Tiny City",
+        backgroundColor = 0xFF191D3A.toInt(),
+        keyNormalColor = 0xFF2A315A.toInt(),
+        keyShiftColor = 0xFF3A4175.toInt(),
+        keySpaceColor = 0xFF2A315A.toInt(),
+        keyHasantaColor = 0xFF3A4175.toInt(),
+        keyBorderColor = 0x38FCD34D.toInt(),
+        labelColor = 0xFFF8FAFC.toInt(),
+        labelDimColor = 0xFFC7D2FE.toInt(),
+        accentColor = 0xFFFCD34D.toInt(),
+        rippleColor = 0x44FCD34D.toInt(),
+        glideStrokeColor = 0xFFFCD34D.toInt(),
+        glideGlowColor = 0x33FCD34D.toInt(),
+        isDark = true,
+        category = ThemeCategory.AESTHETIC,
+        surfaceStyle = KeySurfaceStyle.TINY_CITY,
+        keyShadowDp = 2f,
+    )
+
+    val THEME_WIND_DOWN = KeyboardTheme(
+        id = ID_WIND_DOWN,
+        nameBengali = "উইন্ড ডাউন",
+        nameEnglish = "Wind Down",
+        backgroundColor = 0xFF161822.toInt(),
+        keyNormalColor = 0xFF232635.toInt(),
+        keyShiftColor = 0xFF1C1F2C.toInt(),
+        keySpaceColor = 0xFF232635.toInt(),
+        keyHasantaColor = 0xFF1C1F2C.toInt(),
+        keyBorderColor = 0x28F6AD55.toInt(),
+        labelColor = 0xFFF3E9DC.toInt(),
+        labelDimColor = 0xFFB8A99A.toInt(),
+        accentColor = 0xFFED8936.toInt(),
+        rippleColor = 0x33ED8936.toInt(),
+        glideStrokeColor = 0xFFED8936.toInt(),
+        glideGlowColor = 0x26ED8936.toInt(),
+        isDark = true,
+        category = ThemeCategory.CONTRAST_NATURE,
+        keyShadowDp = 1f,
+    )
+
     val THEME_ASTRAL_MIRAGE = KeyboardTheme(
         id = ID_ASTRAL_MIRAGE,
         nameBengali = "অ্যাস্ট্রাল মিরাজ",
@@ -2977,6 +3103,11 @@ object ThemeRegistry {
         THEME_JELLY_KEYS,
         THEME_RIPPLE_POND,
         THEME_LENGTH_METER,
+        THEME_CHALK_TRAIL,
+        THEME_TYPING_HEATMAP,
+        THEME_KINTSUGI,
+        THEME_TINY_CITY,
+        THEME_WIND_DOWN,
     )
 
     /**

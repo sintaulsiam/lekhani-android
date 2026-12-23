@@ -12,7 +12,7 @@ class ThemeRegistryTest {
     fun testPresetThemesIntegrity() {
         val presets = ThemeRegistry.PRESET_THEMES
         assertTrue(presets.isNotEmpty())
-        assertEquals(99, presets.size)
+        assertEquals(104, presets.size)
 
         val tapWaveDark = presets.firstOrNull { it.id == ThemeRegistry.ID_TAP_WAVE_DARK }
         assertNotNull(tapWaveDark)
@@ -69,7 +69,7 @@ class ThemeRegistryTest {
         assertEquals(ChromaMode.REACTIVE_RIPPLE, KeyboardTheme.fromJson(pearlRgb.toJson()).chromaMode)
 
         val materials = presets.filter { it.category == ThemeCategory.MATERIALS }
-        assertEquals(29, materials.size)
+        assertEquals(30, materials.size)
         for (mat in materials) {
             val roundTrip = KeyboardTheme.fromJson(mat.toJson())
             assertEquals(mat.surfaceStyle, roundTrip.surfaceStyle)
@@ -267,6 +267,24 @@ class ThemeRegistryTest {
         assertEquals(0f, pond.rippleHueStep, 0.001f)
         assertEquals(PressEffect.JELLY_SQUASH, KeyboardTheme.fromJson(jelly.toJson()).pressEffect)
         assertEquals(PressEffect.LENGTH_METER, KeyboardTheme.fromJson(meter.toJson()).pressEffect)
+    }
+
+    @Test
+    fun testMilestone3PackAndOrigamiTilt() {
+        val ids = listOf(
+            ThemeRegistry.ID_CHALK_TRAIL,
+            ThemeRegistry.ID_TYPING_HEATMAP,
+            ThemeRegistry.ID_KINTSUGI,
+            ThemeRegistry.ID_TINY_CITY,
+            ThemeRegistry.ID_WIND_DOWN,
+        )
+        for (id in ids) {
+            val t = ThemeRegistry.PRESET_THEMES.firstOrNull { it.id == id }
+            assertNotNull("Missing Milestone 3 theme $id", t)
+            assertEquals(t!!.pressEffect, KeyboardTheme.fromJson(t.toJson()).pressEffect)
+            assertEquals(t.surfaceStyle, KeyboardTheme.fromJson(t.toJson()).surfaceStyle)
+        }
+        assertEquals(PressEffect.KEY_TILT, ThemeRegistry.THEME_ORIGAMI_PAPER.pressEffect)
     }
 
     @Test
