@@ -177,6 +177,7 @@ class LekhaniInputMethodService : InputMethodService() {
 
     /** Routes plain active-typing candidates to the zero-alloc Canvas strip (120 FPS). */
     private var isFastCanvasStripActive: Boolean = false
+    private var lastActiveLpsChips: List<com.lekhani.android.ffi.LpsLetterChipItem> = emptyList()
 
     private fun emitCandidateState(state: CandidateStripState) {
         val canvasStrip = candidateStripCanvasView
@@ -185,18 +186,20 @@ class LekhaniInputMethodService : InputMethodService() {
             !isNumericMode && !isMoreSymbolsMode &&
             state is CandidateStripState.Candidates &&
             state.undoInfo == null &&
-            state.lpsChips.isEmpty() &&
             state.items.isNotEmpty()
         if (useFastCanvas) {
+            val candState = state as CandidateStripState.Candidates
             isFastCanvasStripActive = true
+            lastActiveLpsChips = candState.lpsChips
             // Clear stale Compose state so returning to the toolbar never flashes old candidates
             if (_candidateState.value != CandidateStripState.Empty) {
                 _candidateState.value = CandidateStripState.Empty
             }
-            canvasStrip!!.setCandidates((state as CandidateStripState.Candidates).items)
+            canvasStrip!!.setCandidates(candState.items, candState.lpsChips)
             updateCandidatesVisibility()
             return
         }
+        lastActiveLpsChips = if (state is CandidateStripState.Candidates) state.lpsChips else emptyList()
         isFastCanvasStripActive = false
         _candidateState.value = state
         updateCandidatesVisibility()
@@ -1332,8 +1335,13 @@ class LekhaniInputMethodService : InputMethodService() {
             onShowToolbarClick = {
                 feedbackManager.onKeyFeedback(this)
                 isFastCanvasStripActive = false
+                lastActiveLpsChips = emptyList()
                 _candidateState.value = CandidateStripState.Empty
                 updateCandidatesVisibility()
+            }
+            onLpsChipClick = { charIndex, replacement ->
+                feedbackManager.onKeyFeedback(this)
+                onLpsChipSelected(charIndex, replacement)
             }
         }
         candidateStripCanvasView = fastCanvasStrip
@@ -2673,7 +2681,8 @@ class LekhaniInputMethodService : InputMethodService() {
                 (keyCode == KeyEvent.KEYCODE_1 || keyCode == KeyEvent.KEYCODE_2)
             ) {
                 val cur = _candidateState.value as? CandidateStripState.Candidates
-                val targetChip = cur?.lpsChips?.lastOrNull { c -> c.siblings.any { it != c.active } }
+                val activeChips = cur?.lpsChips?.takeIf { it.isNotEmpty() } ?: lastActiveLpsChips
+                val targetChip = activeChips.lastOrNull { c -> c.siblings.any { it != c.active } }
                 val altIdx = if (keyCode == KeyEvent.KEYCODE_1) 0 else 1
                 val sib = targetChip?.siblings?.filter { it != targetChip.active }?.getOrNull(altIdx)
                 if (targetChip != null && sib != null) {

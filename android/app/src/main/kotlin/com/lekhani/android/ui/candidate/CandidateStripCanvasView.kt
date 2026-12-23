@@ -26,6 +26,7 @@ class CandidateStripCanvasView(context: Context) : View(context) {
     var onCandidateClick: ((CandidateItem) -> Unit)? = null
     var onCandidateLongClick: ((CandidateItem) -> Unit)? = null
     var onShowToolbarClick: (() -> Unit)? = null
+    var onLpsChipClick: ((Int, String) -> Unit)? = null
 
     private val density = resources.displayMetrics.density
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
@@ -93,6 +94,25 @@ class CandidateStripCanvasView(context: Context) : View(context) {
     private val chevronPath = android.graphics.Path()
     private val toolbarBtnW = 40f * density
     private var toolbarBtnPressed = false
+    // Zero-alloc right-docked LPS/kar chips (keeps LPS typing on 120 FPS Canvas strip)
+    private val maxLpsChips = 2
+    private val lpsLabels = arrayOfNulls<String>(maxLpsChips)
+    private val lpsCharIndices = IntArray(maxLpsChips)
+    private val lpsWidths = FloatArray(maxLpsChips)
+    private val lpsRects = Array(maxLpsChips) { RectF() }
+    private var lpsChipCount = 0
+    private var lpsDockW = 0f
+    private var pressedLpsIndex = -1
+    private val lpsChipPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val lpsChipTextPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        textSize = 12.5f * density
+        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+    }
+    private val lpsChipGap = 4f * density
+    private val lpsChipHPad = 9f * density
+    private val lpsChipCorner = 8f * density
+    private val lpsDockPad = 6f * density
     private val slotSubLabels = arrayOfNulls<String>(maxSlots)
     private val slotTextWidths = FloatArray(maxSlots)
     private val slotSubWidths = FloatArray(maxSlots)
@@ -131,11 +151,16 @@ class CandidateStripCanvasView(context: Context) : View(context) {
         subPillPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.accentColor, 0x24)
         toolbarBgPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.labelColor, 0x14)
         chevronPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.labelColor, 0xDF)
+        lpsChipPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.accentColor, 0x29)
+        lpsChipTextPaint.color = theme.accentColor
         dotPaint.color = theme.accentColor
         invalidate()
     }
 
-    fun setCandidates(items: List<CandidateItem>) {
+    fun setCandidates(
+        items: List<CandidateItem>,
+        lpsChips: List<com.lekhani.android.ffi.LpsLetterChipItem> = emptyList(),
+    ) {
         val prevPrimary = slotItems[0]?.text
         val nextPrimary = items.firstOrNull()?.text
         val count = items.size.coerceAtMost(maxSlots)
@@ -177,7 +202,34 @@ class CandidateStripCanvasView(context: Context) : View(context) {
             slotSubStartX[i] = Float.MAX_VALUE
         }
         totalContentWidth = x + 6f * density
-        val viewportW = (width - toolbarBtnW).coerceAtLeast(0f)
+        // Measure right-docked actionable LPS/kar chips (zero-alloc)
+        val targetChip = lpsChips.lastOrNull { c -> c.siblings.any { it != c.active } }
+        if (targetChip != null) {
+            var ci = 0
+            var dw = lpsDockPad * 2f
+            for (sib in targetChip.siblings) {
+                if (sib == targetChip.active) continue
+                if (ci >= maxLpsChips) break
+                lpsLabels[ci] = sib
+                lpsCharIndices[ci] = targetChip.charIndex.toInt()
+                val cw = (lpsChipTextPaint.measureText(sib) + lpsChipHPad * 2f).coerceAtLeast(28f * density)
+                lpsWidths[ci] = cw
+                if (ci > 0) dw += lpsChipGap
+                dw += cw
+                ci++
+            }
+            lpsChipCount = ci
+            lpsDockW = if (ci > 0) dw else 0f
+        } else {
+            lpsChipCount = 0
+            lpsDockW = 0f
+        }
+        for (ci in lpsChipCount until maxLpsChips) {
+            lpsLabels[ci] = null
+            lpsWidths[ci] = 0f
+        }
+        pressedLpsIndex = -1
+        val viewportW = (width - toolbarBtnW - lpsDockW).coerceAtLeast(0f)
         val maxScroll = (totalContentWidth - viewportW).coerceAtLeast(0f)
         scrollXOffset = if (prevPrimary != nextPrimary) 0f else scrollXOffset.coerceIn(0f, maxScroll)
         scroller.forceFinished(true)
@@ -260,10 +312,11 @@ class CandidateStripCanvasView(context: Context) : View(context) {
         // Subtle separator after toolbar button
         canvas.drawLine(toolbarBtnW, h * 0.28f, toolbarBtnW, h * 0.72f, dividerPaint)
 
-        // Horizontally scrollable single-line candidate slots clipped past the toolbar button
-        val viewportW = (w - toolbarBtnW).coerceAtLeast(0f)
+        // Horizontally scrollable single-line candidate slots clipped between toolbar button and LPS dock
+        val viewportRight = (w - lpsDockW).coerceAtLeast(toolbarBtnW)
+        val viewportW = (viewportRight - toolbarBtnW).coerceAtLeast(0f)
         canvas.save()
-        canvas.clipRect(toolbarBtnW, 0f, w, h)
+        canvas.clipRect(toolbarBtnW, 0f, viewportRight, h)
         canvas.translate(toolbarBtnW - scrollXOffset, 0f)
 
         for (i in 0 until slotCount) {
@@ -342,11 +395,31 @@ class CandidateStripCanvasView(context: Context) : View(context) {
         }
 
         canvas.restore()
+
+        // Fixed right-docked LPS/kar chips (zero-alloc, opaque backing prevents bleed)
+        if (lpsChipCount > 0 && lpsDockW > 0f) {
+            val dockLeft = viewportRight
+            canvas.drawRect(dockLeft, 0f, w, h, bgPaint)
+            canvas.drawLine(dockLeft, h * 0.28f, dockLeft, h * 0.72f, dividerPaint)
+            val chipTop = (h - 28f * density) * 0.5f
+            val chipBottom = chipTop + 28f * density
+            val chipBaselineY = h * 0.5f - (lpsChipTextPaint.ascent() + lpsChipTextPaint.descent()) * 0.5f
+            var cx = dockLeft + lpsDockPad
+            for (ci in 0 until lpsChipCount) {
+                val label = lpsLabels[ci] ?: continue
+                val cw = lpsWidths[ci]
+                val r = lpsRects[ci]
+                r.set(cx, chipTop, cx + cw, chipBottom)
+                canvas.drawRoundRect(r, lpsChipCorner, lpsChipCorner, if (ci == pressedLpsIndex) pressedPillPaint else lpsChipPaint)
+                canvas.drawText(label, r.centerX(), chipBaselineY, lpsChipTextPaint)
+                cx += cw + lpsChipGap
+            }
+        }
     }
 
     override fun computeScroll() {
         if (scroller.computeScrollOffset()) {
-            val viewportW = (width - toolbarBtnW).coerceAtLeast(0f)
+            val viewportW = (width - toolbarBtnW - lpsDockW).coerceAtLeast(0f)
             val maxScroll = (totalContentWidth - viewportW).coerceAtLeast(0f)
             scrollXOffset = scroller.currX.toFloat().coerceIn(0f, maxScroll)
             postInvalidateOnAnimation()
@@ -364,11 +437,20 @@ class CandidateStripCanvasView(context: Context) : View(context) {
                 longPressFired = false
                 if (event.x <= toolbarBtnW) {
                     toolbarBtnPressed = true
+                    pressedLpsIndex = -1
                     pressedIndex = -1
                     invalidate()
                     return true
                 }
+                if (lpsChipCount > 0 && event.x >= width - lpsDockW) {
+                    toolbarBtnPressed = false
+                    pressedIndex = -1
+                    pressedLpsIndex = hitTestLps(event.x)
+                    invalidate()
+                    return true
+                }
                 toolbarBtnPressed = false
+                pressedLpsIndex = -1
                 val tracker = velocityTracker ?: VelocityTracker.obtain().also { velocityTracker = it }
                 tracker.clear()
                 tracker.addMovement(event)
@@ -385,6 +467,11 @@ class CandidateStripCanvasView(context: Context) : View(context) {
                     invalidate()
                     return true
                 }
+                if (pressedLpsIndex >= 0) {
+                    if (hitTestLps(event.x) != pressedLpsIndex) pressedLpsIndex = -1
+                    invalidate()
+                    return true
+                }
                 velocityTracker?.addMovement(event)
                 val dx = event.x - lastTouchX
                 lastTouchX = event.x
@@ -395,7 +482,7 @@ class CandidateStripCanvasView(context: Context) : View(context) {
                     pressedIndex = -1
                 }
                 if (isDragging) {
-                    val viewportW = (width - toolbarBtnW).coerceAtLeast(0f)
+                    val viewportW = (width - toolbarBtnW - lpsDockW).coerceAtLeast(0f)
                     val maxScroll = (totalContentWidth - viewportW).coerceAtLeast(0f)
                     scrollXOffset = (scrollXOffset - dx).coerceIn(0f, maxScroll)
                     invalidate()
@@ -411,12 +498,24 @@ class CandidateStripCanvasView(context: Context) : View(context) {
                     }
                     return true
                 }
+                if (pressedLpsIndex in 0 until lpsChipCount) {
+                    val idx = pressedLpsIndex
+                    val label = lpsLabels[idx]
+                    val charIdx = lpsCharIndices[idx]
+                    pressedLpsIndex = -1
+                    invalidate()
+                    if (label != null && hitTestLps(event.x) == idx) {
+                        onLpsChipClick?.invoke(charIdx, label)
+                    }
+                    return true
+                }
+                pressedLpsIndex = -1
                 removeCallbacks(longPressRunnable)
                 velocityTracker?.addMovement(event)
                 if (isDragging) {
                     velocityTracker?.computeCurrentVelocity(1000)
                     val vx = -(velocityTracker?.xVelocity ?: 0f).toInt()
-                    val viewportW = (width - toolbarBtnW).coerceAtLeast(0f)
+                    val viewportW = (width - toolbarBtnW - lpsDockW).coerceAtLeast(0f)
                     val maxScroll = (totalContentWidth - viewportW).coerceAtLeast(0f).toInt()
                     scroller.fling(scrollXOffset.toInt(), 0, vx, 0, 0, maxScroll, 0, 0)
                     postInvalidateOnAnimation()
@@ -443,6 +542,7 @@ class CandidateStripCanvasView(context: Context) : View(context) {
             MotionEvent.ACTION_CANCEL -> {
                 removeCallbacks(longPressRunnable)
                 toolbarBtnPressed = false
+                pressedLpsIndex = -1
                 pressedIndex = -1
                 isDragging = false
                 velocityTracker?.clear()
@@ -451,6 +551,16 @@ class CandidateStripCanvasView(context: Context) : View(context) {
             }
         }
         return super.onTouchEvent(event)
+    }
+
+    private fun hitTestLps(screenX: Float): Int {
+        for (ci in 0 until lpsChipCount) {
+            val r = lpsRects[ci]
+            if (screenX >= r.left - 2f * density && screenX <= r.right + 2f * density) {
+                return ci
+            }
+        }
+        return -1
     }
 
     private fun hitTest(contentX: Float): Int {
