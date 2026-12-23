@@ -58,6 +58,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Forest
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
@@ -538,15 +539,15 @@ internal fun LiveKeyboardMiniPreview(
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = if (previewShifted) "⬆" else "⇧",
-                            color = if (previewShifted) {
+                        Icon(
+                            imageVector = Icons.Filled.KeyboardArrowUp,
+                            contentDescription = "Shift",
+                            tint = if (previewShifted) {
                                 com.lekhani.android.theme.ThemeContrastUtils.bestForeground(liveAccentColor)
                             } else {
                                 Color(theme.labelColor)
                             },
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.size(16.dp),
                         )
                     }
 
@@ -660,8 +661,9 @@ internal fun LiveKeyboardMiniPreview(
                     ) {
                         Text(
                             text = if (previewEnglish) "English" else "বাংলা",
-                            color = Color(theme.labelColor).copy(alpha = 0.75f),
-                            fontSize = 9.sp
+                            color = Color(theme.labelColor).copy(alpha = 0.90f),
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Medium,
                         )
                     }
 
@@ -672,7 +674,7 @@ internal fun LiveKeyboardMiniPreview(
                     val enterBg = if (isCraftEnter) {
                         androidx.compose.ui.graphics.SolidColor(
                             if (theme.surfaceStyle == com.lekhani.android.theme.KeySurfaceStyle.FROSTED_GLASS)
-                                liveAccentColor.copy(alpha = 0.55f)
+                                liveAccentColor.copy(alpha = 0.92f)
                             else
                                 liveAccentColor
                         )

@@ -946,8 +946,13 @@ internal fun ThemePreviewBottomBar(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = if (isTestingLive) 7.dp else 10.dp),
-            verticalArrangement = Arrangement.spacedBy(if (isTestingLive) 6.dp else 8.dp)
+                .padding(
+                    start = 14.dp,
+                    end = 14.dp,
+                    top = if (isTestingLive) 7.dp else 10.dp,
+                    bottom = if (isTestingLive) 8.dp else 14.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(if (isTestingLive) 6.dp else 10.dp)
         ) {
             // Drag handle (hidden while compact live test is open to reclaim vertical space)
             if (!isTestingLive) {
@@ -967,41 +972,30 @@ internal fun ThemePreviewBottomBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(
-                            text = if (isEnglish) theme.nameEnglish else theme.nameBengali,
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        if (!isApplied) {
-                            Surface(
-                                shape = RoundedCornerShape(4.dp),
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                            ) {
-                                Text(
-                                    text = if (isEnglish) "Preview" else "প্রিভিউ",
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
-                                )
-                            }
-                        }
-                    }
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                    Text(
+                        text = if (isEnglish) theme.nameEnglish else theme.nameBengali,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     Text(
                         text = buildString {
                             append(if (theme.isDark) (if (isEnglish) "Dark" else "ডার্ক") else (if (isEnglish) "Light" else "লাইট"))
                             if (theme.surfaceStyle != KeySurfaceStyle.STANDARD) {
-                                append(" • ")
+                                append(" · ")
                                 append(if (isEnglish) theme.surfaceStyle.titleEnglish else theme.surfaceStyle.titleBengali)
+                            }
+                            if (!isApplied) {
+                                append(" · ")
+                                append(if (isEnglish) "Preview" else "প্রিভিউ")
                             }
                         },
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Row(
@@ -1070,8 +1064,9 @@ internal fun ThemePreviewBottomBar(
                     } else {
                         Button(
                             onClick = onApply,
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)
+                            shape = CircleShape,
+                            modifier = Modifier.height(34.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                         ) {
                             Text(
                                 text = if (isEnglish) "Apply" else "সেট করুন",
