@@ -239,8 +239,35 @@ class LekhaniInputMethodService : InputMethodService() {
     /** Persists long-press blacklisted candidates to Device Protected Storage. */
     private val blacklist: CandidateBlacklist by lazy { CandidateBlacklist(this) }
 
-    /** Audio streaming manager for 100% offline voice typing (Phase 5). */
+    /** Audio streaming manager for permission check / legacy PCM utilities. */
     private val audioManager: AudioStreamingManager by lazy { AudioStreamingManager(this, coroutineScope = serviceScope) }
+
+    /** On-device System Voice ASR engine (API 31+ strictly on-device, API < 31 offline-preferred). */
+    private val voiceAsrEngine: com.lekhani.android.voice.SystemVoiceAsrEngine by lazy {
+        com.lekhani.android.voice.SystemVoiceAsrEngine(
+            context = this,
+            languageTag = if (activeLayoutFast() == LekhaniLayoutType.ENGLISH) "en-US" else "bn-BD",
+            onResult = { finalTranscript ->
+                serviceScope.launch(Dispatchers.Main) {
+                    commitVoiceTranscript(finalTranscript)
+                    updateCandidatesVisibility()
+                }
+            },
+        )
+    }
+
+    private fun observeVoiceAsrState() {
+        serviceScope.launch {
+            voiceAsrEngine.state.collect { vState ->
+                withContext(Dispatchers.Main) {
+                    updateCandidatesVisibility()
+                    if (vState is VoiceTypingState.Error && vState.message.isNotBlank()) {
+                        showNotice(vState.message, Icons.Filled.Mic)
+                    }
+                }
+            }
+        }
+    }
 
     // ── Input modes & auxiliary views (Phase 6) ──────────────────────────────
 
@@ -679,6 +706,7 @@ class LekhaniInputMethodService : InputMethodService() {
             } catch (_: Exception) {}
         }
         imeLifecycleOwner.onDestroy()
+        voiceAsrEngine.release()
         audioManager.release()
         feedbackManager.release()
         clipboardView = null
@@ -868,6 +896,7 @@ class LekhaniInputMethodService : InputMethodService() {
         // 1. Immediately terminate hardware microphone recording and speech streams.
         // Leaving an active AudioRecord stream while the IME window is hidden causes
         // Android 11+ background privacy monitors and OEM battery keepers to kill the process.
+        voiceAsrEngine.cancel()
         audioManager.cancelStreaming()
 
         // 2. Flush learned vocabulary/stats to DPS so Settings (:settings) sees fresh data.
@@ -884,6 +913,7 @@ class LekhaniInputMethodService : InputMethodService() {
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
             // High memory pressure and IME is backgrounded.
             // Drop heavy transient objects and let the runtime reclaim memory naturally.
+            voiceAsrEngine.cancel()
             audioManager.cancelStreaming()
             destroyEmojiSearchSession()
             _candidateState.value = CandidateStripState.Empty
@@ -1212,7 +1242,10 @@ class LekhaniInputMethodService : InputMethodService() {
                 val currentMode by _inputViewModeFlow.collectAsState()
                 val isPhoneticClassic by _phoneticClassicFlow.collectAsState()
                 val isPhoneticApplicable by _phoneticModeApplicableFlow.collectAsState()
+                val voiceState by voiceAsrEngine.state.collectAsState()
+                val isVoiceListening = voiceState is VoiceTypingState.Listening
                 Box {
+                    if (!isVoiceListening) {
                     CandidateStripView(
                         stateFlow = candidateState,
                         onCandidateClick = { text ->
@@ -1285,16 +1318,20 @@ class LekhaniInputMethodService : InputMethodService() {
                             onUndoCommit(undo)
                         },
                     )
+                    }
 
                     VoiceWaveformOverlay(
-                        voiceStateFlow = audioManager.voiceState,
+                        voiceStateFlow = voiceAsrEngine.state,
                         isEnglish = keyboardPrefs.uiLanguage == "en",
+                        theme = currentTheme,
                         onDone = {
-                            val result = audioManager.stopStreaming()
-                            commitVoiceTranscript(result)
+                            val result = voiceAsrEngine.stopListening()
+                            if (result.isNotBlank()) commitVoiceTranscript(result)
+                            updateCandidatesVisibility()
                         },
                         onCancel = {
-                            audioManager.cancelStreaming()
+                            voiceAsrEngine.cancel()
+                            updateCandidatesVisibility()
                         },
                     )
                 }
@@ -2319,11 +2356,14 @@ class LekhaniInputMethodService : InputMethodService() {
 
     private fun updateCandidatesVisibility() {
         val isSymbols = isNumericMode || isMoreSymbolsMode
+        val isVoiceActive = voiceAsrEngine.state.value is VoiceTypingState.Listening
         val isStripActive = keyboardPrefs.isCandidateStripActive(activeLayoutFast())
-        val show = ((currentMode == InputViewMode.KEYBOARD && !isSymbols && isStripActive) ||
+        val show = isVoiceActive ||
+                   ((currentMode == InputViewMode.KEYBOARD && !isSymbols && isStripActive) ||
                    currentMode == InputViewMode.EMOJI_SEARCH ||
                    currentMode == InputViewMode.TOOLS_MENU)
         val useCanvas = show &&
+            !isVoiceActive &&
             isFastCanvasStripActive &&
             currentMode == InputViewMode.KEYBOARD &&
             !isSymbols &&
@@ -2468,10 +2508,17 @@ class LekhaniInputMethodService : InputMethodService() {
             showNotice(msg, Icons.Filled.Mic)
             return
         }
-
+        voiceAsrEngine.languageTag = if (activeLayoutFast() == LekhaniLayoutType.ENGLISH) "en-US" else "bn-BD"
+        ensureVoiceObserverStarted()
+        voiceAsrEngine.startListening()
         updateCandidatesVisibility()
-        audioManager.startStreaming { finalTranscript ->
-            commitVoiceTranscript(finalTranscript)
+    }
+
+    private var voiceObserverStarted: Boolean = false
+    private fun ensureVoiceObserverStarted() {
+        if (!voiceObserverStarted) {
+            voiceObserverStarted = true
+            observeVoiceAsrState()
         }
     }
 
@@ -4080,19 +4127,12 @@ class LekhaniInputMethodService : InputMethodService() {
                 setInputViewMode(InputViewMode.TEXT_EDITOR)
             }
             KeyboardPreferences.ToolbarTool.VOICE -> {
-                if (!audioManager.hasRecordPermission()) {
-                    val msg = if (keyboardPrefs.uiLanguage == "en") "Mic permission needed in App Settings" else "অ্যাপ সেটিংস থেকে মাইক্রোফোন অনুমতি দিন"
-                    showNotice(msg, Icons.Filled.Mic)
-                    return
-                }
-                
-                if (audioManager.voiceState.value is VoiceTypingState.Listening) {
-                    val result = audioManager.stopStreaming()
-                    commitVoiceTranscript(result)
+                if (voiceAsrEngine.state.value is VoiceTypingState.Listening) {
+                    val result = voiceAsrEngine.stopListening()
+                    if (result.isNotBlank()) commitVoiceTranscript(result)
+                    updateCandidatesVisibility()
                 } else {
-                    audioManager.startStreaming { finalResult ->
-                        commitVoiceTranscript(finalResult)
-                    }
+                    startVoiceTyping()
                 }
             }
             KeyboardPreferences.ToolbarTool.CLIPBOARD -> {

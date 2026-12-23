@@ -30,7 +30,7 @@ import kotlinx.coroutines.flow.asStateFlow
 class SystemVoiceAsrEngine(
     private val context: Context,
     private val audioProcessor: AsrAudioProcessor = AsrAudioProcessor(),
-    private val languageTag: String = "bn-BD",
+    var languageTag: String = "bn-BD",
     private val onResult: ((String) -> Unit)? = null,
 ) : OfflineAsrEngine {
 
@@ -189,6 +189,7 @@ class SystemVoiceAsrEngine(
             }
             if (punctuated.isNotEmpty()) {
                 onResult?.invoke(punctuated)
+                _state.value = VoiceTypingState.Idle
             }
         }
         override fun onPartialResults(partialResults: Bundle?) {

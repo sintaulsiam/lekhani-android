@@ -10,13 +10,10 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,7 +22,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -34,40 +34,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lekhani.android.theme.KeyboardTheme
 import com.lekhani.android.voice.VoiceTypingState
 import kotlinx.coroutines.flow.StateFlow
 
-// ── Design Tokens ─────────────────────────────────────────────────────────────
-
-private val OverlayBg        = Color(0xF00D1117)
-private val CardBg           = Color(0xFF161B22)
-private val BorderColor      = Color(0xFF30363D)
-private val PrimaryAccent    = Color(0xFF00D4A0) // Lekhani Teal
-private val SecondaryAccent  = Color(0xFF00AAFF) // Lekhani Blue
-private val RecordingRed     = Color(0xFFFF453A)
-private val TextPrimary      = Color(0xFFF0F6FC)
-private val TextSecondary    = Color(0xFF8B949E)
+private val RecordingRed = Color(0xFFFF453A)
 
 /**
- * VoiceWaveformOverlay
- * Visual audio waveform and live transcription feedback overlay.
- *
- * Features (ROADMAP.md Phase 5):
- *   ✅ Real-time multi-bar animated waveform responding dynamically to RMS amplitude
- *   ✅ Live partial transcript preview
- *   ✅ Pulsing recording indicator
- *   ✅ Quick actions: Done (commit) and Cancel
- *   ✅ WCAG 2.1 TalkBack accessibility descriptions
+ * Compact inline Voice Typing bar rendered directly inside the 44dp toolbar/candidate strip.
+ * Matches the active [KeyboardTheme], uses Material 3 vector icons only (zero emojis),
+ * and never pushes the keyboard layout vertically.
  */
 @Composable
 fun VoiceWaveformOverlay(
@@ -76,161 +59,112 @@ fun VoiceWaveformOverlay(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
     isEnglish: Boolean = false,
+    theme: KeyboardTheme? = null,
 ) {
     val state by voiceStateFlow.collectAsState()
     val isListening = state is VoiceTypingState.Listening
 
+    val bgColor = theme?.let { Color(it.backgroundColor) } ?: Color(0xFF161B22)
+    val accentColor = theme?.let { Color(it.accentColor) } ?: Color(0xFF00D4A0)
+    val textPrimary = theme?.let { Color(it.labelColor) } ?: Color(0xFFF0F6FC)
+    val textSecondary = theme?.let { Color(it.labelDimColor) } ?: Color(0xFF8B949E)
+    val buttonBg = theme?.let { Color(it.keyShiftColor) } ?: Color(0xFF21262D)
+    val onAccent = if (theme != null && !theme.isDark) Color.White else Color(0xFF090B0E)
+
     AnimatedVisibility(
         visible = isListening,
-        enter = slideInVertically(initialOffsetY = { it }) + fadeIn(tween(150)),
-        exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(tween(100)),
+        enter = fadeIn(tween(120)),
+        exit = fadeOut(tween(100)),
         modifier = modifier,
     ) {
         val listeningState = state as? VoiceTypingState.Listening ?: return@AnimatedVisibility
 
-        Box(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(OverlayBg)
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .height(44.dp)
+                .background(bgColor)
+                .padding(horizontal = 8.dp)
                 .semantics {
                     contentDescription = if (isEnglish) "Voice typing active. Speak now." else "ভয়েস টাইপিং চলছে। কথা বলুন।"
                 },
-            contentAlignment = Alignment.Center,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+            // Cancel button
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(CardBg)
-                    .padding(16.dp),
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(buttonBg)
+                    .clickable { onCancel() }
+                    .semantics {
+                        contentDescription = if (isEnglish) "Cancel voice typing" else "বাতিল করুন"
+                    },
+                contentAlignment = Alignment.Center,
             ) {
-                // Top header: Recording indicator + Status
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    PulsingRecordingDot()
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = if (isEnglish) "Listening..." else "শুনছি...",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = TextPrimary,
-                    )
-                }
-
-                // Dynamic Audio Waveform
-                AudioWaveformBars(rmsLevel = listeningState.rmsLevel)
-
-                // Live partial transcript display
-                Text(
-                    text = if (listeningState.partialTranscript.isNotBlank())
-                        listeningState.partialTranscript
-                    else
-                        if (isEnglish) "Speak now, transcript will appear here..."
-                        else "কথা বলুন, এখানে লেখা দেখা যাবে...",
-                    fontSize = 16.sp,
-                    color = if (listeningState.partialTranscript.isNotBlank()) TextPrimary else TextSecondary,
-                    textAlign = TextAlign.Center,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth(),
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = null,
+                    tint = textSecondary,
+                    modifier = Modifier.size(18.dp),
                 )
+            }
 
-                // Action buttons: Done & Cancel
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(Color(0xFF21262D))
-                            .clickable { onCancel() }
-                            .padding(horizontal = 24.dp, vertical = 8.dp)
-                            .semantics { contentDescription = if (isEnglish) "Cancel voice typing" else "বাতিল করুন" },
-                    ) {
-                        Text(
-                            text = if (isEnglish) "Cancel" else "বাতিল",
-                            fontSize = 14.sp,
-                            color = TextSecondary,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
+            // Pulsing indicator + compact RMS waveform
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                PulsingRecordingDot()
+                Spacer(Modifier.width(2.dp))
+                AudioWaveformBars(rmsLevel = listeningState.rmsLevel, accentColor = accentColor)
+            }
 
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(
-                                Brush.horizontalGradient(
-                                    colors = listOf(PrimaryAccent, SecondaryAccent)
-                                )
-                            )
-                            .clickable { onDone() }
-                            .padding(horizontal = 28.dp, vertical = 8.dp)
-                            .semantics { contentDescription = if (isEnglish) "Done voice typing" else "সম্পন্ন করুন" },
-                    ) {
-                        Text(
-                            text = if (isEnglish) "Done" else "সম্পন্ন",
-                            fontSize = 14.sp,
-                            color = com.lekhani.android.theme.ThemeContrastUtils.bestForeground(PrimaryAccent),
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                }
+            // Single-line live partial transcript
+            Text(
+                text = if (listeningState.partialTranscript.isNotBlank()) {
+                    listeningState.partialTranscript
+                } else {
+                    if (isEnglish) "Listening..." else "শুনছি..."
+                },
+                fontSize = 14.sp,
+                fontWeight = if (listeningState.partialTranscript.isNotBlank()) FontWeight.Medium else FontWeight.Normal,
+                color = if (listeningState.partialTranscript.isNotBlank()) textPrimary else textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+
+            // Done / commit button
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(accentColor)
+                    .clickable { onDone() }
+                    .semantics {
+                        contentDescription = if (isEnglish) "Done voice typing" else "সম্পন্ন করুন"
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = onAccent,
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
     }
 }
 
-/**
- * Animated audio waveform bars whose heights dynamically modulate based on RMS level.
- */
-@Composable
-private fun AudioWaveformBars(rmsLevel: Float) {
-    val barCount = 7
-    val baseMultipliers = listOf(0.4f, 0.7f, 1.0f, 1.3f, 1.0f, 0.7f, 0.4f)
-
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .height(48.dp)
-            .padding(vertical = 4.dp),
-    ) {
-        for (i in 0 until barCount) {
-            val targetHeight = ((rmsLevel * 100f * baseMultipliers[i]).coerceIn(6f, 40f)).dp
-            val animatedHeight by animateDpAsState(
-                targetValue = targetHeight,
-                animationSpec = tween(durationMillis = 80, easing = FastOutSlowInEasing),
-                label = "barHeight_$i",
-            )
-
-            Box(
-                modifier = Modifier
-                    .width(4.dp)
-                    .height(animatedHeight)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(PrimaryAccent),
-            )
-        }
-    }
-}
-
-/**
- * Pulsing red circle indicator signifying active microphone recording.
- */
 @Composable
 private fun PulsingRecordingDot() {
     val infiniteTransition = rememberInfiniteTransition(label = "pulse")
     val scale by infiniteTransition.animateFloat(
-        initialValue = 0.8f,
-        targetValue = 1.3f,
+        initialValue = 0.85f,
+        targetValue = 1.25f,
         animationSpec = infiniteRepeatable(
             animation = tween(600, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
@@ -240,9 +174,35 @@ private fun PulsingRecordingDot() {
 
     Box(
         modifier = Modifier
-            .size(10.dp)
+            .size(8.dp)
             .scale(scale)
             .clip(CircleShape)
             .background(RecordingRed),
     )
+}
+
+@Composable
+private fun AudioWaveformBars(rmsLevel: Float, accentColor: Color) {
+    val weights = listOf(0.45f, 0.85f, 1.0f, 0.72f, 0.42f)
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.height(22.dp),
+    ) {
+        weights.forEachIndexed { idx, weight ->
+            val targetHeightDp = (5f + (rmsLevel * weight * 15f)).coerceIn(5f, 20f)
+            val animatedHeight by animateDpAsState(
+                targetValue = targetHeightDp.dp,
+                animationSpec = tween(durationMillis = 80),
+                label = "bar$idx",
+            )
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(animatedHeight)
+                    .clip(CircleShape)
+                    .background(accentColor),
+            )
+        }
+    }
 }
