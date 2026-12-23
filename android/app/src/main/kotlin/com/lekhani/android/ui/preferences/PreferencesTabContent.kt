@@ -235,20 +235,20 @@ fun PreferencesTabContent(
     val showDictionaryQuickCard = (selectedCategory == PrefCategory.ALL || selectedCategory == PrefCategory.TOOLS) &&
             matchesSearch("dictionary", "vocabulary", "shortcut", "autocorrect", "personal", "শব্দকোষ", "ডিকশনারি", "শর্টকাট", "নিয়ম", "কাস্টম শব্দ")
 
-    val showAppearance = (selectedCategory == PrefCategory.ALL || selectedCategory == PrefCategory.DISPLAY) &&
-            matchesSearch("app appearance", "theme mode", "dark", "light", "system", "sync keyboard", "অ্যাপিয়ারেন্স", "থিম", "ডার্ক", "লাইট")
+    val showAppearance = query.isBlank() &&
+            (selectedCategory == PrefCategory.ALL || selectedCategory == PrefCategory.DISPLAY)
 
     val showTyping = (selectedCategory == PrefCategory.ALL || selectedCategory == PrefCategory.TYPING) &&
-            matchesSearch("typing", "number row", "numpad", "spacing", "dari", "spacebar", "autocomplete", "autocorrect", "candidate", "strip", "prediction", "learn", "glide", "code shield", "avro", "probaho", "smart initial kar", "hasanta", "conjunct", "geminate", "double tap", "যুক্তবর্ণ", "কার", "হসন্ত", "দ্বিত্ব", "টাইপিং", "সংখ্যা সারি", "নম্বর", "দাঁড়ি", "সাজেশন", "কোড শিল্ড", "ক্যান্ডিডেট বার", "অটোকারেক্ট", "ভবিষ্যদ্বাণী")
+            matchesSearch("typing", "keyboard", "number row", "numpad", "spacing", "dari", "spacebar", "autocomplete", "autocorrect", "candidate", "strip", "prediction", "learn", "glide", "code shield", "avro", "probaho", "smart initial kar", "hasanta", "conjunct", "geminate", "double tap", "যুক্তবর্ণ", "কার", "হসন্ত", "দ্বিত্ব", "টাইপিং", "সংখ্যা সারি", "নম্বর", "দাঁড়ি", "সাজেশন", "কোড শিল্ড", "ক্যান্ডিডেট বার", "অটোকারেক্ট", "ভবিষ্যদ্বাণী")
 
     val showGestures = (selectedCategory == PrefCategory.ALL || selectedCategory == PrefCategory.GESTURES) &&
-            matchesSearch("gestures", "swipe", "spacebar swipe", "cursor slide", "delete", "bottom row", "volume", "জেশ্চার", "সোয়াইপ", "স্পেসবার", "কার্সর", "মোছা", "ভলিউম")
+            matchesSearch("gestures", "key", "keys", "swipe", "spacebar swipe", "cursor slide", "delete", "bottom row", "volume", "volume key", "জেশ্চার", "সোয়াইপ", "স্পেসবার", "কার্সর", "মোছা", "ভলিউম")
 
     val showDisplay = (selectedCategory == PrefCategory.ALL || selectedCategory == PrefCategory.DISPLAY) &&
-            matchesSearch("display", "font", "scale", "borders", "popups", "previews", "spacebar label", "hints", "subscripts", "flick", "ripple", "copy", "paste", "clipboard", "ডিসপ্লে", "ফন্ট", "স্কেল", "বর্ডার", "প্রিভিউ", "সংকেত", "সাবস্ক্রিপ্ট", "ফ্লিক", "কপি", "পেস্ট")
+            matchesSearch("display", "key", "keys", "keyboard", "height", "font", "scale", "borders", "popups", "previews", "spacebar label", "hints", "subscripts", "flick", "ripple", "copy", "paste", "clipboard", "ডিসপ্লে", "ফন্ট", "স্কেল", "বর্ডার", "প্রিভিউ", "সংকেত", "সাবস্ক্রিপ্ট", "ফ্লিক", "কপি", "পেস্ট")
 
     val showSound = (selectedCategory == PrefCategory.ALL || selectedCategory == PrefCategory.SOUND) &&
-            matchesSearch("sound", "haptics", "vibration", "volume", "bubble", "mechanical", "system", "সাউন্ড", "ভাইব্রেশন", "কম্পন", "শব্দ", "ভলিউম")
+            matchesSearch("sound", "key", "keypress", "haptics", "vibration", "volume", "bubble", "mechanical", "system", "সাউন্ড", "ভাইব্রেশন", "কম্পন", "শব্দ", "ভলিউম")
 
     val showFormFactor = (selectedCategory == PrefCategory.ALL || selectedCategory == PrefCategory.FORM_FACTOR) &&
             matchesSearch("form factor", "modes", "standard", "one-handed", "floating", "split", "কীবোর্ড মোড", "সাধারণ", "একহাতে", "ভাসমান", "বিভক্ত")

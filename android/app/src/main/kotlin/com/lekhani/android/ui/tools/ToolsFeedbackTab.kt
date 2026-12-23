@@ -155,9 +155,9 @@ fun ToolsFeedbackTab(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         listOf(
-                            10 to (if (isEnglish) "Light (10 ms)" else "হালকা (১০ ms)"),
-                            25 to (if (isEnglish) "Medium (25 ms)" else "মাঝারি (২৫ ms)"),
-                            45 to (if (isEnglish) "Strong (45 ms)" else "জোরালো (৪৫ ms)")
+                            10 to (if (isEnglish) "Light" else "হালকা"),
+                            25 to (if (isEnglish) "Medium" else "মাঝারি"),
+                            45 to (if (isEnglish) "Strong" else "জোরালো")
                         ).forEach { (ms, label) ->
                             val isSelected = hapticDuration.toInt() == ms
                             FilterChip(

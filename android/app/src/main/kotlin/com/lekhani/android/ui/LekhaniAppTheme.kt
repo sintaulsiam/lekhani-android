@@ -7,9 +7,13 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import android.app.Activity
 import com.lekhani.android.data.settings.KeyboardPreferences
 import com.lekhani.android.theme.KeyboardTheme
 
@@ -53,8 +57,13 @@ fun LekhaniAppTheme(
                     onSecondaryContainer = Color(theme.labelColor),
                     background = Color(0xFF090B0E),
                     onBackground = Color(0xFFF1F5F9),
-                    surface = Color(0xFF111418),
+                    surface = Color(0xFF090B0E),
                     onSurface = Color(0xFFF1F5F9),
+                    surfaceContainerLowest = Color(0xFF050709),
+                    surfaceContainerLow = Color(0xFF111418),
+                    surfaceContainer = Color(0xFF15191F),
+                    surfaceContainerHigh = Color(0xFF1B2028),
+                    surfaceContainerHighest = Color(0xFF232934),
                     surfaceVariant = Color(0xFF181C22),
                     onSurfaceVariant = Color(0xFF94A3B8),
                     outline = Color(theme.keyBorderColor).copy(alpha = 0.5f),
@@ -97,8 +106,13 @@ fun LekhaniAppTheme(
                 onTertiary = Color(0xFF27134A),
                 background = Color(0xFF090B0E),
                 onBackground = Color(0xFFF1F5F9),
-                surface = Color(0xFF111418),
+                surface = Color(0xFF090B0E),
                 onSurface = Color(0xFFF1F5F9),
+                surfaceContainerLowest = Color(0xFF050709),
+                surfaceContainerLow = Color(0xFF111418),
+                surfaceContainer = Color(0xFF15191F),
+                surfaceContainerHigh = Color(0xFF1B2028),
+                surfaceContainerHighest = Color(0xFF232934),
                 surfaceVariant = Color(0xFF181C22),
                 onSurfaceVariant = Color(0xFF94A3B8),
                 outline = Color(0xFF262D38),
@@ -118,15 +132,30 @@ fun LekhaniAppTheme(
                 onTertiary = Color.White,
                 tertiaryContainer = Color(0xFFEDE9FE),
                 onTertiaryContainer = Color(0xFF3B0764),
-                background = Color(0xFFFFFFFF),
+                background = Color(0xFFF3F6F4),
                 onBackground = Color(0xFF0F172A),
-                surface = Color(0xFFFFFFFF),
+                surface = Color(0xFFF3F6F4),
                 onSurface = Color(0xFF0F172A),
+                surfaceContainerLowest = Color(0xFFFFFFFF),
+                surfaceContainerLow = Color(0xFFFFFFFF),
+                surfaceContainer = Color(0xFFEEF2F0),
+                surfaceContainerHigh = Color(0xFFE6ECE9),
+                surfaceContainerHighest = Color(0xFFDBE3DF),
                 surfaceVariant = Color(0xFFF1F5F9),
                 onSurfaceVariant = Color(0xFF475569),
                 outline = Color(0xFFE2E8F0),
-                outlineVariant = Color(0xFFEEF2F6)
+                outlineVariant = Color(0xFFD5DDD9)
             )
+        }
+    }
+
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            val insetsController = WindowCompat.getInsetsController(window, view)
+            insetsController.isAppearanceLightStatusBars = !shouldUseDark
+            insetsController.isAppearanceLightNavigationBars = !shouldUseDark
         }
     }
 
