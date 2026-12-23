@@ -659,14 +659,16 @@ fun ExtraToolsSheetView(
 
                 // Subtle single-line hint
                 Text(
-                    text = if (isEnglish) "Tap to add/remove · Drag strip or long-press tile to order" else "যুক্ত/বাদ দিতে ট্যাপ · সাজাতে ড্র্যাগ করুন",
+                    text = if (isEnglish) "Drag strip to reorder · Tap strip to remove" else "সাজাতে স্ট্রিপে ড্র্যাগ · বাদ দিতে ট্যাপ করুন",
                     fontSize = 10.sp,
                     color = subTextColor,
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
 
-                // ONE Clean 4-Column Grid of ALL Tools (stable fixed order — tiles never jump when toggled!)
-                val allTools = remember { ToolbarTool.values().toList() }
+                // ONE Clean 4-Column Grid of UNPLACED Tools (disjoint, stable order, zero scrolling!)
+                val allTools = remember(vaultTools) {
+                    ToolbarTool.values().filter { vaultTools.contains(it) }
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -678,6 +680,20 @@ fun ExtraToolsSheetView(
                         },
                     verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
+                    if (allTools.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(64.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = if (isEnglish) "All tools are on the strip" else "সব টুল স্ট্রিপে যুক্ত আছে",
+                                fontSize = 11.5.sp,
+                                color = subTextColor,
+                            )
+                        }
+                    }
                     allTools.chunked(4).forEach { row ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
