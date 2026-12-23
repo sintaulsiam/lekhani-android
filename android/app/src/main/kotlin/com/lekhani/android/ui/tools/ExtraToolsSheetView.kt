@@ -492,7 +492,21 @@ fun ExtraToolsSheetView(
                 val liveStripDropIdx by rememberUpdatedState(stripDropIdx)
                 val liveIsOverStrip by rememberUpdatedState(isOverStrip)
 
-                // Live strip with actual GhostSlot reflow (no overlay lines!)
+                // Live strip with actual GhostSlot reflow — gesture lives on the PARENT Row so removing
+                // the dragged icon from displaySlots NEVER cancels the active drag coroutine!
+                val displaySlots: List<ToolbarTool?> = remember(stripToolsWithoutDragged, isOverStrip, stripDropIdx) {
+                    if (isOverStrip && stripDropIdx in 0..stripToolsWithoutDragged.size) {
+                        stripToolsWithoutDragged.toMutableList<ToolbarTool?>().apply {
+                            add(stripDropIdx, null) // null == real GhostSlot
+                        }
+                    } else {
+                        stripToolsWithoutDragged
+                    }
+                }
+                val liveActiveTools by rememberUpdatedState(activeTools)
+                val liveVaultTools by rememberUpdatedState(vaultTools)
+                val liveToolbarBounds by rememberUpdatedState(toolbarZoneBounds)
+
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = if (isOverStrip) accentColor.copy(alpha = 0.08f) else cardBg.copy(alpha = 0.7f),
@@ -505,6 +519,56 @@ fun ExtraToolsSheetView(
                         .height(48.dp)
                         .onGloballyPositioned { coords ->
                             toolbarZoneBounds = coords.boundsInRoot()
+                        }
+                        .pointerInput(Unit) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val downId = down.id
+                                val toolsAtDown = liveActiveTools
+                                if (toolsAtDown.isEmpty()) return@awaitEachGesture
+                                val w = (size.width - 12f).coerceAtLeast(1f)
+                                val relX = (down.position.x - 6f).coerceIn(0f, w)
+                                val hitIdx = ((relX / w) * toolsAtDown.size).toInt().coerceIn(0, toolsAtDown.lastIndex)
+                                val hitTool = toolsAtDown[hitIdx]
+                                val slop = viewConfiguration.touchSlop
+                                var isDragging = false
+                                var touchPos = liveToolbarBounds.topLeft + down.position
+                                try {
+                                    while (true) {
+                                        val ev = awaitPointerEvent()
+                                        val ch = ev.changes.firstOrNull { it.id == downId } ?: break
+                                        if (!ch.pressed) {
+                                            if (!isDragging) {
+                                                // Quick tap removes tool from strip (keeps min 1)
+                                                sendToVault(hitTool, 0)
+                                            } else {
+                                                if (liveIsOverStrip) {
+                                                    val list = liveActiveTools.filter { it != hitTool }.toMutableList()
+                                                    val ins = liveStripDropIdx.coerceIn(0, list.size)
+                                                    list.add(ins, hitTool)
+                                                    syncTools(list, liveVaultTools)
+                                                } else {
+                                                    sendToVault(hitTool, 0)
+                                                }
+                                            }
+                                            break
+                                        }
+                                        if (!isDragging && (ch.position - down.position).getDistance() > slop) {
+                                            isDragging = true
+                                            draggedTool = hitTool
+                                            dragFromToolbar = true
+                                            if (prefs.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        }
+                                        if (isDragging) {
+                                            touchPos = liveToolbarBounds.topLeft + ch.position
+                                            currentTouchPosInRoot = touchPos
+                                            ch.consume()
+                                        }
+                                    }
+                                } finally {
+                                    draggedTool = null
+                                }
+                            }
                         },
                 ) {
                     Row(
@@ -514,15 +578,6 @@ fun ExtraToolsSheetView(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        val displaySlots: List<ToolbarTool?> = remember(stripToolsWithoutDragged, isOverStrip, stripDropIdx) {
-                            if (isOverStrip && stripDropIdx in 0..stripToolsWithoutDragged.size) {
-                                stripToolsWithoutDragged.toMutableList<ToolbarTool?>().apply {
-                                    add(stripDropIdx, null) // null == real GhostSlot
-                                }
-                            } else {
-                                stripToolsWithoutDragged
-                            }
-                        }
                         if (displaySlots.isEmpty()) {
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Text(
@@ -544,67 +599,12 @@ fun ExtraToolsSheetView(
                                             .border(2.dp, accentColor, RoundedCornerShape(9.dp)),
                                     )
                                 } else {
-                                    var slotCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(34.dp)
-                                            .onGloballyPositioned { slotCoords = it }
                                             .clip(RoundedCornerShape(9.dp))
-                                            .background(bgColor.copy(alpha = 0.55f))
-                                            .pointerInput(slotTool) {
-                                                awaitEachGesture {
-                                                    val down = awaitFirstDown(requireUnconsumed = false)
-                                                    val downId = down.id
-                                                    val topLeft = slotCoords?.boundsInRoot()?.topLeft ?: Offset.Zero
-                                                    var touchPos = topLeft + down.position
-                                                    val longPressMs = viewConfiguration.longPressTimeoutMillis.coerceAtLeast(220L)
-                                                    val slop = viewConfiguration.touchSlop
-                                                    var movedEarly = false
-                                                    var releasedEarly = false
-                                                    try {
-                                                        withTimeoutOrNull(longPressMs) {
-                                                            while (true) {
-                                                                val ev = awaitPointerEvent()
-                                                                val ch = ev.changes.firstOrNull { it.id == downId }
-                                                                if (ch == null || !ch.pressed) {
-                                                                    releasedEarly = true
-                                                                    return@withTimeoutOrNull
-                                                                }
-                                                                if ((ch.position - down.position).getDistance() > slop) {
-                                                                    movedEarly = true
-                                                                    return@withTimeoutOrNull
-                                                                }
-                                                            }
-                                                        }
-                                                        val cur = currentEvent.changes.firstOrNull { it.id == downId }
-                                                        if (!releasedEarly && cur != null && cur.pressed && (movedEarly || true)) {
-                                                            cur.consume()
-                                                            draggedTool = slotTool
-                                                            dragFromToolbar = true
-                                                            currentTouchPosInRoot = touchPos
-                                                            if (prefs.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                            drag(downId) { change ->
-                                                                touchPos += change.positionChange()
-                                                                currentTouchPosInRoot = touchPos
-                                                                change.consume()
-                                                            }
-                                                            if (liveIsOverStrip) {
-                                                                val list = activeTools.filter { it != slotTool }.toMutableList()
-                                                                val ins = liveStripDropIdx.coerceIn(0, list.size)
-                                                                list.add(ins, slotTool)
-                                                                syncTools(list, vaultTools)
-                                                            } else {
-                                                                sendToVault(slotTool, 0)
-                                                            }
-                                                        } else if (releasedEarly) {
-                                                            sendToVault(slotTool, 0)
-                                                        }
-                                                    } finally {
-                                                        draggedTool = null
-                                                    }
-                                                }
-                                            },
+                                            .background(bgColor.copy(alpha = 0.55f)),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Icon(
@@ -622,16 +622,14 @@ fun ExtraToolsSheetView(
 
                 // Subtle single-line hint
                 Text(
-                    text = if (isEnglish) "Tap to add/remove · Drag onto strip to order" else "যুক্ত/বাদ দিতে ট্যাপ · সাজাতে ড্র্যাগ করুন",
+                    text = if (isEnglish) "Tap to add/remove · Drag strip or long-press tile to order" else "যুক্ত/বাদ দিতে ট্যাপ · সাজাতে ড্র্যাগ করুন",
                     fontSize = 10.sp,
                     color = subTextColor,
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
 
-                // ONE Clean 4-Column Grid of ALL Tools (zero nested boxes, fits all at once!)
-                val allTools = remember(activeTools, vaultTools) {
-                    (activeTools + vaultTools).distinct()
-                }
+                // ONE Clean 4-Column Grid of ALL Tools (stable fixed order — tiles never jump when toggled!)
+                val allTools = remember { ToolbarTool.values().toList() }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
