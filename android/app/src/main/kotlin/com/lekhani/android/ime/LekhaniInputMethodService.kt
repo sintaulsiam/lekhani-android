@@ -3504,18 +3504,22 @@ class LekhaniInputMethodService : InputMethodService() {
             }
 
             val currentBefore = try { ic.getTextBeforeCursor(CONTEXT_CHAR_LIMIT, 0)?.toString() } catch (_: Exception) { null } ?: ""
-            lastPredictedContext = currentBefore.trimEnd()
             if (text.endsWith(" ")) {
                 lastCommitWithTrailingSpaceTime = android.os.SystemClock.uptimeMillis()
             }
 
             if (result.candidates.isNotEmpty()) {
+                lastPredictedContext = currentBefore.trimEnd()
                 publishCandidates(result.candidates, undo = undo)
             } else if (undo != null) {
+                lastPredictedContext = ""
                 scheduleUndoExpiry()
                 _candidateState.value = CandidateStripState.Undo(undo)
                 updateCandidatesVisibility()
             } else {
+                // Do NOT poison lastPredictedContext before refreshSurroundingContext() runs,
+                // otherwise post-space next-word predictions get silently skipped as "already shown".
+                lastPredictedContext = ""
                 clearCandidates()
             }
         }
@@ -3700,9 +3704,9 @@ class LekhaniInputMethodService : InputMethodService() {
             }
 
             val currentBefore = try { ic.getTextBeforeCursor(CONTEXT_CHAR_LIMIT, 0)?.toString() } catch (_: Exception) { null } ?: ""
-            lastPredictedContext = currentBefore.trimEnd()
 
             if (result.candidates.isNotEmpty()) {
+                lastPredictedContext = currentBefore.trimEnd()
                 publishCandidates(result.candidates)
             } else if (keyboardPrefs.isNextWordActive(session.getLayout())) {
                 val nextWords = try {
@@ -3711,11 +3715,14 @@ class LekhaniInputMethodService : InputMethodService() {
                     emptyList()
                 }
                 if (nextWords.isNotEmpty()) {
+                    lastPredictedContext = currentBefore.trimEnd()
                     publishCandidates(nextWords, annotateHomophones = false)
                 } else {
+                    lastPredictedContext = ""
                     clearCandidates()
                 }
             } else {
+                lastPredictedContext = ""
                 clearCandidates()
             }
         } ?: run {
