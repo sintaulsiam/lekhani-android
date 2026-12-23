@@ -40,6 +40,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Palette
@@ -90,6 +91,7 @@ import com.lekhani.android.theme.RippleStyle
 import com.lekhani.android.theme.ThemeCategory
 import com.lekhani.android.theme.ThemeChromaUtils
 import com.lekhani.android.theme.ThemeContrastUtils
+import com.lekhani.android.theme.ThemeHarmonyGenerator
 import com.lekhani.android.theme.ThemeRegistry
 import com.lekhani.android.theme.ThemeSchema
 import java.util.Locale
@@ -205,6 +207,16 @@ fun ThemeEditorScreen(
 
     var lastTappedXRatio by remember { mutableFloatStateOf(-1f) }
     var tapCount by remember { mutableIntStateOf(0) }
+    var previewMode by remember { mutableIntStateOf(0) } // 0 = Keyboard, 1 = Carousel, 2 = Voice
+    val undoStack = remember { androidx.compose.runtime.mutableStateListOf<KeyboardTheme>() }
+
+    fun pushUndoSnapshot(snapshot: KeyboardTheme) {
+        if (undoStack.lastOrNull() == snapshot) return
+        undoStack.add(snapshot)
+        if (undoStack.size > 30) {
+            undoStack.removeAt(0)
+        }
+    }
 
     fun applyThemeValues(source: KeyboardTheme, updateBaseName: Boolean) {
         bgColor = source.backgroundColor
@@ -437,8 +449,23 @@ fun ThemeEditorScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
+                    if (undoStack.isNotEmpty()) {
+                        IconButton(onClick = {
+                            val prev = undoStack.removeAt(undoStack.lastIndex)
+                            applyThemeValues(prev, updateBaseName = false)
+                        }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Undo,
+                                contentDescription = if (isEnglish) "Undo" else "পূর্বাবস্থা",
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
                     if (hasEdits) {
-                        IconButton(onClick = { applyThemeValues(initialTheme, updateBaseName = true) }) {
+                        IconButton(onClick = {
+                            pushUndoSnapshot(previewThemeSnapshot)
+                            applyThemeValues(initialTheme, updateBaseName = true)
+                        }) {
                             Icon(
                                 imageVector = Icons.Filled.RestartAlt,
                                 contentDescription = if (isEnglish) "Reset changes" else "রিসেট",
@@ -471,28 +498,138 @@ fun ThemeEditorScreen(
             }
 
             // ── Pinned Live Material Preview (Tap to pick token / ripple) ──
-            PinnedKeyboardPreview(
-                theme = previewThemeSnapshot,
-                lightChoice = lightChoice,
-                chromaMode = chromaMode,
-                chromaStyle = chromaStyle,
-                cornerRadiusScale = cornerRadiusScale,
-                borderWidthDp = borderWidthDp,
-                rippleHueStep = rippleHueStep,
-                phase = phase,
-                tapXRatio = lastTappedXRatio,
-                tapCount = tapCount,
-                isEnglish = isEnglish,
-                onTokenTap = { token, xRatio ->
-                    if (activeTab == EditorTab.COLORS) {
-                        activeToken = token
-                    } else {
-                        lastTappedXRatio = xRatio
-                        tapCount++
+            when (previewMode) {
+                1 -> {
+                    // Compact 32dp Spacebar layout-carousel preview tinted with draft theme
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 4.dp)
+                            .height(82.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(previewThemeSnapshot.backgroundColor)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color(
+                                if (previewThemeSnapshot.isDark) {
+                                    androidx.core.graphics.ColorUtils.blendARGB(previewThemeSnapshot.backgroundColor, 0xFF1F242D.toInt(), 0.72f)
+                                } else {
+                                    androidx.core.graphics.ColorUtils.blendARGB(previewThemeSnapshot.backgroundColor, 0xFFFFFFFF.toInt(), 0.85f)
+                                }
+                            ),
+                            border = BorderStroke(1.1.dp, Color(previewThemeSnapshot.accentColor).copy(alpha = 0.55f)),
+                            shadowElevation = 4.dp,
+                            modifier = Modifier.height(32.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Text(
+                                    text = "‹",
+                                    fontSize = 14.sp,
+                                    color = Color(previewThemeSnapshot.labelColor).copy(alpha = 0.6f),
+                                )
+                                Text(
+                                    text = if (isEnglish) "English" else "লেখনী ক্লাসিক",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(previewThemeSnapshot.accentColor),
+                                )
+                                Text(
+                                    text = "›",
+                                    fontSize = 14.sp,
+                                    color = Color(previewThemeSnapshot.labelColor).copy(alpha = 0.6f),
+                                )
+                            }
+                        }
                     }
-                },
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
-            )
+                }
+                2 -> {
+                    val sampleVoiceFlow = remember {
+                        kotlinx.coroutines.flow.MutableStateFlow<com.lekhani.android.voice.VoiceTypingState>(
+                            com.lekhani.android.voice.VoiceTypingState.Listening(
+                                rmsLevel = 0.55f,
+                                partialTranscript = if (isEnglish) "Hello Lekhani..." else "হ্যালো লেখনী...",
+                            )
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 4.dp)
+                            .height(82.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(previewThemeSnapshot.backgroundColor)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        com.lekhani.android.ui.voice.VoiceWaveformOverlay(
+                            voiceStateFlow = sampleVoiceFlow,
+                            isEnglish = isEnglish,
+                            languageBadge = if (isEnglish) "EN" else "BN",
+                            theme = previewThemeSnapshot,
+                            onDone = {},
+                            onCancel = {},
+                        )
+                    }
+                }
+                else -> {
+                    PinnedKeyboardPreview(
+                        theme = previewThemeSnapshot,
+                        lightChoice = lightChoice,
+                        chromaMode = chromaMode,
+                        chromaStyle = chromaStyle,
+                        cornerRadiusScale = cornerRadiusScale,
+                        borderWidthDp = borderWidthDp,
+                        rippleHueStep = rippleHueStep,
+                        phase = phase,
+                        tapXRatio = lastTappedXRatio,
+                        tapCount = tapCount,
+                        isEnglish = isEnglish,
+                        onTokenTap = { token, xRatio ->
+                            if (activeTab == EditorTab.COLORS) {
+                                activeToken = token
+                            } else {
+                                lastTappedXRatio = xRatio
+                                tapCount++
+                            }
+                        },
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            ) {
+                listOf(
+                    0 to (if (isEnglish) "Keys" else "কী"),
+                    1 to (if (isEnglish) "Carousel" else "ক্যারোসেল"),
+                    2 to (if (isEnglish) "Voice" else "ভয়েস"),
+                ).forEach { (idx, label) ->
+                    val sel = previewMode == idx
+                    Surface(
+                        onClick = { previewMode = idx },
+                        shape = CircleShape,
+                        color = if (sel) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surfaceContainerLow,
+                    ) {
+                        Text(
+                            text = label,
+                            fontSize = 10.5.sp,
+                            fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (sel) MaterialTheme.colorScheme.onPrimaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                        )
+                    }
+                }
+            }
 
             // ── Base Switcher Chip + Live Contrast Pill ────────────────────
             Row(
@@ -560,9 +697,8 @@ fun ThemeEditorScreen(
                     if (!isContrastOk) {
                         Surface(
                             onClick = {
-                                val w = ThemeContrastUtils.contrastRatio(0xFFFFFFFF.toInt(), keyColor)
-                                val bl = ThemeContrastUtils.contrastRatio(0xFF000000.toInt(), keyColor)
-                                labelColor = if (w >= bl) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()
+                                pushUndoSnapshot(previewThemeSnapshot)
+                                labelColor = ThemeHarmonyGenerator.ensureReadableLabel(keyColor, preferLight = previewThemeSnapshot.isDark)
                             },
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.primaryContainer,
@@ -624,6 +760,48 @@ fun ThemeEditorScreen(
             ) {
                 when (activeTab) {
                     EditorTab.COLORS -> {
+                        // 1-Tap Accent Harmony Generator (guaranteed >= 4.5:1 label contrast)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = if (isEnglish) "Harmony" else "হারমনি",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            listOf(
+                                ThemeHarmonyGenerator.Mood.DARK to (if (isEnglish) "Dark" else "ডার্ক"),
+                                ThemeHarmonyGenerator.Mood.AMOLED to "AMOLED",
+                                ThemeHarmonyGenerator.Mood.LIGHT to (if (isEnglish) "Light" else "লাইট"),
+                            ).forEach { (mood, label) ->
+                                Surface(
+                                    onClick = {
+                                        pushUndoSnapshot(previewThemeSnapshot)
+                                        val generated = ThemeHarmonyGenerator.generate(
+                                            base = previewThemeSnapshot,
+                                            accentColor = accentColor,
+                                            mood = mood,
+                                        )
+                                        applyThemeValues(generated, updateBaseName = false)
+                                    },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    )
+                                }
+                            }
+                        }
+
                         // Token strip with subtle edge fade
                         Box(modifier = Modifier.fillMaxWidth()) {
                             Row(

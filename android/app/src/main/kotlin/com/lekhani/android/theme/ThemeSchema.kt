@@ -643,10 +643,10 @@ object ThemeSchema {
         // Forward-compatible custom extensions bag
         val extensionsJson = obj.optJSONObject("extensions")?.toString() ?: ""
 
-        // Contrast sanity advisory
+        // Contrast sanity advisory (WCAG AA 4.5:1)
         val contrast = ThemeContrastUtils.contrastRatio(label, keyNormal)
-        if (contrast < 3.0) {
-            warnings.add(String.format(Locale.US, "Low key label contrast (%.1f:1)", contrast))
+        if (contrast < 4.5) {
+            warnings.add(String.format(Locale.US, "Low key label contrast (%.1f:1 < 4.5:1)", contrast))
         }
 
         val theme = KeyboardTheme(
