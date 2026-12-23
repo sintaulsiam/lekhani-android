@@ -5089,8 +5089,10 @@ class LekhaniInputMethodService : InputMethodService() {
         val suppressSnapshot = suppressNextWordAfterCommit
 
         avroStripJob?.cancel()
+        val avroGen = refreshContextGen.incrementAndGet()
         avroStripJob = serviceScope.launch {
             kotlinx.coroutines.delay(80L)
+            if (avroGen != refreshContextGen.get()) return@launch
             val initialLayout = session.getLayout()
             if (currentMode != InputViewMode.KEYBOARD ||
                 (initialLayout != LekhaniLayoutType.AVRO && initialLayout != LekhaniLayoutType.LPS_PHONETIC) ||
@@ -5115,6 +5117,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 }
             }
 
+            if (avroGen != refreshContextGen.get()) return@launch
             val lastBeforeChar = before.lastOrNull()
             val cursorAtWordBoundary = before.isEmpty() ||
                 lastBeforeChar == null ||
@@ -5122,7 +5125,12 @@ class LekhaniInputMethodService : InputMethodService() {
                 lastBeforeChar in SMART_PUNCTUATION_CHARS
             if (cursorAtWordBoundary) {
                 withContext(Dispatchers.Main) {
-                    if (currentMode == InputViewMode.KEYBOARD && !session.isComposing() && preeditShadow.isEmpty() && rawInputBuffer.isEmpty()) {
+                    if (avroGen == refreshContextGen.get() &&
+                        currentMode == InputViewMode.KEYBOARD &&
+                        !session.isComposing() &&
+                        preeditShadow.isEmpty() &&
+                        rawInputBuffer.isEmpty()
+                    ) {
                         clearCandidates()
                     }
                 }
@@ -5158,6 +5166,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 }
 
             withContext(Dispatchers.Main) {
+                if (avroGen != refreshContextGen.get()) return@withContext
                 val mainLayout = session.getLayout()
                 if (currentMode != InputViewMode.KEYBOARD ||
                     (mainLayout != LekhaniLayoutType.AVRO && mainLayout != LekhaniLayoutType.LPS_PHONETIC) ||
