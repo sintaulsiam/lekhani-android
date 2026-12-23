@@ -106,6 +106,31 @@ class KeyboardPreferences private constructor(context: Context) {
         get() = prefs.getString(KEY_CHROMA_TAP_EFFECT, CHROMA_TAP_SHOCKWAVE) ?: CHROMA_TAP_SHOCKWAVE
         set(value) = prefs.edit().putString(KEY_CHROMA_TAP_EFFECT, value).apply()
 
+    /** Quick-tweak override for chroma animation speed (< 0 means use theme default). */
+    var themeChromaSpeedOverride: Float
+        get() = prefs.getFloat(KEY_THEME_CHROMA_SPEED_OVERRIDE, -1f)
+        set(value) = prefs.edit().putFloat(KEY_THEME_CHROMA_SPEED_OVERRIDE, value).apply()
+
+    /** Quick-tweak override for ripple/under-key glow intensity (< 0 means use theme default). */
+    var themeGlowOverride: Float
+        get() = prefs.getFloat(KEY_THEME_GLOW_OVERRIDE, -1f)
+        set(value) = prefs.edit().putFloat(KEY_THEME_GLOW_OVERRIDE, value).apply()
+
+    /** Quick-tweak override for frosted glass / gradient key opacity (< 0 means use theme default). */
+    var themeGlassOverride: Float
+        get() = prefs.getFloat(KEY_THEME_GLASS_OVERRIDE, -1f)
+        set(value) = prefs.edit().putFloat(KEY_THEME_GLASS_OVERRIDE, value).apply()
+
+    /** Quick-tweak override for dragon artwork crest glow opacity (< 0 means use theme default). */
+    var themeArtworkOverride: Float
+        get() = prefs.getFloat(KEY_THEME_ARTWORK_OVERRIDE, -1f)
+        set(value) = prefs.edit().putFloat(KEY_THEME_ARTWORK_OVERRIDE, value).apply()
+
+    /** Quick-tweak override for standard keycap elevation: "", "flat", or "elevated". */
+    var themeFlatOverride: String
+        get() = prefs.getString(KEY_THEME_FLAT_OVERRIDE, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_THEME_FLAT_OVERRIDE, value).apply()
+
     /**
      * Transient live-preview overrides written by Theme Studio so the real IME
      * updates instantly without modifying the user's saved [themeId] or
@@ -820,6 +845,11 @@ class KeyboardPreferences private constructor(context: Context) {
         const val KEY_RIPPLE_STYLE_OVERRIDE = "ripple_style_override"
         const val KEY_THEME_RIPPLE_OVERRIDES = "theme_ripple_overrides"
         const val KEY_CHROMA_TAP_EFFECT = "chroma_tap_effect"
+        const val KEY_THEME_CHROMA_SPEED_OVERRIDE = "theme_chroma_speed_override"
+        const val KEY_THEME_GLOW_OVERRIDE = "theme_glow_override"
+        const val KEY_THEME_GLASS_OVERRIDE = "theme_glass_override"
+        const val KEY_THEME_ARTWORK_OVERRIDE = "theme_artwork_override"
+        const val KEY_THEME_FLAT_OVERRIDE = "theme_flat_override"
         const val CHROMA_TAP_SHOCKWAVE = "SHOCKWAVE"
         const val CHROMA_TAP_KEY_GLOW = "KEY_GLOW"
         const val CHROMA_TAP_OFF = "OFF"

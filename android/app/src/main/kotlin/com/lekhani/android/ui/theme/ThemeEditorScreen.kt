@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -192,6 +193,10 @@ fun ThemeEditorScreen(
     var bgGradStart by remember { mutableIntStateOf(initialTheme.bgGradStart) }
     var bgGradEnd by remember { mutableIntStateOf(initialTheme.bgGradEnd) }
     var bgGradAngle by remember { mutableFloatStateOf(initialTheme.bgGradAngle) }
+    var chromaSpeedScale by remember { mutableFloatStateOf(initialTheme.chromaSpeedScale) }
+    var glowIntensity by remember { mutableFloatStateOf(initialTheme.glowIntensity) }
+    var artworkOpacity by remember { mutableFloatStateOf(initialTheme.artworkOpacity) }
+    var glassOpacity by remember { mutableFloatStateOf(initialTheme.glassOpacity) }
 
     var lastTappedXRatio by remember { mutableFloatStateOf(-1f) }
     var tapCount by remember { mutableIntStateOf(0) }
@@ -280,6 +285,10 @@ fun ThemeEditorScreen(
             bgGradAngle = bgGradAngle,
             isFlat = isFlat,
             keyShadowDp = keyShadowDp,
+            chromaSpeedScale = chromaSpeedScale,
+            glowIntensity = glowIntensity,
+            artworkOpacity = artworkOpacity,
+            glassOpacity = glassOpacity,
         )
     }
 
@@ -1000,6 +1009,100 @@ fun ThemeEditorScreen(
                                     }
                                 }
                             }
+                        }
+
+                        // Elevation & Flatness segmented control
+                        Text(
+                            text = if (isEnglish) "Keycap Elevation" else "কী এলিভেশন",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.fillMaxWidth().height(38.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxSize().padding(3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                listOf(
+                                    Triple(true, 0f, if (isEnglish) "Flat" else "ফ্ল্যাট"),
+                                    Triple(false, 1.5f, if (isEnglish) "Subtle" else "হালকা"),
+                                    Triple(false, 2.8f, if (isEnglish) "Elevated" else "উঁচু"),
+                                ).forEach { (flat, shadow, label) ->
+                                    val selected = isFlat == flat && (!flat && kotlin.math.abs(keyShadowDp - shadow) < 0.6f || flat)
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                                        shadowElevation = if (selected) 1.dp else 0.dp,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .clip(CircleShape)
+                                            .clickable {
+                                                isFlat = flat
+                                                keyShadowDp = shadow
+                                            },
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = label,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Fine-tuning sliders for Speed, Glow, Glass & Artwork
+                        if (lightChoice != LightModeChoice.STATIC) {
+                            Text(
+                                text = "${if (isEnglish) "Animation Speed" else "অ্যানিমেশন গতি"} · ${"%.1f".format(chromaSpeedScale)}×",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Slider(
+                                value = chromaSpeedScale,
+                                onValueChange = { chromaSpeedScale = it },
+                                valueRange = 0.5f..2.0f,
+                            )
+                            Text(
+                                text = "${if (isEnglish) "Glow Intensity" else "গ্লো তীব্রতা"} · ${(glowIntensity * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Slider(
+                                value = glowIntensity,
+                                onValueChange = { glowIntensity = it },
+                                valueRange = 0.4f..1.5f,
+                            )
+                        }
+                        if (surfaceStyle == KeySurfaceStyle.FROSTED_GLASS || (bgGradStart != 0 && bgGradEnd != 0)) {
+                            Text(
+                                text = "${if (isEnglish) "Glass Opacity" else "গ্লাস স্বচ্ছতা"} · ${(glassOpacity * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Slider(
+                                value = glassOpacity,
+                                onValueChange = { glassOpacity = it },
+                                valueRange = 0.5f..1.4f,
+                            )
+                        }
+                        if (surfaceStyle == KeySurfaceStyle.DRAGON_SCALE) {
+                            Text(
+                                text = "${if (isEnglish) "Artwork Opacity" else "আর্টওয়ার্ক স্বচ্ছতা"} · ${(artworkOpacity * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Slider(
+                                value = artworkOpacity,
+                                onValueChange = { artworkOpacity = it },
+                                valueRange = 0.25f..1.35f,
+                            )
                         }
                     }
 

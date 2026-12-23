@@ -801,8 +801,9 @@ class KeycapPaintPipeline(
             dragonCrestBasePath.transform(dragonCrestMatrix, dragonCrestDrawPath)
 
             // Soft concentric aura behind the Ryu-Mon crest (zero-alloc)
-            val glowAlpha1 = if (activeTheme.isDark) 0x22 else 0x0C
-            val glowAlpha2 = if (activeTheme.isDark) 0x12 else 0x06
+            val artScale = activeTheme.artworkOpacity.coerceIn(0.2f, 1.4f)
+            val glowAlpha1 = ((if (activeTheme.isDark) 0x22 else 0x0C) * artScale).toInt().coerceIn(0, 0x60)
+            val glowAlpha2 = ((if (activeTheme.isDark) 0x12 else 0x06) * artScale).toInt().coerceIn(0, 0x40)
             dragonCrestGlowPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(activeTheme.accentColor, glowAlpha2)
             canvas.drawCircle(cx, cy, 225f * crestScale, dragonCrestGlowPaint)
             dragonCrestGlowPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(activeTheme.accentColor, glowAlpha1)
@@ -1014,6 +1015,8 @@ class KeycapPaintPipeline(
         val reactiveHueIncrement = activeTheme.rippleHueStep.coerceIn(0f, 180f)
 
         val now = SystemClock.uptimeMillis()
+        val chromaNow = (now * activeTheme.chromaSpeedScale.coerceIn(0.4f, 2.2f)).toLong()
+        val glowScale = activeTheme.glowIntensity.coerceIn(0.3f, 1.6f)
         if (isReactiveRipple) {
             if (pendingDemoRipple && host.width > 0 && host.height > 0) {
                 pendingDemoRipple = false
@@ -1076,7 +1079,7 @@ class KeycapPaintPipeline(
         val shockwaveFade = if (isShockwaveActive) (1f - shockwaveElapsed.toFloat() / SHOCKWAVE_DURATION_MS) else 0f
         var centerChromaColor = 0
         if (isContinuousChroma) {
-            centerChromaColor = keyboardPainter.getChromaColor(activeTheme.chromaMode, now, 0.5f)
+            centerChromaColor = keyboardPainter.getChromaColor(activeTheme.chromaMode, chromaNow, 0.5f)
             keyBorderPaint.color = centerChromaColor
             keyBorderPaint.strokeWidth = when (activeTheme.chromaStyle) {
                 ChromaStyle.FULL_BORDER -> 1.6f * density
@@ -1183,7 +1186,7 @@ class KeycapPaintPipeline(
                 reactiveHsv[2] = valBright
                 val crestCol = Color.HSVToColor(reactiveHsv)
 
-                val darkScale = if (activeTheme.isDark) 1.0f else 0.72f
+                val darkScale = (if (activeTheme.isDark) 1.0f else 0.72f) * glowScale
 
                 // 5-layer feathered optical glow (zero-alloc, smooth soft edges behind glass)
                 // 1. Wide atmospheric outer haze
@@ -1337,7 +1340,7 @@ class KeycapPaintPipeline(
                 val xRatio = if (host.width > 0f) (drawBounds.centerX() / host.width).coerceIn(0f, 1f) else 0.5f
                 val yRatio = if (host.height > 0f) (drawBounds.centerY() / host.height).coerceIn(0f, 1f) else 0.5f
                 val diagRatio = (xRatio * 0.72f + yRatio * 0.35f).coerceIn(0f, 1f)
-                keyChromaColor = keyboardPainter.getChromaColor(activeTheme.chromaMode, now, diagRatio)
+                keyChromaColor = keyboardPainter.getChromaColor(activeTheme.chromaMode, chromaNow, diagRatio)
                 if (isShockwaveActive && chromaTapEffectMode == 0) {
                     val dist = kotlin.math.hypot(drawBounds.centerX() - shockwaveX, drawBounds.centerY() - shockwaveY)
                     val band = 56f * density
@@ -1352,7 +1355,7 @@ class KeycapPaintPipeline(
                 }
                 if (showGlow) {
                     val baseGlowAlpha = if (activeTheme.chromaStyle == ChromaStyle.AMBIENT_BREATHE) 0x1A else 0x26
-                    val glowAlpha = (baseGlowAlpha + (shockwaveBoost * 0x4E).toInt()).coerceIn(0, 0x80)
+                    val glowAlpha = ((baseGlowAlpha + (shockwaveBoost * 0x4E).toInt()) * glowScale).toInt().coerceIn(0, 0xA0)
                     val glowPad = (1.6f + shockwaveBoost * 1.2f) * density
                     rgbUnderglowPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(keyChromaColor, glowAlpha)
                     scratchRect.set(drawBounds.left - glowPad, drawBounds.top - glowPad, drawBounds.right + glowPad, drawBounds.bottom + glowPad)
@@ -1503,7 +1506,17 @@ class KeycapPaintPipeline(
                 canvas.drawRoundRect(scratchRect, keyCorner, keyCorner, keyShadowPaint)
             }
 
+            val glassScale = activeTheme.glassOpacity.coerceIn(0.4f, 1.4f)
+            val useGlassAlpha = (activeTheme.surfaceStyle == KeySurfaceStyle.FROSTED_GLASS || activeTheme.hasGradient()) &&
+                kotlin.math.abs(glassScale - 1.0f) > 0.02f
+            val prevBgAlpha = if (useGlassAlpha) bgPaint.alpha else 255
+            if (useGlassAlpha) {
+                bgPaint.alpha = (prevBgAlpha * glassScale).toInt().coerceIn(36, 255)
+            }
             canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, bgPaint)
+            if (useGlassAlpha) {
+                bgPaint.alpha = prevBgAlpha
+            }
 
             // Subtle translucent RGB surface shockwave on reactive ripple themes (keeps labels crisp; skipped on BORDER_WAVE & BEHIND_KEY_WAVE)
             if (isReactiveRipple && reactiveIntensity > 0.03f &&

@@ -141,6 +141,10 @@ object ThemeSchema {
             put("rippleStyle", theme.rippleStyle.name)
             put("isFlat", theme.isFlat)
             put("keyShadowDp", theme.keyShadowDp.toDouble())
+            put("chromaSpeedScale", theme.chromaSpeedScale.toDouble())
+            put("glowIntensity", theme.glowIntensity.toDouble())
+            put("artworkOpacity", theme.artworkOpacity.toDouble())
+            put("glassOpacity", theme.glassOpacity.toDouble())
             if (theme.hasGradient()) {
                 put("bgGradStart", formatColorHex(theme.bgGradStart))
                 put("bgGradEnd", formatColorHex(theme.bgGradEnd))
@@ -604,6 +608,18 @@ object ThemeSchema {
         val bgGradAngle = (styleObj?.optDouble("bgGradAngle", obj.optDouble("bgGradAngle", 135.0)) ?: 135.0)
             .toFloat()
             .let { if (it.isFinite()) ((it % 360f) + 360f) % 360f else 135f }
+        val chromaSpeedScale = (styleObj?.optDouble("chromaSpeedScale", obj.optDouble("chromaSpeedScale", 1.0)) ?: 1.0)
+            .toFloat()
+            .let { if (it.isFinite()) it.coerceIn(0.4f, 2.2f) else 1.0f }
+        val glowIntensity = (styleObj?.optDouble("glowIntensity", obj.optDouble("glowIntensity", 1.0)) ?: 1.0)
+            .toFloat()
+            .let { if (it.isFinite()) it.coerceIn(0.3f, 1.6f) else 1.0f }
+        val artworkOpacity = (styleObj?.optDouble("artworkOpacity", obj.optDouble("artworkOpacity", 1.0)) ?: 1.0)
+            .toFloat()
+            .let { if (it.isFinite()) it.coerceIn(0.2f, 1.4f) else 1.0f }
+        val glassOpacity = (styleObj?.optDouble("glassOpacity", obj.optDouble("glassOpacity", 1.0)) ?: 1.0)
+            .toFloat()
+            .let { if (it.isFinite()) it.coerceIn(0.4f, 1.4f) else 1.0f }
 
         // Forward-compatible custom extensions bag
         val extensionsJson = obj.optJSONObject("extensions")?.toString() ?: ""
@@ -652,6 +668,10 @@ object ThemeSchema {
             bgGradAngle = bgGradAngle,
             isFlat = isFlat,
             keyShadowDp = keyShadowDp,
+            chromaSpeedScale = chromaSpeedScale,
+            glowIntensity = glowIntensity,
+            artworkOpacity = artworkOpacity,
+            glassOpacity = glassOpacity,
             extensionsJson = extensionsJson,
         )
 

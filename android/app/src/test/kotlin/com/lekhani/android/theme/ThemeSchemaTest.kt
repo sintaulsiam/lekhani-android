@@ -22,6 +22,10 @@ class ThemeSchemaTest {
             rippleDurationMs = 520,
             rippleHueStep = 0f,
             rippleStyle = RippleStyle.BLOOM,
+            chromaSpeedScale = 1.35f,
+            glowIntensity = 0.72f,
+            artworkOpacity = 0.65f,
+            glassOpacity = 0.85f,
             extensionsJson = """{"communityUrl":"example","featured":true}""",
         )
 
@@ -49,6 +53,10 @@ class ThemeSchemaTest {
         assertEquals(520, rt.rippleDurationMs)
         assertEquals(0f, rt.rippleHueStep, 0.001f)
         assertEquals(RippleStyle.BLOOM, rt.rippleStyle)
+        assertEquals(1.35f, rt.chromaSpeedScale, 0.001f)
+        assertEquals(0.72f, rt.glowIntensity, 0.001f)
+        assertEquals(0.65f, rt.artworkOpacity, 0.001f)
+        assertEquals(0.85f, rt.glassOpacity, 0.001f)
         assertTrue(rt.extensionsJson.contains("featured"))
     }
 

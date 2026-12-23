@@ -150,6 +150,10 @@ data class KeyboardTheme(
     val bgGradAngle: Float = 135f,
     val isFlat: Boolean = false,
     val keyShadowDp: Float = 0f,
+    val chromaSpeedScale: Float = 1.0f,
+    val glowIntensity: Float = 1.0f,
+    val artworkOpacity: Float = 1.0f,
+    val glassOpacity: Float = 1.0f,
     val extensionsJson: String = "",
 ) {
     /** True when the theme defines a static two-stop background gradient. */

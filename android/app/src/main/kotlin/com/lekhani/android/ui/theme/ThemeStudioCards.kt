@@ -474,16 +474,13 @@ internal fun ThemeGridThumbnailCard(
     val cardAccentColor = if (isContinuousChroma) liveChromaColor else Color(theme.accentColor)
     val cardBorderColor = when {
         isPreviewing -> MaterialTheme.colorScheme.primary
-        isSelected -> cardAccentColor.copy(alpha = 0.85f)
-        isContinuousChroma -> liveChromaColor.copy(alpha = 0.45f)
-        theme.isRgbChroma -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+        isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
         else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
     }
     val cardBorderWidth = when {
-        isPreviewing -> 1.8.dp
-        isSelected -> 1.5.dp
-        isContinuousChroma -> 1.2.dp
-        else -> 0.8.dp
+        isPreviewing -> 1.6.dp
+        isSelected -> 1.4.dp
+        else -> 0.75.dp
     }
 
     Box(modifier = Modifier.fillMaxWidth()) {
@@ -590,21 +587,28 @@ internal fun ThemeGridThumbnailCard(
                         repeat(5) { idx ->
                             val isLabelWave = isContinuousChroma && theme.chromaStyle == com.lekhani.android.theme.ChromaStyle.LABEL_WAVE
                             val keyWaveColor = if (isLabelWave) {
-                                computeChromaComposeColor(theme.chromaMode, (sharedChromaPhase + idx * 0.14f) % 1f, idx / 4f)
+                                val raw = computeChromaComposeColor(theme.chromaMode, (sharedChromaPhase + idx * 0.14f) % 1f, idx / 4f)
+                                androidx.compose.ui.graphics.lerp(raw, Color.White, 0.32f)
                             } else Color.Unspecified
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(16.dp)
                                     .clip(keyShape)
-                                    .background(previewKeyBrush(theme, Color(theme.keyNormalColor)))
+                                    .background(
+                                        if (isLabelWave && theme.backgroundColor == 0xFF000000.toInt()) {
+                                            androidx.compose.ui.graphics.SolidColor(Color(0xFF141518))
+                                        } else {
+                                            previewKeyBrush(theme, Color(theme.keyNormalColor))
+                                        }
+                                    )
                                     .then(if (keyBorder != null && !isLabelWave) Modifier.border(keyBorder, keyShape) else Modifier),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (isLabelWave) {
                                     Box(
                                         modifier = Modifier
-                                            .width(8.dp)
+                                            .width(7.dp)
                                             .height(2.5.dp)
                                             .clip(CircleShape)
                                             .background(keyWaveColor)
@@ -624,21 +628,28 @@ internal fun ThemeGridThumbnailCard(
                         repeat(5) { idx ->
                             val isLabelWave = isContinuousChroma && theme.chromaStyle == com.lekhani.android.theme.ChromaStyle.LABEL_WAVE
                             val keyWaveColor = if (isLabelWave) {
-                                computeChromaComposeColor(theme.chromaMode, (sharedChromaPhase + idx * 0.14f) % 1f, idx / 4f)
+                                val raw = computeChromaComposeColor(theme.chromaMode, (sharedChromaPhase + idx * 0.14f) % 1f, idx / 4f)
+                                androidx.compose.ui.graphics.lerp(raw, Color.White, 0.32f)
                             } else Color.Unspecified
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(16.dp)
                                     .clip(keyShape)
-                                    .background(previewKeyBrush(theme, Color(theme.keyNormalColor)))
+                                    .background(
+                                        if (isLabelWave && theme.backgroundColor == 0xFF000000.toInt()) {
+                                            androidx.compose.ui.graphics.SolidColor(Color(0xFF141518))
+                                        } else {
+                                            previewKeyBrush(theme, Color(theme.keyNormalColor))
+                                        }
+                                    )
                                     .then(if (keyBorder != null && !isLabelWave) Modifier.border(keyBorder, keyShape) else Modifier),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (isLabelWave) {
                                     Box(
                                         modifier = Modifier
-                                            .width(8.dp)
+                                            .width(7.dp)
                                             .height(2.5.dp)
                                             .clip(CircleShape)
                                             .background(keyWaveColor)
@@ -690,30 +701,22 @@ internal fun ThemeGridThumbnailCard(
                     }
                 }
 
-                // Selected "Active" Pill Badge
+                // Subtle corner check badge when selected (never covers keys)
                 if (isSelected) {
-                    Row(
+                    Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(3.dp)
+                            .padding(4.dp)
+                            .size(18.dp)
                             .clip(CircleShape)
-                            .background(cardAccentColor)
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            .background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        val fg = com.lekhani.android.theme.ThemeContrastUtils.bestForeground(cardAccentColor)
                         Icon(
                             imageVector = Icons.Default.Check,
-                            contentDescription = null,
-                            tint = fg,
-                            modifier = Modifier.size(10.dp)
-                        )
-                        Text(
-                            text = if (isEnglish) "Active" else "সক্রিয়",
-                            fontSize = 8.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = fg,
+                            contentDescription = if (isEnglish) "Active" else "সক্রিয়",
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(11.dp)
                         )
                     }
                 }
@@ -737,13 +740,6 @@ internal fun ThemeGridThumbnailCard(
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (theme.isRgbChroma) {
-                            Box(
-                                modifier = Modifier
-                                    .size(5.dp)
-                                    .clip(CircleShape)
-                                    .background(liveChromaColor)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
                             val modeLabel = if (theme.chromaMode == ChromaMode.REACTIVE_RIPPLE) {
                                 val base = if (isEnglish) "Reactive" else "রিপল"
                                 if (activeRippleStyle != null) {
@@ -752,13 +748,15 @@ internal fun ThemeGridThumbnailCard(
                                     base
                                 }
                             } else {
-                                if (isEnglish) "Chroma" else "ক্রোমা"
+                                if (isEnglish) "Animated" else "অ্যানিমেটেড"
                             }
                             Text(
                                 text = modeLabel,
                                 fontSize = 10.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.Medium
+                                fontWeight = FontWeight.Normal,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         } else if (theme.surfaceStyle != KeySurfaceStyle.STANDARD) {
                             Text(
@@ -1099,114 +1097,219 @@ internal fun ThemePreviewBottomBar(
                 )
             }
 
-            // Quick tap feedback strip — Ripple styles for reactive themes, or Shockwave/Glow/Off for continuous chroma
+            // Quick tap feedback & per-theme tweak pills (unified Material 3 segmented pills)
             if (theme.isRgbChroma && theme.chromaMode == ChromaMode.REACTIVE_RIPPLE) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    RippleStyle.values().forEach { style ->
-                        val active = selectedRippleStyle == style
-                        Surface(
-                            shape = CircleShape,
-                            color = if (active) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = if (active) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .clickable {
-                                    onRippleStyleSelected(style)
-                                },
-                        ) {
-                            Text(
-                                text = if (isEnglish) style.titleEnglish else style.titleBengali,
-                                fontSize = 11.sp,
-                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (active) MaterialTheme.colorScheme.onPrimaryContainer
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
-                            )
+                var glowOvr by remember(theme.id) { mutableFloatStateOf(prefs.themeGlowOverride) }
+                val effectiveGlow = if (glowOvr > 0f) glowOvr else theme.glowIntensity
+                val glowKey = if (effectiveGlow < 0.9f) 0.65f else 1.25f
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        RippleStyle.values().forEach { style ->
+                            val active = selectedRippleStyle == style
+                            Surface(
+                                shape = CircleShape,
+                                color = if (active) MaterialTheme.colorScheme.primaryContainer
+                                else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = if (active) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        onRippleStyleSelected(style)
+                                    },
+                            ) {
+                                Text(
+                                    text = if (isEnglish) style.titleEnglish else style.titleBengali,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (active) MaterialTheme.colorScheme.onPrimaryContainer
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                                )
+                            }
                         }
                     }
+                    QuickSegmentedPill(
+                        options = listOf(
+                            0.65f to (if (isEnglish) "Subtle glow" else "হালকা গ্লো"),
+                            1.25f to (if (isEnglish) "Rich glow" else "উজ্জ্বল গ্লো"),
+                        ),
+                        selectedValue = glowKey,
+                        onSelect = { value ->
+                            glowOvr = value
+                            prefs.themeGlowOverride = value
+                        },
+                    )
                 }
             } else if (theme.isRgbChroma) {
                 var chromaTap by remember { mutableStateOf(prefs.chromaTapEffect) }
-                val options = listOf(
-                    KeyboardPreferences.CHROMA_TAP_SHOCKWAVE to (if (isEnglish) "Shockwave" else "শকওয়েভ"),
-                    KeyboardPreferences.CHROMA_TAP_KEY_GLOW to (if (isEnglish) "Key Glow" else "কী গ্লো"),
-                    KeyboardPreferences.CHROMA_TAP_OFF to (if (isEnglish) "Off" else "বন্ধ"),
-                )
+                var speedOvr by remember(theme.id) { mutableFloatStateOf(prefs.themeChromaSpeedOverride) }
+                val effectiveSpeed = if (speedOvr > 0f) speedOvr else theme.chromaSpeedScale
+                val speedKey = when {
+                    effectiveSpeed < 0.85f -> 0.65f
+                    effectiveSpeed > 1.2f -> 1.45f
+                    else -> 1.0f
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    options.forEach { (key, label) ->
-                        val active = chromaTap == key
-                        Surface(
-                            shape = CircleShape,
-                            color = if (active) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = if (active) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .clickable {
-                                    chromaTap = key
-                                    prefs.chromaTapEffect = key
-                                },
-                        ) {
-                            Text(
-                                text = label,
-                                fontSize = 11.sp,
-                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (active) MaterialTheme.colorScheme.onPrimaryContainer
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
-                            )
-                        }
-                    }
-                }
-            } else if (theme.surfaceStyle == KeySurfaceStyle.STANDARD) {
-                var bordersEnabled by remember { mutableStateOf(prefs.showKeyBorders) }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    listOf(
-                        true to (if (isEnglish) "Key borders" else "কী বর্ডার"),
-                        false to (if (isEnglish) "Borderless" else "বর্ডারহীন"),
-                    ).forEach { (enabled, label) ->
-                        val active = bordersEnabled == enabled
-                        Surface(
-                            shape = CircleShape,
-                            color = if (active) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = if (active) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .clickable {
-                                    bordersEnabled = enabled
-                                    prefs.showKeyBorders = enabled
-                                },
-                        ) {
-                            Text(
-                                text = label,
-                                fontSize = 11.sp,
-                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (active) MaterialTheme.colorScheme.onPrimaryContainer
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
-                            )
-                        }
-                    }
+                    QuickSegmentedPill(
+                        options = listOf(
+                            KeyboardPreferences.CHROMA_TAP_SHOCKWAVE to (if (isEnglish) "Shockwave" else "শকওয়েভ"),
+                            KeyboardPreferences.CHROMA_TAP_KEY_GLOW to (if (isEnglish) "Glow" else "গ্লো"),
+                            KeyboardPreferences.CHROMA_TAP_OFF to (if (isEnglish) "Off" else "বন্ধ"),
+                        ),
+                        selectedValue = chromaTap,
+                        onSelect = { key ->
+                            chromaTap = key
+                            prefs.chromaTapEffect = key
+                        },
+                    )
+                    QuickSegmentedPill(
+                        options = listOf(
+                            0.65f to (if (isEnglish) "Calm" else "ধীর"),
+                            1.0f to (if (isEnglish) "Normal" else "স্বাভাবিক"),
+                            1.45f to (if (isEnglish) "Fast" else "দ্রুত"),
+                        ),
+                        selectedValue = speedKey,
+                        onSelect = { value ->
+                            speedOvr = value
+                            prefs.themeChromaSpeedOverride = value
+                        },
+                    )
+                }
+            } else if (
+                theme.surfaceStyle == KeySurfaceStyle.FROSTED_GLASS ||
+                theme.surfaceStyle == KeySurfaceStyle.LIQUID_CRYSTAL ||
+                theme.hasGradient()
+            ) {
+                var glassOvr by remember(theme.id) { mutableFloatStateOf(prefs.themeGlassOverride) }
+                val effectiveGlass = if (glassOvr > 0f) glassOvr else theme.glassOpacity
+                val glassKey = when {
+                    effectiveGlass < 0.85f -> 0.65f
+                    effectiveGlass > 1.15f -> 1.3f
+                    else -> 1.0f
+                }
+                QuickSegmentedPill(
+                    options = listOf(
+                        0.65f to (if (isEnglish) "Airy" else "হালকা"),
+                        1.0f to (if (isEnglish) "Balanced" else "সুষম"),
+                        1.3f to (if (isEnglish) "Solid" else "ঘন"),
+                    ),
+                    selectedValue = glassKey,
+                    onSelect = { value ->
+                        glassOvr = value
+                        prefs.themeGlassOverride = value
+                    },
+                )
+            } else if (theme.surfaceStyle == KeySurfaceStyle.DRAGON_SCALE) {
+                var artOvr by remember(theme.id) { mutableFloatStateOf(prefs.themeArtworkOverride) }
+                val effectiveArt = if (artOvr > 0f) artOvr else theme.artworkOpacity
+                val artKey = when {
+                    effectiveArt < 0.7f -> 0.5f
+                    effectiveArt > 1.05f -> 1.2f
+                    else -> 0.85f
+                }
+                QuickSegmentedPill(
+                    options = listOf(
+                        0.5f to (if (isEnglish) "Subtle art" else "হালকা আর্ট"),
+                        0.85f to (if (isEnglish) "Medium" else "মাঝারি"),
+                        1.2f to (if (isEnglish) "Bold" else "স্পষ্ট"),
+                    ),
+                    selectedValue = artKey,
+                    onSelect = { value ->
+                        artOvr = value
+                        prefs.themeArtworkOverride = value
+                    },
+                )
+            } else if (theme.surfaceStyle == KeySurfaceStyle.STANDARD) {
+                var bordersEnabled by remember { mutableStateOf(prefs.showKeyBorders) }
+                var flatOvr by remember(theme.id) { mutableStateOf(prefs.themeFlatOverride) }
+                val effectiveFlat = when (flatOvr) {
+                    "flat" -> "flat"
+                    "elevated" -> "elevated"
+                    else -> if (theme.isFlat) "flat" else "elevated"
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    QuickSegmentedPill(
+                        options = listOf(
+                            true to (if (isEnglish) "Borders" else "বর্ডার"),
+                            false to (if (isEnglish) "Borderless" else "বর্ডারহীন"),
+                        ),
+                        selectedValue = bordersEnabled,
+                        onSelect = { enabled ->
+                            bordersEnabled = enabled
+                            prefs.showKeyBorders = enabled
+                        },
+                    )
+                    QuickSegmentedPill(
+                        options = listOf(
+                            "flat" to (if (isEnglish) "Flat" else "ফ্ল্যাট"),
+                            "elevated" to (if (isEnglish) "Elevated" else "উঁচু"),
+                        ),
+                        selectedValue = effectiveFlat,
+                        onSelect = { value ->
+                            flatOvr = value
+                            prefs.themeFlatOverride = value
+                        },
+                    )
                 }
             }
 
             Spacer(modifier = Modifier.height(2.dp))
+        }
+    }
+}
+
+@Composable
+private fun <T> QuickSegmentedPill(
+    options: List<Pair<T, String>>,
+    selectedValue: T,
+    onSelect: (T) -> Unit,
+) {
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.height(34.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            options.forEach { (value, label) ->
+                val active = selectedValue == value
+                Surface(
+                    shape = CircleShape,
+                    color = if (active) MaterialTheme.colorScheme.surface else Color.Transparent,
+                    shadowElevation = if (active) 1.dp else 0.dp,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable { onSelect(value) },
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 11.5.sp,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (active) MaterialTheme.colorScheme.onSurface
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    )
+                }
+            }
         }
     }
 }

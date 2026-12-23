@@ -16,6 +16,11 @@ object ThemeSyncController {
             key == KeyboardPreferences.KEY_RIPPLE_STYLE_OVERRIDE ||
             key == KeyboardPreferences.KEY_THEME_RIPPLE_OVERRIDES ||
             key == KeyboardPreferences.KEY_CHROMA_TAP_EFFECT ||
+            key == KeyboardPreferences.KEY_THEME_CHROMA_SPEED_OVERRIDE ||
+            key == KeyboardPreferences.KEY_THEME_GLOW_OVERRIDE ||
+            key == KeyboardPreferences.KEY_THEME_GLASS_OVERRIDE ||
+            key == KeyboardPreferences.KEY_THEME_ARTWORK_OVERRIDE ||
+            key == KeyboardPreferences.KEY_THEME_FLAT_OVERRIDE ||
             key == KeyboardPreferences.KEY_PREVIEW_THEME_ID ||
             key == KeyboardPreferences.KEY_PREVIEW_RIPPLE_STYLE ||
             key == KeyboardPreferences.KEY_CUSTOM_WALLPAPER_URI ||
@@ -31,7 +36,45 @@ object ThemeSyncController {
         } else {
             prefs.getRippleOverrideForTheme(activeThemeId)
         }
-        return ThemeRegistry.resolveThemeWithOverrides(context, activeThemeId, activeRipple)
+        val base = ThemeRegistry.resolveThemeWithOverrides(context, activeThemeId, activeRipple)
+        val speedOvr = prefs.themeChromaSpeedOverride
+        val glowOvr = prefs.themeGlowOverride
+        val glassOvr = prefs.themeGlassOverride
+        val artOvr = prefs.themeArtworkOverride
+        val flatOvr = prefs.themeFlatOverride
+        val nextSpeed = if (speedOvr > 0f) speedOvr.coerceIn(0.4f, 2.2f) else base.chromaSpeedScale
+        val nextGlow = if (glowOvr > 0f) glowOvr.coerceIn(0.3f, 1.6f) else base.glowIntensity
+        val nextGlass = if (glassOvr > 0f) glassOvr.coerceIn(0.4f, 1.4f) else base.glassOpacity
+        val nextArt = if (artOvr > 0f) artOvr.coerceIn(0.2f, 1.4f) else base.artworkOpacity
+        val nextFlat = when (flatOvr) {
+            "flat" -> true
+            "elevated" -> false
+            else -> base.isFlat
+        }
+        val nextShadow = when (flatOvr) {
+            "flat" -> 0f
+            "elevated" -> if (base.keyShadowDp < 1.2f) 1.5f else base.keyShadowDp
+            else -> base.keyShadowDp
+        }
+        return if (
+            nextSpeed == base.chromaSpeedScale &&
+            nextGlow == base.glowIntensity &&
+            nextGlass == base.glassOpacity &&
+            nextArt == base.artworkOpacity &&
+            nextFlat == base.isFlat &&
+            nextShadow == base.keyShadowDp
+        ) {
+            base
+        } else {
+            base.copy(
+                chromaSpeedScale = nextSpeed,
+                glowIntensity = nextGlow,
+                glassOpacity = nextGlass,
+                artworkOpacity = nextArt,
+                isFlat = nextFlat,
+                keyShadowDp = nextShadow,
+            )
+        }
     }
 
     fun cycleQuickTheme(context: Context, prefs: KeyboardPreferences): KeyboardTheme {

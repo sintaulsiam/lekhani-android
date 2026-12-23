@@ -836,7 +836,7 @@ fun ThemeStudioSheet(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // ── Compact Active Theme Indicator Pill ───────────────────────
+            // ── Understated Active Theme Row (Material 3 surface, zero neon outline) ──
             val activeThemeObj = remember(selectedThemeId, customThemes, allPresetThemes) {
                 customThemes.firstOrNull { it.id == selectedThemeId }
                     ?: allPresetThemes.firstOrNull { it.id == selectedThemeId }
@@ -845,48 +845,68 @@ fun ThemeStudioSheet(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 8.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .padding(bottom = 10.dp)
+                    .clip(RoundedCornerShape(14.dp))
                     .clickable {
                         previewThemeId = activeThemeObj.id
                         previewRippleStyle = prefs.getRippleOverrideForTheme(activeThemeObj.id)
                             .ifBlank { activeThemeObj.rippleStyle.name }
                     },
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, Color(activeThemeObj.accentColor).copy(alpha = 0.45f)),
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    // Compact miniature keyboard color swatch (bg + accent bar)
                     Box(
                         modifier = Modifier
-                            .size(16.dp)
-                            .clip(CircleShape)
-                            .background(Color(activeThemeObj.accentColor))
-                            .border(1.5.dp, MaterialTheme.colorScheme.surface, CircleShape)
-                    )
-                    Text(
-                        text = if (isEnglish) "Active:" else "সক্রিয়:",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = if (isEnglish) activeThemeObj.nameEnglish else activeThemeObj.nameBengali,
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
+                            .size(width = 28.dp, height = 20.dp)
+                            .clip(RoundedCornerShape(5.dp))
+                            .then(
+                                if (activeThemeObj.hasGradient()) {
+                                    Modifier.background(
+                                        androidx.compose.ui.graphics.Brush.linearGradient(
+                                            listOf(Color(activeThemeObj.bgGradStart), Color(activeThemeObj.bgGradEnd))
+                                        )
+                                    )
+                                } else {
+                                    Modifier.background(Color(activeThemeObj.backgroundColor))
+                                }
+                            )
+                            .border(0.6.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(5.dp)),
+                        contentAlignment = Alignment.BottomEnd,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .padding(3.dp)
+                                .size(width = 9.dp, height = 5.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(Color(activeThemeObj.accentColor))
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (isEnglish) "Current theme" else "বর্তমান থিম",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = if (isEnglish) activeThemeObj.nameEnglish else activeThemeObj.nameBengali,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     Icon(
-                        imageVector = Icons.Filled.Check,
+                        imageVector = Icons.Filled.Tune,
                         contentDescription = null,
-                        tint = Color(activeThemeObj.accentColor),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp),
                     )
                 }
