@@ -1879,36 +1879,71 @@ class KeycapPaintPipeline(
             if (useGlassAlpha) {
                 bgPaint.alpha = prevBgAlpha
             }
-            // Typing Heatmap subtle tinted wash (per-layout counts only, skipped in password fields)
+            // Typing Heatmap wash (classic thermal palette on dedicated Heatmap presets;
+            // accent-harmonized gradient on all other themes; skipped in password fields)
             if (activeTheme.hasPressEffect(PressEffect.HEATMAP) && !host.isPasswordField && i in 0 until activeHeatmap.size) {
                 val count = activeHeatmap[i]
                 val maxForLayout = heatmapMaxByLayout[heatmapLayoutOrd]
                 if (count > 0 && maxForLayout > 0) {
                     val heat = (count.toFloat() / maxForLayout.toFloat()).coerceIn(0f, 1f)
-                    val heatColor = if (activeTheme.isDark) {
-                        if (heat < 0.5f) {
-                            androidx.core.graphics.ColorUtils.blendARGB(0x38FDE68A, 0x55F59E0B, heat * 2f)
+                    val isDedicatedHeatmap =
+                        activeTheme.id == com.lekhani.android.theme.ThemeRegistry.ID_TYPING_HEATMAP ||
+                            activeTheme.id == com.lekhani.android.theme.ThemeRegistry.ID_TYPING_HEATMAP_DARK
+                    val heatColor = if (isDedicatedHeatmap) {
+                        if (activeTheme.isDark) {
+                            if (heat < 0.5f) {
+                                androidx.core.graphics.ColorUtils.blendARGB(0x38FDE68A, 0x55F59E0B, heat * 2f)
+                            } else {
+                                androidx.core.graphics.ColorUtils.blendARGB(0x55F59E0B, 0x66EF4444, (heat - 0.5f) * 2f)
+                            }
                         } else {
-                            androidx.core.graphics.ColorUtils.blendARGB(0x55F59E0B, 0x66EF4444, (heat - 0.5f) * 2f)
+                            if (heat < 0.5f) {
+                                androidx.core.graphics.ColorUtils.blendARGB(0x4CFDE68A, 0x70F59E0B, heat * 2f)
+                            } else {
+                                androidx.core.graphics.ColorUtils.blendARGB(0x70F59E0B, 0x80EF4444.toInt(), (heat - 0.5f) * 2f)
+                            }
                         }
                     } else {
-                        if (heat < 0.5f) {
-                            androidx.core.graphics.ColorUtils.blendARGB(0x4CFDE68A, 0x70F59E0B, heat * 2f)
+                        val lowAlpha = if (activeTheme.isDark) 0x2E else 0x26
+                        val midAlpha = if (activeTheme.isDark) 0x58 else 0x4A
+                        val hiAlpha = if (activeTheme.isDark) 0x7A else 0x6B
+                        val baseAccent = if (activeTheme.isDark) {
+                            activeTheme.accentColor
                         } else {
-                            androidx.core.graphics.ColorUtils.blendARGB(0x70F59E0B, 0x80EF4444.toInt(), (heat - 0.5f) * 2f)
+                            androidx.core.graphics.ColorUtils.blendARGB(activeTheme.accentColor, 0xFF000000.toInt(), 0.14f)
+                        }
+                        val hotColor = androidx.core.graphics.ColorUtils.blendARGB(baseAccent, 0xFFEF4444.toInt(), 0.45f)
+                        if (heat < 0.5f) {
+                            androidx.core.graphics.ColorUtils.blendARGB(
+                                androidx.core.graphics.ColorUtils.setAlphaComponent(baseAccent, lowAlpha),
+                                androidx.core.graphics.ColorUtils.setAlphaComponent(baseAccent, midAlpha),
+                                heat * 2f,
+                            )
+                        } else {
+                            androidx.core.graphics.ColorUtils.blendARGB(
+                                androidx.core.graphics.ColorUtils.setAlphaComponent(baseAccent, midAlpha),
+                                androidx.core.graphics.ColorUtils.setAlphaComponent(hotColor, hiAlpha),
+                                (heat - 0.5f) * 2f,
+                            )
                         }
                     }
                     heatmapFillPaint.color = heatColor
                     canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, heatmapFillPaint)
                 }
             }
-            // Chalk Trail fading outline on last 3 pressed keys
+            // Chalk Trail fading outline on last 3 pressed keys (accent-harmonized with light-theme contrast boost)
             if (activeTheme.hasPressEffect(PressEffect.KEY_TRAIL) && !host.isPasswordField) {
                 for (ti in 0 until 3) {
                     if (trailKeyIndices[ti] == i) {
                         val elapsed = now - trailTimeMs[ti]
                         if (elapsed in 0L until 1200L) {
                             val fade = 1f - elapsed / 1200f
+                            val trailBase = if (activeTheme.isDark) {
+                                activeTheme.accentColor
+                            } else {
+                                androidx.core.graphics.ColorUtils.blendARGB(activeTheme.accentColor, 0xFF000000.toInt(), 0.22f)
+                            }
+                            trailStrokePaint.color = trailBase
                             trailStrokePaint.strokeWidth = 2.0f * density
                             trailStrokePaint.alpha = (fade * 215f).toInt().coerceIn(0, 215)
                             canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, trailStrokePaint)
@@ -2550,19 +2585,20 @@ class KeycapPaintPipeline(
         val spaceBounds = host.resolvedKeys.firstOrNull { it.key.action == KeyAction.Space }?.bounds ?: return
         val labels = host.enabledLayoutLabels
         val count = labels.size
-        carouselTextPaint.textSize = 12.5f * density
+        carouselTextPaint.textSize = 12.0f * density
         carouselTextPaint.typeface = labelPaintSmall.typeface
         var maxLabelW = 0f
         for (li in 0 until count) {
             val lw = carouselTextPaint.measureText(labels[li])
             if (lw > maxLabelW) maxLabelW = lw
         }
-        val pillW = minOf(host.width - 28f * density, maxOf(156f * density, maxLabelW + 64f * density))
-            .coerceAtLeast(124f * density)
-        val pillH = 31f * density
+        val pillW = minOf(host.width - 28f * density, maxOf(140f * density, maxLabelW + 52f * density))
+            .coerceAtLeast(116f * density)
+        val pillH = 29f * density
         val pillCx = spaceBounds.centerX().coerceIn(pillW * 0.5f + 8f * density, host.width - pillW * 0.5f - 8f * density)
-        // Lift the carousel pill above the bottom letter row so it stays visible above the dragging thumb.
-        val pillBottom = (spaceBounds.top - spaceBounds.height() - 12f * density)
+        // Sweet spot: slightly lifted above the lower letter row's center so it stays clear of the thumb
+        // while remaining visually anchored to the Spacebar.
+        val pillBottom = (spaceBounds.top - spaceBounds.height() * 0.42f - 6f * density)
             .coerceAtLeast(pillH + 4f * density)
         carouselRect.set(pillCx - pillW * 0.5f, pillBottom - pillH, pillCx + pillW * 0.5f, pillBottom)
         val corner = pillH * 0.5f
@@ -2583,26 +2619,26 @@ class KeycapPaintPipeline(
         canvas.drawRoundRect(carouselRect, corner, corner, carouselBorderPaint)
 
         // End chevrons ‹ and ›
-        val chevW = 3.0f * density
-        val chevH = 4.2f * density
+        val chevW = 2.8f * density
+        val chevH = 3.8f * density
         val chevCy = carouselRect.centerY()
         carouselChevronPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(activeTheme.labelColor, 0x99)
-        carouselChevronPaint.strokeWidth = 1.4f * density
-        val leftChevX = carouselRect.left + 10f * density
+        carouselChevronPaint.strokeWidth = 1.35f * density
+        val leftChevX = carouselRect.left + 9f * density
         carouselChevronPath.reset()
         carouselChevronPath.moveTo(leftChevX + chevW, chevCy - chevH)
         carouselChevronPath.lineTo(leftChevX, chevCy)
         carouselChevronPath.lineTo(leftChevX + chevW, chevCy + chevH)
-        val rightChevX = carouselRect.right - 10f * density
+        val rightChevX = carouselRect.right - 9f * density
         carouselChevronPath.moveTo(rightChevX - chevW, chevCy - chevH)
         carouselChevronPath.lineTo(rightChevX, chevCy)
         carouselChevronPath.lineTo(rightChevX - chevW, chevCy + chevH)
         canvas.drawPath(carouselChevronPath, carouselChevronPaint)
 
         // Clipped 1:1 scrolling layout labels (dynamic spacing prevents overlap on long names)
-        val clipLeft = carouselRect.left + 17f * density
-        val clipRight = carouselRect.right - 17f * density
-        val itemSpacing = maxOf(72f * density, maxLabelW + 22f * density)
+        val clipLeft = carouselRect.left + 16f * density
+        val clipRight = carouselRect.right - 16f * density
+        val itemSpacing = maxOf(68f * density, maxLabelW + 20f * density)
         val stepPx = 56f * density
         val fractionalOffset = (host.spaceLayoutDragOffsetPx / stepPx) * itemSpacing
         val baselineY = chevCy - (carouselTextPaint.ascent() + carouselTextPaint.descent()) * 0.5f

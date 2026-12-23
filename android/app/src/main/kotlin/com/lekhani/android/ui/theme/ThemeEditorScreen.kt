@@ -85,6 +85,7 @@ import com.lekhani.android.theme.ChromaMode
 import com.lekhani.android.theme.ChromaStyle
 import com.lekhani.android.theme.KeySurfaceStyle
 import com.lekhani.android.theme.KeyboardTheme
+import com.lekhani.android.theme.PressEffect
 import com.lekhani.android.theme.RippleStyle
 import com.lekhani.android.theme.ThemeCategory
 import com.lekhani.android.theme.ThemeChromaUtils
@@ -191,6 +192,7 @@ fun ThemeEditorScreen(
     var rippleDurationMs by remember { mutableIntStateOf(initialTheme.rippleDurationMs) }
     var rippleHueStep by remember { mutableFloatStateOf(initialTheme.rippleHueStep) }
     var rippleStyle by remember { mutableStateOf(initialTheme.rippleStyle) }
+    var pressEffectsMask by remember { mutableIntStateOf(initialTheme.pressEffectsMask) }
     var isFlat by remember { mutableStateOf(initialTheme.isFlat) }
     var keyShadowDp by remember { mutableFloatStateOf(initialTheme.keyShadowDp) }
     var bgGradStart by remember { mutableIntStateOf(initialTheme.bgGradStart) }
@@ -224,6 +226,7 @@ fun ThemeEditorScreen(
         rippleDurationMs = source.rippleDurationMs
         rippleHueStep = source.rippleHueStep
         rippleStyle = source.rippleStyle
+        pressEffectsMask = source.pressEffectsMask
         lightChoice = when {
             !source.isRgbChroma -> LightModeChoice.STATIC
             source.chromaMode == ChromaMode.REACTIVE_RIPPLE -> LightModeChoice.REACTIVE
@@ -283,6 +286,7 @@ fun ThemeEditorScreen(
             rippleDurationMs = rippleDurationMs,
             rippleHueStep = rippleHueStep,
             rippleStyle = rippleStyle,
+            pressEffectsMask = pressEffectsMask,
             bgGradStart = bgGradStart,
             bgGradEnd = bgGradEnd,
             bgGradAngle = bgGradAngle,
@@ -310,6 +314,7 @@ fun ThemeEditorScreen(
         surfaceStyle != initialTheme.surfaceStyle ||
         abs(cornerRadiusScale - initialTheme.cornerRadiusScale) > 0.01f ||
         abs(borderWidthDp - initialTheme.borderWidthDp) > 0.01f ||
+        pressEffectsMask != initialTheme.pressEffectsMask ||
         (lightChoice != LightModeChoice.STATIC) != initialTheme.isRgbChroma
 
     val activeColorInt = when (activeToken) {
@@ -1011,6 +1016,50 @@ fun ThemeEditorScreen(
                                             }
                                         }
                                     }
+                                }
+                            }
+                        }
+
+                        // Composable press effects (stackable bitmask)
+                        Text(
+                            text = if (isEnglish) "Press Effects" else "প্রেস ইফেক্ট",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        @OptIn(ExperimentalLayoutApi::class)
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            listOf(
+                                PressEffect.JELLY_SQUASH to ("Jelly" to "জেলি"),
+                                PressEffect.KEY_TILT to ("Tilt" to "টিল্ট"),
+                                PressEffect.LENGTH_METER to ("Meter" to "মিটার"),
+                                PressEffect.KEY_TRAIL to ("Trail" to "ট্রেইল"),
+                                PressEffect.HEATMAP to ("Heat" to "হিট"),
+                                PressEffect.GOLD_SEAM_FLASH to ("Gold" to "গোল্ড"),
+                            ).forEach { (effect, labels) ->
+                                val selected = (pressEffectsMask and effect.bit) != 0
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .clickable {
+                                            pressEffectsMask = PressEffect.toggleInMask(pressEffectsMask, effect)
+                                        },
+                                ) {
+                                    Text(
+                                        text = if (isEnglish) labels.first else labels.second,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    )
                                 }
                             }
                         }
