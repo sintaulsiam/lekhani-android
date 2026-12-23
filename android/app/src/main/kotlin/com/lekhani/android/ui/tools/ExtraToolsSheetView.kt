@@ -471,596 +471,306 @@ fun ExtraToolsSheetView(
                     }
                 }
 
-                val editScrollState = rememberScrollState()
-                var editScrollBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
-                val edgeThresholdPx = with(androidx.compose.ui.platform.LocalDensity.current) { 42.dp.toPx() }
-                val maxScrollStepPx = with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() }
+                // ── Gboard-style Single Live Reorderable Strip + One Tool Grid ─────────
+                val stripToolsWithoutDragged = remember(activeTools, draggedTool) {
+                    if (draggedTool != null) activeTools.filter { it != draggedTool } else activeTools
+                }
+                val isOverStrip = draggedTool != null && (
+                    currentTouchPosInRoot.y < (toolbarZoneBounds.bottom + 24f).takeIf { toolbarZoneBounds.bottom > 0f }
+                        .let { it ?: (rootBounds.top + 130f) }
+                )
+                val stripDropIdx = remember(currentTouchPosInRoot, stripToolsWithoutDragged.size, isOverStrip, toolbarZoneBounds) {
+                    if (!isOverStrip) -1
+                    else if (stripToolsWithoutDragged.isEmpty()) 0
+                    else {
+                        val w = (toolbarZoneBounds.width - 16f).coerceAtLeast(1f)
+                        val count = stripToolsWithoutDragged.size + 1
+                        val relX = (currentTouchPosInRoot.x - toolbarZoneBounds.left - 8f).coerceIn(0f, w)
+                        ((relX / w) * count).toInt().coerceIn(0, stripToolsWithoutDragged.size)
+                    }
+                }
+                val liveStripDropIdx by rememberUpdatedState(stripDropIdx)
+                val liveIsOverStrip by rememberUpdatedState(isOverStrip)
 
-                androidx.compose.runtime.LaunchedEffect(draggedTool != null) {
-                    while (draggedTool != null) {
-                        val y = currentTouchPosInRoot.y
-                        val top = editScrollBounds.top
-                        val bottom = editScrollBounds.bottom
-                        if (bottom > top) {
-                            when {
-                                y < top + edgeThresholdPx && editScrollState.value > 0 -> {
-                                    val factor = ((top + edgeThresholdPx - y) / edgeThresholdPx).coerceIn(0.2f, 1f)
-                                    val delta = -(maxScrollStepPx * factor)
-                                    editScrollState.scrollTo((editScrollState.value + delta).toInt().coerceAtLeast(0))
+                // Live strip with actual GhostSlot reflow (no overlay lines!)
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isOverStrip) accentColor.copy(alpha = 0.08f) else cardBg.copy(alpha = 0.7f),
+                    border = androidx.compose.foundation.BorderStroke(
+                        width = if (isOverStrip) 1.5.dp else 0.75.dp,
+                        color = if (isOverStrip) accentColor.copy(alpha = 0.55f) else borderColor,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .onGloballyPositioned { coords ->
+                            toolbarZoneBounds = coords.boundsInRoot()
+                        },
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        val displaySlots: List<ToolbarTool?> = remember(stripToolsWithoutDragged, isOverStrip, stripDropIdx) {
+                            if (isOverStrip && stripDropIdx in 0..stripToolsWithoutDragged.size) {
+                                stripToolsWithoutDragged.toMutableList<ToolbarTool?>().apply {
+                                    add(stripDropIdx, null) // null == real GhostSlot
                                 }
-                                y > bottom - edgeThresholdPx && editScrollState.value < editScrollState.maxValue -> {
-                                    val factor = ((y - (bottom - edgeThresholdPx)) / edgeThresholdPx).coerceIn(0.2f, 1f)
-                                    val delta = maxScrollStepPx * factor
-                                    editScrollState.scrollTo((editScrollState.value + delta).toInt().coerceAtMost(editScrollState.maxValue))
+                            } else {
+                                stripToolsWithoutDragged
+                            }
+                        }
+                        if (displaySlots.isEmpty()) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = if (isEnglish) "Tap or drag tools onto strip" else "টুলবারে যুক্ত করতে ট্যাপ বা ড্র্যাগ করুন",
+                                    fontSize = 11.sp,
+                                    color = subTextColor,
+                                )
+                            }
+                        } else {
+                            displaySlots.forEach { slotTool ->
+                                if (slotTool == null) {
+                                    // Real GhostSlot — adjacent icons naturally slide aside!
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(34.dp)
+                                            .clip(RoundedCornerShape(9.dp))
+                                            .background(accentColor.copy(alpha = 0.14f))
+                                            .border(2.dp, accentColor, RoundedCornerShape(9.dp)),
+                                    )
+                                } else {
+                                    var slotCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(34.dp)
+                                            .onGloballyPositioned { slotCoords = it }
+                                            .clip(RoundedCornerShape(9.dp))
+                                            .background(bgColor.copy(alpha = 0.55f))
+                                            .pointerInput(slotTool) {
+                                                awaitEachGesture {
+                                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                                    val downId = down.id
+                                                    val topLeft = slotCoords?.boundsInRoot()?.topLeft ?: Offset.Zero
+                                                    var touchPos = topLeft + down.position
+                                                    val longPressMs = viewConfiguration.longPressTimeoutMillis.coerceAtLeast(220L)
+                                                    val slop = viewConfiguration.touchSlop
+                                                    var movedEarly = false
+                                                    var releasedEarly = false
+                                                    try {
+                                                        withTimeoutOrNull(longPressMs) {
+                                                            while (true) {
+                                                                val ev = awaitPointerEvent()
+                                                                val ch = ev.changes.firstOrNull { it.id == downId }
+                                                                if (ch == null || !ch.pressed) {
+                                                                    releasedEarly = true
+                                                                    return@withTimeoutOrNull
+                                                                }
+                                                                if ((ch.position - down.position).getDistance() > slop) {
+                                                                    movedEarly = true
+                                                                    return@withTimeoutOrNull
+                                                                }
+                                                            }
+                                                        }
+                                                        val cur = currentEvent.changes.firstOrNull { it.id == downId }
+                                                        if (!releasedEarly && cur != null && cur.pressed && (movedEarly || true)) {
+                                                            cur.consume()
+                                                            draggedTool = slotTool
+                                                            dragFromToolbar = true
+                                                            currentTouchPosInRoot = touchPos
+                                                            if (prefs.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                            drag(downId) { change ->
+                                                                touchPos += change.positionChange()
+                                                                currentTouchPosInRoot = touchPos
+                                                                change.consume()
+                                                            }
+                                                            if (liveIsOverStrip) {
+                                                                val list = activeTools.filter { it != slotTool }.toMutableList()
+                                                                val ins = liveStripDropIdx.coerceIn(0, list.size)
+                                                                list.add(ins, slotTool)
+                                                                syncTools(list, vaultTools)
+                                                            } else {
+                                                                sendToVault(slotTool, 0)
+                                                            }
+                                                        } else if (releasedEarly) {
+                                                            sendToVault(slotTool, 0)
+                                                        }
+                                                    } finally {
+                                                        draggedTool = null
+                                                    }
+                                                }
+                                            },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = slotTool.iconVector,
+                                            contentDescription = if (isEnglish) slotTool.titleEnglish else slotTool.titleBengali,
+                                            tint = textColor,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
                                 }
                             }
                         }
-                        kotlinx.coroutines.delay(16L)
                     }
                 }
 
+                // Subtle single-line hint
+                Text(
+                    text = if (isEnglish) "Tap to add/remove · Drag onto strip to order" else "যুক্ত/বাদ দিতে ট্যাপ · সাজাতে ড্র্যাগ করুন",
+                    fontSize = 10.sp,
+                    color = subTextColor,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+
+                // ONE Clean 4-Column Grid of ALL Tools (zero nested boxes, fits all at once!)
+                val allTools = remember(activeTools, vaultTools) {
+                    (activeTools + vaultTools).distinct()
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .onGloballyPositioned { coords ->
-                            editScrollBounds = coords.boundsInRoot()
-                        }
-                        .verticalScroll(editScrollState)
-                        .padding(bottom = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-
-                // ── Toolbar Zone ──────────────────────────────────────────────
-                val toolbarBorderColor by animateColorAsState(
-                    targetValue = if (isHoveringToolbar) accentColor.copy(alpha = 0.45f) else borderColor,
-                    animationSpec = tween(150),
-                    label = "tbBorder"
-                )
-                val toolbarBgColor by animateColorAsState(
-                    targetValue = if (isHoveringToolbar) accentColor.copy(alpha = 0.08f) else cardBg.copy(alpha = 0.45f),
-                    animationSpec = tween(150),
-                    label = "tbBg"
-                )
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onGloballyPositioned { coords ->
-                            toolbarZoneBounds = coords.boundsInRoot()
-                        }
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (isHoveringToolbar) accentColor.copy(alpha = 0.06f) else Color.Transparent)
-                        .padding(horizontal = 2.dp, vertical = 2.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = if (isEnglish) "Toolbar" else "টুলবার",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isHoveringToolbar) accentColor else textColor
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (isEnglish) "• Drag to reorder" else "• ড্র্যাগ করে সাজান",
-                                fontSize = 9.5.sp,
-                                color = textColor.copy(alpha = 0.6f)
-                            )
-                        }
-                        if (isHoveringToolbar) {
-                            Text(
-                                text = if (isEnglish) "Release to place" else "ছাড়লে যুক্ত হবে",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = accentColor
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    val toolbarChunked = activeTools.chunked(4)
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        toolbarChunked.forEachIndexed { rowIndex, row ->
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                val rowStartIdx = rowIndex * 4
-                                row.forEachIndexed { colIndex, tool ->
-                                    val index = rowStartIdx + colIndex
-                                    val isThisBeingDragged = (draggedTool == tool)
-                                    val showInsertionIndicator = (isHoveringToolbar && toolbarDropRow == rowIndex && toolbarDropCol == colIndex)
-                                    var itemCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-                                    val isPrimarySlot = index < 4
-
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(32.dp)
-                                            .onGloballyPositioned { coords ->
-                                                itemCoords = coords
-                                                toolbarItemBounds[index] = coords.boundsInRoot()
-                                            }
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(
-                                                    if (isThisBeingDragged) accentColor.copy(alpha = 0.04f) else cardBg
-                                                )
-                                                .border(
-                                                    width = 1.dp,
-                                                    color = when {
-                                                        isThisBeingDragged -> borderColor.copy(alpha = 0.45f)
-                                                        isPrimarySlot -> accentColor.copy(alpha = 0.28f)
-                                                        else -> borderColor
-                                                    },
-                                                    shape = RoundedCornerShape(10.dp)
-                                                )
-                                                .pointerInput(tool, index) {
-                                                    awaitEachGesture {
-                                                        val down = awaitFirstDown(requireUnconsumed = false)
-                                                        val downId = down.id
-                                                        val itemTopLeft = itemCoords?.boundsInRoot()?.topLeft ?: Offset.Zero
-                                                        var touchPos = itemTopLeft + down.position
-                                                        val longPressMs = viewConfiguration.longPressTimeoutMillis.coerceAtLeast(350L)
-                                                        val slop = viewConfiguration.touchSlop
-                                                        var movedBeforeLongPress = false
-                                                        var releasedEarly = false
-
-                                                        try {
-                                                            withTimeoutOrNull(longPressMs) {
-                                                                while (true) {
-                                                                    val event = awaitPointerEvent()
-                                                                    val change = event.changes.firstOrNull { it.id == downId }
-                                                                    if (change == null || !change.pressed) {
-                                                                        releasedEarly = true
-                                                                        return@withTimeoutOrNull
-                                                                    }
-                                                                    if ((change.position - down.position).getDistance() > slop) {
-                                                                        // User is scrolling — yield immediately without consuming!
-                                                                        movedBeforeLongPress = true
-                                                                        return@withTimeoutOrNull
-                                                                    }
-                                                                }
-                                                            }
-
-                                                            if (movedBeforeLongPress) {
-                                                                return@awaitEachGesture
-                                                            }
-
-                                                            val currentChange = currentEvent.changes.firstOrNull { it.id == downId }
-                                                            val dragStarted = !releasedEarly && currentChange != null && currentChange.pressed
-
-                                                            if (dragStarted) {
-                                                                currentChange?.consume()
-                                                                draggedTool = tool
-                                                                dragFromToolbar = true
-                                                                currentTouchPosInRoot = touchPos
-                                                                if (prefs.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-
-                                                                drag(downId) { change ->
-                                                                    val delta = change.positionChange()
-                                                                    touchPos += delta
-                                                                    currentTouchPosInRoot = touchPos
-                                                                    change.consume()
-                                                                }
-
-                                                                val vTop = if (vaultZoneBounds.top > 0) vaultZoneBounds.top else (rootBounds.top + 140f)
-                                                                if (touchPos.y < vTop) {
-                                                                    reorderActive(tool, currentToolbarDropIndex)
-                                                                } else {
-                                                                    sendToVault(tool, currentVaultDropIndex)
-                                                                }
-                                                            } else if (releasedEarly) {
-                                                                sendToVault(tool)
-                                                            }
-                                                        } finally {
-                                                            draggedTool = null
-                                                        }
-                                                    }
-                                                }
-                                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                                        ) {
-                                            if (!isThisBeingDragged) {
-                                                Row(
-                                                    modifier = Modifier.fillMaxSize(),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.SpaceBetween
-                                                ) {
-                                                    Row(
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        modifier = Modifier.weight(1f, fill = false)
-                                                    ) {
-                                                        Icon(
-                                                            imageVector = tool.iconVector,
-                                                            contentDescription = null,
-                                                            tint = accentColor,
-                                                            modifier = Modifier.size(14.dp)
-                                                        )
-                                                        Spacer(modifier = Modifier.width(4.dp))
-                                                        Text(
-                                                            text = if (isEnglish) tool.titleEnglish else tool.titleBengali,
-                                                            fontSize = 11.sp,
-                                                            fontWeight = FontWeight.Medium,
-                                                            color = textColor,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
-                                                    }
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(16.dp)
-                                                            .clip(CircleShape)
-                                                            .background(textColor.copy(alpha = 0.12f)),
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        Text(
-                                                            text = "−",
-                                                            fontSize = 11.sp,
-                                                            fontWeight = FontWeight.Bold,
-                                                            color = textColor.copy(alpha = 0.7f)
-                                                        )
-                                                    }
-                                                }
-                                            } else {
-                                                // Clean empty vacated slot — avoids repeating the dragged icon.
-                                                Box(modifier = Modifier.fillMaxSize())
-                                            }
-                                        }
-
-                                        // ── ZERO-SHIFT GHOST PILL OUTLINE DROP TARGET ───
-                                        if (showInsertionIndicator) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .background(accentColor.copy(alpha = 0.14f))
-                                                    .border(
-                                                        width = 2.dp,
-                                                        color = accentColor,
-                                                        shape = RoundedCornerShape(10.dp),
-                                                    )
-                                                    .zIndex(100f)
-                                            )
-                                        }
-
-                                        // ── ZERO-SHIFT GHOST PILL OUTLINE (End of active tools) ───
-                                        if (isHoveringToolbar && index == activeTools.lastIndex && toolbarDropIndex == activeTools.size && row.size == 4) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .align(Alignment.CenterEnd)
-                                                    .width(6.dp)
-                                                    .height(26.dp)
-                                                    .clip(CircleShape)
-                                                    .background(accentColor.copy(alpha = 0.9f))
-                                                    .zIndex(100f)
-                                            )
-                                        }
-                                    }
-                                }
-                                repeat(4 - row.size) { emptyIdx ->
-                                    val isAppendTarget = isHoveringToolbar &&
-                                        rowIndex == toolbarChunked.lastIndex &&
-                                        toolbarDropIndex == activeTools.size &&
-                                        emptyIdx == 0
-                                    if (isAppendTarget) {
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(32.dp)
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(accentColor.copy(alpha = 0.14f))
-                                                .border(
-                                                    width = 2.dp,
-                                                    color = accentColor,
-                                                    shape = RoundedCornerShape(10.dp),
-                                                )
-                                        )
-                                    } else {
-                                        Spacer(modifier = Modifier.weight(1f))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // ── Vault Zone ────────────────────────────────────────────────
-                val vaultBorderColor by animateColorAsState(
-                    targetValue = if (isHoveringVault) accentColor else borderColor,
-                    animationSpec = tween(150),
-                    label = "vBorder"
-                )
-                val vaultBgColor by animateColorAsState(
-                    targetValue = if (isHoveringVault) accentColor.copy(alpha = 0.16f) else cardBg.copy(alpha = 0.45f),
-                    animationSpec = tween(150),
-                    label = "vBg"
-                )
-
-                HorizontalDivider(color = borderColor.copy(alpha = 0.5f), thickness = 0.5.dp)
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = 4.dp)
                         .onGloballyPositioned { coords ->
                             vaultZoneBounds = coords.boundsInRoot()
-                        }
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (isHoveringVault) accentColor.copy(alpha = 0.08f) else Color.Transparent)
-                        .padding(horizontal = 2.dp, vertical = 2.dp)
+                        },
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = if (isEnglish) "Vault" else "ভল্ট",
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isHoveringVault) accentColor else textColor
-                        )
-                        if (isHoveringVault) {
-                            Text(
-                                text = if (isEnglish) "Release to place" else "ছাড়লে যুক্ত হবে",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = accentColor
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    if (vaultTools.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(56.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(cardBg.copy(alpha = 0.35f))
-                                .border(
-                                    1.dp,
-                                    if (isHoveringVault) accentColor else borderColor,
-                                    RoundedCornerShape(10.dp)
-                                ),
-                            contentAlignment = Alignment.Center
+                    allTools.chunked(4).forEach { row ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
-                            if (isHoveringVault) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .width(4.dp)
-                                            .height(20.dp)
-                                            .clip(CircleShape)
-                                            .background(accentColor)
-                                    )
-                                    Text(
-                                        text = if (isEnglish) "Drop here to add to vault" else "ভল্টে রাখতে এখানে ছাড়ুন",
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = accentColor
-                                    )
-                                }
-                            } else {
-                                Text(
-                                    text = if (isEnglish) "Vault is empty — all tools on toolbar"
-                                           else "ভল্ট খালি — সকল টুল কীবোর্ড টুলবারে আছে",
-                                    fontSize = 11.sp,
-                                    color = subTextColor
-                                )
-                            }
-                        }
-                    } else {
-                        val chunked = vaultTools.chunked(4)
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(5.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            chunked.forEachIndexed { rowIndex, row ->
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    val rowStartIdx = rowIndex * 4
-                                    row.forEachIndexed { colIndex, tool ->
-                                        val index = rowStartIdx + colIndex
-                                        val isThisBeingDragged = (draggedTool == tool)
-                                        val showInsertionIndicator = (isHoveringVault && vaultDropRow == rowIndex && vaultDropCol == colIndex)
-                                        var itemCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(30.dp)
-                                                .onGloballyPositioned { coords ->
-                                                    itemCoords = coords
-                                                    vaultItemBounds[index] = coords.boundsInRoot()
-                                                }
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .background(
-                                                        if (isThisBeingDragged) accentColor.copy(alpha = 0.04f) else cardBg
-                                                    )
-                                                    .border(
-                                                        width = 1.dp,
-                                                        color = if (isThisBeingDragged) borderColor.copy(alpha = 0.45f) else borderColor,
-                                                        shape = RoundedCornerShape(10.dp)
-                                                    )
-                                                    .pointerInput(tool, index) {
-                                                        awaitEachGesture {
-                                                            val down = awaitFirstDown(requireUnconsumed = false)
-                                                            val downId = down.id
-                                                            val itemTopLeft = itemCoords?.boundsInRoot()?.topLeft ?: Offset.Zero
-                                                            var touchPos = itemTopLeft + down.position
-                                                            val longPressMs = viewConfiguration.longPressTimeoutMillis.coerceAtLeast(350L)
-                                                            val slop = viewConfiguration.touchSlop
-                                                            var movedBeforeLongPress = false
-                                                            var releasedEarly = false
-
-                                                            try {
-                                                                withTimeoutOrNull(longPressMs) {
-                                                                    while (true) {
-                                                                        val event = awaitPointerEvent()
-                                                                        val change = event.changes.firstOrNull { it.id == downId }
-                                                                        if (change == null || !change.pressed) {
-                                                                            releasedEarly = true
-                                                                            return@withTimeoutOrNull
-                                                                        }
-                                                                        if ((change.position - down.position).getDistance() > slop) {
-                                                                            // User is scrolling — yield immediately without consuming!
-                                                                            movedBeforeLongPress = true
-                                                                            return@withTimeoutOrNull
-                                                                        }
-                                                                    }
-                                                                }
-
-                                                                if (movedBeforeLongPress) {
-                                                                    return@awaitEachGesture
-                                                                }
-
-                                                                val currentChange = currentEvent.changes.firstOrNull { it.id == downId }
-                                                                val dragStarted = !releasedEarly && currentChange != null && currentChange.pressed
-
-                                                                if (dragStarted) {
-                                                                    currentChange?.consume()
-                                                                    draggedTool = tool
-                                                                    dragFromToolbar = false
-                                                                    currentTouchPosInRoot = touchPos
-                                                                    if (prefs.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-
-                                                                    drag(downId) { change ->
-                                                                        val delta = change.positionChange()
-                                                                        touchPos += delta
-                                                                        currentTouchPosInRoot = touchPos
-                                                                        change.consume()
-                                                                    }
-
-                                                                    val vTop = if (vaultZoneBounds.top > 0) vaultZoneBounds.top else (rootBounds.top + 140f)
-                                                                    if (touchPos.y < vTop) {
-                                                                        bringToToolbar(tool, currentToolbarDropIndex)
-                                                                    } else {
-                                                                        reorderVault(tool, currentVaultDropIndex)
-                                                                    }
-                                                                } else if (releasedEarly) {
-                                                                    bringToToolbar(tool)
-                                                                }
-                                                            } finally {
-                                                                draggedTool = null
+                            row.forEach { tool ->
+                                val isActive = activeTools.contains(tool)
+                                val isThisDragged = draggedTool == tool
+                                var tileCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .onGloballyPositioned { tileCoords = it }
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(
+                                            when {
+                                                isThisDragged -> accentColor.copy(alpha = 0.08f)
+                                                isActive -> accentColor.copy(alpha = 0.14f)
+                                                else -> cardBg.copy(alpha = 0.78f)
+                                            }
+                                        )
+                                        .pointerInput(tool, isActive) {
+                                            awaitEachGesture {
+                                                val down = awaitFirstDown(requireUnconsumed = false)
+                                                val downId = down.id
+                                                val topLeft = tileCoords?.boundsInRoot()?.topLeft ?: Offset.Zero
+                                                var touchPos = topLeft + down.position
+                                                val longPressMs = viewConfiguration.longPressTimeoutMillis.coerceAtLeast(240L)
+                                                val slop = viewConfiguration.touchSlop
+                                                var movedEarly = false
+                                                var releasedEarly = false
+                                                try {
+                                                    withTimeoutOrNull(longPressMs) {
+                                                        while (true) {
+                                                            val ev = awaitPointerEvent()
+                                                            val ch = ev.changes.firstOrNull { it.id == downId }
+                                                            if (ch == null || !ch.pressed) {
+                                                                releasedEarly = true
+                                                                return@withTimeoutOrNull
+                                                            }
+                                                            if ((ch.position - down.position).getDistance() > slop) {
+                                                                movedEarly = true
+                                                                return@withTimeoutOrNull
                                                             }
                                                         }
                                                     }
-                                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                                            ) {
-                                                if (!isThisBeingDragged) {
-                                                    Row(
-                                                        modifier = Modifier.fillMaxSize(),
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.SpaceBetween
-                                                    ) {
-                                                        Row(
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            modifier = Modifier.weight(1f, fill = false)
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = tool.iconVector,
-                                                                contentDescription = null,
-                                                                tint = accentColor,
-                                                                modifier = Modifier.size(14.dp)
-                                                            )
-                                                            Spacer(modifier = Modifier.width(4.dp))
-                                                            Text(
-                                                                text = if (isEnglish) tool.titleEnglish else tool.titleBengali,
-                                                                fontSize = 11.sp,
-                                                                fontWeight = FontWeight.Medium,
-                                                                color = textColor,
-                                                                maxLines = 1,
-                                                                overflow = TextOverflow.Ellipsis
-                                                            )
+                                                    if (movedEarly) return@awaitEachGesture
+                                                    val cur = currentEvent.changes.firstOrNull { it.id == downId }
+                                                    if (!releasedEarly && cur != null && cur.pressed) {
+                                                        cur.consume()
+                                                        draggedTool = tool
+                                                        dragFromToolbar = isActive
+                                                        currentTouchPosInRoot = touchPos
+                                                        if (prefs.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                        drag(downId) { change ->
+                                                            touchPos += change.positionChange()
+                                                            currentTouchPosInRoot = touchPos
+                                                            change.consume()
                                                         }
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .size(16.dp)
-                                                                .clip(CircleShape)
-                                                                .background(accentColor.copy(alpha = 0.2f)),
-                                                            contentAlignment = Alignment.Center
-                                                        ) {
-                                                            Text(
-                                                                text = "+",
-                                                                fontSize = 11.sp,
-                                                                fontWeight = FontWeight.Bold,
-                                                                color = accentColor
-                                                            )
+                                                        if (liveIsOverStrip) {
+                                                            val list = activeTools.filter { it != tool }.toMutableList()
+                                                            val ins = liveStripDropIdx.coerceIn(0, list.size)
+                                                            list.add(ins, tool)
+                                                            syncTools(list, vaultTools.filter { it != tool })
+                                                        } else if (isActive) {
+                                                            sendToVault(tool, 0)
                                                         }
+                                                    } else if (releasedEarly) {
+                                                        if (prefs.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        if (isActive) sendToVault(tool, 0) else bringToToolbar(tool, activeTools.size)
                                                     }
-                                                } else {
-                                                    // Clean empty vacated slot — avoids repeating the dragged icon.
-                                                    Box(modifier = Modifier.fillMaxSize())
+                                                } finally {
+                                                    draggedTool = null
                                                 }
                                             }
-
-                                            // ── ZERO-SHIFT OVERLAY INSERTION INDICATOR (Before item) ───
-                                            if (showInsertionIndicator) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .align(Alignment.CenterStart)
-                                                        .offset(x = (-3.5).dp)
-                                                    .width(3.5.dp)
-                                                    .height(24.dp)
-                                                    .shadow(6.dp, CircleShape, spotColor = accentColor)
-                                                    .clip(CircleShape)
-                                                    .background(accentColor)
-                                                    .zIndex(100f)
-                                                )
-                                            }
-
-                                            // ── ZERO-SHIFT OVERLAY INSERTION INDICATOR (At end of row) ───
-                                            val showEndIndicator = (isHoveringVault && vaultDropRow == rowIndex && vaultDropCol == row.size && colIndex == row.lastIndex)
-                                            if (showEndIndicator) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .align(Alignment.CenterEnd)
-                                                        .offset(x = 3.5.dp)
-                                                    .width(3.5.dp)
-                                                    .height(24.dp)
-                                                    .shadow(6.dp, CircleShape, spotColor = accentColor)
-                                                    .clip(CircleShape)
-                                                    .background(accentColor)
-                                                    .zIndex(100f)
-                                                )
-                                            }
+                                        },
+                                ) {
+                                    if (isActive && !isThisDragged) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .padding(4.dp)
+                                                .size(13.dp)
+                                                .clip(CircleShape)
+                                                .background(accentColor),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Check,
+                                                contentDescription = null,
+                                                tint = doneContentColor,
+                                                modifier = Modifier.size(9.dp),
+                                            )
                                         }
                                     }
-
-                                    repeat(4 - row.size) {
-                                        Spacer(modifier = Modifier.weight(1f))
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(horizontal = 4.dp),
+                                        verticalArrangement = Arrangement.Center,
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        Icon(
+                                            imageVector = tool.iconVector,
+                                            contentDescription = null,
+                                            tint = if (isActive) accentColor else textColor.copy(alpha = 0.85f),
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = if (isEnglish) tool.titleEnglish else tool.titleBengali,
+                                            fontSize = 10.sp,
+                                            fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
+                                            color = if (isActive) textColor else textColor.copy(alpha = 0.78f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
                                     }
                                 }
+                            }
+                            repeat(4 - row.size) {
+                                Spacer(modifier = Modifier.weight(1f))
                             }
                         }
                     }
                 }
             }
-        }
         }
 
         // DETACHED FLOATING CARD: Renders at root level following finger
