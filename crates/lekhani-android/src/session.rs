@@ -1753,6 +1753,8 @@ impl AndroidLekhaniSession {
                     };
                 }
                 action.undo_context(&mut state.surrounding_context);
+                state.surrounding_context_len = state.surrounding_context.chars().count();
+                state.rebuild_context_spans();
             }
 
             Ok(TypingResult {

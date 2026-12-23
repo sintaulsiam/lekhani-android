@@ -2885,3 +2885,24 @@ fn test_bigram_memory_persistence_roundtrip() {
     clear_bigram_memory_for_test();
     let _ = std::fs::remove_dir_all(&tmp_dir);
 }
+
+#[test]
+#[serial]
+fn test_rapid_backspace_rebuilds_context_spans_without_panic() {
+    let session = AndroidLekhaniSession::new();
+    session.set_layout(LekhaniLayoutType::Avro);
+    session.reset();
+
+    // Commit a short Bengali word followed by immediate rapid backspace (<1500ms),
+    // which used to leave stale byte spans in `context_word_spans` and panic on the next key.
+    for ch in ["a", "m", "i"] {
+        let _ = session.process_key(ch.into()).unwrap();
+    }
+    let _ = session.handle_space().unwrap();
+    let _ = session.handle_backspace().unwrap();
+
+    // Next keystroke must never panic from stale byte indices in `fill_context_words`.
+    let res = session.process_key("k".into()).unwrap();
+    assert!(!res.preedit.is_empty());
+    let _ = session.handle_space().unwrap();
+}
