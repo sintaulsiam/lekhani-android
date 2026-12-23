@@ -13,26 +13,28 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.core.content.ContextCompat
+import com.lekhani.android.data.settings.KeyboardPreferences.VoiceRecognitionMode
 import com.lekhani.android.ffi.AsrAudioProcessor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Zero-download System Voice engine implementing [OfflineAsrEngine].
+ * System Voice ASR engine implementing [OfflineAsrEngine] with user-selectable mode:
  *
- * - **Android 12+ (API 31+)**: prefers `SpeechRecognizer.createOnDeviceSpeechRecognizer()`
- *   and gracefully falls back to `SpeechRecognizer.createSpeechRecognizer()` with
- *   `EXTRA_PREFER_OFFLINE = true` when on-device recognition is unavailable on the device.
- * - **Older Android (API < 31)**: uses `SpeechRecognizer.createSpeechRecognizer()` with
- *   `EXTRA_PREFER_OFFLINE = true`.
- * - Pipes returned Bengali transcripts through local [AsrAudioProcessor.restorePunctuation]
- *   for offline smart punctuation (`।`, `?`, `,`).
+ * - [VoiceRecognitionMode.ON_DEVICE_ONLY]: strictly uses `createOnDeviceSpeechRecognizer()`
+ *   on API 31+ with `EXTRA_PREFER_OFFLINE = true`.
+ * - [VoiceRecognitionMode.AUTO_FALLBACK]: tries on-device first; if the offline voice pack
+ *   is missing (`ERROR_LANGUAGE_UNAVAILABLE` / `ERROR_LANGUAGE_NOT_SUPPORTED`), retries once
+ *   with the default system `SpeechRecognizer`.
+ * - [VoiceRecognitionMode.SYSTEM_DEFAULT]: directly uses the default system `SpeechRecognizer`
+ *   (same approach as Borno).
  */
 class SystemVoiceAsrEngine(
     private val context: Context,
     private val audioProcessor: AsrAudioProcessor = AsrAudioProcessor(),
     var languageTag: String = "bn-BD",
+    var mode: VoiceRecognitionMode = VoiceRecognitionMode.AUTO_FALLBACK,
     private val onResult: ((String) -> Unit)? = null,
 ) : OfflineAsrEngine {
 
@@ -42,6 +44,7 @@ class SystemVoiceAsrEngine(
 
     private var recognizer: SpeechRecognizer? = null
     private var lastTranscript: String = ""
+    private var usingFallbackThisSession: Boolean = false
 
     fun isOnDeviceAvailable(): Boolean {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -61,40 +64,46 @@ class SystemVoiceAsrEngine(
                 return@post
             }
             if (!isModelReady()) {
-                _state.value = VoiceTypingState.Error("Voice recognition unavailable on this device")
+                _state.value = VoiceTypingState.Error("Voice recognition unavailable")
                 return@post
             }
-            cancelInternal()
-            lastTranscript = ""
-            val sr = try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                    SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
-                ) {
-                    SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
-                } else {
-                    SpeechRecognizer.createSpeechRecognizer(context)
-                }
-            } catch (_: Exception) {
-                _state.value = VoiceTypingState.Error("Failed to initialize speech recognizer")
-                return@post
-            }
-            sr.setRecognitionListener(listener)
-            recognizer = sr
+            usingFallbackThisSession = false
+            val preferOnDevice = mode != VoiceRecognitionMode.SYSTEM_DEFAULT && isOnDeviceAvailable()
+            startInternal(useOnDevice = preferOnDevice, preferOffline = mode == VoiceRecognitionMode.ON_DEVICE_ONLY)
+        }
+    }
 
-            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, languageTag)
-                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+    private fun startInternal(useOnDevice: Boolean, preferOffline: Boolean) {
+        cancelInternal()
+        lastTranscript = ""
+        val sr = try {
+            if (useOnDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+            } else {
+                SpeechRecognizer.createSpeechRecognizer(context)
+            }
+        } catch (_: Exception) {
+            _state.value = VoiceTypingState.Error("Failed to start speech recognizer")
+            return
+        }
+        sr.setRecognitionListener(listener)
+        recognizer = sr
+
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, languageTag)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            if (preferOffline) {
                 putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             }
-            _state.value = VoiceTypingState.Listening(rmsLevel = 0f, partialTranscript = "")
-            try {
-                sr.startListening(intent)
-            } catch (_: Exception) {
-                _state.value = VoiceTypingState.Error("Could not start voice recognition")
-                cancelInternal()
-            }
+        }
+        _state.value = VoiceTypingState.Listening(rmsLevel = 0f, partialTranscript = "")
+        try {
+            sr.startListening(intent)
+        } catch (_: Exception) {
+            _state.value = VoiceTypingState.Error("Could not start voice recognition")
+            cancelInternal()
         }
     }
 
@@ -110,6 +119,7 @@ class SystemVoiceAsrEngine(
 
     override fun cancel() {
         mainHandler.post {
+            usingFallbackThisSession = false
             cancelInternal()
             _state.value = VoiceTypingState.Idle
         }
@@ -117,6 +127,7 @@ class SystemVoiceAsrEngine(
 
     override fun release() {
         mainHandler.post {
+            usingFallbackThisSession = false
             cancelInternal()
             _state.value = VoiceTypingState.Idle
         }
@@ -155,6 +166,20 @@ class SystemVoiceAsrEngine(
             }
         }
         override fun onError(error: Int) {
+            val isMissingPack = error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
+                error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
+
+            // In AUTO_FALLBACK mode, transparently retry once using default system recognizer.
+            if (isMissingPack &&
+                mode == VoiceRecognitionMode.AUTO_FALLBACK &&
+                !usingFallbackThisSession &&
+                SpeechRecognizer.isRecognitionAvailable(context)
+            ) {
+                usingFallbackThisSession = true
+                startInternal(useOnDevice = false, preferOffline = false)
+                return
+            }
+
             val msg = when (error) {
                 SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
                 SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE,
@@ -169,7 +194,7 @@ class SystemVoiceAsrEngine(
                 SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> ""
                 SpeechRecognizer.ERROR_NETWORK,
                 SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
-                -> "Offline voice pack not available"
+                -> "Speech service unavailable"
                 else -> "Voice recognition failed"
             }
             cancelInternal()
@@ -191,6 +216,7 @@ class SystemVoiceAsrEngine(
                 ""
             }
             lastTranscript = punctuated
+            usingFallbackThisSession = false
             cancelInternal()
             _state.value = if (punctuated.isNotEmpty()) {
                 VoiceTypingState.Completed(punctuated)
@@ -219,10 +245,6 @@ class SystemVoiceAsrEngine(
     }
 
     companion object {
-        /**
-         * Requests the system speech service to download an offline voice pack for [languageTag]
-         * (`bn-BD` or `en-US`) on Android 13+, or opens system voice/input settings as fallback.
-         */
         fun triggerOfflineModelDownload(context: Context, languageTag: String): Boolean {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 SpeechRecognizer.isOnDeviceRecognitionAvailable(context)

@@ -285,6 +285,21 @@ class KeyboardPreferences private constructor(context: Context) {
         get() = prefs.getBoolean(KEY_SHOW_HOMEROW_ACCENTS, false)
         set(value) = prefs.edit().putBoolean(KEY_SHOW_HOMEROW_ACCENTS, value).apply()
 
+    enum class VoiceRecognitionMode {
+        ON_DEVICE_ONLY,
+        AUTO_FALLBACK,
+        SYSTEM_DEFAULT,
+    }
+
+    var voiceRecognitionMode: VoiceRecognitionMode
+        get() {
+            val raw = prefs.getString(KEY_VOICE_RECOGNITION_MODE, VoiceRecognitionMode.AUTO_FALLBACK.name)
+                ?: VoiceRecognitionMode.AUTO_FALLBACK.name
+            return runCatching { VoiceRecognitionMode.valueOf(raw) }
+                .getOrDefault(VoiceRecognitionMode.AUTO_FALLBACK)
+        }
+        set(value) = prefs.edit().putString(KEY_VOICE_RECOGNITION_MODE, value.name).apply()
+
     var showKeyPreviews: Boolean
         get() = prefs.getBoolean(KEY_SHOW_KEY_PREVIEWS, true)
         set(value) = prefs.edit().putBoolean(KEY_SHOW_KEY_PREVIEWS, value).apply()
@@ -1040,6 +1055,7 @@ class KeyboardPreferences private constructor(context: Context) {
         const val KEY_HEATMAP_PERSIST_ENABLED = "pref_heatmap_persist_enabled"
         const val KEY_HEATMAP_COUNTS_RAW = "pref_heatmap_counts_raw"
         const val KEY_HEATMAP_RESET_TOKEN = "pref_heatmap_reset_token"
+        const val KEY_VOICE_RECOGNITION_MODE = "pref_voice_recognition_mode"
         const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
 
         const val FONT_SYSTEM = "SYSTEM_DEFAULT"

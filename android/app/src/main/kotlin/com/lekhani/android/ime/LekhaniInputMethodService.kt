@@ -2526,6 +2526,7 @@ class LekhaniInputMethodService : InputMethodService() {
             return
         }
         voiceAsrEngine.languageTag = if (activeLayoutFast() == LekhaniLayoutType.ENGLISH) "en-US" else "bn-BD"
+        voiceAsrEngine.mode = keyboardPrefs.voiceRecognitionMode
         ensureVoiceObserverStarted()
         voiceAsrEngine.startListening()
         updateCandidatesVisibility()

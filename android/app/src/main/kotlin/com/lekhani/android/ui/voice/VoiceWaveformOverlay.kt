@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -51,12 +52,15 @@ import androidx.compose.ui.unit.sp
 import com.lekhani.android.theme.KeyboardTheme
 import com.lekhani.android.voice.VoiceTypingState
 import kotlinx.coroutines.flow.StateFlow
+import kotlin.math.PI
+import kotlin.math.sin
 
 private val RecordingRed = Color(0xFFFF453A)
 
 /**
- * Compact inline Voice Typing bar rendered directly inside the 44dp toolbar/candidate strip.
- * Supports both Listening and Error states with BN/EN badge, reactive waveform, and action pill.
+ * Alive, theme-matched inline Voice Typing bar rendered inside the 44dp toolbar/candidate strip.
+ * Features a breathing accent glow border, 9-bar staggered equalizer with subtle idle motion,
+ * BN/EN chip, live single-line transcript, and polished inline Error recovery pill.
  */
 @Composable
 fun VoiceWaveformOverlay(
@@ -82,12 +86,32 @@ fun VoiceWaveformOverlay(
 
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(120)),
+        enter = fadeIn(tween(130)),
         exit = fadeOut(tween(100)),
         modifier = modifier,
     ) {
         when (val current = state) {
             is VoiceTypingState.Listening -> {
+                val pulseTransition = rememberInfiniteTransition(label = "voiceAlive")
+                val glowAlpha by pulseTransition.animateFloat(
+                    initialValue = 0.35f,
+                    targetValue = 0.88f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(950, easing = FastOutSlowInEasing),
+                        repeatMode = RepeatMode.Reverse,
+                    ),
+                    label = "glowAlpha",
+                )
+                val wavePhase by pulseTransition.animateFloat(
+                    initialValue = 0f,
+                    targetValue = (2.0 * PI).toFloat(),
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(1100),
+                        repeatMode = RepeatMode.Restart,
+                    ),
+                    label = "wavePhase",
+                )
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -120,32 +144,48 @@ fun VoiceWaveformOverlay(
                         )
                     }
 
-                    // Inner pill: Language badge + pulsing dot + waveform + live transcript
+                    // Breathing live pill
                     Row(
                         modifier = Modifier
                             .weight(1f)
                             .height(34.dp)
                             .clip(RoundedCornerShape(17.dp))
-                            .background(buttonBg.copy(alpha = 0.72f))
-                            .border(1.dp, accentColor.copy(alpha = 0.48f), RoundedCornerShape(17.dp))
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(
+                                        accentColor.copy(alpha = 0.14f),
+                                        buttonBg.copy(alpha = 0.78f),
+                                        accentColor.copy(alpha = 0.10f),
+                                    )
+                                )
+                            )
+                            .border(
+                                width = 1.2.dp,
+                                color = accentColor.copy(alpha = glowAlpha),
+                                shape = RoundedCornerShape(17.dp),
+                            )
                             .padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = accentColor.copy(alpha = 0.18f),
+                            color = accentColor.copy(alpha = 0.22f),
                         ) {
                             Text(
                                 text = languageBadge,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = accentColor,
-                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp),
                             )
                         }
                         PulsingRecordingDot()
-                        AudioWaveformBars(rmsLevel = current.rmsLevel, accentColor = accentColor)
+                        AudioWaveformBars(
+                            rmsLevel = current.rmsLevel,
+                            wavePhase = wavePhase,
+                            accentColor = accentColor,
+                        )
                         Spacer(Modifier.width(1.dp))
                         Text(
                             text = if (current.partialTranscript.isNotBlank()) {
@@ -211,50 +251,70 @@ fun VoiceWaveformOverlay(
                             modifier = Modifier.size(17.dp),
                         )
                     }
-                    Icon(
-                        imageVector = Icons.Rounded.MicOff,
-                        contentDescription = null,
-                        tint = RecordingRed,
-                        modifier = Modifier.size(17.dp),
-                    )
-                    Text(
-                        text = current.message,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    val actionClick = if (isPackMissing && onDownloadPack != null) onDownloadPack else onRetry
-                    if (actionClick != null) {
-                        Surface(
-                            onClick = actionClick,
-                            shape = RoundedCornerShape(10.dp),
-                            color = accentColor.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f)),
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(17.dp))
+                            .background(buttonBg.copy(alpha = 0.72f))
+                            .border(1.dp, RecordingRed.copy(alpha = 0.36f), RoundedCornerShape(17.dp))
+                            .padding(start = 8.dp, end = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(RecordingRed.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            Icon(
+                                imageVector = Icons.Rounded.MicOff,
+                                contentDescription = null,
+                                tint = RecordingRed,
+                                modifier = Modifier.size(13.dp),
+                            )
+                        }
+                        Text(
+                            text = current.message,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        val actionClick = if (isPackMissing && onDownloadPack != null) onDownloadPack else onRetry
+                        if (actionClick != null) {
+                            Surface(
+                                onClick = actionClick,
+                                shape = CircleShape,
+                                color = accentColor.copy(alpha = 0.20f),
+                                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f)),
                             ) {
-                                Icon(
-                                    imageVector = if (isPackMissing) Icons.Rounded.Download else Icons.Rounded.Refresh,
-                                    contentDescription = null,
-                                    tint = accentColor,
-                                    modifier = Modifier.size(14.dp),
-                                )
-                                Text(
-                                    text = if (isPackMissing) {
-                                        if (isEnglish) "Pack" else "প্যাক"
-                                    } else {
-                                        if (isEnglish) "Retry" else "আবার"
-                                    },
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = accentColor,
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = if (isPackMissing) Icons.Rounded.Download else Icons.Rounded.Refresh,
+                                        contentDescription = null,
+                                        tint = accentColor,
+                                        modifier = Modifier.size(13.dp),
+                                    )
+                                    Text(
+                                        text = if (isPackMissing) {
+                                            if (isEnglish) "Pack" else "প্যাক"
+                                        } else {
+                                            if (isEnglish) "Retry" else "আবার"
+                                        },
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = accentColor,
+                                    )
+                                }
                             }
                         }
                     }
@@ -270,10 +330,10 @@ fun VoiceWaveformOverlay(
 private fun PulsingRecordingDot() {
     val infiniteTransition = rememberInfiniteTransition(label = "pulse")
     val scale by infiniteTransition.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 1.25f,
+        initialValue = 0.8f,
+        targetValue = 1.3f,
         animationSpec = infiniteRepeatable(
-            animation = tween(600, easing = FastOutSlowInEasing),
+            animation = tween(550, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "pulseScale",
@@ -289,26 +349,28 @@ private fun PulsingRecordingDot() {
 }
 
 @Composable
-private fun AudioWaveformBars(rmsLevel: Float, accentColor: Color) {
-    val weights = listOf(0.35f, 0.7f, 1.0f, 0.85f, 0.55f, 0.9f, 0.4f)
+private fun AudioWaveformBars(rmsLevel: Float, wavePhase: Float, accentColor: Color) {
+    val barCount = 9
     Row(
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.height(20.dp),
     ) {
-        weights.forEachIndexed { idx, weight ->
-            val targetHeightDp = (4f + (rmsLevel * weight * 14f)).coerceIn(4f, 18f)
+        for (idx in 0 until barCount) {
+            val wave = ((sin(wavePhase + idx * 0.72f) + 1f) * 0.5f)
+            val energy = (rmsLevel * 1.15f).coerceIn(0.18f, 1f)
+            val targetHeightDp = (4f + wave * energy * 15f).coerceIn(4f, 19f)
             val animatedHeight by animateDpAsState(
                 targetValue = targetHeightDp.dp,
-                animationSpec = tween(durationMillis = 75),
+                animationSpec = tween(durationMillis = 70),
                 label = "bar$idx",
             )
             Box(
                 modifier = Modifier
-                    .width(2.5.dp)
+                    .width(2.2.dp)
                     .height(animatedHeight)
                     .clip(CircleShape)
-                    .background(accentColor),
+                    .background(accentColor.copy(alpha = (0.55f + wave * 0.45f).coerceIn(0.55f, 1f))),
             )
         }
     }

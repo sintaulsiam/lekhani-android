@@ -355,14 +355,69 @@ internal fun PreferencesAudioAndMiscSection(
             }
 
             SettingsSectionCard(
-                title = if (isEnglish) "Offline Voice Packs" else "অফলাইন ভয়েস প্যাক",
+                title = if (isEnglish) "Voice Typing" else "ভয়েস টাইপিং",
                 icon = Icons.AutoMirrored.Filled.VolumeUp
             ) {
+                var voiceMode by remember { mutableStateOf(prefs.voiceRecognitionMode) }
                 Text(
-                    text = if (isEnglish) {
-                        "Uses Android's built-in speech recognizer (on-device when installed)."
-                    } else {
-                        "অ্যান্ড্রয়েডের বিল্ট-ইন স্পিচ রিকগনাইজার ব্যবহার করে (ইনস্টল থাকলে অফলাইনে কাজ করে)।"
+                    text = if (isEnglish) "Recognition Mode" else "রিকগনিশন মোড",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                )
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        val options = listOf(
+                            Triple(KeyboardPreferences.VoiceRecognitionMode.ON_DEVICE_ONLY, "On-device", "অফলাইন"),
+                            Triple(KeyboardPreferences.VoiceRecognitionMode.AUTO_FALLBACK, "Auto", "অটো"),
+                            Triple(KeyboardPreferences.VoiceRecognitionMode.SYSTEM_DEFAULT, "System", "সিস্টেম"),
+                        )
+                        options.forEach { (mode, en, bn) ->
+                            val selected = voiceMode == mode
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (selected) MaterialTheme.colorScheme.primaryContainer
+                                        else Color.Transparent
+                                    )
+                                    .clickable {
+                                        voiceMode = mode
+                                        prefs.voiceRecognitionMode = mode
+                                    }
+                                    .padding(vertical = 7.dp, horizontal = 2.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = if (isEnglish) en else bn,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+                Text(
+                    text = when (voiceMode) {
+                        KeyboardPreferences.VoiceRecognitionMode.ON_DEVICE_ONLY ->
+                            if (isEnglish) "Strictly offline. Requires downloaded voice pack."
+                            else "সম্পূর্ণ অফলাইন। ভয়েস প্যাক ডাউনলোড করা থাকতে হবে।"
+                        KeyboardPreferences.VoiceRecognitionMode.AUTO_FALLBACK ->
+                            if (isEnglish) "Tries on-device first; falls back to system speech if pack is missing."
+                            else "প্রথমে অফলাইন চেষ্টা করে; প্যাক না থাকলে সিস্টেম ভয়েস ব্যবহার করে।"
+                        KeyboardPreferences.VoiceRecognitionMode.SYSTEM_DEFAULT ->
+                            if (isEnglish) "Uses Android's default speech recognizer directly (like Borno)."
+                            else "সরাসরি অ্যান্ড্রয়েডের ডিফল্ট স্পিচ রিকগনাইজার ব্যবহার করে (বর্ণের মতো)।"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
