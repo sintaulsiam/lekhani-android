@@ -876,9 +876,9 @@ class KeyboardCanvasView @JvmOverloads constructor(
                 else -> 218f
             }
         }
-        val effectiveChinDp = if (isLandscape || formFactor == KeyboardPreferences.FormFactor.FLOATING) 0f else bottomChinPaddingDp
+        val effectiveChinPx = if (isLandscape || formFactor == KeyboardPreferences.FormFactor.FLOATING) 0f else bottomChinPaddingDp * density
         val effectiveNavInsetPx = if (formFactor == KeyboardPreferences.FormFactor.FLOATING) 0 else navBarBottomInsetPx.coerceAtLeast(0)
-        val defaultHeightDp = baseHeightDp * heightScale + effectiveChinDp
+        val defaultHeightDp = baseHeightDp * heightScale
         val rawDesiredHeight = (defaultHeightDp * density).toInt()
         val desiredBaseHeight = if (isLandscape) {
             val maxLandscapeHeight = (resources.displayMetrics.heightPixels * 0.42f).toInt()
@@ -886,7 +886,8 @@ class KeyboardCanvasView @JvmOverloads constructor(
         } else {
             rawDesiredHeight
         }
-        val desiredHeight = desiredBaseHeight + effectiveNavInsetPx
+        val desiredBottomPadPx = maxOf(effectiveChinPx.toInt(), effectiveNavInsetPx)
+        val desiredHeight = desiredBaseHeight + desiredBottomPadPx
 
         val height = when (MeasureSpec.getMode(heightMeasureSpec)) {
             MeasureSpec.EXACTLY -> MeasureSpec.getSize(heightMeasureSpec)
@@ -917,7 +918,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
         val effectiveChinDp = if (isLandscape || formFactor == KeyboardPreferences.FormFactor.FLOATING) 0f else bottomChinPaddingDp
         val chinPx = effectiveChinDp * density
         val effectiveNavInsetPx = if (formFactor == KeyboardPreferences.FormFactor.FLOATING) 0f else navBarBottomInsetPx.coerceAtLeast(0).toFloat()
-        val availableH = (h - chinPx - effectiveNavInsetPx).coerceAtLeast(100f)
+        val availableH = (h - maxOf(chinPx, effectiveNavInsetPx)).coerceAtLeast(100f)
         val totalRows = rowCount + 1
         val effectiveMarginV = if (availableH / totalRows < 40f * density) {
             (keyMarginV * 0.5f).coerceAtLeast(1.5f * density)
