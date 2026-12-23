@@ -38,7 +38,19 @@ object ThemeSyncController {
         } else {
             prefs.getRippleOverrideForTheme(activeThemeId)
         }
-        val base = ThemeRegistry.resolveThemeWithOverrides(context, activeThemeId, activeRipple)
+        val initialBase = ThemeRegistry.resolveThemeWithOverrides(context, activeThemeId, activeRipple)
+        // Auto Day/Night twin resolution when no live Theme Studio preview is active
+        val isSystemDark = (context.resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val base = if (previewId.isBlank() &&
+            initialBase.pairedThemeId.isNotBlank() &&
+            initialBase.isDark != isSystemDark
+        ) {
+            ThemeRegistry.resolveThemeWithOverrides(context, initialBase.pairedThemeId, activeRipple)
+        } else {
+            initialBase
+        }
         val speedOvr = prefs.themeChromaSpeedOverride
         val glowOvr = prefs.themeGlowOverride
         val glassOvr = prefs.themeGlassOverride

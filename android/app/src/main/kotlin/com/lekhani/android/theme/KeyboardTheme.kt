@@ -192,6 +192,8 @@ data class KeyboardTheme(
     val glassOpacity: Float = 1.0f,
     val pressEffect: PressEffect = PressEffect.NONE,
     val pressEffectsMask: Int = pressEffect.bit,
+    val fontStyle: String = "",
+    val pairedThemeId: String = "",
     val extensionsJson: String = "",
 ) {
     /** True when the theme has [effect] active (zero-alloc bitwise check). */

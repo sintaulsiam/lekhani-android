@@ -151,6 +151,12 @@ object ThemeSchema {
             if (theme.pressEffectsMask != 0) {
                 put("pressEffectsMask", theme.pressEffectsMask)
             }
+            if (theme.fontStyle.isNotBlank()) {
+                put("fontStyle", theme.fontStyle)
+            }
+            if (theme.pairedThemeId.isNotBlank()) {
+                put("pairedThemeId", theme.pairedThemeId)
+            }
             if (theme.hasGradient()) {
                 put("bgGradStart", formatColorHex(theme.bgGradStart))
                 put("bgGradEnd", formatColorHex(theme.bgGradEnd))
@@ -639,6 +645,10 @@ object ThemeSchema {
         }
         val pressEffectsMask = styleObj?.optInt("pressEffectsMask", obj.optInt("pressEffectsMask", pressEffect.bit))
             ?: obj.optInt("pressEffectsMask", pressEffect.bit)
+        val fontStyle = styleObj?.optString("fontStyle", obj.optString("fontStyle", ""))?.trim()
+            ?: obj.optString("fontStyle", "").trim()
+        val pairedThemeId = styleObj?.optString("pairedThemeId", obj.optString("pairedThemeId", ""))?.trim()
+            ?: obj.optString("pairedThemeId", "").trim()
 
         // Forward-compatible custom extensions bag
         val extensionsJson = obj.optJSONObject("extensions")?.toString() ?: ""
@@ -693,6 +703,8 @@ object ThemeSchema {
             glassOpacity = glassOpacity,
             pressEffect = pressEffect,
             pressEffectsMask = pressEffectsMask,
+            fontStyle = fontStyle,
+            pairedThemeId = pairedThemeId,
             extensionsJson = extensionsJson,
         )
 

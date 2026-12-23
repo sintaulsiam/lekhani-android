@@ -113,4 +113,62 @@ object ThemeHarmonyGenerator {
     private fun withAlpha(color: Int, alpha: Int): Int {
         return ((alpha and 0xFF) shl 24) or (color and 0x00FFFFFF)
     }
+
+    data class StarterRecipe(
+        val labelEn: String,
+        val labelBn: String,
+        val apply: (KeyboardTheme) -> KeyboardTheme,
+    )
+
+    val STARTER_RECIPES: List<StarterRecipe> = listOf(
+        StarterRecipe("OLED", "ওএলইডি") { base ->
+            generate(base, 0xFF00F0B5.toInt(), Mood.AMOLED).copy(
+                isFlat = true,
+                keyShadowDp = 0f,
+                borderWidthDp = 0.75f,
+                cornerRadiusScale = 1.0f,
+            )
+        },
+        StarterRecipe("Pastel", "প্যাস্টেল") { base ->
+            generate(base, 0xFFE879F9.toInt(), Mood.LIGHT).copy(
+                isFlat = false,
+                keyShadowDp = 1.4f,
+                borderWidthDp = 0.5f,
+                cornerRadiusScale = 1.35f,
+            )
+        },
+        StarterRecipe("Glass", "গ্লাস") { base ->
+            generate(base, 0xFF38BDF8.toInt(), Mood.DARK).copy(
+                glassOpacity = 0.65f,
+                borderWidthDp = 1.0f,
+                cornerRadiusScale = 1.2f,
+            )
+        },
+        StarterRecipe("Contrast", "কনট্রাস্ট") { base ->
+            base.copy(
+                isDark = true,
+                backgroundColor = 0xFF000000.toInt(),
+                keyNormalColor = 0xFF111111.toInt(),
+                keyShiftColor = 0xFF1F1F1F.toInt(),
+                keySpaceColor = 0xFF111111.toInt(),
+                keyHasantaColor = 0xFF262626.toInt(),
+                keyBorderColor = 0xFFFFFFFF.toInt(),
+                labelColor = 0xFFFFFFFF.toInt(),
+                labelDimColor = 0xFFE5E7EB.toInt(),
+                accentColor = 0xFFFFD60A.toInt(),
+                borderWidthDp = 1.25f,
+                isFlat = true,
+                keyShadowDp = 0f,
+            )
+        },
+        StarterRecipe("Brutalist", "ব্রুটালিস্ট") { base ->
+            generate(base, 0xFFFF5E5B.toInt(), Mood.LIGHT).copy(
+                isFlat = true,
+                keyShadowDp = 0f,
+                borderWidthDp = 2.0f,
+                keyBorderColor = 0xFF111111.toInt(),
+                cornerRadiusScale = 0.45f,
+            )
+        },
+    )
 }

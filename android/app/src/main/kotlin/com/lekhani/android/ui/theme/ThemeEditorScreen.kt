@@ -760,6 +760,41 @@ fun ThemeEditorScreen(
             ) {
                 when (activeTab) {
                     EditorTab.COLORS -> {
+                        // Curated Starter Recipes (1-tap base presets)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = if (isEnglish) "Starter" else "স্টার্টার",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            ThemeHarmonyGenerator.STARTER_RECIPES.forEach { recipe ->
+                                Surface(
+                                    onClick = {
+                                        pushUndoSnapshot(previewThemeSnapshot)
+                                        applyThemeValues(recipe.apply(previewThemeSnapshot), updateBaseName = false)
+                                    },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                ) {
+                                    Text(
+                                        text = if (isEnglish) recipe.labelEn else recipe.labelBn,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    )
+                                }
+                            }
+                        }
+
                         // 1-Tap Accent Harmony Generator (guaranteed >= 4.5:1 label contrast)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
