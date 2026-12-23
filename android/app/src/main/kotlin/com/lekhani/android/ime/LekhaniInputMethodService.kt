@@ -4966,8 +4966,9 @@ class LekhaniInputMethodService : InputMethodService() {
                 // suppressNextWordAfterCommit is set when a word is committed via space/tap.
                 // It is cleared on the first keystroke of the next word, preventing the
                 // "post-space flash" where predictions briefly overwrite the empty strip.
+                val allowNextWordNow = keyboardPrefs.isNextWordActive(queryLayout)
                 if (!isCurrentFieldPrivate && preeditShadow.isEmpty() &&
-                    effectiveContext.isNotBlank() && !suppressNextWordAfterCommit) {
+                    effectiveContext.isNotBlank() && (!suppressNextWordAfterCommit || allowNextWordNow)) {
                     val retroCorrection = try {
                         session.getRetroCorrection()
                     } catch (_: Exception) {
@@ -5013,7 +5014,7 @@ class LekhaniInputMethodService : InputMethodService() {
                         if (nextWords.isNotEmpty()) {
                             withContext(Dispatchers.Main) {
                                 if (!isCurrentFieldPrivate && preeditShadow.isEmpty() && rawInputBuffer.isEmpty() &&
-                                    activeInspectedWord == null && !suppressNextWordAfterCommit &&
+                                    activeInspectedWord == null &&
                                     session.getLayout() == queryLayout) {
                                     if (_candidateState.value !is CandidateStripState.Undo) {
                                         val curCandidates = (_candidateState.value as? CandidateStripState.Candidates)?.items
