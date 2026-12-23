@@ -1097,12 +1097,34 @@ pub(crate) fn resolve_avro_candidates(
     let has_candidate_memory = remembered_choice.is_some();
 
     if !is_avro_special_fastpath(raw) && candidates.len() > 1 {
-        // Unified with LPS via phonetic_postprocess: runs whenever left OR right context exists.
-        crate::phonetic_postprocess::apply_bidirectional_context_ranking(
-            context_words,
-            right_word,
-            &mut candidates,
-        );
+        // Preserve Project Anvaya WYSIWYG guarantee: when `transliterate_avro_with_context`
+        // placed the user's literal familiar verb at Slot 0 and a Formal/Intimate shifted
+        // verb at Slot 1, bidirectional LM reranking must not silently promote the shifted verb
+        // into Slot 0 (which would cause Space to commit a word the user didn't type).
+        let has_anvaya_pair = candidates.len() >= 2
+            && lekhani_ai::AnvayaAgreementEngine::classify_verb_tier(&candidates[0])
+                == lekhani_ai::VerbConjugationTier::Familiar
+            && matches!(
+                lekhani_ai::AnvayaAgreementEngine::classify_verb_tier(&candidates[1]),
+                lekhani_ai::VerbConjugationTier::Formal
+                    | lekhani_ai::VerbConjugationTier::Intimate
+            );
+        if has_anvaya_pair {
+            if candidates.len() > 3 {
+                crate::phonetic_postprocess::apply_bidirectional_context_ranking(
+                    context_words,
+                    right_word,
+                    &mut candidates[2..],
+                );
+            }
+        } else {
+            // Unified with LPS via phonetic_postprocess: runs whenever left OR right context exists.
+            crate::phonetic_postprocess::apply_bidirectional_context_ranking(
+                context_words,
+                right_word,
+                &mut candidates,
+            );
+        }
 
         let db = crate::session::get_core_database();
         let top_is_in_dict = candidates

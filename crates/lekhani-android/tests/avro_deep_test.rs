@@ -1577,7 +1577,7 @@ fn test_avro_contextual_sentence_gate() {
     session.set_layout(LekhaniLayoutType::Avro);
 
     let ctx_cases: &[(&str, &str, &[&str])] = &[
-        ("আমি", "korbo", &["করব"]),
+        ("আমি", "korbo", &["করব", "করবো"]),
         ("আমি", "jabo", &["যাব"]),
         ("আমি", "bolbo", &["বলব"]),
         ("তুমি", "koro", &["করো", "কর"]),
