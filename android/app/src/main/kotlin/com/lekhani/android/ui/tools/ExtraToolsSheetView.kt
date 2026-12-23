@@ -626,15 +626,31 @@ fun ExtraToolsSheetView(
                         } else {
                             displaySlots.forEach { slotTool ->
                                 if (slotTool == null) {
-                                    // Real GhostSlot — adjacent icons naturally slide aside!
+                                    // Live in-place dragged slot (Gboard-style): renders the active tool directly
+                                    // in its new slot as neighbors slide aside — zero floating ghost card covering the header!
+                                    val liveTool = draggedTool
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(34.dp)
+                                            .graphicsLayer {
+                                                scaleX = 1.08f
+                                                scaleY = 1.08f
+                                            }
                                             .clip(RoundedCornerShape(9.dp))
-                                            .background(accentColor.copy(alpha = 0.14f))
+                                            .background(accentColor.copy(alpha = 0.22f))
                                             .border(2.dp, accentColor, RoundedCornerShape(9.dp)),
-                                    )
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (liveTool != null) {
+                                            Icon(
+                                                imageVector = liveTool.iconVector,
+                                                contentDescription = if (isEnglish) liveTool.titleEnglish else liveTool.titleBengali,
+                                                tint = accentColor,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
+                                    }
                                 } else {
                                     Box(
                                         modifier = Modifier
@@ -659,7 +675,7 @@ fun ExtraToolsSheetView(
 
                 // Subtle single-line hint
                 Text(
-                    text = if (isEnglish) "Drag strip to reorder · Tap strip to remove" else "সাজাতে স্ট্রিপে ড্র্যাগ · বাদ দিতে ট্যাপ করুন",
+                    text = if (isEnglish) "Slide strip to reorder · Tap to add/remove" else "সাজাতে স্ট্রিপে স্লাইড · যোগ/বাদ দিতে ট্যাপ করুন",
                     fontSize = 10.sp,
                     color = subTextColor,
                     modifier = Modifier.padding(horizontal = 4.dp),
@@ -836,30 +852,19 @@ fun ExtraToolsSheetView(
             }
         }
 
-        // DETACHED FLOATING CARD + DROP POINTER: Renders cleanly above finger so neither the card nor the slot hides
-        if (draggedTool != null) {
+        // When dragging FROM THE GRID (not already on the strip), show a subtle floating pill
+        // only when NOT yet hovering over the strip; once on the strip, live in-place reorder takes over!
+        val stripMarginPx = with(androidx.compose.ui.platform.LocalDensity.current) { 18.dp.toPx() }
+        val isPointerOverStrip = draggedTool != null &&
+            toolbarZoneBounds.height > 0f &&
+            currentTouchPosInRoot.y <= toolbarZoneBounds.bottom + stripMarginPx
+        if (draggedTool != null && !isPointerOverStrip) {
             val activeTool = draggedTool!!
             val cardOffset = currentTouchPosInRoot - rootBounds.topLeft
-            // Subtle downward pointer dot directly under the floating card pointing toward the drop slot
             Box(
                 modifier = Modifier
                     .offset {
-                        val liftedY = (cardOffset.y - 60.dp.toPx()).roundToInt()
-                            .coerceAtLeast(4.dp.toPx().roundToInt())
-                        IntOffset(
-                            (cardOffset.x - 3.dp.toPx()).roundToInt(),
-                            liftedY + 34.dp.toPx().roundToInt()
-                        )
-                    }
-                    .zIndex(9998f)
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(accentColor)
-            )
-            Box(
-                modifier = Modifier
-                    .offset {
-                        val liftedY = (cardOffset.y - 60.dp.toPx()).roundToInt()
+                        val liftedY = (cardOffset.y - 48.dp.toPx()).roundToInt()
                             .coerceAtLeast(4.dp.toPx().roundToInt())
                         IntOffset(
                             (cardOffset.x - 42.dp.toPx()).roundToInt(),
