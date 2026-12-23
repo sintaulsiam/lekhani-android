@@ -257,6 +257,37 @@ class KeyboardCanvasView @JvmOverloads constructor(
         override fun applyInitialTheme(theme: KeyboardTheme) = this@KeyboardCanvasView.applyTheme(theme)
         override fun invalidate() = this@KeyboardCanvasView.invalidate()
         override fun postInvalidateOnAnimation() = this@KeyboardCanvasView.postInvalidateOnAnimation()
+        override fun postInvalidateDelayed(delayMs: Long) = this@KeyboardCanvasView.postInvalidateDelayed(delayMs)
+        override val isPowerSaveMode: Boolean get() = this@KeyboardCanvasView.cachedPowerSaveMode
+        override val isLowRamDevice: Boolean get() = this@KeyboardCanvasView.cachedLowRamDevice
+    }
+
+    private val powerManager by lazy {
+        context.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
+    }
+    private val activityManager by lazy {
+        context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+    }
+    private val cachedLowRamDevice: Boolean by lazy {
+        try {
+            activityManager?.isLowRamDevice == true
+        } catch (_: Exception) {
+            false
+        }
+    }
+    @Volatile private var cachedPowerSaveMode: Boolean = false
+    private var lastPowerSavePollMs: Long = 0L
+
+    private fun refreshPowerSaveStateIfNeeded() {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastPowerSavePollMs >= 2000L || lastPowerSavePollMs == 0L) {
+            lastPowerSavePollMs = now
+            cachedPowerSaveMode = try {
+                powerManager?.isPowerSaveMode == true
+            } catch (_: Exception) {
+                false
+            }
+        }
     }
 
     // Delegate touch state to TouchGestureDispatcher
@@ -910,6 +941,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        refreshPowerSaveStateIfNeeded()
         keycapPaintPipeline.render(canvas, paintHost)
     }
 

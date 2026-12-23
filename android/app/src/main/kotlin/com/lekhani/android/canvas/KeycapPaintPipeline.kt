@@ -94,6 +94,9 @@ class KeycapPaintPipeline(
         fun applyInitialTheme(theme: KeyboardTheme)
         fun invalidate()
         fun postInvalidateOnAnimation()
+        fun postInvalidateDelayed(delayMs: Long)
+        val isPowerSaveMode: Boolean
+        val isLowRamDevice: Boolean
     }
 
     // ── Pre-allocated drawing primitives (ZERO allocation in onDraw) ──────────
@@ -315,11 +318,15 @@ class KeycapPaintPipeline(
         style = Paint.Style.STROKE
         color = 0x55E2F1FF
     }
-    // ── Pre-allocated Aurora Blobs (120 FPS zero-alloc liquid gradients) ──────
+    // ── Pre-allocated Aurora Blobs (¼-res offscreen buffer, 16× less fill-rate) ──
     private val auroraBlobMatrix = Matrix()
     private val auroraBlobPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
         style = Paint.Style.FILL
     }
+    private val auroraBlitPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
+    private var auroraLowResBitmap: Bitmap? = null
+    private var auroraLowResCanvas: Canvas? = null
+    private val auroraDstRect = RectF()
     private val auroraBlobCyan = RadialGradient(
         0f, 0f, 1f,
         intArrayOf(0x6E38BDF8.toInt(), 0x3A38BDF8, 0x1238BDF8, 0x0038BDF8),
@@ -416,7 +423,23 @@ class KeycapPaintPipeline(
         }
     }
     private val constellationScreenXY = FloatArray(24 * 2)
+    // 3 alpha-quantized line buckets (276 max pairs * 4 floats) for batched drawLines()
+    private val constellationLinesLow = FloatArray(276 * 4)
+    private val constellationLinesMid = FloatArray(276 * 4)
+    private val constellationLinesHigh = FloatArray(276 * 4)
     private val constellationPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    // ── Single reusable baked static background bitmap (max 1 active in RAM) ──
+    private var bakedBgBitmap: Bitmap? = null
+    private var bakedBgCanvas: Canvas? = null
+    private var bakedBgThemeId: String = ""
+    private var bakedBgStyle: KeySurfaceStyle? = null
+    private var bakedBgW: Int = -1
+    private var bakedBgH: Int = -1
+    private var bakedBgArtOpacity: Float = -1f
+    private var bakedBgIsDark: Boolean = true
+    private var bakedBgAccent: Int = 0
+    private var bakedBgLabel: Int = 0
+    private val bakedBgPaint = Paint(Paint.DITHER_FLAG)
     private var shockwaveX = -1f
     private var shockwaveY = -1f
     private var shockwaveTime = 0L
@@ -705,8 +728,10 @@ class KeycapPaintPipeline(
         updateLabelShadows()
     }
 
+    private var lastLowRamDevice: Boolean = false
+
     private fun updateLabelShadows() {
-        if (lastSurfaceStyle == KeySurfaceStyle.DRAGON_SCALE) {
+        if (lastSurfaceStyle == KeySurfaceStyle.DRAGON_SCALE && !lastLowRamDevice) {
             val shadowColor = if (lastIsDark) 0xEE050302.toInt() else 0xCCF6F4EF.toInt()
             val radius = (1.6f * lastDensity).coerceAtLeast(1.5f)
             val dy = 0.5f * lastDensity
@@ -742,6 +767,10 @@ class KeycapPaintPipeline(
 
         val density = host.density
         val activeTheme = host.activeTheme
+        if (lastLowRamDevice != host.isLowRamDevice) {
+            lastLowRamDevice = host.isLowRamDevice
+            updateLabelShadows()
+        }
 
         // ── Keyboard Canvas Background ─────────────────────────────────────
         if (activeTheme.hasGradient() && host.width > 0f && host.height > 0f) {
@@ -792,178 +821,205 @@ class KeycapPaintPipeline(
             host.width > 0f &&
             host.height > 0f
         ) {
-            val cx = host.width * 0.5f
-            val cy = host.height * 0.5f
-            val crestScale = (minOf(host.width, host.height) * 0.92f) / 500f
-            dragonCrestMatrix.setTranslate(-250f, -250f)
-            dragonCrestMatrix.postScale(crestScale, crestScale)
-            dragonCrestMatrix.postTranslate(cx, cy)
-            dragonCrestBasePath.transform(dragonCrestMatrix, dragonCrestDrawPath)
+            drawBakedStaticBackground(canvas, activeTheme, host.width, host.height, density) { c, w, h ->
+                val cx = w * 0.5f
+                val cy = h * 0.5f
+                val crestScale = (minOf(w, h) * 0.92f) / 500f
+                dragonCrestMatrix.setTranslate(-250f, -250f)
+                dragonCrestMatrix.postScale(crestScale, crestScale)
+                dragonCrestMatrix.postTranslate(cx, cy)
+                dragonCrestBasePath.transform(dragonCrestMatrix, dragonCrestDrawPath)
 
-            // Soft concentric aura behind the Ryu-Mon crest (zero-alloc)
-            val artScale = activeTheme.artworkOpacity.coerceIn(0.2f, 1.4f)
-            val glowAlpha1 = ((if (activeTheme.isDark) 0x22 else 0x0C) * artScale).toInt().coerceIn(0, 0x60)
-            val glowAlpha2 = ((if (activeTheme.isDark) 0x12 else 0x06) * artScale).toInt().coerceIn(0, 0x40)
-            dragonCrestGlowPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(activeTheme.accentColor, glowAlpha2)
-            canvas.drawCircle(cx, cy, 225f * crestScale, dragonCrestGlowPaint)
-            dragonCrestGlowPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(activeTheme.accentColor, glowAlpha1)
-            canvas.drawCircle(cx, cy, 145f * crestScale, dragonCrestGlowPaint)
+                val artScale = activeTheme.artworkOpacity.coerceIn(0.2f, 1.4f)
+                val glowAlpha1 = ((if (activeTheme.isDark) 0x22 else 0x0C) * artScale).toInt().coerceIn(0, 0x60)
+                val glowAlpha2 = ((if (activeTheme.isDark) 0x12 else 0x06) * artScale).toInt().coerceIn(0, 0x40)
+                dragonCrestGlowPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(activeTheme.accentColor, glowAlpha2)
+                c.drawCircle(cx, cy, 225f * crestScale, dragonCrestGlowPaint)
+                dragonCrestGlowPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(activeTheme.accentColor, glowAlpha1)
+                c.drawCircle(cx, cy, 145f * crestScale, dragonCrestGlowPaint)
 
-            // Outer & inner Mon rings
-            dragonCrestStrokePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
-                activeTheme.accentColor,
-                if (activeTheme.isDark) 0x6B else 0x52,
-            )
-            dragonCrestStrokePaint.strokeWidth = 2.2f * density
-            canvas.drawCircle(cx, cy, 212f * crestScale, dragonCrestStrokePaint)
-            dragonCrestStrokePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
-                activeTheme.labelColor,
-                if (activeTheme.isDark) 0x45 else 0x38,
-            )
-            dragonCrestStrokePaint.strokeWidth = 1.0f * density
-            canvas.drawCircle(cx, cy, 196f * crestScale, dragonCrestStrokePaint)
+                dragonCrestStrokePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                    activeTheme.accentColor,
+                    if (activeTheme.isDark) 0x6B else 0x52,
+                )
+                dragonCrestStrokePaint.strokeWidth = 2.2f * density
+                c.drawCircle(cx, cy, 212f * crestScale, dragonCrestStrokePaint)
+                dragonCrestStrokePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                    activeTheme.labelColor,
+                    if (activeTheme.isDark) 0x45 else 0x38,
+                )
+                dragonCrestStrokePaint.strokeWidth = 1.0f * density
+                c.drawCircle(cx, cy, 196f * crestScale, dragonCrestStrokePaint)
 
-            // Coiled Eastern Dragon silhouette
-            dragonCrestFillPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
-                activeTheme.accentColor,
-                if (activeTheme.isDark) 0x85 else 0x58,
-            )
-            dragonCrestStrokePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
-                activeTheme.labelColor,
-                if (activeTheme.isDark) 0xA6 else 0x7A,
-            )
-            dragonCrestStrokePaint.strokeWidth = 1.1f * density
-            canvas.drawPath(dragonCrestDrawPath, dragonCrestFillPaint)
-            canvas.drawPath(dragonCrestDrawPath, dragonCrestStrokePaint)
+                dragonCrestFillPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                    activeTheme.accentColor,
+                    if (activeTheme.isDark) 0x85 else 0x58,
+                )
+                dragonCrestStrokePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                    activeTheme.labelColor,
+                    if (activeTheme.isDark) 0xA6 else 0x7A,
+                )
+                dragonCrestStrokePaint.strokeWidth = 1.1f * density
+                c.drawPath(dragonCrestDrawPath, dragonCrestFillPaint)
+                c.drawPath(dragonCrestDrawPath, dragonCrestStrokePaint)
 
-            // Central dragon pearl orb
-            dragonCrestFillPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
-                activeTheme.labelColor,
-                if (activeTheme.isDark) 0x59 else 0x40,
-            )
-            canvas.drawCircle(cx - 8f * crestScale, cy - 2f * crestScale, 18f * crestScale, dragonCrestFillPaint)
-            canvas.drawCircle(cx - 8f * crestScale, cy - 2f * crestScale, 18f * crestScale, dragonCrestStrokePaint)
+                dragonCrestFillPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                    activeTheme.labelColor,
+                    if (activeTheme.isDark) 0x59 else 0x40,
+                )
+                c.drawCircle(cx - 8f * crestScale, cy - 2f * crestScale, 18f * crestScale, dragonCrestFillPaint)
+                c.drawCircle(cx - 8f * crestScale, cy - 2f * crestScale, 18f * crestScale, dragonCrestStrokePaint)
+            }
         } else if (host.wallpaperBitmap == null && host.width > 0f && host.height > 0f) {
             when (activeTheme.surfaceStyle) {
                 KeySurfaceStyle.DOT_MATRIX -> {
-                    canvas.drawRect(0f, 0f, host.width, host.height, dotMatrixPaint)
+                    drawBakedStaticBackground(canvas, activeTheme, host.width, host.height, density) { c, w, h ->
+                        c.drawRect(0f, 0f, w, h, dotMatrixPaint)
+                    }
                 }
                 KeySurfaceStyle.BRUSHED_METAL -> {
-                    canvas.drawRect(0f, 0f, host.width, host.height, brushedMetalPaint)
+                    drawBakedStaticBackground(canvas, activeTheme, host.width, host.height, density) { c, w, h ->
+                        c.drawRect(0f, 0f, w, h, brushedMetalPaint)
+                    }
                 }
                 KeySurfaceStyle.ORIGAMI -> {
-                    origamiBgPath.reset()
-                    origamiBgPath.moveTo(host.width * 0.62f, 0f)
-                    origamiBgPath.lineTo(host.width, 0f)
-                    origamiBgPath.lineTo(host.width, host.height)
-                    origamiBgPath.lineTo(host.width * 0.30f, host.height)
-                    origamiBgPath.close()
-                    canvas.drawPath(origamiBgPath, origamiBgPaint)
+                    drawBakedStaticBackground(canvas, activeTheme, host.width, host.height, density) { c, w, h ->
+                        origamiBgPath.reset()
+                        origamiBgPath.moveTo(w * 0.62f, 0f)
+                        origamiBgPath.lineTo(w, 0f)
+                        origamiBgPath.lineTo(w, h)
+                        origamiBgPath.lineTo(w * 0.30f, h)
+                        origamiBgPath.close()
+                        c.drawPath(origamiBgPath, origamiBgPaint)
+                    }
                 }
                 KeySurfaceStyle.SYNTHWAVE_GRID -> {
-                    synthGridPaint.strokeWidth = 1.0f * density
-                    val w = host.width
-                    val h = host.height
-                    // Horizon & perspective lines
-                    canvas.drawLine(0f, h * 0.27f, w, h * 0.27f, synthGridPaint)
-                    canvas.drawLine(0f, h * 0.50f, w, h * 0.50f, synthGridPaint)
-                    canvas.drawLine(0f, h * 0.74f, w, h * 0.74f, synthGridPaint)
-                    val vx = w * 0.5f
-                    canvas.drawLine(vx, 0f, vx, h, synthGridPaint)
-                    canvas.drawLine(vx, 0f, w * 0.18f, h, synthGridPaint)
-                    canvas.drawLine(vx, 0f, w * 0.82f, h, synthGridPaint)
-                    canvas.drawLine(vx, 0f, -w * 0.08f, h, synthGridPaint)
-                    canvas.drawLine(vx, 0f, w * 1.08f, h, synthGridPaint)
+                    drawBakedStaticBackground(canvas, activeTheme, host.width, host.height, density) { c, w, h ->
+                        synthGridPaint.strokeWidth = 1.0f * density
+                        c.drawLine(0f, h * 0.27f, w, h * 0.27f, synthGridPaint)
+                        c.drawLine(0f, h * 0.50f, w, h * 0.50f, synthGridPaint)
+                        c.drawLine(0f, h * 0.74f, w, h * 0.74f, synthGridPaint)
+                        val vx = w * 0.5f
+                        c.drawLine(vx, 0f, vx, h, synthGridPaint)
+                        c.drawLine(vx, 0f, w * 0.18f, h, synthGridPaint)
+                        c.drawLine(vx, 0f, w * 0.82f, h, synthGridPaint)
+                        c.drawLine(vx, 0f, -w * 0.08f, h, synthGridPaint)
+                        c.drawLine(vx, 0f, w * 1.08f, h, synthGridPaint)
+                    }
                 }
                 KeySurfaceStyle.AURORA_BLOBS -> {
                     val w = host.width
                     val h = host.height
-                    val t = (SystemClock.uptimeMillis() % 28000L) / 28000f * (2f * Math.PI.toFloat())
-                    val baseR = maxOf(w, h) * 0.34f
+                    val lw = (w / 4f).toInt().coerceAtLeast(1)
+                    val lh = (h / 4f).toInt().coerceAtLeast(1)
+                    var lBmp = auroraLowResBitmap
+                    var lCanvas = auroraLowResCanvas
+                    if (lBmp == null || lBmp.width != lw || lBmp.height != lh) {
+                        lBmp?.recycle()
+                        lBmp = Bitmap.createBitmap(lw, lh, Bitmap.Config.ARGB_8888)
+                        lCanvas = Canvas(lBmp)
+                        auroraLowResBitmap = lBmp
+                        auroraLowResCanvas = lCanvas
+                    }
+                    val t = if (host.isPowerSaveMode || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                        0.4f
+                    } else {
+                        (SystemClock.uptimeMillis() % 28000L) / 28000f * (2f * Math.PI.toFloat())
+                    }
+                    val lfW = lw.toFloat()
+                    val lfH = lh.toFloat()
+                    val baseR = maxOf(lfW, lfH) * 0.34f
+                    lBmp.eraseColor(Color.TRANSPARENT)
 
-                    // Wide, rotated elliptical mesh ribbons instead of circular spotlight blobs
+                    // Render 3 soft liquid ribbons at ¼-res (16× lower fill-rate) and blit bilinearly
                     auroraBlobMatrix.setScale(baseR * 2.15f, baseR * 0.92f)
                     auroraBlobMatrix.postRotate(-18f + 4f * kotlin.math.sin(t * 0.7f))
                     auroraBlobMatrix.postTranslate(
-                        w * (0.20f + 0.10f * kotlin.math.cos(t)),
-                        h * (0.24f + 0.10f * kotlin.math.sin(t * 1.1f)),
+                        lfW * (0.20f + 0.10f * kotlin.math.cos(t)),
+                        lfH * (0.24f + 0.10f * kotlin.math.sin(t * 1.1f)),
                     )
                     auroraBlobCyan.setLocalMatrix(auroraBlobMatrix)
                     auroraBlobPaint.shader = auroraBlobCyan
-                    canvas.drawRect(0f, 0f, w, h, auroraBlobPaint)
+                    lCanvas!!.drawRect(0f, 0f, lfW, lfH, auroraBlobPaint)
 
                     auroraBlobMatrix.setScale(baseR * 2.0f, baseR * 0.88f)
                     auroraBlobMatrix.postRotate(16f + 3.5f * kotlin.math.cos(t * 0.6f))
                     auroraBlobMatrix.postTranslate(
-                        w * (0.82f + 0.09f * kotlin.math.sin(t * 0.9f + 1.4f)),
-                        h * (0.72f + 0.12f * kotlin.math.cos(t * 1.0f)),
+                        lfW * (0.82f + 0.09f * kotlin.math.sin(t * 0.9f + 1.4f)),
+                        lfH * (0.72f + 0.12f * kotlin.math.cos(t * 1.0f)),
                     )
                     auroraBlobViolet.setLocalMatrix(auroraBlobMatrix)
                     auroraBlobPaint.shader = auroraBlobViolet
-                    canvas.drawRect(0f, 0f, w, h, auroraBlobPaint)
+                    lCanvas.drawRect(0f, 0f, lfW, lfH, auroraBlobPaint)
 
                     auroraBlobMatrix.setScale(baseR * 1.85f, baseR * 0.82f)
                     auroraBlobMatrix.postRotate(-8f + 3f * kotlin.math.sin(t * 0.5f + 2.0f))
                     auroraBlobMatrix.postTranslate(
-                        w * (0.48f + 0.14f * kotlin.math.cos(t * 0.8f + 3.1f)),
-                        h * (0.88f + 0.08f * kotlin.math.sin(t * 1.2f + 2.2f)),
+                        lfW * (0.48f + 0.14f * kotlin.math.cos(t * 0.8f + 3.1f)),
+                        lfH * (0.88f + 0.08f * kotlin.math.sin(t * 1.2f + 2.2f)),
                     )
                     auroraBlobEmerald.setLocalMatrix(auroraBlobMatrix)
                     auroraBlobPaint.shader = auroraBlobEmerald
-                    canvas.drawRect(0f, 0f, w, h, auroraBlobPaint)
+                    lCanvas.drawRect(0f, 0f, lfW, lfH, auroraBlobPaint)
+
+                    auroraDstRect.set(0f, 0f, w, h)
+                    canvas.drawBitmap(lBmp, null, auroraDstRect, auroraBlitPaint)
                 }
                 KeySurfaceStyle.TOPO_CONTOUR -> {
-                    val w = host.width
-                    val h = host.height
-                    if (w != lastTopoW || h != lastTopoH) {
-                        lastTopoW = w
-                        lastTopoH = h
-                        topoPath.reset()
-                        val steps = 28
-                        for (band in 0 until 9) {
-                            val baseY = h * (0.06f + band * 0.115f)
-                            val amp1 = h * (0.045f + (band % 3) * 0.014f)
-                            val amp2 = h * 0.022f
-                            val phase = band * 0.72f
-                            for (s in 0..steps) {
-                                val u = s.toFloat() / steps
-                                val x = u * w
-                                val y = baseY +
-                                    amp1 * kotlin.math.sin(u * 5.2f + phase) +
-                                    amp2 * kotlin.math.cos(u * 9.8f - phase * 0.6f)
-                                if (s == 0) topoPath.moveTo(x, y) else topoPath.lineTo(x, y)
+                    drawBakedStaticBackground(canvas, activeTheme, host.width, host.height, density) { c, w, h ->
+                        if (w != lastTopoW || h != lastTopoH) {
+                            lastTopoW = w
+                            lastTopoH = h
+                            topoPath.reset()
+                            val steps = 28
+                            for (band in 0 until 9) {
+                                val baseY = h * (0.06f + band * 0.115f)
+                                val amp1 = h * (0.045f + (band % 3) * 0.014f)
+                                val amp2 = h * 0.022f
+                                val phase = band * 0.72f
+                                for (s in 0..steps) {
+                                    val u = s.toFloat() / steps
+                                    val x = u * w
+                                    val y = baseY +
+                                        amp1 * kotlin.math.sin(u * 5.2f + phase) +
+                                        amp2 * kotlin.math.cos(u * 9.8f - phase * 0.6f)
+                                    if (s == 0) topoPath.moveTo(x, y) else topoPath.lineTo(x, y)
+                                }
                             }
+                            topoPath.addOval(w * 0.14f, h * 0.24f, w * 0.34f, h * 0.60f, Path.Direction.CW)
+                            topoPath.addOval(w * 0.19f, h * 0.32f, w * 0.29f, h * 0.52f, Path.Direction.CW)
+                            topoPath.addOval(w * 0.66f, h * 0.30f, w * 0.88f, h * 0.70f, Path.Direction.CW)
+                            topoPath.addOval(w * 0.72f, h * 0.40f, w * 0.82f, h * 0.60f, Path.Direction.CW)
                         }
-                        // Two closed elevation peaks
-                        topoPath.addOval(w * 0.14f, h * 0.24f, w * 0.34f, h * 0.60f, Path.Direction.CW)
-                        topoPath.addOval(w * 0.19f, h * 0.32f, w * 0.29f, h * 0.52f, Path.Direction.CW)
-                        topoPath.addOval(w * 0.66f, h * 0.30f, w * 0.88f, h * 0.70f, Path.Direction.CW)
-                        topoPath.addOval(w * 0.72f, h * 0.40f, w * 0.82f, h * 0.60f, Path.Direction.CW)
+                        topoPaint.strokeWidth = 1.05f * density
+                        c.drawPath(topoPath, topoPaint)
                     }
-                    topoPaint.strokeWidth = 1.05f * density
-                    canvas.drawPath(topoPath, topoPaint)
                 }
                 KeySurfaceStyle.ALPONA_NAKSHA -> {
-                    val w = host.width
-                    val h = host.height
-                    val cx = w * 0.5f
-                    val cy = h * 0.52f
-                    val scale = (minOf(w, h) * 0.96f) / 500f
-                    alponaMatrix.setTranslate(-250f, -250f)
-                    alponaMatrix.postScale(scale, scale)
-                    alponaMatrix.postTranslate(cx, cy)
-                    alponaBasePath.transform(alponaMatrix, alponaDrawPath)
+                    drawBakedStaticBackground(canvas, activeTheme, host.width, host.height, density) { c, w, h ->
+                        val cx = w * 0.5f
+                        val cy = h * 0.52f
+                        val scale = (minOf(w, h) * 0.96f) / 500f
+                        alponaMatrix.setTranslate(-250f, -250f)
+                        alponaMatrix.postScale(scale, scale)
+                        alponaMatrix.postTranslate(cx, cy)
+                        alponaBasePath.transform(alponaMatrix, alponaDrawPath)
 
-                    alponaGlowPaint.color = 0x1AFACC15
-                    canvas.drawCircle(cx, cy, 175f * scale, alponaGlowPaint)
-                    alponaStrokePaint.color = 0x62FACC15
-                    alponaStrokePaint.strokeWidth = 1.15f * density
-                    canvas.drawPath(alponaDrawPath, alponaStrokePaint)
+                        alponaGlowPaint.color = 0x1AFACC15
+                        c.drawCircle(cx, cy, 175f * scale, alponaGlowPaint)
+                        alponaStrokePaint.color = 0x62FACC15
+                        alponaStrokePaint.strokeWidth = 1.15f * density
+                        c.drawPath(alponaDrawPath, alponaStrokePaint)
+                    }
                 }
                 KeySurfaceStyle.CONSTELLATION_DRIFT -> {
                     val w = host.width
                     val h = host.height
-                    val tSec = (SystemClock.uptimeMillis() % 600000L) / 1000f
+                    val tSec = if (host.isPowerSaveMode || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                        12f
+                    } else {
+                        (SystemClock.uptimeMillis() % 600000L) / 1000f
+                    }
                     for (i in 0 until 24) {
                         var nx = (constellationNodes[i * 4] + constellationNodes[i * 4 + 2] * tSec) % 1f
                         var ny = (constellationNodes[i * 4 + 1] + constellationNodes[i * 4 + 3] * tSec) % 1f
@@ -974,21 +1030,57 @@ class KeycapPaintPipeline(
                     }
                     val maxDist = minOf(w, h) * 0.42f
                     val maxDistSq = maxDist * maxDist
-                    constellationPaint.style = Paint.Style.STROKE
-                    constellationPaint.strokeWidth = 0.9f * density
+                    var nLow = 0
+                    var nMid = 0
+                    var nHigh = 0
                     for (i in 0 until 24) {
                         val x1 = constellationScreenXY[i * 2]
                         val y1 = constellationScreenXY[i * 2 + 1]
                         for (j in i + 1 until 24) {
-                            val dx = constellationScreenXY[j * 2] - x1
-                            val dy = constellationScreenXY[j * 2 + 1] - y1
+                            val x2 = constellationScreenXY[j * 2]
+                            val y2 = constellationScreenXY[j * 2 + 1]
+                            val dx = x2 - x1
+                            val dy = y2 - y1
                             val dSq = dx * dx + dy * dy
                             if (dSq < maxDistSq) {
-                                val alpha = ((1f - dSq / maxDistSq) * 85f).toInt().coerceIn(0, 85)
-                                constellationPaint.color = Color.argb(alpha, 147, 197, 253)
-                                canvas.drawLine(x1, y1, constellationScreenXY[j * 2], constellationScreenXY[j * 2 + 1], constellationPaint)
+                                val ratio = 1f - dSq / maxDistSq
+                                when {
+                                    ratio < 0.34f -> {
+                                        constellationLinesLow[nLow++] = x1
+                                        constellationLinesLow[nLow++] = y1
+                                        constellationLinesLow[nLow++] = x2
+                                        constellationLinesLow[nLow++] = y2
+                                    }
+                                    ratio < 0.67f -> {
+                                        constellationLinesMid[nMid++] = x1
+                                        constellationLinesMid[nMid++] = y1
+                                        constellationLinesMid[nMid++] = x2
+                                        constellationLinesMid[nMid++] = y2
+                                    }
+                                    else -> {
+                                        constellationLinesHigh[nHigh++] = x1
+                                        constellationLinesHigh[nHigh++] = y1
+                                        constellationLinesHigh[nHigh++] = x2
+                                        constellationLinesHigh[nHigh++] = y2
+                                    }
+                                }
                             }
                         }
+                    }
+                    // 3 batched drawLines() calls instead of up to 276 individual drawLine() calls
+                    constellationPaint.style = Paint.Style.STROKE
+                    constellationPaint.strokeWidth = 0.9f * density
+                    if (nLow > 0) {
+                        constellationPaint.color = 0x1A93C5FD
+                        canvas.drawLines(constellationLinesLow, 0, nLow, constellationPaint)
+                    }
+                    if (nMid > 0) {
+                        constellationPaint.color = 0x3693C5FD
+                        canvas.drawLines(constellationLinesMid, 0, nMid, constellationPaint)
+                    }
+                    if (nHigh > 0) {
+                        constellationPaint.color = 0x5593C5FD
+                        canvas.drawLines(constellationLinesHigh, 0, nHigh, constellationPaint)
                     }
                     constellationPaint.style = Paint.Style.FILL
                     for (i in 0 until 24) {
@@ -1007,7 +1099,7 @@ class KeycapPaintPipeline(
 
         val isReactiveRipple = activeTheme.isRgbChroma && activeTheme.chromaMode == ChromaMode.REACTIVE_RIPPLE
         val isContinuousChroma = activeTheme.isRgbChroma && !isReactiveRipple
-        val animatorsEnabled = android.animation.ValueAnimator.areAnimatorsEnabled()
+        val animatorsEnabled = android.animation.ValueAnimator.areAnimatorsEnabled() && !host.isPowerSaveMode
         val themeCornerScale = activeTheme.cornerRadiusScale.coerceIn(0.4f, 1.8f)
         val themeBorderDp = activeTheme.borderWidthDp.coerceIn(0f, 3.0f)
         val reactiveDurMs = activeTheme.rippleDurationMs.coerceIn(180, 1000).toLong()
@@ -1092,7 +1184,9 @@ class KeycapPaintPipeline(
             spaceSlideThumbPaint.color = centerChromaColor
             glideStrokePaint.color = centerChromaColor
             glideDotPaint.color = centerChromaColor
-            host.postInvalidateOnAnimation()
+            if (animatorsEnabled) {
+                host.postInvalidateDelayed(16L)
+            }
         } else if (isReactiveRipple) {
             // Completely calm at rest: keep default theme border/accent/glide colors and only
             // request animation frames while at least one reactive ripple is actively expanding.
@@ -1103,18 +1197,22 @@ class KeycapPaintPipeline(
             spaceSlideThumbPaint.color = activeTheme.accentColor
             glideStrokePaint.color = activeTheme.glideStrokeColor
             glideDotPaint.color = activeTheme.accentColor
-            if (hasActiveReactiveRipples) {
+            if (hasActiveReactiveRipples && animatorsEnabled) {
                 host.postInvalidateOnAnimation()
             }
         } else if (activeTheme.surfaceStyle == KeySurfaceStyle.LIQUID_CRYSTAL) {
-            val shift = ((now % 3600L) / 3600f) * 320f
-            liquidCrystalMatrix.setTranslate(shift, shift * 0.35f)
-            liquidCrystalShader.setLocalMatrix(liquidCrystalMatrix)
-            host.postInvalidateOnAnimation()
+            if (animatorsEnabled) {
+                val shift = ((now % 3600L) / 3600f) * 320f
+                liquidCrystalMatrix.setTranslate(shift, shift * 0.35f)
+                liquidCrystalShader.setLocalMatrix(liquidCrystalMatrix)
+                host.postInvalidateDelayed(33L)
+            }
         } else if (activeTheme.surfaceStyle == KeySurfaceStyle.AURORA_BLOBS ||
             activeTheme.surfaceStyle == KeySurfaceStyle.CONSTELLATION_DRIFT
         ) {
-            host.postInvalidateOnAnimation()
+            if (animatorsEnabled) {
+                host.postInvalidateDelayed(33L)
+            }
         }
 
         // ── Side Dock Buttons (One-Handed mode) ────────────────────────────
@@ -2141,6 +2239,49 @@ class KeycapPaintPipeline(
         canvas.drawRoundRect(scratchRect, innerCorner, innerCorner, specularEdgePaint)
         specularEdgePaint.shader = null
         specularEdgePaint.color = 0x55FFFFFF
+    }
+
+    private inline fun drawBakedStaticBackground(
+        canvas: Canvas,
+        theme: KeyboardTheme,
+        width: Float,
+        height: Float,
+        density: Float,
+        drawBlock: (Canvas, Float, Float) -> Unit,
+    ) {
+        val iw = width.toInt().coerceAtLeast(1)
+        val ih = height.toInt().coerceAtLeast(1)
+        val needsRebuild = bakedBgBitmap == null ||
+            bakedBgBitmap!!.isRecycled ||
+            bakedBgW != iw ||
+            bakedBgH != ih ||
+            bakedBgThemeId != theme.id ||
+            bakedBgStyle != theme.surfaceStyle ||
+            bakedBgArtOpacity != theme.artworkOpacity ||
+            bakedBgIsDark != theme.isDark ||
+            bakedBgAccent != theme.accentColor ||
+            bakedBgLabel != theme.labelColor
+        if (needsRebuild) {
+            bakedBgBitmap?.recycle()
+            val bmp = Bitmap.createBitmap(iw, ih, Bitmap.Config.ARGB_8888)
+            val c = Canvas(bmp)
+            drawBlock(c, width, height)
+            bakedBgBitmap = bmp
+            bakedBgCanvas = c
+            bakedBgW = iw
+            bakedBgH = ih
+            bakedBgThemeId = theme.id
+            bakedBgStyle = theme.surfaceStyle
+            bakedBgArtOpacity = theme.artworkOpacity
+            bakedBgIsDark = theme.isDark
+            bakedBgAccent = theme.accentColor
+            bakedBgLabel = theme.labelColor
+        }
+        bakedBgBitmap?.let { bmp ->
+            if (!bmp.isRecycled) {
+                canvas.drawBitmap(bmp, 0f, 0f, bakedBgPaint)
+            }
+        }
     }
 
     private fun drawCoverBitmap(canvas: Canvas, bmp: Bitmap, alpha: Int, host: Host) {

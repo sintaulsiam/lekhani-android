@@ -251,4 +251,49 @@ class ThemeRegistryTest {
             assertFalse("Preset ${theme.id} should not be marked as custom", theme.isCustom)
         }
     }
+
+    @Test
+    fun testPresetThemesContrastAudit() {
+        fun channelLum(c: Int): Double {
+            val s = c / 255.0
+            return if (s <= 0.03928) s / 12.92 else Math.pow((s + 0.055) / 1.055, 2.4)
+        }
+        fun relLum(argb: Int): Double {
+            val r = (argb ushr 16) and 0xFF
+            val g = (argb ushr 8) and 0xFF
+            val b = argb and 0xFF
+            return 0.2126 * channelLum(r) + 0.7152 * channelLum(g) + 0.0722 * channelLum(b)
+        }
+        fun blendOver(fg: Int, bg: Int): Int {
+            val a = ((fg ushr 24) and 0xFF) / 255.0
+            val r = (((fg ushr 16) and 0xFF) * a + ((bg ushr 16) and 0xFF) * (1.0 - a)).toInt()
+            val g = (((fg ushr 8) and 0xFF) * a + ((bg ushr 8) and 0xFF) * (1.0 - a)).toInt()
+            val b = ((fg and 0xFF) * a + (bg and 0xFF) * (1.0 - a)).toInt()
+            return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+        }
+        fun contrastRatio(fg: Int, bg: Int): Double {
+            val l1 = relLum(fg)
+            val l2 = relLum(bg)
+            return (maxOf(l1, l2) + 0.05) / (minOf(l1, l2) + 0.05)
+        }
+
+        val belowTarget = mutableListOf<String>()
+        for (theme in ThemeRegistry.PRESET_THEMES) {
+            val effectiveBg = if (theme.hasGradient()) theme.bgGradStart else theme.backgroundColor
+            val effectiveKey = blendOver(theme.keyNormalColor, effectiveBg)
+            val ratio = contrastRatio(theme.labelColor, effectiveKey)
+            if (ratio < 4.5) {
+                belowTarget += "${theme.id}: %.2f:1".format(ratio)
+            }
+        }
+        // Assert no severe unreadable theme (< 2.5:1) and report any existing presets below 4.5:1
+        val severe = belowTarget.filter {
+            val valStr = it.substringAfter(": ").substringBefore(":1")
+            valStr.toDouble() < 2.5
+        }
+        if (belowTarget.isNotEmpty()) {
+            println("WCAG 4.5:1 audit — ${belowTarget.size} existing presets below 4.5:1: $belowTarget")
+        }
+        assertTrue("Severely low-contrast themes (< 2.5:1): $severe", severe.isEmpty())
+    }
 }

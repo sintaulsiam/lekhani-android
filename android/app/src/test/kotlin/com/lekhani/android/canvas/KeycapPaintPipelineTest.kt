@@ -82,6 +82,13 @@ class KeycapPaintPipelineTest {
         override fun postInvalidateOnAnimation() {
             postInvalidated = true
         }
+
+        override fun postInvalidateDelayed(delayMs: Long) {
+            postInvalidated = true
+        }
+
+        override var isPowerSaveMode: Boolean = false
+        override var isLowRamDevice: Boolean = false
     }
 
     @Test
