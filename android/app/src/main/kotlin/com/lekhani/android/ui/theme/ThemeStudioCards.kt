@@ -67,6 +67,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Forest
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Star
@@ -912,6 +913,7 @@ internal fun ThemePreviewBottomBar(
     var bordersEnabled by remember(theme.id) { mutableStateOf(prefs.showKeyBorders) }
     var flatOvr by remember(theme.id) { mutableStateOf(prefs.themeFlatOverride) }
     var showTweaks by remember(theme.id) { mutableStateOf(false) }
+    var showOverflowMenu by remember(theme.id) { mutableStateOf(false) }
 
     val effectivePreviewTheme = remember(theme, selectedRippleStyle, glowOvr, speedOvr, glassOvr, artOvr, flatOvr) {
         theme.copy(
@@ -1015,17 +1017,6 @@ internal fun ThemePreviewBottomBar(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(
-                        onClick = onToggleTestingLive,
-                        modifier = Modifier.size(30.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Keyboard,
-                            contentDescription = if (isEnglish) "Test real keyboard" else "আসল কীবোর্ড পরীক্ষা",
-                            tint = if (isTestingLive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                    IconButton(
                         onClick = { showTweaks = !showTweaks },
                         modifier = Modifier.size(30.dp),
                     ) {
@@ -1037,31 +1028,79 @@ internal fun ThemePreviewBottomBar(
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             },
-                            modifier = Modifier.size(17.dp),
+                            modifier = Modifier.size(18.dp),
                         )
                     }
-                    if (onFork != null) {
-                        IconButton(onClick = onFork, modifier = Modifier.size(30.dp)) {
+                    Box {
+                        IconButton(
+                            onClick = { showOverflowMenu = true },
+                            modifier = Modifier.size(30.dp),
+                        ) {
                             Icon(
-                                imageVector = if (theme.isCustom) Icons.Filled.Edit else Icons.Filled.ContentCopy,
-                                contentDescription = if (theme.isCustom) {
-                                    if (isEnglish) "Edit theme" else "এডিট করুন"
-                                } else {
-                                    if (isEnglish) "Customize copy" else "কপি এডিট করুন"
-                                },
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp)
+                                imageVector = Icons.Filled.MoreVert,
+                                contentDescription = if (isEnglish) "More actions" else "আরও অপশন",
+                                tint = if (isTestingLive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
                             )
                         }
-                    }
-                    if (onShare != null) {
-                        IconButton(onClick = onShare, modifier = Modifier.size(30.dp)) {
-                            Icon(
-                                imageVector = Icons.Filled.Share,
-                                contentDescription = if (isEnglish) "Share theme" else "শেয়ার করুন",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp)
+                        DropdownMenu(
+                            expanded = showOverflowMenu,
+                            onDismissRequest = { showOverflowMenu = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        if (isTestingLive) {
+                                            if (isEnglish) "Hide live keyboard" else "আসল কীবোর্ড লুকান"
+                                        } else {
+                                            if (isEnglish) "Test on real keyboard" else "আসল কীবোর্ড পরীক্ষা"
+                                        }
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Filled.Keyboard, contentDescription = null, modifier = Modifier.size(18.dp))
+                                },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    onToggleTestingLive()
+                                },
                             )
+                            if (onFork != null) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            if (theme.isCustom) {
+                                                if (isEnglish) "Edit theme" else "এডিট করুন"
+                                            } else {
+                                                if (isEnglish) "Customize copy" else "কপি এডিট করুন"
+                                            }
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            if (theme.isCustom) Icons.Filled.Edit else Icons.Filled.ContentCopy,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onFork()
+                                    },
+                                )
+                            }
+                            if (onShare != null) {
+                                DropdownMenuItem(
+                                    text = { Text(if (isEnglish) "Share theme" else "শেয়ার করুন") },
+                                    leadingIcon = {
+                                        Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onShare()
+                                    },
+                                )
+                            }
                         }
                     }
                     if (isApplied) {
