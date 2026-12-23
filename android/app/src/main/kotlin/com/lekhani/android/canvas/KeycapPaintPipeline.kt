@@ -1203,7 +1203,7 @@ class KeycapPaintPipeline(
         val isContinuousChroma = activeTheme.isRgbChroma && !isReactiveRipple && !host.isPasswordField
         val animatorsEnabled = android.animation.ValueAnimator.areAnimatorsEnabled() && !host.isPowerSaveMode
         // Track Jelly Squash trigger (fixed touch rect; drawing-only scale)
-        if (activeTheme.pressEffect == PressEffect.JELLY_SQUASH && !host.isPasswordField && animatorsEnabled) {
+        if (activeTheme.hasPressEffect(PressEffect.JELLY_SQUASH) && !host.isPasswordField && animatorsEnabled) {
             if (host.pressedKeyIndex in host.resolvedKeys.indices && host.pressedKeyIndex != jellyLastPressedIndex) {
                 jellyKeyIndex = host.pressedKeyIndex
                 jellyStartMs = SystemClock.uptimeMillis()
@@ -1214,7 +1214,7 @@ class KeycapPaintPipeline(
             jellyLastPressedIndex = -1
         }
         // Track Chalk Trail (last 3 pressed keys, in-memory only, skipped in password fields)
-        if (activeTheme.pressEffect == PressEffect.KEY_TRAIL && !host.isPasswordField) {
+        if (activeTheme.hasPressEffect(PressEffect.KEY_TRAIL) && !host.isPasswordField) {
             if (host.pressedKeyIndex in host.resolvedKeys.indices && host.pressedKeyIndex != trailLastPressed) {
                 trailKeyIndices[trailCursor] = host.pressedKeyIndex
                 trailTimeMs[trailCursor] = SystemClock.uptimeMillis()
@@ -1225,7 +1225,7 @@ class KeycapPaintPipeline(
             trailLastPressed = -1
         }
         // Track Typing Heatmap (in-memory integer counts only, skipped in password fields)
-        if (activeTheme.pressEffect == PressEffect.HEATMAP && !host.isPasswordField) {
+        if (activeTheme.hasPressEffect(PressEffect.HEATMAP) && !host.isPasswordField) {
             if (host.pressedKeyIndex in 0 until heatmapCounts.size && host.pressedKeyIndex != heatmapLastPressed) {
                 val c = heatmapCounts[host.pressedKeyIndex] + 1
                 heatmapCounts[host.pressedKeyIndex] = c
@@ -1739,7 +1739,7 @@ class KeycapPaintPipeline(
                 canvas.drawRoundRect(scratchRect, keyCorner, keyCorner, keyShadowPaint)
             }
 
-            val jellyActive = activeTheme.pressEffect == PressEffect.JELLY_SQUASH &&
+            val jellyActive = activeTheme.hasPressEffect(PressEffect.JELLY_SQUASH) &&
                 i == jellyKeyIndex &&
                 !host.isPasswordField &&
                 animatorsEnabled
@@ -1773,7 +1773,7 @@ class KeycapPaintPipeline(
                 } else {
                     jellyKeyIndex = -1
                 }
-            } else if (activeTheme.pressEffect == PressEffect.KEY_TILT && i == host.pressedKeyIndex && animatorsEnabled) {
+            } else if (activeTheme.hasPressEffect(PressEffect.KEY_TILT) && i == host.pressedKeyIndex && animatorsEnabled) {
                 canvas.save()
                 canvas.scale(1.0f, 0.94f, drawBounds.centerX(), drawBounds.bottom)
                 jellySaved = true
@@ -1790,21 +1790,29 @@ class KeycapPaintPipeline(
                 bgPaint.alpha = prevBgAlpha
             }
             // Typing Heatmap subtle tinted wash (counts only, skipped in password fields)
-            if (activeTheme.pressEffect == PressEffect.HEATMAP && !host.isPasswordField && i in 0 until heatmapCounts.size) {
+            if (activeTheme.hasPressEffect(PressEffect.HEATMAP) && !host.isPasswordField && i in 0 until heatmapCounts.size) {
                 val count = heatmapCounts[i]
                 if (count > 0 && heatmapMaxCount > 0) {
                     val heat = (count.toFloat() / heatmapMaxCount.toFloat()).coerceIn(0f, 1f)
-                    val heatColor = if (heat < 0.5f) {
-                        androidx.core.graphics.ColorUtils.blendARGB(0x44FDE68A, 0x66F59E0B, heat * 2f)
+                    val heatColor = if (activeTheme.isDark) {
+                        if (heat < 0.5f) {
+                            androidx.core.graphics.ColorUtils.blendARGB(0x38FDE68A, 0x55F59E0B, heat * 2f)
+                        } else {
+                            androidx.core.graphics.ColorUtils.blendARGB(0x55F59E0B, 0x66EF4444, (heat - 0.5f) * 2f)
+                        }
                     } else {
-                        androidx.core.graphics.ColorUtils.blendARGB(0x66F59E0B, 0x77EF4444, (heat - 0.5f) * 2f)
+                        if (heat < 0.5f) {
+                            androidx.core.graphics.ColorUtils.blendARGB(0x4CFDE68A, 0x70F59E0B, heat * 2f)
+                        } else {
+                            androidx.core.graphics.ColorUtils.blendARGB(0x70F59E0B, 0x80EF4444.toInt(), (heat - 0.5f) * 2f)
+                        }
                     }
                     heatmapFillPaint.color = heatColor
                     canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, heatmapFillPaint)
                 }
             }
             // Chalk Trail fading outline on last 3 pressed keys
-            if (activeTheme.pressEffect == PressEffect.KEY_TRAIL && !host.isPasswordField) {
+            if (activeTheme.hasPressEffect(PressEffect.KEY_TRAIL) && !host.isPasswordField) {
                 for (ti in 0 until 3) {
                     if (trailKeyIndices[ti] == i) {
                         val elapsed = now - trailTimeMs[ti]
@@ -1822,7 +1830,7 @@ class KeycapPaintPipeline(
                 }
             }
             // Kintsugi gold seam flash on press
-            if (activeTheme.pressEffect == PressEffect.GOLD_SEAM_FLASH && i == host.pressedKeyIndex && !host.isPasswordField) {
+            if (activeTheme.hasPressEffect(PressEffect.GOLD_SEAM_FLASH) && i == host.pressedKeyIndex && !host.isPasswordField) {
                 kintsugiPaint.color = 0xDDE5BE56.toInt()
                 kintsugiPaint.strokeWidth = 1.6f * density
                 canvas.drawLine(
@@ -2254,7 +2262,7 @@ class KeycapPaintPipeline(
                     val isLabelWave = isContinuousChroma && activeTheme.chromaStyle == ChromaStyle.LABEL_WAVE
                     val prevSmall = if (isLabelWave) labelPaintSmall.color else 0
                     if (isLabelWave) labelPaintSmall.color = labelWaveColor
-                    val showLengthMeter = activeTheme.pressEffect == PressEffect.LENGTH_METER &&
+                    val showLengthMeter = activeTheme.hasPressEffect(PressEffect.LENGTH_METER) &&
                         !host.isPasswordField &&
                         host.textLengthBeforeCursor >= 0
                     if (showLengthMeter) {

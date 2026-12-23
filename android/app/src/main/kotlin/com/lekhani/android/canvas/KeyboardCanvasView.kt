@@ -279,7 +279,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
     fun updateTextLength(length: Int) {
         if (cachedTextLength != length) {
             cachedTextLength = length
-            if (activeTheme.pressEffect == com.lekhani.android.theme.PressEffect.LENGTH_METER) {
+            if (activeTheme.hasPressEffect(com.lekhani.android.theme.PressEffect.LENGTH_METER)) {
                 invalidate()
             }
         }

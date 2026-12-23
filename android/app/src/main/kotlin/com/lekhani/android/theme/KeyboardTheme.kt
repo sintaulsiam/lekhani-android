@@ -77,14 +77,32 @@ enum class RippleStyle(val titleBengali: String, val titleEnglish: String) {
  * PressEffect
  * Composable zero-alloc press physics & utility feedback layered onto any theme.
  */
-enum class PressEffect(val titleBengali: String, val titleEnglish: String) {
-    NONE("সাধারণ", "Standard"),
-    JELLY_SQUASH("জেলি বাউন্স", "Jelly Squash"),
-    LENGTH_METER("দৈর্ঘ্য মিটার", "Length Meter"),
-    KEY_TRAIL("চক ট্রেইল", "Chalk Trail"),
-    HEATMAP("হিটম্যাপ", "Typing Heatmap"),
-    KEY_TILT("পেপার টিল্ট", "Paper Tilt"),
-    GOLD_SEAM_FLASH("কিন্টসুগি ফ্ল্যাশ", "Gold Seam Flash");
+enum class PressEffect(val titleBengali: String, val titleEnglish: String, val bit: Int) {
+    NONE("সাধারণ", "Standard", 0),
+    JELLY_SQUASH("জেলি বাউন্স", "Jelly Squash", 1 shl 0),
+    LENGTH_METER("দৈর্ঘ্য মিটার", "Length Meter", 1 shl 1),
+    KEY_TRAIL("চক ট্রেইল", "Chalk Trail", 1 shl 2),
+    HEATMAP("হিটম্যাপ", "Typing Heatmap", 1 shl 3),
+    KEY_TILT("পেপার টিল্ট", "Paper Tilt", 1 shl 4),
+    GOLD_SEAM_FLASH("কিন্টসুগি ফ্ল্যাশ", "Gold Seam Flash", 1 shl 5);
+
+    companion object {
+        /** Mutually exclusive press transform bits (pick at most one). */
+        val MOTION_MASK: Int = JELLY_SQUASH.bit or KEY_TILT.bit
+
+        /** Toggles an effect on/off while keeping motion transforms mutually exclusive. */
+        fun toggleInMask(currentMask: Int, effect: PressEffect): Int {
+            if (effect == NONE) return currentMask and MOTION_MASK.inv()
+            val isMotion = (effect.bit and MOTION_MASK) != 0
+            val alreadyOn = (currentMask and effect.bit) != 0
+            return if (isMotion) {
+                val base = currentMask and MOTION_MASK.inv()
+                if (alreadyOn) base else base or effect.bit
+            } else {
+                if (alreadyOn) currentMask and effect.bit.inv() else currentMask or effect.bit
+            }
+        }
+    }
 }
 
 /**
@@ -173,8 +191,13 @@ data class KeyboardTheme(
     val artworkOpacity: Float = 1.0f,
     val glassOpacity: Float = 1.0f,
     val pressEffect: PressEffect = PressEffect.NONE,
+    val pressEffectsMask: Int = pressEffect.bit,
     val extensionsJson: String = "",
 ) {
+    /** True when the theme has [effect] active (zero-alloc bitwise check). */
+    fun hasPressEffect(effect: PressEffect): Boolean =
+        effect != PressEffect.NONE && (pressEffectsMask and effect.bit) != 0
+
     /** True when the theme defines a static two-stop background gradient. */
     fun hasGradient(): Boolean = bgGradStart != 0 && bgGradEnd != 0
 
@@ -342,6 +365,12 @@ object ThemeRegistry {
     const val ID_GROW_GARDEN = "grow_a_garden"
     const val ID_CLOCKWORK = "clockwork"
     const val ID_DEEP_SEA = "deep_sea"
+
+    // Dark Variants of Signature Light Themes
+    const val ID_JELLY_KEYS_DARK = "jelly_keys_dark"
+    const val ID_LENGTH_METER_DARK = "length_meter_dark"
+    const val ID_TYPING_HEATMAP_DARK = "typing_heatmap_dark"
+    const val ID_GROW_GARDEN_NIGHT = "grow_a_garden_night"
 
     // Legacy Aliases
     const val ID_SAKURA_DUSK = ID_SAKURA_BLOSSOM
@@ -2983,6 +3012,100 @@ object ThemeRegistry {
         category = ThemeCategory.RGB_CHROMA,
     )
 
+    // ── Dark Variants of Signature Light Themes ──────────────────────────────
+
+    val THEME_JELLY_KEYS_DARK = KeyboardTheme(
+        id = ID_JELLY_KEYS_DARK,
+        nameBengali = "জেলি কিজ ডার্ক",
+        nameEnglish = "Jelly Keys Dark",
+        backgroundColor = 0xFF1C1026.toInt(),
+        keyNormalColor = 0xFF3A1F4F.toInt(),
+        keyShiftColor = 0xFF234257.toInt(),
+        keySpaceColor = 0xFF3A1F4F.toInt(),
+        keyHasantaColor = 0xFF234257.toInt(),
+        keyBorderColor = 0x45F472B6.toInt(),
+        labelColor = 0xFFFBEBFF.toInt(),
+        labelDimColor = 0xFFD8B8E6.toInt(),
+        accentColor = 0xFFF472B6.toInt(),
+        rippleColor = 0x40F472B6.toInt(),
+        glideStrokeColor = 0xFFF472B6.toInt(),
+        glideGlowColor = 0x33F472B6.toInt(),
+        isDark = true,
+        category = ThemeCategory.AESTHETIC,
+        surfaceStyle = KeySurfaceStyle.CLAYMORPHIC,
+        cornerRadiusScale = 1.4f,
+        pressEffect = PressEffect.JELLY_SQUASH,
+        keyShadowDp = 2f,
+    )
+
+    val THEME_LENGTH_METER_DARK = KeyboardTheme(
+        id = ID_LENGTH_METER_DARK,
+        nameBengali = "লেন্থ মিটার ডার্ক",
+        nameEnglish = "Length Meter Dark",
+        backgroundColor = 0xFF181614.toInt(),
+        keyNormalColor = 0xFF262320.toInt(),
+        keyShiftColor = 0xFF35302B.toInt(),
+        keySpaceColor = 0xFF262320.toInt(),
+        keyHasantaColor = 0xFF35302B.toInt(),
+        keyBorderColor = 0x33F2B84B.toInt(),
+        labelColor = 0xFFF5F0E8.toInt(),
+        labelDimColor = 0xFFBDB4A6.toInt(),
+        accentColor = 0xFFF2B84B.toInt(),
+        rippleColor = 0x33F2B84B.toInt(),
+        glideStrokeColor = 0xFFF2B84B.toInt(),
+        glideGlowColor = 0x33F2B84B.toInt(),
+        isDark = true,
+        category = ThemeCategory.CLASSIC,
+        cornerRadiusScale = 0.6f,
+        pressEffect = PressEffect.LENGTH_METER,
+        keyShadowDp = 1.5f,
+    )
+
+    val THEME_TYPING_HEATMAP_DARK = KeyboardTheme(
+        id = ID_TYPING_HEATMAP_DARK,
+        nameBengali = "টাইপিং হিটম্যাপ ডার্ক",
+        nameEnglish = "Typing Heatmap Dark",
+        backgroundColor = 0xFF12151B.toInt(),
+        keyNormalColor = 0xFF1E232D.toInt(),
+        keyShiftColor = 0xFF282F3C.toInt(),
+        keySpaceColor = 0xFF1E232D.toInt(),
+        keyHasantaColor = 0xFF282F3C.toInt(),
+        keyBorderColor = 0x2FFFFFFF,
+        labelColor = 0xFFEDF1F7.toInt(),
+        labelDimColor = 0xFFA5B0C2.toInt(),
+        accentColor = 0xFFF59E0B.toInt(),
+        rippleColor = 0x33F59E0B.toInt(),
+        glideStrokeColor = 0xFFF59E0B.toInt(),
+        glideGlowColor = 0x33F59E0B.toInt(),
+        isDark = true,
+        category = ThemeCategory.CLASSIC,
+        pressEffect = PressEffect.HEATMAP,
+        keyShadowDp = 1.5f,
+    )
+
+    val THEME_GROW_GARDEN_NIGHT = KeyboardTheme(
+        id = ID_GROW_GARDEN_NIGHT,
+        nameBengali = "গার্ডেন নাইট",
+        nameEnglish = "Grow a Garden Night",
+        backgroundColor = 0xFF0E1D13.toInt(),
+        keyNormalColor = 0xFF1A3222.toInt(),
+        keyShiftColor = 0xFF254A31.toInt(),
+        keySpaceColor = 0xFF1A3222.toInt(),
+        keyHasantaColor = 0xFF254A31.toInt(),
+        keyBorderColor = 0x386EE7B7.toInt(),
+        labelColor = 0xFFE9F7EC.toInt(),
+        labelDimColor = 0xFFA7D4B3.toInt(),
+        accentColor = 0xFF6EE7B7.toInt(),
+        rippleColor = 0x336EE7B7.toInt(),
+        glideStrokeColor = 0xFF6EE7B7.toInt(),
+        glideGlowColor = 0x266EE7B7.toInt(),
+        isDark = true,
+        category = ThemeCategory.CONTRAST_NATURE,
+        surfaceStyle = KeySurfaceStyle.GARDEN_BLOOM,
+        cornerRadiusScale = 1.25f,
+        keyShadowDp = 1.5f,
+    )
+
     val THEME_ASTRAL_MIRAGE = KeyboardTheme(
         id = ID_ASTRAL_MIRAGE,
         nameBengali = "অ্যাস্ট্রাল মিরাজ",
@@ -3191,6 +3314,10 @@ object ThemeRegistry {
         THEME_GROW_GARDEN,
         THEME_CLOCKWORK,
         THEME_DEEP_SEA,
+        THEME_JELLY_KEYS_DARK,
+        THEME_LENGTH_METER_DARK,
+        THEME_TYPING_HEATMAP_DARK,
+        THEME_GROW_GARDEN_NIGHT,
     )
 
     /**

@@ -101,6 +101,48 @@ class KeyboardPreferences private constructor(context: Context) {
         prefs.edit().putString(KEY_THEME_RIPPLE_OVERRIDES, encoded).apply()
     }
 
+    /**
+     * Per-theme composable [com.lekhani.android.theme.PressEffect] bitmask overrides stored as
+     * `"themeId=mask;themeId2=mask2"` so users can stack overlays (e.g. Crystal Daybreak + Heatmap).
+     * Returns `null` if no custom override is saved for [themeId].
+     */
+    fun getEffectsOverrideForTheme(themeId: String): Int? {
+        val raw = prefs.getString(KEY_THEME_EFFECTS_OVERRIDES, "") ?: ""
+        if (raw.isNotBlank()) {
+            for (entry in raw.split(';')) {
+                val eq = entry.indexOf('=')
+                if (eq > 0 && entry.substring(0, eq) == themeId) {
+                    return entry.substring(eq + 1).toIntOrNull()
+                }
+            }
+        }
+        return null
+    }
+
+    fun setEffectsOverrideForTheme(themeId: String, mask: Int?) {
+        val raw = prefs.getString(KEY_THEME_EFFECTS_OVERRIDES, "") ?: ""
+        val map = LinkedHashMap<String, String>()
+        if (raw.isNotBlank()) {
+            for (entry in raw.split(';')) {
+                val eq = entry.indexOf('=')
+                if (eq > 0) {
+                    map[entry.substring(0, eq)] = entry.substring(eq + 1)
+                }
+            }
+        }
+        if (mask == null) {
+            map.remove(themeId)
+        } else {
+            map[themeId] = mask.toString()
+        }
+        val encoded = map.entries.joinToString(";") { "${it.key}=${it.value}" }
+        prefs.edit().putString(KEY_THEME_EFFECTS_OVERRIDES, encoded).apply()
+    }
+
+    var previewEffectsMask: Int
+        get() = prefs.getInt(KEY_PREVIEW_EFFECTS_MASK, -1)
+        set(value) = prefs.edit().putInt(KEY_PREVIEW_EFFECTS_MASK, value).apply()
+
     /** Tap feedback style for continuous chroma themes: SHOCKWAVE, KEY_GLOW, or OFF. */
     var chromaTapEffect: String
         get() = prefs.getString(KEY_CHROMA_TAP_EFFECT, CHROMA_TAP_SHOCKWAVE) ?: CHROMA_TAP_SHOCKWAVE
@@ -152,10 +194,14 @@ class KeyboardPreferences private constructor(context: Context) {
     }
 
     fun clearThemePreview() {
-        if (prefs.contains(KEY_PREVIEW_THEME_ID) || prefs.contains(KEY_PREVIEW_RIPPLE_STYLE)) {
+        if (prefs.contains(KEY_PREVIEW_THEME_ID) ||
+            prefs.contains(KEY_PREVIEW_RIPPLE_STYLE) ||
+            prefs.contains(KEY_PREVIEW_EFFECTS_MASK)
+        ) {
             prefs.edit()
                 .remove(KEY_PREVIEW_THEME_ID)
                 .remove(KEY_PREVIEW_RIPPLE_STYLE)
+                .remove(KEY_PREVIEW_EFFECTS_MASK)
                 .apply()
         }
     }
@@ -844,6 +890,8 @@ class KeyboardPreferences private constructor(context: Context) {
         const val KEY_THEME_ID = "theme_id"
         const val KEY_RIPPLE_STYLE_OVERRIDE = "ripple_style_override"
         const val KEY_THEME_RIPPLE_OVERRIDES = "theme_ripple_overrides"
+        const val KEY_THEME_EFFECTS_OVERRIDES = "theme_effects_overrides"
+        const val KEY_PREVIEW_EFFECTS_MASK = "preview_effects_mask"
         const val KEY_CHROMA_TAP_EFFECT = "chroma_tap_effect"
         const val KEY_THEME_CHROMA_SPEED_OVERRIDE = "theme_chroma_speed_override"
         const val KEY_THEME_GLOW_OVERRIDE = "theme_glow_override"

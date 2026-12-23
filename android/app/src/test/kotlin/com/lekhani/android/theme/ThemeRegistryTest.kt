@@ -12,7 +12,7 @@ class ThemeRegistryTest {
     fun testPresetThemesIntegrity() {
         val presets = ThemeRegistry.PRESET_THEMES
         assertTrue(presets.isNotEmpty())
-        assertEquals(107, presets.size)
+        assertEquals(111, presets.size)
 
         val tapWaveDark = presets.firstOrNull { it.id == ThemeRegistry.ID_TAP_WAVE_DARK }
         assertNotNull(tapWaveDark)
@@ -285,6 +285,37 @@ class ThemeRegistryTest {
             assertEquals(t.surfaceStyle, KeyboardTheme.fromJson(t.toJson()).surfaceStyle)
         }
         assertEquals(PressEffect.KEY_TILT, ThemeRegistry.THEME_ORIGAMI_PAPER.pressEffect)
+    }
+
+    @Test
+    fun testPressEffectBitmaskStackingAndDarkVariants() {
+        var mask = PressEffect.NONE.bit
+        mask = PressEffect.toggleInMask(mask, PressEffect.JELLY_SQUASH)
+        assertTrue((mask and PressEffect.JELLY_SQUASH.bit) != 0)
+        // Motion transforms are mutually exclusive
+        mask = PressEffect.toggleInMask(mask, PressEffect.KEY_TILT)
+        assertTrue((mask and PressEffect.KEY_TILT.bit) != 0)
+        assertFalse((mask and PressEffect.JELLY_SQUASH.bit) != 0)
+        // Overlays stack freely alongside motion
+        mask = PressEffect.toggleInMask(mask, PressEffect.HEATMAP)
+        mask = PressEffect.toggleInMask(mask, PressEffect.LENGTH_METER)
+        val combo = ThemeRegistry.THEME_CRYSTAL_DAYBREAK.copy(pressEffectsMask = mask)
+        assertTrue(combo.hasPressEffect(PressEffect.KEY_TILT))
+        assertTrue(combo.hasPressEffect(PressEffect.HEATMAP))
+        assertTrue(combo.hasPressEffect(PressEffect.LENGTH_METER))
+        assertEquals(mask, KeyboardTheme.fromJson(combo.toJson()).pressEffectsMask)
+
+        val darkIds = listOf(
+            ThemeRegistry.ID_JELLY_KEYS_DARK,
+            ThemeRegistry.ID_LENGTH_METER_DARK,
+            ThemeRegistry.ID_TYPING_HEATMAP_DARK,
+            ThemeRegistry.ID_GROW_GARDEN_NIGHT,
+        )
+        for (id in darkIds) {
+            val t = ThemeRegistry.PRESET_THEMES.firstOrNull { it.id == id }
+            assertNotNull("Missing dark variant $id", t)
+            assertTrue("$id must be dark", t!!.isDark)
+        }
     }
 
     @Test

@@ -23,6 +23,8 @@ object ThemeSyncController {
             key == KeyboardPreferences.KEY_THEME_FLAT_OVERRIDE ||
             key == KeyboardPreferences.KEY_PREVIEW_THEME_ID ||
             key == KeyboardPreferences.KEY_PREVIEW_RIPPLE_STYLE ||
+            key == KeyboardPreferences.KEY_PREVIEW_EFFECTS_MASK ||
+            key == KeyboardPreferences.KEY_THEME_EFFECTS_OVERRIDES ||
             key == KeyboardPreferences.KEY_CUSTOM_WALLPAPER_URI ||
             key == KeyboardPreferences.KEY_WALLPAPER_OPACITY ||
             key == KeyboardPreferences.KEY_WALLPAPER_DIM
@@ -42,6 +44,13 @@ object ThemeSyncController {
         val glassOvr = prefs.themeGlassOverride
         val artOvr = prefs.themeArtworkOverride
         val flatOvr = prefs.themeFlatOverride
+        val previewMask = if (previewId.isNotBlank()) prefs.previewEffectsMask else -1
+        val savedMask = prefs.getEffectsOverrideForTheme(activeThemeId)
+        val nextEffectsMask = when {
+            previewMask >= 0 -> previewMask
+            savedMask != null -> savedMask
+            else -> base.pressEffectsMask
+        }
         val nextSpeed = if (speedOvr > 0f) speedOvr.coerceIn(0.4f, 2.2f) else base.chromaSpeedScale
         val nextGlow = if (glowOvr > 0f) glowOvr.coerceIn(0.3f, 1.6f) else base.glowIntensity
         val nextGlass = if (glassOvr > 0f) glassOvr.coerceIn(0.4f, 1.4f) else base.glassOpacity
@@ -62,7 +71,8 @@ object ThemeSyncController {
             nextGlass == base.glassOpacity &&
             nextArt == base.artworkOpacity &&
             nextFlat == base.isFlat &&
-            nextShadow == base.keyShadowDp
+            nextShadow == base.keyShadowDp &&
+            nextEffectsMask == base.pressEffectsMask
         ) {
             base
         } else {
@@ -73,6 +83,7 @@ object ThemeSyncController {
                 artworkOpacity = nextArt,
                 isFlat = nextFlat,
                 keyShadowDp = nextShadow,
+                pressEffectsMask = nextEffectsMask,
             )
         }
     }
