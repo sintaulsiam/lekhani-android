@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -40,10 +41,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lekhani.android.data.dictionary.ContributionHelper
@@ -259,7 +263,12 @@ fun DictionaryManagementSheet(
                             )
                         }
                     } else if (selectedSubTab == 2) {
-                        if (learnedWordsCount > 0) {
+                        val hasAnyMemory = learnedWordsCount > 0 ||
+                            learnerSnapshot.observingCounts.isNotEmpty() ||
+                            learnerSnapshot.candidateMemory.isNotEmpty() ||
+                            learnerSnapshot.inputErrorMap.isNotEmpty() ||
+                            learnerSnapshot.userBigrams.isNotEmpty()
+                        if (hasAnyMemory) {
                             IconButton(onClick = { showClearLearnedConfirm = true }) {
                                 Icon(
                                     imageVector = Icons.Filled.DeleteSweep,
@@ -784,182 +793,330 @@ fun DictionaryManagementSheet(
 
                 // ── TAB 2: Learned Typing Memory ────────────────────────────────
                 2 -> {
-                    val observingEntries = remember(learnerSnapshot) {
+                    val learnedList = remember(learnerSnapshot) {
+                        learnerSnapshot.learnedWords.distinct()
+                    }
+                    val observingList = remember(learnerSnapshot) {
                         learnerSnapshot.observingCounts.entries
                             .sortedByDescending { it.value }
-                            .take(24)
+                            .map { it.key to it.value }
                     }
-                    val overrideEntries = remember(learnerSnapshot) {
-                        buildList {
-                            learnerSnapshot.candidateMemory.forEach { (k, v) -> add(k to v) }
-                            learnerSnapshot.inputErrorMap.forEach { (k, v) ->
-                                if (k !in learnerSnapshot.candidateMemory) add(k to v)
+                    val overrideList = remember(learnerSnapshot) {
+                        learnerSnapshot.candidateMemory.entries.map { it.key to it.value }
+                    }
+                    val fixList = remember(learnerSnapshot) {
+                        learnerSnapshot.inputErrorMap.entries.map { it.key to it.value }
+                    }
+                    val pairList = remember(learnerSnapshot) {
+                        learnerSnapshot.userBigrams.entries
+                            .sortedByDescending { it.value }
+                            .mapNotNull { (k, v) ->
+                                val parts = k.split('\t')
+                                if (parts.size == 2) Triple(parts[0], parts[1], v) else null
                             }
-                        }
                     }
-                    val contributionCandidates = remember(learnerSnapshot, autocorrectRules) {
-                        ContributionHelper.buildContributionCandidates(learnerSnapshot, autocorrectRules)
+                    val totalMemoryItems = learnedList.size + observingList.size +
+                        overrideList.size + fixList.size + pairList.size
+
+                    // 0 = Learned, 1 = Observing, 2 = Overrides, 3 = Fixes, 4 = Pairs
+                    var selectedMemFilter by remember {
+                        mutableIntStateOf(
+                            when {
+                                observingList.isNotEmpty() -> 1
+                                overrideList.isNotEmpty() -> 2
+                                fixList.isNotEmpty() -> 3
+                                learnedList.isNotEmpty() -> 0
+                                pairList.isNotEmpty() -> 4
+                                else -> 1
+                            }
+                        )
                     }
+                    var memSearchQuery by remember { mutableStateOf("") }
+                    val memQuery = memSearchQuery.trim().lowercase()
+
+                    val threshold = learnerSnapshot.autoLearnThreshold.coerceAtLeast(1)
+
+                    val activeTabCount = when (selectedMemFilter) {
+                        0 -> learnedList.size
+                        1 -> observingList.size
+                        2 -> overrideList.size
+                        3 -> fixList.size
+                        else -> pairList.size
+                    }
+
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                            .weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(20.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(18.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                        if (totalMemoryItems == 0) {
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 24.dp, vertical = 28.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
                                     Surface(
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(14.dp),
                                         color = MaterialTheme.colorScheme.primaryContainer,
-                                        modifier = Modifier.size(40.dp)
+                                        modifier = Modifier.size(48.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
                                                 imageVector = Icons.Default.Speed,
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                modifier = Modifier.size(20.dp)
+                                                modifier = Modifier.size(24.dp)
                                             )
                                         }
                                     }
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Column {
-                                        Text(
-                                            text = if (isEnglish) "Autonomous Typing Memory" else "অন-ডিভাইস টাইপিং মেমোরি",
-                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
-                                        )
-                                        Text(
-                                            text = if (isEnglish) {
-                                                "$learnedWordsCount learned • ${learnerSnapshot.observingCounts.size} observing • ${overrideEntries.size} overrides"
-                                            } else {
-                                                "$learnedWordsCount টি শেখা • ${learnerSnapshot.observingCounts.size} টি পর্যবেক্ষণে • ${overrideEntries.size} টি ওভাররাইড"
-                                            },
-                                            style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        )
-                                    }
-                                }
-
-                                HorizontalDivider(
-                                    thickness = 0.5.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                                )
-
-                                Text(
-                                    text = if (isEnglish)
-                                        "Words typed ${learnerSnapshot.autoLearnThreshold} times promote from Observing to Learned automatically. Everything stays 100% offline."
-                                    else
-                                        "${learnerSnapshot.autoLearnThreshold} বার টাইপ করা শব্দগুলো স্বয়ংক্রিয়ভাবে পর্যবেক্ষণ থেকে শেখা তালিকায় যুক্ত হয়। সবকিছু ১০০% অফলাইনে থাকে।",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-
-                                FilledTonalButton(
-                                    onClick = { showClearLearnedConfirm = true },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = CircleShape,
-                                    colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                                        contentColor = MaterialTheme.colorScheme.onErrorContainer
+                                    Text(
+                                        text = if (isEnglish) "No Typing Memory Yet" else "টাইপিং মেমোরি খালি",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                                     )
-                                ) {
-                                    Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(if (isEnglish) "Reset Typing History" else "টাইপিং হিস্টোরি রিসেট করুন")
+                                    Text(
+                                        text = if (isEnglish)
+                                            "Words typed $threshold times promote automatically to Learned. Everything stays 100% offline."
+                                        else
+                                            "$threshold বার টাইপ করা শব্দগুলো স্বয়ংক্রিয়ভাবে শেখা তালিকায় যুক্ত হয়। সবকিছু ১০০% অফলাইনে থাকে।",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
                                 }
                             }
-                        }
+                        } else {
+                            // Calm 1-line helper header (Reset lives cleanly in the top app bar)
+                            Text(
+                                text = if (isEnglish)
+                                    "100% on-device · Observing words promote after $threshold uses."
+                                else
+                                    "১০০% অফলাইন · $threshold বার টাইপ করলে শব্দ শেখা তালিকায় যুক্ত হয়।",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 2.dp)
+                            )
 
-                        if (observingEntries.isNotEmpty()) {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(18.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow
+                            // Horizontally scrollable category FilterChips
+                            val memCategories = listOf(
+                                Triple(1, if (isEnglish) "Observing" else "পর্যবেক্ষণ", observingList.size),
+                                Triple(0, if (isEnglish) "Learned" else "শেখা", learnedList.size),
+                                Triple(2, if (isEnglish) "Overrides" else "ওভাররাইড", overrideList.size),
+                                Triple(3, if (isEnglish) "Fixes" else "সংশোধন", fixList.size),
+                                Triple(4, if (isEnglish) "Pairs" else "জোড়া", pairList.size),
+                            ).filter { it.third > 0 }
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text(
-                                        text = if (isEnglish) "Observing (${learnerSnapshot.observingCounts.size})"
-                                        else "পর্যবেক্ষণে (${learnerSnapshot.observingCounts.size})",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                memCategories.forEach { (id, label, count) ->
+                                    FilterChip(
+                                        selected = selectedMemFilter == id,
+                                        onClick = {
+                                            selectedMemFilter = id
+                                            memSearchQuery = ""
+                                        },
+                                        label = { Text("$label $count") }
                                     )
-                                    FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        observingEntries.forEach { (word, count) ->
+                                }
+                            }
+
+                            // Show search pill only when the active category has enough items to benefit
+                            if (activeTabCount >= 6 || memSearchQuery.isNotEmpty()) {
+                                DictionarySearchPill(
+                                    query = memSearchQuery,
+                                    onQueryChange = { memSearchQuery = it },
+                                    placeholder = if (isEnglish) "Filter memory..." else "মেমোরি খুঁজুন...",
+                                    clearDescription = if (isEnglish) "Clear search" else "অনুসন্ধান মুছুন"
+                                )
+                            }
+
+                            val dimColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            val onSurface = MaterialTheme.colorScheme.onSurface
+
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                contentPadding = PaddingValues(bottom = 16.dp)
+                            ) {
+                                when (selectedMemFilter) {
+                                    0 -> {
+                                        val filtered = if (memQuery.isEmpty()) learnedList
+                                        else learnedList.filter { it.lowercase().contains(memQuery) }
+                                        items(filtered, key = { "learned:$it" }) { word ->
                                             Surface(
-                                                shape = RoundedCornerShape(10.dp),
-                                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                modifier = Modifier.fillMaxWidth(),
+                                                shape = RoundedCornerShape(14.dp),
+                                                color = MaterialTheme.colorScheme.surfaceContainerLow
                                             ) {
-                                                Text(
-                                                    text = "$word ($count/${learnerSnapshot.autoLearnThreshold})",
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                                                )
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Text(
+                                                        text = word,
+                                                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
+                                                    )
+                                                    Text(
+                                                        text = if (isEnglish) "learned" else "শেখা",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.primary
+                                                    )
+                                                }
                                             }
                                         }
                                     }
-                                }
-                            }
-                        }
-
-                        if (overrideEntries.isNotEmpty()) {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(18.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        text = if (isEnglish) "Pinned Overrides (${overrideEntries.size})"
-                                        else "পিন করা ওভাররাইড (${overrideEntries.size})",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                    )
-                                    overrideEntries.take(30).forEach { (src, bn) ->
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(vertical = 3.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Text(
-                                                text = src,
-                                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(12.dp),
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(
-                                                text = bn,
-                                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                                                color = MaterialTheme.colorScheme.primary,
-                                            )
+                                    1 -> {
+                                        val filtered = if (memQuery.isEmpty()) observingList
+                                        else observingList.filter { it.first.lowercase().contains(memQuery) }
+                                        items(filtered, key = { "obs:${it.first}" }) { (word, count) ->
+                                            val progress = (count.toFloat() / threshold.toFloat()).coerceIn(0f, 1f)
+                                            Surface(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                shape = RoundedCornerShape(14.dp),
+                                                color = MaterialTheme.colorScheme.surfaceContainerLow
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                                ) {
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(
+                                                            text = word,
+                                                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
+                                                        )
+                                                        Spacer(Modifier.height(5.dp))
+                                                        LinearProgressIndicator(
+                                                            progress = { progress },
+                                                            modifier = Modifier
+                                                                .fillMaxWidth(0.55f)
+                                                                .height(3.dp)
+                                                                .clip(CircleShape),
+                                                            color = MaterialTheme.colorScheme.primary,
+                                                            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                                                        )
+                                                    }
+                                                    Surface(
+                                                        shape = CircleShape,
+                                                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                                    ) {
+                                                        Text(
+                                                            text = "$count/$threshold",
+                                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    2, 3 -> {
+                                        val srcList = if (selectedMemFilter == 2) overrideList else fixList
+                                        val filtered = if (memQuery.isEmpty()) srcList
+                                        else srcList.filter { (src, bn) ->
+                                            src.lowercase().contains(memQuery) || bn.lowercase().contains(memQuery)
+                                        }
+                                        items(filtered, key = { "map:$selectedMemFilter:${it.first}" }) { (src, bn) ->
+                                            val lineText = buildAnnotatedString {
+                                                withStyle(SpanStyle(color = dimColor)) { append(src) }
+                                                withStyle(SpanStyle(color = dimColor.copy(alpha = 0.65f))) { append("  →  ") }
+                                                withStyle(SpanStyle(color = onSurface, fontWeight = FontWeight.Medium)) { append(bn) }
+                                            }
+                                            Surface(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                shape = RoundedCornerShape(14.dp),
+                                                color = MaterialTheme.colorScheme.surfaceContainerLow
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Text(
+                                                        text = lineText,
+                                                        style = MaterialTheme.typography.bodyLarge,
+                                                        modifier = Modifier.weight(1f),
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Text(
+                                                        text = if (selectedMemFilter == 2) {
+                                                            if (isEnglish) "override" else "ওভাররাইড"
+                                                        } else {
+                                                            if (isEnglish) "fix" else "সংশোধন"
+                                                        },
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier.padding(start = 8.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                    4 -> {
+                                        val filtered = if (memQuery.isEmpty()) pairList
+                                        else pairList.filter { (a, b, _) ->
+                                            a.lowercase().contains(memQuery) || b.lowercase().contains(memQuery)
+                                        }
+                                        items(filtered, key = { "pair:${it.first}\t${it.second}" }) { (prev, next, count) ->
+                                            val pairText = buildAnnotatedString {
+                                                withStyle(SpanStyle(color = onSurface, fontWeight = FontWeight.Medium)) { append(prev) }
+                                                withStyle(SpanStyle(color = dimColor)) { append("  +  ") }
+                                                withStyle(SpanStyle(color = onSurface, fontWeight = FontWeight.Medium)) { append(next) }
+                                            }
+                                            Surface(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                shape = RoundedCornerShape(14.dp),
+                                                color = MaterialTheme.colorScheme.surfaceContainerLow
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Text(
+                                                        text = pairText,
+                                                        style = MaterialTheme.typography.bodyLarge,
+                                                        modifier = Modifier.weight(1f),
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Surface(
+                                                        shape = CircleShape,
+                                                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                                    ) {
+                                                        Text(
+                                                            text = "${count}×",
+                                                            style = MaterialTheme.typography.labelMedium,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
