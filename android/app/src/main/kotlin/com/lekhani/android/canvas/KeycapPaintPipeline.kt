@@ -2541,7 +2541,13 @@ class KeycapPaintPipeline(
             if (host.isSpaceCursorMoving && key.action == KeyAction.Space) {
                 val midY = bounds.centerY()
                 canvas.drawLine(bounds.left + 16f * density, midY, bounds.right - 16f * density, midY, spaceSlideTrackPaint)
-                val dotX = host.glideCurX.coerceIn(bounds.left + 24f * density, bounds.right - 24f * density)
+                val dotMinX = bounds.left + 24f * density
+                val dotMaxX = bounds.right - 24f * density
+                val dotX = if (dotMaxX >= dotMinX) {
+                    host.glideCurX.coerceIn(dotMinX, dotMaxX)
+                } else {
+                    bounds.centerX()
+                }
                 canvas.drawCircle(dotX, midY, 6f * density, spaceSlideThumbPaint)
             }
 
@@ -2617,7 +2623,13 @@ class KeycapPaintPipeline(
         val pillW = minOf(host.width - 28f * density, maxOf(140f * density, maxLabelW + 52f * density))
             .coerceAtLeast(116f * density)
         val pillH = 32f * density
-        val pillCx = spaceBounds.centerX().coerceIn(pillW * 0.5f + 8f * density, host.width - pillW * 0.5f - 8f * density)
+        val pillMinCx = pillW * 0.5f + 8f * density
+        val pillMaxCx = host.width - pillW * 0.5f - 8f * density
+        val pillCx = if (pillMaxCx >= pillMinCx) {
+            spaceBounds.centerX().coerceIn(pillMinCx, pillMaxCx)
+        } else {
+            host.width * 0.5f
+        }
         // Sweet spot: slightly lifted above the lower letter row's center so it stays clear of the thumb
         // while remaining visually anchored to the Spacebar.
         val pillBottom = (spaceBounds.top - spaceBounds.height() * 0.42f - 6f * density)
