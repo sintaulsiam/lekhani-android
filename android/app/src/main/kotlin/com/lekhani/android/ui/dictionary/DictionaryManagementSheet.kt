@@ -5,6 +5,11 @@ import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -832,6 +838,7 @@ fun DictionaryManagementSheet(
                         )
                     }
                     var memSearchQuery by remember { mutableStateOf("") }
+                    var expandedItemKey by remember { mutableStateOf<String?>(null) }
                     val memQuery = memSearchQuery.trim().lowercase()
 
                     val threshold = learnerSnapshot.autoLearnThreshold.coerceAtLeast(1)
@@ -893,18 +900,7 @@ fun DictionaryManagementSheet(
                                 }
                             }
                         } else {
-                            // Calm 1-line helper header (Reset lives cleanly in the top app bar)
-                            Text(
-                                text = if (isEnglish)
-                                    "100% on-device · Observing words promote after $threshold uses."
-                                else
-                                    "১০০% অফলাইন · $threshold বার টাইপ করলে শব্দ শেখা তালিকায় যুক্ত হয়।",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 2.dp)
-                            )
-
-                            // Horizontally scrollable category FilterChips
+                            // Horizontally scrollable category FilterChips with clear contrast
                             val memCategories = listOf(
                                 Triple(1, if (isEnglish) "Observing" else "পর্যবেক্ষণ", observingList.size),
                                 Triple(0, if (isEnglish) "Learned" else "শেখা", learnedList.size),
@@ -920,13 +916,34 @@ fun DictionaryManagementSheet(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 memCategories.forEach { (id, label, count) ->
+                                    val isChipSelected = selectedMemFilter == id
                                     FilterChip(
-                                        selected = selectedMemFilter == id,
+                                        selected = isChipSelected,
                                         onClick = {
                                             selectedMemFilter = id
                                             memSearchQuery = ""
+                                            expandedItemKey = null
                                         },
-                                        label = { Text("$label $count") }
+                                        label = {
+                                            Text(
+                                                text = "$label $count",
+                                                fontWeight = if (isChipSelected) FontWeight.SemiBold else FontWeight.Medium
+                                            )
+                                        },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        ),
+                                        border = FilterChipDefaults.filterChipBorder(
+                                            enabled = true,
+                                            selected = isChipSelected,
+                                            borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                                            selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                                            borderWidth = 1.dp,
+                                            selectedBorderWidth = 1.dp,
+                                        )
                                     )
                                 }
                             }
@@ -943,12 +960,15 @@ fun DictionaryManagementSheet(
 
                             val dimColor = MaterialTheme.colorScheme.onSurfaceVariant
                             val onSurface = MaterialTheme.colorScheme.onSurface
+                            val accentColor = MaterialTheme.colorScheme.primary
+                            val rowSurface = MaterialTheme.colorScheme.surfaceContainerLowest
+                            val rowBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
 
                             LazyColumn(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                                 contentPadding = PaddingValues(bottom = 16.dp)
                             ) {
                                 when (selectedMemFilter) {
@@ -956,27 +976,55 @@ fun DictionaryManagementSheet(
                                         val filtered = if (memQuery.isEmpty()) learnedList
                                         else learnedList.filter { it.lowercase().contains(memQuery) }
                                         items(filtered, key = { "learned:$it" }) { word ->
+                                            val rowKey = "learned:$word"
+                                            val expanded = expandedItemKey == rowKey
                                             Surface(
-                                                modifier = Modifier.fillMaxWidth(),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .border(1.dp, if (expanded) accentColor.copy(alpha = 0.45f) else rowBorder, RoundedCornerShape(14.dp))
+                                                    .clickable { expandedItemKey = if (expanded) null else rowKey },
                                                 shape = RoundedCornerShape(14.dp),
-                                                color = MaterialTheme.colorScheme.surfaceContainerLow
+                                                color = if (expanded) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.22f) else rowSurface
                                             ) {
-                                                Row(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Text(
-                                                        text = word,
-                                                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
-                                                    )
-                                                    Text(
-                                                        text = if (isEnglish) "learned" else "শেখা",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.primary
-                                                    )
+                                                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Text(
+                                                            text = word,
+                                                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                                                            color = onSurface
+                                                        )
+                                                        Surface(
+                                                            shape = CircleShape,
+                                                            color = MaterialTheme.colorScheme.primaryContainer
+                                                        ) {
+                                                            Text(
+                                                                text = if (isEnglish) "Learned" else "শেখা",
+                                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                    AnimatedVisibility(
+                                                        visible = expanded,
+                                                        enter = expandVertically() + fadeIn(),
+                                                        exit = shrinkVertically() + fadeOut()
+                                                    ) {
+                                                        Text(
+                                                            text = if (isEnglish)
+                                                                "Auto-learned on your device after $threshold uses. Stays 100% offline."
+                                                            else
+                                                                "$threshold বার ব্যবহারের পর আপনার ডিভাইসে শেখা হয়েছে। ১০০% অফলাইনে থাকে।",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = dimColor,
+                                                            modifier = Modifier.padding(top = 6.dp)
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -985,44 +1033,67 @@ fun DictionaryManagementSheet(
                                         val filtered = if (memQuery.isEmpty()) observingList
                                         else observingList.filter { it.first.lowercase().contains(memQuery) }
                                         items(filtered, key = { "obs:${it.first}" }) { (word, count) ->
+                                            val rowKey = "obs:$word"
+                                            val expanded = expandedItemKey == rowKey
+                                            val remaining = (threshold - count).coerceAtLeast(1)
                                             val progress = (count.toFloat() / threshold.toFloat()).coerceIn(0f, 1f)
                                             Surface(
-                                                modifier = Modifier.fillMaxWidth(),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .border(1.dp, if (expanded) accentColor.copy(alpha = 0.45f) else rowBorder, RoundedCornerShape(14.dp))
+                                                    .clickable { expandedItemKey = if (expanded) null else rowKey },
                                                 shape = RoundedCornerShape(14.dp),
-                                                color = MaterialTheme.colorScheme.surfaceContainerLow
+                                                color = if (expanded) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.22f) else rowSurface
                                             ) {
-                                                Row(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(horizontal = 14.dp, vertical = 11.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                                ) {
-                                                    Column(modifier = Modifier.weight(1f)) {
-                                                        Text(
-                                                            text = word,
-                                                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
-                                                        )
-                                                        Spacer(Modifier.height(5.dp))
-                                                        LinearProgressIndicator(
-                                                            progress = { progress },
-                                                            modifier = Modifier
-                                                                .fillMaxWidth(0.55f)
-                                                                .height(3.dp)
-                                                                .clip(CircleShape),
-                                                            color = MaterialTheme.colorScheme.primary,
-                                                            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                                                        )
+                                                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp)) {
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                                    ) {
+                                                        Column(modifier = Modifier.weight(1f)) {
+                                                            Text(
+                                                                text = word,
+                                                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                                                                color = onSurface
+                                                            )
+                                                            Spacer(Modifier.height(6.dp))
+                                                            LinearProgressIndicator(
+                                                                progress = { progress },
+                                                                modifier = Modifier
+                                                                    .fillMaxWidth(0.55f)
+                                                                    .height(4.dp)
+                                                                    .clip(CircleShape),
+                                                                color = accentColor,
+                                                                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                                                            )
+                                                        }
+                                                        Surface(
+                                                            shape = CircleShape,
+                                                            color = MaterialTheme.colorScheme.secondaryContainer
+                                                        ) {
+                                                            Text(
+                                                                text = "$count/$threshold",
+                                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                                            )
+                                                        }
                                                     }
-                                                    Surface(
-                                                        shape = CircleShape,
-                                                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                                    AnimatedVisibility(
+                                                        visible = expanded,
+                                                        enter = expandVertically() + fadeIn(),
+                                                        exit = shrinkVertically() + fadeOut()
                                                     ) {
                                                         Text(
-                                                            text = "$count/$threshold",
-                                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                                            text = if (isEnglish)
+                                                                "Type this word $remaining more time${if (remaining == 1) "" else "s"} to promote it to Learned. 100% offline."
+                                                            else
+                                                                "আরও $remaining বার টাইপ করলে এটি শেখা তালিকায় যুক্ত হবে। ১০০% অফলাইনে থাকে।",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = dimColor,
+                                                            modifier = Modifier.padding(top = 8.dp)
                                                         )
                                                     }
                                                 }
@@ -1030,46 +1101,78 @@ fun DictionaryManagementSheet(
                                         }
                                     }
                                     2, 3 -> {
-                                        val srcList = if (selectedMemFilter == 2) overrideList else fixList
+                                        val isOverride = selectedMemFilter == 2
+                                        val srcList = if (isOverride) overrideList else fixList
                                         val filtered = if (memQuery.isEmpty()) srcList
                                         else srcList.filter { (src, bn) ->
                                             src.lowercase().contains(memQuery) || bn.lowercase().contains(memQuery)
                                         }
                                         items(filtered, key = { "map:$selectedMemFilter:${it.first}" }) { (src, bn) ->
+                                            val rowKey = "map:$selectedMemFilter:$src"
+                                            val expanded = expandedItemKey == rowKey
                                             val lineText = buildAnnotatedString {
-                                                withStyle(SpanStyle(color = dimColor)) { append(src) }
-                                                withStyle(SpanStyle(color = dimColor.copy(alpha = 0.65f))) { append("  →  ") }
-                                                withStyle(SpanStyle(color = onSurface, fontWeight = FontWeight.Medium)) { append(bn) }
+                                                withStyle(SpanStyle(color = dimColor, fontWeight = FontWeight.Medium)) { append(src) }
+                                                withStyle(SpanStyle(color = MaterialTheme.colorScheme.outline)) { append("  →  ") }
+                                                withStyle(SpanStyle(color = accentColor, fontWeight = FontWeight.SemiBold)) { append(bn) }
                                             }
                                             Surface(
-                                                modifier = Modifier.fillMaxWidth(),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .border(1.dp, if (expanded) accentColor.copy(alpha = 0.45f) else rowBorder, RoundedCornerShape(14.dp))
+                                                    .clickable { expandedItemKey = if (expanded) null else rowKey },
                                                 shape = RoundedCornerShape(14.dp),
-                                                color = MaterialTheme.colorScheme.surfaceContainerLow
+                                                color = if (expanded) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.22f) else rowSurface
                                             ) {
-                                                Row(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Text(
-                                                        text = lineText,
-                                                        style = MaterialTheme.typography.bodyLarge,
-                                                        modifier = Modifier.weight(1f),
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    Text(
-                                                        text = if (selectedMemFilter == 2) {
-                                                            if (isEnglish) "override" else "ওভাররাইড"
-                                                        } else {
-                                                            if (isEnglish) "fix" else "সংশোধন"
-                                                        },
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        modifier = Modifier.padding(start = 8.dp)
-                                                    )
+                                                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Text(
+                                                            text = lineText,
+                                                            style = MaterialTheme.typography.bodyLarge,
+                                                            modifier = Modifier.weight(1f),
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        Surface(
+                                                            shape = CircleShape,
+                                                            color = if (isOverride) MaterialTheme.colorScheme.primaryContainer
+                                                            else MaterialTheme.colorScheme.secondaryContainer
+                                                        ) {
+                                                            Text(
+                                                                text = if (isOverride) {
+                                                                    if (isEnglish) "Override" else "ওভাররাইড"
+                                                                } else {
+                                                                    if (isEnglish) "Fix" else "সংশোধন"
+                                                                },
+                                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                                color = if (isOverride) MaterialTheme.colorScheme.onPrimaryContainer
+                                                                else MaterialTheme.colorScheme.onSecondaryContainer,
+                                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                    AnimatedVisibility(
+                                                        visible = expanded,
+                                                        enter = expandVertically() + fadeIn(),
+                                                        exit = shrinkVertically() + fadeOut()
+                                                    ) {
+                                                        Text(
+                                                            text = if (isOverride) {
+                                                                if (isEnglish) "Typing \"$src\" prefers \"$bn\" in your suggestions."
+                                                                else "\"$src\" টাইপ করলে সাজেশনে \"$bn\" অগ্রাধিকার পাবে।"
+                                                            } else {
+                                                                if (isEnglish) "Auto-fix learned from your correction: \"$src\" → \"$bn\"."
+                                                                else "আপনার সংশোধন থেকে শেখা: \"$src\" → \"$bn\"।"
+                                                            },
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = dimColor,
+                                                            modifier = Modifier.padding(top = 6.dp)
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -1080,39 +1183,60 @@ fun DictionaryManagementSheet(
                                             a.lowercase().contains(memQuery) || b.lowercase().contains(memQuery)
                                         }
                                         items(filtered, key = { "pair:${it.first}\t${it.second}" }) { (prev, next, count) ->
+                                            val rowKey = "pair:$prev\t$next"
+                                            val expanded = expandedItemKey == rowKey
                                             val pairText = buildAnnotatedString {
-                                                withStyle(SpanStyle(color = onSurface, fontWeight = FontWeight.Medium)) { append(prev) }
-                                                withStyle(SpanStyle(color = dimColor)) { append("  +  ") }
-                                                withStyle(SpanStyle(color = onSurface, fontWeight = FontWeight.Medium)) { append(next) }
+                                                withStyle(SpanStyle(color = onSurface, fontWeight = FontWeight.SemiBold)) { append(prev) }
+                                                withStyle(SpanStyle(color = accentColor, fontWeight = FontWeight.Bold)) { append("  +  ") }
+                                                withStyle(SpanStyle(color = onSurface, fontWeight = FontWeight.SemiBold)) { append(next) }
                                             }
                                             Surface(
-                                                modifier = Modifier.fillMaxWidth(),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .border(1.dp, if (expanded) accentColor.copy(alpha = 0.45f) else rowBorder, RoundedCornerShape(14.dp))
+                                                    .clickable { expandedItemKey = if (expanded) null else rowKey },
                                                 shape = RoundedCornerShape(14.dp),
-                                                color = MaterialTheme.colorScheme.surfaceContainerLow
+                                                color = if (expanded) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.22f) else rowSurface
                                             ) {
-                                                Row(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Text(
-                                                        text = pairText,
-                                                        style = MaterialTheme.typography.bodyLarge,
-                                                        modifier = Modifier.weight(1f),
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    Surface(
-                                                        shape = CircleShape,
-                                                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        verticalAlignment = Alignment.CenterVertically
                                                     ) {
                                                         Text(
-                                                            text = "${count}×",
-                                                            style = MaterialTheme.typography.labelMedium,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                            text = pairText,
+                                                            style = MaterialTheme.typography.bodyLarge,
+                                                            modifier = Modifier.weight(1f),
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        Surface(
+                                                            shape = CircleShape,
+                                                            color = MaterialTheme.colorScheme.tertiaryContainer
+                                                        ) {
+                                                            Text(
+                                                                text = "${count}×",
+                                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                    AnimatedVisibility(
+                                                        visible = expanded,
+                                                        enter = expandVertically() + fadeIn(),
+                                                        exit = shrinkVertically() + fadeOut()
+                                                    ) {
+                                                        Text(
+                                                            text = if (isEnglish)
+                                                                "Typed together $count time${if (count == 1) "" else "s"}. Boosts \"$next\" after \"$prev\"."
+                                                            else
+                                                                "$count বার একসাথে টাইপ করেছেন। \"$prev\" এর পর \"$next\" দেখাতে সাহায্য করে।",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = dimColor,
+                                                            modifier = Modifier.padding(top = 6.dp)
                                                         )
                                                     }
                                                 }
