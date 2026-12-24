@@ -103,6 +103,13 @@ class CandidateStripCanvasView(context: Context) : View(context) {
     private var lpsExtraCount: Int = 0
     private var lpsBadgeText: String? = null
     private var lpsBadgeWidth: Float = 0f
+    private val lpsBadgeRect = RectF()
+    private var lpsBadgePressed = false
+    private val maxActionableChips = 12
+    private val actionableChips = arrayOfNulls<com.lekhani.android.ffi.LpsLetterChipItem>(maxActionableChips)
+    private var actionableChipCount = 0
+    private var activeLpsCycleIndex = 0
+    private var lastLpsPrimaryWord: String? = null
     private var lpsChipCount = 0
     private var lpsDockW = 0f
     private var pressedLpsIndex = -1
@@ -206,9 +213,15 @@ class CandidateStripCanvasView(context: Context) : View(context) {
         }
         totalContentWidth = x + 6f * density
         // Measure right-docked actionable LPS/kar chips (zero-alloc)
-        var actionableCount = 0
-        var targetChip: com.lekhani.android.ffi.LpsLetterChipItem? = null
-        for (c in lpsChips) {
+        if (nextPrimary != lastLpsPrimaryWord) {
+            lastLpsPrimaryWord = nextPrimary
+            activeLpsCycleIndex = 0
+        }
+        var ac = 0
+        // Store in reverse priority order so index 0 is the highest-priority unresolved chip
+        // (matching previous lastOrNull selection), and tapping +N cycles naturally through the rest.
+        for (i in lpsChips.size - 1 downTo 0) {
+            val c = lpsChips[i]
             var hasAlt = false
             for (s in c.siblings) {
                 if (s != c.active) {
@@ -216,10 +229,34 @@ class CandidateStripCanvasView(context: Context) : View(context) {
                     break
                 }
             }
-            if (hasAlt) {
-                actionableCount++
-                targetChip = c
+            if (hasAlt && ac < maxActionableChips) {
+                actionableChips[ac++] = c
             }
+        }
+        actionableChipCount = ac
+        for (i in ac until maxActionableChips) {
+            actionableChips[i] = null
+        }
+        if (activeLpsCycleIndex >= ac) {
+            activeLpsCycleIndex = 0
+        }
+        rebuildActiveLpsChipDock()
+        pressedLpsIndex = -1
+        lpsBadgePressed = false
+        val viewportW = (width - toolbarBtnW - lpsDockW).coerceAtLeast(0f)
+        val maxScroll = (totalContentWidth - viewportW).coerceAtLeast(0f)
+        scrollXOffset = if (prevPrimary != nextPrimary) 0f else scrollXOffset.coerceIn(0f, maxScroll)
+        scroller.forceFinished(true)
+        pressedIndex = -1
+        contentDescription = if (count > 0) slotItems[0]?.text else null
+        invalidate()
+    }
+
+    private fun rebuildActiveLpsChipDock() {
+        val targetChip = if (actionableChipCount > 0) {
+            actionableChips[activeLpsCycleIndex.coerceIn(0, actionableChipCount - 1)]
+        } else {
+            null
         }
         if (targetChip != null) {
             var ci = 0
@@ -236,7 +273,7 @@ class CandidateStripCanvasView(context: Context) : View(context) {
                 ci++
             }
             lpsChipCount = ci
-            lpsExtraCount = (actionableCount - 1).coerceAtLeast(0)
+            lpsExtraCount = (actionableChipCount - 1).coerceAtLeast(0)
             if (lpsExtraCount > 0 && ci > 0) {
                 val badge = "+$lpsExtraCount"
                 lpsBadgeText = badge
@@ -245,6 +282,7 @@ class CandidateStripCanvasView(context: Context) : View(context) {
             } else {
                 lpsBadgeText = null
                 lpsBadgeWidth = 0f
+                lpsBadgeRect.setEmpty()
             }
             lpsDockW = if (ci > 0) dw else 0f
         } else {
@@ -252,20 +290,13 @@ class CandidateStripCanvasView(context: Context) : View(context) {
             lpsExtraCount = 0
             lpsBadgeText = null
             lpsBadgeWidth = 0f
+            lpsBadgeRect.setEmpty()
             lpsDockW = 0f
         }
         for (ci in lpsChipCount until maxLpsChips) {
             lpsLabels[ci] = null
             lpsWidths[ci] = 0f
         }
-        pressedLpsIndex = -1
-        val viewportW = (width - toolbarBtnW - lpsDockW).coerceAtLeast(0f)
-        val maxScroll = (totalContentWidth - viewportW).coerceAtLeast(0f)
-        scrollXOffset = if (prevPrimary != nextPrimary) 0f else scrollXOffset.coerceIn(0f, maxScroll)
-        scroller.forceFinished(true)
-        pressedIndex = -1
-        contentDescription = if (count > 0) slotItems[0]?.text else null
-        invalidate()
     }
 
     fun removeCandidateText(text: String) {
@@ -448,9 +479,16 @@ class CandidateStripCanvasView(context: Context) : View(context) {
             if (badge != null && lpsBadgeWidth > 0f) {
                 val bt = h * 0.5f - 8.5f * density
                 val bb = h * 0.5f + 8.5f * density
-                scratchRect.set(cx, bt, cx + lpsBadgeWidth, bb)
-                canvas.drawRoundRect(scratchRect, (bb - bt) * 0.5f, (bb - bt) * 0.5f, subPillPaint)
-                canvas.drawText(badge, scratchRect.centerX(), subBaselineY, subLabelPaint)
+                lpsBadgeRect.set(cx, bt, cx + lpsBadgeWidth, bb)
+                canvas.drawRoundRect(
+                    lpsBadgeRect,
+                    (bb - bt) * 0.5f,
+                    (bb - bt) * 0.5f,
+                    if (lpsBadgePressed) pressedPillPaint else subPillPaint,
+                )
+                canvas.drawText(badge, lpsBadgeRect.centerX(), subBaselineY, subLabelPaint)
+            } else {
+                lpsBadgeRect.setEmpty()
             }
         }
     }
@@ -483,11 +521,18 @@ class CandidateStripCanvasView(context: Context) : View(context) {
                 if (lpsChipCount > 0 && event.x >= width - lpsDockW) {
                     toolbarBtnPressed = false
                     pressedIndex = -1
-                    pressedLpsIndex = hitTestLps(event.x)
+                    if (hitTestLpsBadge(event.x)) {
+                        lpsBadgePressed = true
+                        pressedLpsIndex = -1
+                    } else {
+                        lpsBadgePressed = false
+                        pressedLpsIndex = hitTestLps(event.x)
+                    }
                     invalidate()
                     return true
                 }
                 toolbarBtnPressed = false
+                lpsBadgePressed = false
                 pressedLpsIndex = -1
                 val tracker = velocityTracker ?: VelocityTracker.obtain().also { velocityTracker = it }
                 tracker.clear()
@@ -502,6 +547,11 @@ class CandidateStripCanvasView(context: Context) : View(context) {
             MotionEvent.ACTION_MOVE -> {
                 if (toolbarBtnPressed) {
                     if (event.x > toolbarBtnW) toolbarBtnPressed = false
+                    invalidate()
+                    return true
+                }
+                if (lpsBadgePressed) {
+                    if (!hitTestLpsBadge(event.x)) lpsBadgePressed = false
                     invalidate()
                     return true
                 }
@@ -534,6 +584,18 @@ class CandidateStripCanvasView(context: Context) : View(context) {
                     if (event.x <= toolbarBtnW) {
                         onShowToolbarClick?.invoke()
                     }
+                    return true
+                }
+                if (lpsBadgePressed) {
+                    lpsBadgePressed = false
+                    if (hitTestLpsBadge(event.x) && actionableChipCount > 1) {
+                        activeLpsCycleIndex = (activeLpsCycleIndex + 1) % actionableChipCount
+                        rebuildActiveLpsChipDock()
+                        val viewportW = (width - toolbarBtnW - lpsDockW).coerceAtLeast(0f)
+                        val maxScroll = (totalContentWidth - viewportW).coerceAtLeast(0f)
+                        scrollXOffset = scrollXOffset.coerceIn(0f, maxScroll)
+                    }
+                    invalidate()
                     return true
                 }
                 if (pressedLpsIndex in 0 until lpsChipCount) {
@@ -580,6 +642,7 @@ class CandidateStripCanvasView(context: Context) : View(context) {
             MotionEvent.ACTION_CANCEL -> {
                 removeCallbacks(longPressRunnable)
                 toolbarBtnPressed = false
+                lpsBadgePressed = false
                 pressedLpsIndex = -1
                 pressedIndex = -1
                 isDragging = false
@@ -589,6 +652,14 @@ class CandidateStripCanvasView(context: Context) : View(context) {
             }
         }
         return super.onTouchEvent(event)
+    }
+
+    private fun hitTestLpsBadge(screenX: Float): Boolean {
+        return lpsBadgeText != null &&
+            lpsBadgeWidth > 0f &&
+            actionableChipCount > 1 &&
+            screenX >= lpsBadgeRect.left - 3f * density &&
+            screenX <= lpsBadgeRect.right + 4f * density
     }
 
     private fun hitTestLps(screenX: Float): Int {
