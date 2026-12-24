@@ -520,7 +520,7 @@ fn build_lps_chips_from_parsed(
         }
     }
 
-    let score_variant = |idx: usize, sib: &str| -> (usize, i64) {
+    let score_variant = |idx: usize, sib: &str| -> (usize, i64, i64) {
         let mut out = String::with_capacity(reference_text.len() + sib.len());
         for (i, ch) in base_chars.iter().enumerate() {
             if i == idx {
@@ -560,7 +560,7 @@ fn build_lps_chips_from_parsed(
             .max()
             .unwrap_or(0);
         let freq_score = (exact_freq * 2) + prefix_freq;
-        (rank_pos, freq_score)
+        (rank_pos, exact_freq, freq_score)
     };
 
     let mut scored_items: Vec<(bool, i64, bool, usize, LpsLetterChipItem)> = raw_positions
@@ -593,34 +593,36 @@ fn build_lps_chips_from_parsed(
             if filtered_sibs.len() <= 1 {
                 return None;
             }
-            // Precompute (rank_pos, freq_score) once per sibling to avoid repeated trie scans in sort_by.
-            let mut scored_sibs: Vec<(String, bool, usize, i64)> = filtered_sibs
+            // Precompute (rank_pos, exact_freq, freq_score) once per sibling to avoid repeated trie scans in sort_by.
+            let mut scored_sibs: Vec<(String, bool, usize, i64, i64)> = filtered_sibs
                 .into_iter()
                 .map(|s| {
                     let is_act = s == active;
-                    let (rpos, fscore) = score_variant(idx, &s);
-                    (s, is_act, rpos, fscore)
+                    let (rpos, efreq, fscore) = score_variant(idx, &s);
+                    (s, is_act, rpos, efreq, fscore)
                 })
                 .collect();
-            // Drop speculative য-ফলা siblings (e.g. ক -> ক্য on কাণ) when they have 0 dictionary
-            // frequency, while always keeping real orthographic alternates (ন/ণ, ত/ট, দ/ড, etc.).
-            scored_sibs.retain(|(s, is_act, _, fscore)| *is_act || !s.ends_with("্য") || *fscore > 0);
+            // Drop speculative য-ফলা (্য) and ও-কার (ো) siblings unless the exact swapped word
+            // exists in the dictionary, while always keeping real orthographic alternates.
+            scored_sibs.retain(|(s, is_act, _, efreq, _)| {
+                *is_act || !(s.ends_with("্য") || s.ends_with('ো')) || *efreq > 0
+            });
             if scored_sibs.len() <= 1 {
                 return None;
             }
             scored_sibs.sort_by(|a, b| {
                 b.1.cmp(&a.1)
                     .then_with(|| a.2.cmp(&b.2))
-                    .then_with(|| b.3.cmp(&a.3))
+                    .then_with(|| b.4.cmp(&a.4))
             });
             let best_alt_freq = scored_sibs
                 .iter()
-                .filter(|(_, is_act, _, _)| !*is_act)
-                .map(|(_, _, _, f)| *f)
+                .filter(|(_, is_act, _, _, _)| !*is_act)
+                .map(|(_, _, _, _, f)| *f)
                 .max()
                 .unwrap_or(0);
             let sorted_siblings: Vec<String> =
-                scored_sibs.into_iter().map(|(s, _, _, _)| s).collect();
+                scored_sibs.into_iter().map(|(s, _, _, _, _)| s).collect();
             let has_valid = best_alt_freq > 0;
             let is_unresolved = !pinned_positions.contains(&idx);
             Some((
