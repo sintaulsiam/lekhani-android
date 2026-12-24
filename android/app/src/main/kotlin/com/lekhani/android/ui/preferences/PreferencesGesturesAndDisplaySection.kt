@@ -155,6 +155,49 @@ internal fun PreferencesGesturesAndDisplaySection(
                         },
                     )
 
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    // Spacebar Hold (400 ms long-press)
+                    var spacebarHoldAction by remember { mutableStateOf(prefs.spacebarHoldAction) }
+                    val dualHoldLabel = when (spacebarSwipeMode) {
+                        KeyboardPreferences.SpacebarSwipeMode.LAYOUT_SWITCH -> if (isEnglish) "Cursor" else "কার্সর"
+                        KeyboardPreferences.SpacebarSwipeMode.CURSOR_NAV -> if (isEnglish) "Layout" else "লেআউট"
+                        KeyboardPreferences.SpacebarSwipeMode.DISABLED -> if (isEnglish) "Picker" else "পিকার"
+                    }
+                    Text(
+                        text = if (isEnglish) "Spacebar Hold (Long-Press)" else "স্পেসবার ধরে রাখা (লং-প্রেস)",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    val holdOptions = if (spacebarSwipeMode == KeyboardPreferences.SpacebarSwipeMode.DISABLED) {
+                        listOf(
+                            KeyboardPreferences.SpacebarHoldAction.LAYOUT_PICKER to (if (isEnglish) "Picker" else "পিকার"),
+                            KeyboardPreferences.SpacebarHoldAction.OFF to (if (isEnglish) "Off" else "বন্ধ"),
+                        )
+                    } else {
+                        listOf(
+                            KeyboardPreferences.SpacebarHoldAction.DUAL_GESTURE to dualHoldLabel,
+                            KeyboardPreferences.SpacebarHoldAction.LAYOUT_PICKER to (if (isEnglish) "Picker" else "পিকার"),
+                            KeyboardPreferences.SpacebarHoldAction.OFF to (if (isEnglish) "Off" else "বন্ধ"),
+                        )
+                    }
+                    val effectiveHoldSelection = if (
+                        spacebarSwipeMode == KeyboardPreferences.SpacebarSwipeMode.DISABLED &&
+                        spacebarHoldAction == KeyboardPreferences.SpacebarHoldAction.DUAL_GESTURE
+                    ) {
+                        KeyboardPreferences.SpacebarHoldAction.LAYOUT_PICKER
+                    } else {
+                        spacebarHoldAction
+                    }
+                    com.lekhani.android.ui.components.SettingsSegmentedRow(
+                        options = holdOptions,
+                        selectedValue = effectiveHoldSelection,
+                        onSelect = { action ->
+                            spacebarHoldAction = action
+                            prefs.spacebarHoldAction = action
+                        },
+                    )
+
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
 
                     // Bottom Row Key Mode

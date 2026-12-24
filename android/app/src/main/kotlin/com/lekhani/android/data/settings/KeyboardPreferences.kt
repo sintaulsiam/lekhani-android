@@ -556,6 +556,14 @@ class KeyboardPreferences private constructor(context: Context) {
             spaceCursorSlideEnabled = (value == SpacebarSwipeMode.CURSOR_NAV)
         }
 
+    var spacebarHoldAction: SpacebarHoldAction
+        get() {
+            val name = prefs.getString(KEY_SPACEBAR_HOLD_ACTION, SpacebarHoldAction.DUAL_GESTURE.name)
+                ?: SpacebarHoldAction.DUAL_GESTURE.name
+            return runCatching { SpacebarHoldAction.valueOf(name) }.getOrDefault(SpacebarHoldAction.DUAL_GESTURE)
+        }
+        set(value) = prefs.edit().putString(KEY_SPACEBAR_HOLD_ACTION, value.name).apply()
+
     var bottomRowKeyMode: BottomRowKeyMode
         get() {
             val name = prefs.getString(KEY_BOTTOM_ROW_KEY_MODE, BottomRowKeyMode.SMART.name) ?: BottomRowKeyMode.SMART.name
@@ -922,6 +930,12 @@ class KeyboardPreferences private constructor(context: Context) {
         DISABLED("নিষ্ক্রিয় (Disabled)", "Disabled"),
     }
 
+    enum class SpacebarHoldAction {
+        DUAL_GESTURE,
+        LAYOUT_PICKER,
+        OFF,
+    }
+
     enum class VolumeKeyCursorMode(val titleBengali: String, val titleEnglish: String) {
         DISABLED("নিষ্ক্রিয় (Disabled)", "Disabled"),
         UP_LEFT_DOWN_RIGHT("ভলিউম আপ = বামে, ডাউন = ডানে", "Up = Left, Down = Right"),
@@ -1029,6 +1043,7 @@ class KeyboardPreferences private constructor(context: Context) {
         const val KEY_FLOATING_WIDTH_PERCENT = "floating_width_percent"
         const val KEY_SPACE_CURSOR_SLIDE = "space_cursor_slide"
         const val KEY_SPACEBAR_SWIPE_MODE = "spacebar_swipe_mode"
+        const val KEY_SPACEBAR_HOLD_ACTION = "spacebar_hold_action"
         const val KEY_VOLUME_KEY_CURSOR_MODE = "volume_key_cursor_mode"
         const val KEY_BOTTOM_ROW_KEY_MODE = "bottom_row_key_mode"
         const val KEY_SWIPE_TO_DELETE = "swipe_to_delete"

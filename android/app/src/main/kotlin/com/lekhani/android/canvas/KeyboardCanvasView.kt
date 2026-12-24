@@ -87,6 +87,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
     var showKeyBorders: Boolean = false
     var showHomeRowAccents: Boolean = false
     var spacebarSwipeMode: KeyboardPreferences.SpacebarSwipeMode = KeyboardPreferences.SpacebarSwipeMode.LAYOUT_SWITCH
+    var spacebarHoldAction: KeyboardPreferences.SpacebarHoldAction = KeyboardPreferences.SpacebarHoldAction.DUAL_GESTURE
     var bottomRowKeyMode: KeyboardPreferences.BottomRowKeyMode = KeyboardPreferences.BottomRowKeyMode.SMART
     var enabledLayoutsCount: Int = 2
 
@@ -369,6 +370,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
         override val layoutType: com.lekhani.android.ffi.LekhaniLayoutType get() = this@KeyboardCanvasView.layoutType
         override val isNumpad: Boolean get() = this@KeyboardCanvasView.isNumpadLayout()
         override val spacebarSwipeMode: KeyboardPreferences.SpacebarSwipeMode get() = this@KeyboardCanvasView.spacebarSwipeMode
+        override val spacebarHoldAction: KeyboardPreferences.SpacebarHoldAction get() = this@KeyboardCanvasView.spacebarHoldAction
         override val swipeToDeleteEnabled: Boolean get() = this@KeyboardCanvasView.swipeToDeleteEnabled
         override val swipeUpFlickEnabled: Boolean get() = this@KeyboardCanvasView.swipeUpFlickEnabled
         override val glideTypingEnabled: Boolean get() = this@KeyboardCanvasView.glideTypingEnabled
@@ -588,6 +590,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
         this.fontScale = prefs.fontScale
         this.formFactor = prefs.formFactor
         this.spacebarSwipeMode = prefs.spacebarSwipeMode
+        this.spacebarHoldAction = prefs.spacebarHoldAction
         this.bottomRowKeyMode = prefs.bottomRowKeyMode
         this.spaceCursorSlideEnabled = (prefs.spacebarSwipeMode == KeyboardPreferences.SpacebarSwipeMode.CURSOR_NAV)
         this.showHomeRowAccents = prefs.showHomeRowAccents

@@ -36,6 +36,7 @@ class TouchGestureDispatcher(
         val layoutType: LekhaniLayoutType
         val isNumpad: Boolean
         val spacebarSwipeMode: KeyboardPreferences.SpacebarSwipeMode
+        val spacebarHoldAction: KeyboardPreferences.SpacebarHoldAction get() = KeyboardPreferences.SpacebarHoldAction.DUAL_GESTURE
         val swipeToDeleteEnabled: Boolean
         val swipeUpFlickEnabled: Boolean
         val glideTypingEnabled: Boolean
@@ -175,29 +176,39 @@ class TouchGestureDispatcher(
             val alts = host.getResolvedAlternates(key, host.isShifted)
             when {
                 key.action == KeyAction.Space -> {
-                    when (host.spacebarSwipeMode) {
-                        KeyboardPreferences.SpacebarSwipeMode.LAYOUT_SWITCH -> {
-                            isSpaceCursorMoving = true
-                            isSpaceSwiping = false
-                            spaceSlideLastX = touchStartX
-                            cursorEmaVelocity = 0f
-                            cursorLastMoveTimeMs = 0L
-                            host.dismissKeyPreview()
-                            host.feedbackManager?.onTickFeedback(host.view)
-                                ?: host.view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                        }
-                        KeyboardPreferences.SpacebarSwipeMode.CURSOR_NAV -> {
-                            if (!host.isNumpad && host.keyListener?.canSwipeSwitchLayout() != false) {
-                                spaceHoldLayoutUnlocked = true
-                                host.dismissKeyPreview()
-                                host.feedbackManager?.onTickFeedback(host.view)
-                                    ?: host.view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                            } else {
-                                host.keyListener?.onSpaceLongPress()
-                            }
-                        }
-                        KeyboardPreferences.SpacebarSwipeMode.DISABLED -> {
+                    when (host.spacebarHoldAction) {
+                        KeyboardPreferences.SpacebarHoldAction.LAYOUT_PICKER -> {
                             host.keyListener?.onSpaceLongPress()
+                        }
+                        KeyboardPreferences.SpacebarHoldAction.OFF -> {
+                            // No-op when long-press is disabled
+                        }
+                        KeyboardPreferences.SpacebarHoldAction.DUAL_GESTURE -> {
+                            when (host.spacebarSwipeMode) {
+                                KeyboardPreferences.SpacebarSwipeMode.LAYOUT_SWITCH -> {
+                                    isSpaceCursorMoving = true
+                                    isSpaceSwiping = false
+                                    spaceSlideLastX = touchStartX
+                                    cursorEmaVelocity = 0f
+                                    cursorLastMoveTimeMs = 0L
+                                    host.dismissKeyPreview()
+                                    host.feedbackManager?.onTickFeedback(host.view)
+                                        ?: host.view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                }
+                                KeyboardPreferences.SpacebarSwipeMode.CURSOR_NAV -> {
+                                    if (!host.isNumpad && host.keyListener?.canSwipeSwitchLayout() != false) {
+                                        spaceHoldLayoutUnlocked = true
+                                        host.dismissKeyPreview()
+                                        host.feedbackManager?.onTickFeedback(host.view)
+                                            ?: host.view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    } else {
+                                        host.keyListener?.onSpaceLongPress()
+                                    }
+                                }
+                                KeyboardPreferences.SpacebarSwipeMode.DISABLED -> {
+                                    host.keyListener?.onSpaceLongPress()
+                                }
+                            }
                         }
                     }
                 }
