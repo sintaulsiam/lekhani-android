@@ -139,7 +139,8 @@ impl SessionState {
         const MAX_TRIGRAM_CONTEXTS: usize = 128;
         const MAX_TRIGRAM_CONTINUATIONS: usize = 3;
         let key = (prev2.to_string(), prev1.to_string());
-        if !self.user_trigrams.contains_key(&key) && self.user_trigrams.len() >= MAX_TRIGRAM_CONTEXTS
+        if !self.user_trigrams.contains_key(&key)
+            && self.user_trigrams.len() >= MAX_TRIGRAM_CONTEXTS
         {
             if let Some(evict_key) = self
                 .user_trigrams
@@ -2074,8 +2075,11 @@ impl AndroidLekhaniSession {
                 } else {
                     None
                 };
-                state.last_commit_action =
-                    Some(CommitAction::with_raw(prev_word, word.clone(), raw_for_action));
+                state.last_commit_action = Some(CommitAction::with_raw(
+                    prev_word,
+                    word.clone(),
+                    raw_for_action,
+                ));
             } else {
                 state.pending_retype_correction = None;
                 state.last_commit_action = None;

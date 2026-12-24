@@ -3010,7 +3010,9 @@ fn test_retype_correction_and_local_user_trigrams() {
     for ch in ["k", "o", "s", "h", "t"] {
         let _ = session.process_key(ch.into()).unwrap();
     }
-    let _ = session.handle_space_with_choice(Some("কষ্ট".into())).unwrap();
+    let _ = session
+        .handle_space_with_choice(Some("কষ্ট".into()))
+        .unwrap();
     {
         let db = get_core_database();
         let learner = db.learner.read().unwrap();
@@ -3025,7 +3027,9 @@ fn test_retype_correction_and_local_user_trigrams() {
     session.reset();
     session.set_context("আমি ঢাকা".into());
     let _ = session.process_key("j".into()).unwrap();
-    let _ = session.handle_space_with_choice(Some("যাবো".into())).unwrap();
+    let _ = session
+        .handle_space_with_choice(Some("যাবো".into()))
+        .unwrap();
     session.set_context("আমি ঢাকা".into());
     let preds = session.predict_next_words(3);
     assert_eq!(
