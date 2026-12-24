@@ -365,7 +365,19 @@ fn is_bengali_consonant_char(ch: char) -> bool {
 fn is_bengali_kar_or_mark(ch: char) -> bool {
     matches!(
         ch,
-        'া' | 'ি' | 'ী' | 'ু' | 'ূ' | 'ৃ' | 'ে' | 'ৈ' | 'ো' | 'ৌ' | '্' | 'ঁ' | 'ং' | 'ঃ'
+        'া' | 'ি'
+            | 'ী'
+            | 'ু'
+            | 'ূ'
+            | 'ৃ'
+            | 'ে'
+            | 'ৈ'
+            | 'ো'
+            | 'ৌ'
+            | '্'
+            | 'ঁ'
+            | 'ং'
+            | 'ঃ'
     )
 }
 
@@ -513,9 +525,8 @@ fn letter_by_letter_audit_classic_operators_and_multichip() {
                     let mut seen = HashSet::new();
                     for c in &res.candidates {
                         if !seen.insert(c.as_str()) {
-                            issues.push(format!(
-                                "[{mode:?}] '{prefix}': duplicate candidate '{c}'"
-                            ));
+                            issues
+                                .push(format!("[{mode:?}] '{prefix}': duplicate candidate '{c}'"));
                             break;
                         }
                     }
@@ -537,10 +548,7 @@ fn letter_by_letter_audit_classic_operators_and_multichip() {
                         if is_bengali_kar_or_mark(active_ch) {
                             for sib in &chip.siblings {
                                 if sib != &chip.active
-                                    && sib
-                                        .chars()
-                                        .next()
-                                        .is_some_and(is_bengali_consonant_char)
+                                    && sib.chars().next().is_some_and(is_bengali_consonant_char)
                                 {
                                     // Intentional allowed swaps: chandrabindu (ঁ) -> nasal (ন/ণ), anusvara (ং) -> ঙ
                                     if (active_ch == 'ঁ' && matches!(sib.as_str(), "ন" | "ণ"))

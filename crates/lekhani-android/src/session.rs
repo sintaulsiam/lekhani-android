@@ -393,7 +393,10 @@ fn build_lps_chips_from_parsed(
     cands: &[lekhani_parser::lps::LpsCandidate],
     pinned_positions: &[usize],
 ) -> Vec<LpsLetterChipItem> {
-    if ranked.first().is_some_and(|s| !s.is_empty() && s.is_ascii()) {
+    if ranked
+        .first()
+        .is_some_and(|s| !s.is_empty() && s.is_ascii())
+    {
         return Vec::new();
     }
     let top_text = ranked
@@ -823,8 +826,7 @@ impl AndroidLekhaniSession {
         // If swapping a consonant immediately after another bare consonant that forms a licit
         // Bengali cluster (e.g. কাণড -> কাণ্ড, কষট -> কষ্ট) misses the dictionary while the
         // conjunct is a real dictionary word, promote the conjunct.
-        let updated = if !db.is_exact_dictionary_word(&updated)
-            && !db.trie.contains_exact(&updated)
+        let updated = if !db.is_exact_dictionary_word(&updated) && !db.trie.contains_exact(&updated)
         {
             if let Some(conj) =
                 lekhani_parser::lps::build_licit_conjunct_variant(&base_chars, idx, &replacement)
