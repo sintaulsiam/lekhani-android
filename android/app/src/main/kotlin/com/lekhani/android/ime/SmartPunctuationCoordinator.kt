@@ -31,7 +31,9 @@ object SmartPunctuationCoordinator {
         isUrlOrEmailOrNumeric: Boolean,
         isEnglish: Boolean = false,
     ): PunctuationResult {
-        val text = if (isUrlOrEmailOrNumeric && rawText == "।") "." else rawText
+        val lastBefore = textBefore?.lastOrNull()
+        val isAfterAsciiWordOrDigit = lastBefore != null && lastBefore.isLetterOrDigit() && lastBefore.code < 128
+        val text = if ((isUrlOrEmailOrNumeric || isAfterAsciiWordOrDigit) && rawText == "।") "." else rawText
         val isSinglePunct = !isUrlOrEmailOrNumeric && text.length == 1 && text[0] in PUNCTUATION_CHARS
         val isCommittedWordWithPunct = !isUrlOrEmailOrNumeric && text.length > 1 && text.last() in PUNCTUATION_CHARS
         val isPunctuation = isSinglePunct || isCommittedWordWithPunct
@@ -41,7 +43,7 @@ object SmartPunctuationCoordinator {
         }
 
         if (isSinglePunct) {
-            if (text == "." && (isEnglish || textBefore?.lastOrNull()?.isDigit() == true)) {
+            if (text == "." && (isEnglish || isAfterAsciiWordOrDigit)) {
                 return PunctuationResult.PassThrough(text)
             }
             if (text == ",") {
