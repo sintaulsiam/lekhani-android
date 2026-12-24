@@ -35,6 +35,13 @@ fn colloquial_next_word_benchmark() {
         if unique.len() != preds.len() {
             duplicate_prompts += 1;
         }
+        for w in &preds {
+            assert!(
+                !w.contains("য\u{09BC}") && !w.contains("ড\u{09BC}") && !w.contains("ঢ\u{09BC}"),
+                "Non-NFC decomposed Bengali char in prediction '{w}' for '{ctx}': {preds:?}",
+                ctx = p.context
+            );
+        }
         if let Some(first) = preds.first() {
             if p.banned_slot0.iter().any(|b| b == first) {
                 slot0_banned_hits += 1;

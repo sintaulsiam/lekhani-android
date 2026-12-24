@@ -354,7 +354,7 @@ pub(crate) fn get_bengali_next_words(context: &str, right_context: Option<&str>)
                 && db.trie.get_frequency(w) > 0
         })
         .collect();
-    if !neural_cands.is_empty() {
+    let mut out = if !neural_cands.is_empty() {
         let alpha = lekhani_neural::predictor::compute_neural_alpha(
             ngram_top_log_prob,
             true,  // get_bengali_next_words is always called after a word boundary
@@ -375,7 +375,17 @@ pub(crate) fn get_bengali_next_words(context: &str, right_context: Option<&str>)
         blended
     } else {
         ngram_results
+    };
+    // Enforce canonical NFC and deduplicate (prevents NFD/NFC pairs like "যায়" vs "যায়").
+    let mut seen_nfc = std::collections::HashSet::with_capacity(out.len());
+    let mut deduped = Vec::with_capacity(out.len());
+    for word in out.drain(..) {
+        let norm = nfc_normalize(&word);
+        if !norm.is_empty() && seen_nfc.insert(norm.clone()) {
+            deduped.push(norm);
+        }
     }
+    deduped
 }
 
 /// Helper to classify candidate text into semantic CandidateKind
