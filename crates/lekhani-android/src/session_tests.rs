@@ -3117,4 +3117,31 @@ fn test_lps_dicchi_smart_and_classic() {
             );
         }
     }
+
+    // Double-s English/loan endings must not trigger Bengali colloquial -se -> ছে verb rule.
+    session.reset();
+    let mut last_glasse = None;
+    for ch in "glasse".chars() {
+        last_glasse = Some(session.process_key(ch.to_string()).unwrap());
+    }
+    let glasse_res = last_glasse.unwrap();
+    assert_ne!(
+        glasse_res.preedit, "গ্লাসছে",
+        "Expected double-s word 'glasse' not to trigger -se -> ছে: {:?}",
+        glasse_res.candidates
+    );
+
+    // Unverified chandrabindu variants must not beat verified trie words in Smart mode.
+    // (When Slot 0 itself is an exact dictionary word without ঁ, bogus ঁ variants stay penalized.)
+    session.reset();
+    let mut last_gajol = None;
+    for ch in "gajol".chars() {
+        last_gajol = Some(session.process_key(ch.to_string()).unwrap());
+    }
+    let gajol_res = last_gajol.unwrap();
+    assert!(
+        gajol_res.candidates.iter().any(|c| c == "গজল"),
+        "Expected 'গজল' in candidates for 'gajol': {:?}",
+        gajol_res.candidates
+    );
 }

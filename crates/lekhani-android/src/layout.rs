@@ -1249,11 +1249,21 @@ pub(crate) fn resolve_lps_candidates_detailed(
     let mut recovered_inflected: Vec<String> = Vec::new();
     let mut pragyan_scores: Vec<(String, f64)> = Vec::new();
     let mut pragyan_top_score: f64 = f64::NEG_INFINITY;
-    if crate::avro::common_phonetic_override(&lower).is_none() && !skip_heavy_or_dead {
+    let is_english_word_fast = !is_classic
+        && !has_dict_hit
+        && override_top.is_none()
+        && input.len() >= 5
+        && input.is_ascii()
+        && input.bytes().all(|b| b.is_ascii_alphabetic())
+        && crate::english::is_recognized_english_word(input);
+    if crate::avro::common_phonetic_override(&lower).is_none()
+        && !skip_heavy_or_dead
+        && !is_english_word_fast
+    {
         let char_len = input.chars().count();
         // Fast path: match Avro's skip_pragyan_fastpath when Slot 0 is already a very common
         // exact dictionary word (freq >= 2000), saving ortho probes on ~80% of daily words.
-        if char_len <= 20 && top_dict_freq < 2000 {
+        if char_len <= 16 && top_dict_freq < 2000 {
             recovered_inflected = recover_lps_orthographic_dict_hits(
                 &db,
                 &mut candidates,
@@ -1269,14 +1279,14 @@ pub(crate) fn resolve_lps_candidates_detailed(
             // 3-6 simultaneous ambiguous chars in long Bengali compounds in microseconds).
             if !has_dict_hit
                 && !has_ortho_hit
-                && char_len <= 20
+                && char_len <= 16
                 && recover_lps_trie_ortho_hits(&lower, &db, &mut candidates)
             {
                 has_ortho_hit = true;
             }
             // Pragyan Order-4 Joint Unit LM beam decoder (shared with Avro, zero duplicate RAM):
             // recovers real-world Banglish/human spellings that deterministic + ortho DFS miss.
-            if !has_strong_dict_hit && (3..=22).contains(&input.len()) && input.is_ascii() {
+            if !has_strong_dict_hit && (3..=16).contains(&input.len()) && input.is_ascii() {
                 if let Ok(sugg) = crate::session::get_phonetic_suggestion().try_lock() {
                     let p_cands = sugg.predict_pragyan_candidates(&lower, 6);
                     for (pw, ps) in p_cands {
@@ -1362,10 +1372,10 @@ pub(crate) fn resolve_lps_candidates_detailed(
     // Banglish colloquial s -> ছ verb endings (e.g. "bolsi" -> "বলছি", "parsi" -> "পারছি")
     // Run even when formal/homograph dict hits exist (e.g. বলসি/পার্সি).
     let mut colloquial_ch_verb: Option<String> = None;
-    if !skip_heavy_or_dead {
+    if !skip_heavy_or_dead && !is_english_word_fast {
         for (suf, bn_suf) in [("si", "ছি"), ("so", "ছো"), ("se", "ছে")] {
             if let Some(stem) = lower.strip_suffix(suf) {
-                if stem.len() >= 3 {
+                if stem.len() >= 3 && !stem.ends_with('s') {
                     for sc in engine.convert_to_strings(stem).into_iter().take(2) {
                         let probe = format!("{}{}", crate::probaho::nfc_normalize(&sc), bn_suf);
                         if db.is_exact_dictionary_word(&probe) || db.trie.contains_exact(&probe) {
@@ -1546,6 +1556,12 @@ pub(crate) fn resolve_lps_candidates_detailed(
             } else {
                 0
             };
+            let bogus_cb_penalty =
+                if cand.contains('ঁ') && !input.contains('^') && !db.trie.contains_exact(&cand) {
+                    160i64
+                } else {
+                    0i64
+                };
             let score = if is_dict {
                 let is_colloq = colloquial_ch_verb.as_deref() == Some(cand.as_str());
                 let feat = compute_lps_rank_features(
@@ -1562,8 +1578,9 @@ pub(crate) fn resolve_lps_candidates_detailed(
                 // Base dict frequency + Pragyan beam score dominate; RankWeights + LM break ties.
                 (freq as i64) * 2 + pragyan_bonus * 4 + (weights.compute_score(&feat) as i64 / 4)
                     - (cost as i64 * 40)
+                    - bogus_cb_penalty
             } else {
-                pragyan_bonus - (cost as i64 * 40)
+                pragyan_bonus - (cost as i64 * 40) - bogus_cb_penalty
             };
             keyed.push((cand, (is_alias, is_bo, is_dict, score, !is_spurious_o)));
         }
