@@ -429,16 +429,14 @@ fn build_lps_chips_from_parsed(
             for c in &cand.chips {
                 if c.siblings.len() > 1 && c.char_index < base_chars.len() {
                     let base_ch = base_chars[c.char_index];
-                    let active_ch = base_ch.to_string();
-                    let matches_class = c.siblings.iter().any(|s| s == &active_ch)
-                        || (('\u{0995}'..='\u{09B9}').contains(&base_ch)
-                            && c.active
-                                .chars()
-                                .next()
-                                .is_some_and(|ac| ('\u{0995}'..='\u{09B9}').contains(&ac)));
-                    if !matches_class {
+                    if !lekhani_parser::lps::is_lps_chip_class_aligned(
+                        base_ch,
+                        &c.active,
+                        &c.siblings,
+                    ) {
                         continue;
                     }
+                    let active_ch = base_ch.to_string();
                     let mut sibs = c.siblings.clone();
                     if !sibs.contains(&active_ch) {
                         sibs.insert(0, active_ch.clone());
@@ -537,23 +535,10 @@ fn build_lps_chips_from_parsed(
         // When swapping a consonant immediately after another bare consonant that forms
         // a licit Bengali cluster (e.g. কাণদ -> ড => কাণ্ড, কষত -> ট => কষ্ট), also check
         // the conjunct form so the chip ranks with the dictionary word's frequency.
-        if exact_freq == 0 && idx > 0 {
-            let mut prev_buf = [0u8; 4];
-            let prev_str = base_chars[idx - 1].encode_utf8(&mut prev_buf);
-            let mut next_buf = [0u8; 4];
-            let forms_cluster = sib.chars().next().is_some_and(|sc| {
-                lekhani_parser::lps::is_licit_cluster(prev_str, sc.encode_utf8(&mut next_buf))
-            });
-            if forms_cluster {
-                let mut conj = String::with_capacity(out.len() + 3);
-                for (i, ch) in base_chars.iter().enumerate() {
-                    if i == idx {
-                        conj.push('্');
-                        conj.push_str(sib);
-                    } else {
-                        conj.push(*ch);
-                    }
-                }
+        if exact_freq == 0 {
+            if let Some(conj) =
+                lekhani_parser::lps::build_licit_conjunct_variant(&base_chars, idx, sib)
+            {
                 let conj_nfc = nfc_normalize(&conj);
                 let conj_freq = db.get_frequency(&conj_nfc) as i64;
                 if conj_freq > 0 {
@@ -838,28 +823,12 @@ impl AndroidLekhaniSession {
         // If swapping a consonant immediately after another bare consonant that forms a licit
         // Bengali cluster (e.g. কাণড -> কাণ্ড, কষট -> কষ্ট) misses the dictionary while the
         // conjunct is a real dictionary word, promote the conjunct.
-        let updated = if idx > 0
-            && idx < base_chars.len()
-            && !replacement.is_empty()
-            && !db.is_exact_dictionary_word(&updated)
+        let updated = if !db.is_exact_dictionary_word(&updated)
             && !db.trie.contains_exact(&updated)
         {
-            let mut prev_buf = [0u8; 4];
-            let prev_str = base_chars[idx - 1].encode_utf8(&mut prev_buf);
-            let mut next_buf = [0u8; 4];
-            let forms_cluster = replacement.chars().next().is_some_and(|rc| {
-                lekhani_parser::lps::is_licit_cluster(prev_str, rc.encode_utf8(&mut next_buf))
-            });
-            if forms_cluster {
-                let mut conj = String::with_capacity(base_text.len() + replacement.len() + 3);
-                for (i, ch) in base_chars.iter().enumerate() {
-                    if i == idx {
-                        conj.push('্');
-                        conj.push_str(&replacement);
-                    } else {
-                        conj.push(*ch);
-                    }
-                }
+            if let Some(conj) =
+                lekhani_parser::lps::build_licit_conjunct_variant(&base_chars, idx, &replacement)
+            {
                 let conj_nfc = nfc_normalize(&conj);
                 if db.is_exact_dictionary_word(&conj_nfc) || db.trie.contains_exact(&conj_nfc) {
                     conj_nfc

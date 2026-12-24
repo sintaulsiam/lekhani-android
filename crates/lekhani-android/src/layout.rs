@@ -166,35 +166,7 @@ fn recover_lps_skeleton_candidates(
     }
 }
 
-pub(crate) fn lps_ortho_alts(ch: char) -> &'static [char] {
-    match ch {
-        'ি' => &['ী'],
-        'ী' => &['ি'],
-        'ু' => &['ূ'],
-        'ূ' => &['ু'],
-        'ন' => &['ণ'],
-        'ণ' => &['ন'],
-        'ত' => &['ট', 'ৎ'],
-        'ট' => &['ত'],
-        'ৎ' => &['ত'],
-        'থ' => &['ঠ'],
-        'ঠ' => &['থ'],
-        'দ' => &['ড'],
-        'ড' => &['দ'],
-        'ধ' => &['ঢ'],
-        'ঢ' => &['ধ'],
-        'র' => &['ড়'],
-        'ড়' => &['র'],
-        'শ' => &['ষ', 'স'],
-        'ষ' => &['শ', 'স'],
-        'স' => &['শ', 'ষ'],
-        'জ' => &['য'],
-        'য' => &['জ'],
-        'ং' => &['ঙ'],
-        'ঙ' => &['ং'],
-        _ => &[],
-    }
-}
+pub(crate) use lekhani_parser::lps::lps_ortho_alts;
 
 #[inline]
 fn dedup_nfc_in_place(candidates: &mut Vec<String>) {
@@ -1070,92 +1042,7 @@ fn append_lps_okar_fallback(input: &str, candidates: &mut Vec<String>) {
     }
 }
 
-pub(crate) fn expand_lps_shift_shortcuts(input: &str) -> std::borrow::Cow<'_, str> {
-    let has_shortcut = input.bytes().any(|b| {
-        matches!(
-            b,
-            b'T' | b'D' | b'N' | b'S' | b'R' | b'J' | b'Y' | b'I' | b'U'
-        )
-    });
-    if !has_shortcut
-        || (input.len() >= 2
-            && input
-                .bytes()
-                .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit()))
-    {
-        return std::borrow::Cow::Borrowed(input);
-    }
-
-    let bytes = input.as_bytes();
-    let mut out = String::with_capacity(input.len() + 4);
-    let mut i = 0;
-    while i < bytes.len() {
-        let b = bytes[i];
-        let next = bytes.get(i + 1).copied();
-        match b {
-            b'T' if matches!(next, Some(b'h' | b'H')) => {
-                out.push_str("th'");
-                i += 2;
-            }
-            b'D' if matches!(next, Some(b'h' | b'H')) => {
-                out.push_str("dh'");
-                i += 2;
-            }
-            b'T' => {
-                out.push_str("t'");
-                i += 1;
-            }
-            b'D' => {
-                out.push_str("d'");
-                i += 1;
-            }
-            b'N' => {
-                out.push_str("n'");
-                i += 1;
-            }
-            b'S' => {
-                out.push_str("s'");
-                i += 1;
-            }
-            b'R' => {
-                out.push_str("r'");
-                i += 1;
-            }
-            b'J' => {
-                out.push_str("j'");
-                i += 1;
-            }
-            b'Y' => {
-                out.push_str("y'");
-                i += 1;
-            }
-            b'I' => {
-                out.push_str("ii");
-                i += 1;
-            }
-            b'U' => {
-                out.push_str("uu");
-                i += 1;
-            }
-            _ => {
-                // Non-ASCII UTF-8 bytes are copied intact via char iteration if encountered
-                if b.is_ascii() {
-                    out.push(b as char);
-                    i += 1;
-                } else {
-                    let rest = &input[i..];
-                    if let Some(ch) = rest.chars().next() {
-                        out.push(ch);
-                        i += ch.len_utf8();
-                    } else {
-                        break;
-                    }
-                }
-            }
-        }
-    }
-    std::borrow::Cow::Owned(out)
-}
+pub(crate) use lekhani_parser::lps::expand_lps_shift_shortcuts;
 
 pub(crate) fn resolve_lps_candidates(state: &SessionState, input: &str) -> Vec<String> {
     resolve_lps_candidates_detailed(state, input).0
