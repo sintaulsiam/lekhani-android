@@ -14,6 +14,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -53,6 +54,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -308,10 +310,25 @@ fun ContributeImprovementsDialog(
                                 if (isEnglish) "All ${nonPairCandidates.size}"
                                 else "সব ${nonPairCandidates.size}"
                             }
+                            val selectedChipColors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                             FilterChip(
                                 selected = selectedCategory == null,
                                 onClick = { selectedCategory = null },
-                                label = { Text(allLabel) },
+                                label = { Text(allLabel, fontWeight = if (selectedCategory == null) FontWeight.SemiBold else FontWeight.Medium) },
+                                colors = selectedChipColors,
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = selectedCategory == null,
+                                    borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                                    selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                                    borderWidth = 1.dp,
+                                    selectedBorderWidth = 1.dp,
+                                ),
                             )
 
                             val orderedKinds = listOf(
@@ -326,10 +343,20 @@ fun ContributeImprovementsDialog(
                                 if (total > 0) {
                                     val sel = selectedCountsByKind[kind] ?: 0
                                     val chipText = if (sel > 0) "$label $sel/$total" else "$label $total"
+                                    val isSelected = selectedCategory == kind
                                     FilterChip(
-                                        selected = selectedCategory == kind,
+                                        selected = isSelected,
                                         onClick = { selectedCategory = kind },
-                                        label = { Text(chipText) },
+                                        label = { Text(chipText, fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium) },
+                                        colors = selectedChipColors,
+                                        border = FilterChipDefaults.filterChipBorder(
+                                            enabled = true,
+                                            selected = isSelected,
+                                            borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                                            selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                                            borderWidth = 1.dp,
+                                            selectedBorderWidth = 1.dp,
+                                        ),
                                     )
                                 }
                             }
@@ -455,34 +482,75 @@ fun ContributeImprovementsDialog(
                             }
                         }
 
-                        // Collapsible exact JSON preview
+                        // Collapsible syntax-highlighted exact JSON preview
                         AnimatedVisibility(
                             visible = showJsonPreview && selectedItems.isNotEmpty(),
                             enter = expandVertically() + fadeIn(),
                             exit = shrinkVertically() + fadeOut(),
                         ) {
+                            val keyColor = MaterialTheme.colorScheme.primary
+                            val valueColor = MaterialTheme.colorScheme.tertiary
+                            val numberColor = MaterialTheme.colorScheme.secondary
+                            val punctColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            val highlightedJson = remember(payloadJson, keyColor, valueColor, numberColor, punctColor) {
+                                highlightJson(
+                                    json = payloadJson,
+                                    keyColor = keyColor,
+                                    valueColor = valueColor,
+                                    numberColor = numberColor,
+                                    punctColor = punctColor,
+                                )
+                            }
                             Surface(
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
                                 shape = RoundedCornerShape(16.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(top = 8.dp, bottom = 8.dp),
                             ) {
-                                Text(
-                                    text = payloadJson,
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = 10.5.sp,
-                                        lineHeight = 14.sp,
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(max = 128.dp)
-                                        .verticalScroll(rememberScrollState())
-                                        .horizontalScroll(rememberScrollState())
-                                        .padding(12.dp),
-                                )
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text(
+                                            text = if (isEnglish) "Exact JSON · ${payloadJson.toByteArray().size} B"
+                                            else "JSON · ${payloadJson.toByteArray().size} বাইট",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        IconButton(
+                                            onClick = { copyToClipboard(context, payloadJson, isEnglish) },
+                                            modifier = Modifier.size(30.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.ContentCopy,
+                                                contentDescription = if (isEnglish) "Copy JSON" else "JSON কপি করুন",
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(15.dp),
+                                            )
+                                        }
+                                    }
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                                    Text(
+                                        text = highlightedJson,
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = 11.sp,
+                                            lineHeight = 16.sp,
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(max = 220.dp)
+                                            .verticalScroll(rememberScrollState())
+                                            .horizontalScroll(rememberScrollState())
+                                            .padding(12.dp),
+                                    )
+                                }
                             }
                         }
 
@@ -630,34 +698,35 @@ private fun ContributionItemRow(
     )
     val dimColor = MaterialTheme.colorScheme.onSurfaceVariant
     val primaryTextColor = MaterialTheme.colorScheme.onSurface
+    val accentColor = MaterialTheme.colorScheme.primary
 
-    val formattedLabel = remember(item, dimColor, primaryTextColor) {
+    val formattedLabel = remember(item, dimColor, primaryTextColor, accentColor) {
         buildAnnotatedString {
             when (item.kind) {
                 ContributionKind.MISSING_WORD -> {
-                    withStyle(SpanStyle(color = primaryTextColor, fontWeight = FontWeight.Medium)) {
+                    withStyle(SpanStyle(color = primaryTextColor, fontWeight = FontWeight.SemiBold)) {
                         append(item.targetBn)
                     }
                 }
                 ContributionKind.WORD_BIGRAM -> {
-                    withStyle(SpanStyle(color = primaryTextColor, fontWeight = FontWeight.Medium)) {
+                    withStyle(SpanStyle(color = primaryTextColor, fontWeight = FontWeight.SemiBold)) {
                         append(item.sourceKey)
                     }
-                    withStyle(SpanStyle(color = dimColor)) {
+                    withStyle(SpanStyle(color = accentColor, fontWeight = FontWeight.Bold)) {
                         append("  +  ")
                     }
-                    withStyle(SpanStyle(color = primaryTextColor, fontWeight = FontWeight.Medium)) {
+                    withStyle(SpanStyle(color = primaryTextColor, fontWeight = FontWeight.SemiBold)) {
                         append(item.targetBn)
                     }
                 }
                 else -> {
-                    withStyle(SpanStyle(color = dimColor)) {
+                    withStyle(SpanStyle(color = dimColor, fontWeight = FontWeight.Medium)) {
                         append(item.sourceKey)
                     }
-                    withStyle(SpanStyle(color = dimColor.copy(alpha = 0.7f))) {
+                    withStyle(SpanStyle(color = dimColor.copy(alpha = 0.65f))) {
                         append("  →  ")
                     }
-                    withStyle(SpanStyle(color = primaryTextColor, fontWeight = FontWeight.Medium)) {
+                    withStyle(SpanStyle(color = accentColor, fontWeight = FontWeight.SemiBold)) {
                         append(item.targetBn)
                     }
                 }
@@ -795,6 +864,63 @@ private fun SentConfirmationContent(
                 modifier = Modifier.weight(1f),
             ) {
                 Text(if (isEnglish) "Done" else "ঠিক আছে")
+            }
+        }
+    }
+}
+
+private fun highlightJson(
+    json: String,
+    keyColor: Color,
+    valueColor: Color,
+    numberColor: Color,
+    punctColor: Color,
+) = buildAnnotatedString {
+    var i = 0
+    val n = json.length
+    while (i < n) {
+        val ch = json[i]
+        when {
+            ch == '"' -> {
+                val start = i
+                i++
+                while (i < n) {
+                    if (json[i] == '\\' && i + 1 < n) {
+                        i += 2
+                        continue
+                    }
+                    if (json[i] == '"') {
+                        i++
+                        break
+                    }
+                    i++
+                }
+                var j = i
+                while (j < n && json[j].isWhitespace()) j++
+                val isKey = j < n && json[j] == ':'
+                val token = json.substring(start, i)
+                withStyle(
+                    SpanStyle(
+                        color = if (isKey) keyColor else valueColor,
+                        fontWeight = if (isKey) FontWeight.SemiBold else FontWeight.Normal,
+                    ),
+                ) {
+                    append(token)
+                }
+            }
+            ch.isDigit() || (ch == '-' && i + 1 < n && json[i + 1].isDigit()) -> {
+                val start = i
+                i++
+                while (i < n && (json[i].isDigit() || json[i] == '.')) i++
+                withStyle(SpanStyle(color = numberColor, fontWeight = FontWeight.Medium)) {
+                    append(json.substring(start, i))
+                }
+            }
+            else -> {
+                withStyle(SpanStyle(color = punctColor)) {
+                    append(ch)
+                }
+                i++
             }
         }
     }
