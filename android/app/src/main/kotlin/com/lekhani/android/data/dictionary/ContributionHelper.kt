@@ -1,0 +1,195 @@
+package com.lekhani.android.data.dictionary
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.URLEncoder
+import java.text.Normalizer
+
+/**
+ * Pure Kotlin parser, privacy sanitizer, and JSON payload builder for
+ * opt-in, zero-telemetry community dictionary & override contributions.
+ *
+ * Strictly drops:
+ *  - Raw sentences, user_bigrams, last_committed_word, timestamps, device IDs
+ *  - Digits, emails, URLs, paths, @mentions, #hashtags, mixed alphanumeric tokens
+ *  - Short ambiguous tokens (latin <= 2 chars or Bengali < 2 code points)
+ */
+object ContributionHelper {
+
+    data class LearnerSnapshot(
+        val learnedWords: List<String> = emptyList(),
+        val observingCounts: Map<String, Int> = emptyMap(),
+        val autoLearnThreshold: Int = 3,
+        val candidateMemory: Map<String, String> = emptyMap(),
+        val inputErrorMap: Map<String, String> = emptyMap(),
+        val customUserWords: List<String> = emptyList(),
+    )
+
+    enum class ContributionKind(val key: String) {
+        OVERRIDE("override"),
+        TYPO_FIX("typo_fix"),
+        MISSING_WORD("missing_word"),
+        SHORTHAND("shorthand"),
+    }
+
+    data class ContributionItem(
+        val id: String,
+        val kind: ContributionKind,
+        val sourceKey: String,
+        val targetBn: String,
+    ) {
+        fun displayLabel(): String = when (kind) {
+            ContributionKind.MISSING_WORD -> targetBn
+            else -> "$sourceKey → $targetBn"
+        }
+    }
+
+    fun parseLearnerSnapshot(exportJson: String): LearnerSnapshot {
+        if (exportJson.isBlank()) return LearnerSnapshot()
+        return runCatching {
+            val root = JSONObject(exportJson)
+            val learned = mutableListOf<String>()
+            root.optJSONArray("learned_words")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    arr.optString(i).takeIf { it.isNotBlank() }?.let { learned.add(it) }
+                }
+            }
+            val custom = mutableListOf<String>()
+            root.optJSONArray("custom_user_words")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    arr.optString(i).takeIf { it.isNotBlank() }?.let { custom.add(it) }
+                }
+            }
+            val observing = mutableMapOf<String, Int>()
+            root.optJSONObject("observed_counts")?.let { obj ->
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val v = obj.optInt(k, 0)
+                    if (k.isNotBlank() && v > 0) observing[k] = v
+                }
+            }
+            val candMem = mutableMapOf<String, String>()
+            root.optJSONObject("candidate_memory")?.let { obj ->
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val v = obj.optString(k, "")
+                    if (k.isNotBlank() && v.isNotBlank()) candMem[k] = v
+                }
+            }
+            val errMap = mutableMapOf<String, String>()
+            root.optJSONObject("input_error_map")?.let { obj ->
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val v = obj.optString(k, "")
+                    if (k.isNotBlank() && v.isNotBlank()) errMap[k] = v
+                }
+            }
+            val threshold = root.optInt("auto_learn_threshold", 3).coerceAtLeast(1)
+            LearnerSnapshot(
+                learnedWords = learned,
+                observingCounts = observing,
+                autoLearnThreshold = threshold,
+                candidateMemory = candMem,
+                inputErrorMap = errMap,
+                customUserWords = custom,
+            )
+        }.getOrDefault(LearnerSnapshot())
+    }
+
+    private fun nfc(text: String): String =
+        Normalizer.normalize(text.trim(), Normalizer.Form.NFC)
+
+    private fun isSafeLatinKey(raw: String): Boolean {
+        val s = raw.trim()
+        if (s.length <= 2 || s.length > 32) return false
+        return s.all { ch -> ch in 'a'..'z' || ch in 'A'..'Z' || ch == '\'' || ch == '-' || ch == '+' }
+    }
+
+    private fun isSafeBengaliWord(raw: String): Boolean {
+        val s = nfc(raw)
+        val cpCount = s.codePointCount(0, s.length)
+        if (cpCount < 2 || cpCount > 32) return false
+        if (s.any { it.isWhitespace() || it.isDigit() }) return false
+        // Must contain only Bengali script characters (U+0980..U+09FF excluding Bengali digits U+09E6..U+09EF)
+        return s.all { ch -> ch.code in 0x0980..0x09FF && ch.code !in 0x09E6..0x09EF }
+    }
+
+    /**
+     * Produces the sanitized, deduplicated list of contribution items eligible for
+     * explicit user review. Never includes bigrams, raw sentences, or PII-like tokens.
+     */
+    fun buildContributionCandidates(
+        snapshot: LearnerSnapshot,
+        shortcuts: Map<String, String>,
+    ): List<ContributionItem> {
+        val out = mutableListOf<ContributionItem>()
+        val seen = mutableSetOf<String>()
+
+        fun addIfNew(kind: ContributionKind, key: String, bn: String) {
+            val cleanBn = nfc(bn)
+            val cleanKey = key.trim().lowercase()
+            if (!isSafeBengaliWord(cleanBn)) return
+            if (kind != ContributionKind.MISSING_WORD && !isSafeLatinKey(cleanKey)) return
+            val id = "${kind.key}:$cleanKey:$cleanBn"
+            if (seen.add(id)) {
+                out.add(ContributionItem(id = id, kind = kind, sourceKey = cleanKey, targetBn = cleanBn))
+            }
+        }
+
+        snapshot.candidateMemory.forEach { (k, v) -> addIfNew(ContributionKind.OVERRIDE, k, v) }
+        snapshot.inputErrorMap.forEach { (k, v) -> addIfNew(ContributionKind.TYPO_FIX, k, v) }
+        shortcuts.forEach { (k, v) -> addIfNew(ContributionKind.SHORTHAND, k, v) }
+        snapshot.customUserWords.forEach { w -> addIfNew(ContributionKind.MISSING_WORD, "", w) }
+        snapshot.learnedWords.forEach { w -> addIfNew(ContributionKind.MISSING_WORD, "", w) }
+
+        return out
+    }
+
+    /**
+     * Builds the strict zero-telemetry `schemaVersion: 1` JSON payload.
+     * Contains NO userId, deviceId, timestamp, bigrams, or preferences.
+     */
+    fun buildContributionJson(
+        selected: List<ContributionItem>,
+        layoutHint: String = "LPS_PHONETIC",
+    ): String {
+        val overrides = JSONArray()
+        val typoFixes = JSONArray()
+        val missingWords = JSONArray()
+        val shorthands = JSONArray()
+
+        for (item in selected) {
+            when (item.kind) {
+                ContributionKind.OVERRIDE -> overrides.put(
+                    JSONObject().put("latin", item.sourceKey).put("bn", item.targetBn),
+                )
+                ContributionKind.TYPO_FIX -> typoFixes.put(
+                    JSONObject().put("wrong", item.sourceKey).put("bn", item.targetBn),
+                )
+                ContributionKind.MISSING_WORD -> missingWords.put(item.targetBn)
+                ContributionKind.SHORTHAND -> shorthands.put(
+                    JSONObject().put("abbr", item.sourceKey).put("bn", item.targetBn),
+                )
+            }
+        }
+
+        return JSONObject()
+            .put("schemaVersion", 1)
+            .put("layoutHint", layoutHint)
+            .put("overrides", overrides)
+            .put("typoFixes", typoFixes)
+            .put("missingWords", missingWords)
+            .put("shorthands", shorthands)
+            .toString(2)
+    }
+
+    fun buildGitHubIssueUrl(payloadJson: String): String {
+        val title = URLEncoder.encode("[Dictionary Suggestion] Opt-in community overrides", "UTF-8")
+        val bodyText = "```json\n$payloadJson\n```"
+        val body = URLEncoder.encode(bodyText, "UTF-8")
+        return "https://github.com/sintaulsiam/lekhani-engine/issues/new?title=$title&body=$body"
+    }
+}

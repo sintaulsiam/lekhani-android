@@ -1,0 +1,70 @@
+package com.lekhani.android.data.dictionary
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ContributionHelperTest {
+
+    @Test
+    fun parseLearnerSnapshot_readsObservingAndOverrides() {
+        val raw = """
+            {
+              "observed_counts": { "রেইড": 1, "টাকা": 2 },
+              "learned_words": ["বাংলাদেশ"],
+              "custom_user_words": ["লেখনী"],
+              "auto_learn_threshold": 3,
+              "candidate_memory": { "kand": "কাণ্ড" },
+              "input_error_map": { "kosht": "কষ্ট" },
+              "user_bigrams": { "এতো\tটাকা": 1 }
+            }
+        """.trimIndent()
+
+        val snap = ContributionHelper.parseLearnerSnapshot(raw)
+        assertEquals(3, snap.autoLearnThreshold)
+        assertEquals(2, snap.observingCounts.size)
+        assertEquals(1, snap.observingCounts["রেইড"])
+        assertEquals(listOf("বাংলাদেশ"), snap.learnedWords)
+        assertEquals(listOf("লেখনী"), snap.customUserWords)
+        assertEquals("কাণ্ড", snap.candidateMemory["kand"])
+        assertEquals("কষ্ট", snap.inputErrorMap["kosht"])
+    }
+
+    @Test
+    fun buildContributionCandidates_filtersPiiAndShortTokens() {
+        val snap = ContributionHelper.LearnerSnapshot(
+            candidateMemory = mapOf(
+                "kand" to "কাণ্ড",
+                "ab" to "অব", // too short
+                "user1" to "নাম", // digit in latin key
+                "foo@bar" to "মেইল", // email-like
+            ),
+            inputErrorMap = mapOf(
+                "kosht" to "কষ্ট",
+                "url" to "https://a.com", // non-Bengali
+            ),
+            customUserWords = listOf("রেইড", "১২০", "a", "hello"),
+            learnedWords = listOf("ক"),
+        )
+        val shortcuts = mapOf(
+            "bf" to "বিএফ", // too short (len 2)
+            "kmn" to "কেমন",
+        )
+
+        val items = ContributionHelper.buildContributionCandidates(snap, shortcuts)
+        val ids = items.map { it.id }.toSet()
+        assertTrue(ids.contains("override:kand:কাণ্ড"))
+        assertTrue(ids.contains("typo_fix:kosht:কষ্ট"))
+        assertTrue(ids.contains("shorthand:kmn:কেমন"))
+        assertTrue(ids.contains("missing_word::রেইড"))
+        assertEquals(4, items.size)
+
+        val json = ContributionHelper.buildContributionJson(items, layoutHint = "LPS_PHONETIC")
+        assertTrue(json.contains("\"schemaVersion\": 1"))
+        assertFalse(json.contains("userId"))
+        assertFalse(json.contains("timestamp"))
+        assertFalse(json.contains("user_bigrams"))
+        assertFalse(json.contains("foo@bar"))
+    }
+}

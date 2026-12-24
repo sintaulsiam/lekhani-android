@@ -88,6 +88,7 @@ class KeycapPaintPipelineTest {
         }
 
         override var isPowerSaveMode: Boolean = false
+        override var motionMode: KeyboardPreferences.MotionMode = KeyboardPreferences.MotionMode.AUTO
         override var isLowRamDevice: Boolean = false
         override var isPasswordField: Boolean = false
         override var textLengthBeforeCursor: Int = -1

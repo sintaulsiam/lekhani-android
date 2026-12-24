@@ -46,7 +46,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lekhani.android.data.dictionary.ContributionHelper
 import com.lekhani.android.data.dictionary.LekhaniDictionaryManager
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.net.Uri
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.ContentCopy
 import java.io.File
 
 /**
@@ -87,9 +93,11 @@ fun DictionaryManagementSheet(
     var newTriggerInput by remember { mutableStateOf("") }
     var newReplacementInput by remember { mutableStateOf("") }
 
-    // Tab 2: Learned Memory
+    // Tab 2: Learned Memory & Opt-in Contributions
     var learnedWordsCount by remember { mutableIntStateOf(dictManager.getLearnedWordsCount()) }
+    var learnerSnapshot by remember { mutableStateOf(ContributionHelper.LearnerSnapshot()) }
     var showClearLearnedConfirm by remember { mutableStateOf(false) }
+    var showContributeDialog by remember { mutableStateOf(false) }
 
     // Always reload fresh learned data & shortcuts from Device Protected Storage on open AND on resume
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
@@ -104,18 +112,23 @@ fun DictionaryManagementSheet(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     LaunchedEffect(dictManager, reloadNonce) {
-        val (freshWords, freshRules, freshLearnedCount) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             if (acFile.exists()) dictManager.loadAutocorrect(acFile.absolutePath)
             if (learnedFile.exists()) dictManager.loadLearned(learnedFile.absolutePath)
-            Triple(
+            val snap = ContributionHelper.parseLearnerSnapshot(dictManager.exportJson())
+            listOf(
                 dictManager.getUserWords(),
                 dictManager.getAutocorrectRules(),
                 dictManager.getLearnedWordsCount(),
+                snap,
             )
         }
-        userWords = freshWords
-        autocorrectRules = freshRules
-        learnedWordsCount = freshLearnedCount
+        @Suppress("UNCHECKED_CAST")
+        userWords = result[0] as List<String>
+        @Suppress("UNCHECKED_CAST")
+        autocorrectRules = result[1] as Map<String, String>
+        learnedWordsCount = result[2] as Int
+        learnerSnapshot = result[3] as ContributionHelper.LearnerSnapshot
     }
 
     // File picker launcher for JSON/Text import
@@ -770,77 +783,339 @@ fun DictionaryManagementSheet(
 
                 // ── TAB 2: Learned Typing Memory ────────────────────────────────
                 2 -> {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow
+                    val observingEntries = remember(learnerSnapshot) {
+                        learnerSnapshot.observingCounts.entries
+                            .sortedByDescending { it.value }
+                            .take(24)
+                    }
+                    val overrideEntries = remember(learnerSnapshot) {
+                        buildList {
+                            learnerSnapshot.candidateMemory.forEach { (k, v) -> add(k to v) }
+                            learnerSnapshot.inputErrorMap.forEach { (k, v) ->
+                                if (k !in learnerSnapshot.candidateMemory) add(k to v)
+                            }
+                        }
+                    }
+                    val contributionCandidates = remember(learnerSnapshot, autocorrectRules) {
+                        ContributionHelper.buildContributionCandidates(learnerSnapshot, autocorrectRules)
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    modifier = Modifier.size(40.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = Icons.Default.Speed,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.size(20.dp)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        modifier = Modifier.size(40.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Default.Speed,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column {
+                                        Text(
+                                            text = if (isEnglish) "Autonomous Typing Memory" else "অন-ডিভাইস টাইপিং মেমোরি",
+                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                                        )
+                                        Text(
+                                            text = if (isEnglish) {
+                                                "$learnedWordsCount learned • ${learnerSnapshot.observingCounts.size} observing • ${overrideEntries.size} overrides"
+                                            } else {
+                                                "$learnedWordsCount টি শেখা • ${learnerSnapshot.observingCounts.size} টি পর্যবেক্ষণে • ${overrideEntries.size} টি ওভাররাইড"
+                                            },
+                                            style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         )
                                     }
                                 }
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column {
-                                    Text(
-                                        text = if (isEnglish) "Autonomous Typing Memory" else "অন-ডিভাইস টাইপিং মেমোরি",
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+
+                                HorizontalDivider(
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                                )
+
+                                Text(
+                                    text = if (isEnglish)
+                                        "Words typed ${learnerSnapshot.autoLearnThreshold} times promote from Observing to Learned automatically. Everything stays 100% offline."
+                                    else
+                                        "${learnerSnapshot.autoLearnThreshold} বার টাইপ করা শব্দগুলো স্বয়ংক্রিয়ভাবে পর্যবেক্ষণ থেকে শেখা তালিকায় যুক্ত হয়। সবকিছু ১০০% অফলাইনে থাকে।",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+
+                                if (contributionCandidates.isNotEmpty()) {
+                                    FilledTonalButton(
+                                        onClick = { showContributeDialog = true },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = CircleShape,
+                                    ) {
+                                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            if (isEnglish) "Review & Share Improvements (${contributionCandidates.size})"
+                                            else "উন্নতি পর্যালোচনা ও শেয়ার করুন (${contributionCandidates.size})"
+                                        )
+                                    }
+                                }
+
+                                FilledTonalButton(
+                                    onClick = { showClearLearnedConfirm = true },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = CircleShape,
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                                        contentColor = MaterialTheme.colorScheme.onErrorContainer
                                     )
-                                    Text(
-                                        text = if (isEnglish) "$learnedWordsCount auto-learned words" else "$learnedWordsCount টি নিজে থেকে শেখা শব্দ",
-                                        style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    )
+                                ) {
+                                    Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(if (isEnglish) "Reset Typing History" else "টাইপিং হিস্টোরি রিসেট করুন")
                                 }
                             }
+                        }
 
-                            HorizontalDivider(
-                                thickness = 0.5.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                            )
-
-                            Text(
-                                text = if (isEnglish)
-                                    "Lekhani adapts to your typing on-device. Frequently typed words are remembered to improve candidate suggestions. Custom words and shortcuts are kept safe."
-                                else
-                                    "লেখনি সম্পূর্ণ অফলাইনে আপনার লেখার ধরন অনুযায়ী শেখে। ঘনঘন টাইপ করা শব্দগুলো পরামর্শ তালিকায় এগিয়ে থাকে। রিসেট করলেও কাস্টম শব্দ ও শর্টকাট অক্ষত থাকবে।",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-
-                            FilledTonalButton(
-                                onClick = { showClearLearnedConfirm = true },
+                        if (observingEntries.isNotEmpty()) {
+                            Surface(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = CircleShape,
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                                    contentColor = MaterialTheme.colorScheme.onErrorContainer
-                                )
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow
                             ) {
-                                Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(if (isEnglish) "Reset Typing History" else "টাইপিং হিস্টোরি রিসেট করুন")
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = if (isEnglish) "Observing (${learnerSnapshot.observingCounts.size})"
+                                        else "পর্যবেক্ষণে (${learnerSnapshot.observingCounts.size})",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    )
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        observingEntries.forEach { (word, count) ->
+                                            Surface(
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            ) {
+                                                Text(
+                                                    text = "$word ($count/${learnerSnapshot.autoLearnThreshold})",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (overrideEntries.isNotEmpty()) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = if (isEnglish) "Pinned Overrides (${overrideEntries.size})"
+                                        else "পিন করা ওভাররাইড (${overrideEntries.size})",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    )
+                                    overrideEntries.take(30).forEach { (src, bn) ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 3.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                text = src,
+                                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(12.dp),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = bn,
+                                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                                color = MaterialTheme.colorScheme.primary,
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    // ── Opt-In Community Contribution Review Dialog (Option A: Zero Backend) ──
+    if (showContributeDialog) {
+        val candidates = remember(learnerSnapshot, autocorrectRules) {
+            ContributionHelper.buildContributionCandidates(learnerSnapshot, autocorrectRules)
+        }
+        // Strictest opt-in: every checkbox starts UNCHECKED until the user explicitly selects it.
+        var selectedIds by remember(candidates) { mutableStateOf(emptySet<String>()) }
+        val selectedItems = remember(candidates, selectedIds) {
+            candidates.filter { it.id in selectedIds }
+        }
+        val payloadJson = remember(selectedItems) {
+            ContributionHelper.buildContributionJson(selectedItems)
+        }
+        AlertDialog(
+            onDismissRequest = { showContributeDialog = false },
+            title = {
+                Text(
+                    text = if (isEnglish) "Review & Share Improvements" else "উন্নতি পর্যালোচনা ও শেয়ার",
+                    fontWeight = FontWeight.Bold,
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 380.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = if (isEnglish)
+                            "Select only items you want to share. No sentences, bigrams, timestamps, or device IDs are ever included."
+                        else
+                            "শুধুমাত্র যে আইটেমগুলো শেয়ার করতে চান তা নির্বাচন করুন। কোনো বাক্য, টাইমস্ট্যাম্প বা ডিভাইস আইডি যুক্ত হয় না।",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { selectedIds = candidates.map { it.id }.toSet() }) {
+                            Text(if (isEnglish) "Select All" else "সব নির্বাচন")
+                        }
+                        TextButton(onClick = { selectedIds = emptySet() }) {
+                            Text(if (isEnglish) "Clear" else "মুছুন")
+                        }
+                    }
+                    candidates.forEach { item ->
+                        val checked = item.id in selectedIds
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    selectedIds = if (checked) selectedIds - item.id else selectedIds + item.id
+                                }
+                                .padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = checked,
+                                onCheckedChange = { isChecked ->
+                                    selectedIds = if (isChecked) selectedIds + item.id else selectedIds - item.id
+                                },
+                            )
+                            Text(
+                                text = item.displayLabel(),
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                    if (selectedItems.isNotEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = payloadJson,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                    fontSize = 10.sp,
+                                ),
+                                modifier = Modifier.padding(10.dp),
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(
+                        enabled = selectedItems.isNotEmpty(),
+                        onClick = {
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            cm?.setPrimaryClip(ClipData.newPlainText("Lekhani Suggestions", payloadJson))
+                            Toast.makeText(
+                                context,
+                                if (isEnglish) "JSON copied" else "JSON কপি হয়েছে",
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        },
+                    ) {
+                        Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(if (isEnglish) "Copy" else "কপি")
+                    }
+                    TextButton(
+                        enabled = selectedItems.isNotEmpty(),
+                        onClick = {
+                            val url = ContributionHelper.buildGitHubIssueUrl(payloadJson)
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            }.onFailure {
+                                val share = Intent(Intent.ACTION_SEND).apply {
+                                    type = "application/json"
+                                    putExtra(Intent.EXTRA_TEXT, payloadJson)
+                                }
+                                context.startActivity(Intent.createChooser(share, "Share JSON"))
+                            }
+                        },
+                    ) {
+                        Text(if (isEnglish) "GitHub" else "GitHub")
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showContributeDialog = false }) {
+                    Text(if (isEnglish) "Close" else "বন্ধ")
+                }
+            },
+        )
     }
 
     // ── Add Custom Word Dialog ──────────────────────────────────────────
