@@ -427,7 +427,17 @@ fn build_lps_chips_from_parsed(
 
     let has_latin_o = input.bytes().any(|b| b == b'o' || b == b'O');
     for (idx, &ch) in base_chars.iter().enumerate() {
-        let ortho = crate::layout::lps_ortho_alts(ch);
+        let prev_ch = if idx > 0 {
+            base_chars.get(idx - 1).copied()
+        } else {
+            None
+        };
+        let is_yaphola_ya = prev_ch == Some('্') && ch == 'য';
+        let ortho: &[char] = if is_yaphola_ya {
+            &[]
+        } else {
+            crate::layout::lps_ortho_alts(ch)
+        };
         let is_cons =
             ('\u{0995}'..='\u{09B9}').contains(&ch) || ('\u{09DC}'..='\u{09DF}').contains(&ch);
         let next_ch = base_chars.get(idx + 1).copied();
@@ -517,8 +527,27 @@ fn build_lps_chips_from_parsed(
             if siblings.len() <= 1 || idx >= base_chars.len() {
                 return None;
             }
+            // Drop any sibling that NFC-normalizes to the exact same text as `active`
+            // (prevents dead no-op ghost chips like precomposed 'য়' -> decomposed 'য়').
+            let active_nfc = nfc_normalize(&active);
+            let mut dedup_nfc = std::collections::HashSet::with_capacity(siblings.len());
+            dedup_nfc.insert(active_nfc.clone());
+            let mut filtered_sibs: Vec<String> = Vec::with_capacity(siblings.len());
+            filtered_sibs.push(active.clone());
+            for s in siblings {
+                if s == active {
+                    continue;
+                }
+                let s_nfc = nfc_normalize(&s);
+                if dedup_nfc.insert(s_nfc) {
+                    filtered_sibs.push(s);
+                }
+            }
+            if filtered_sibs.len() <= 1 {
+                return None;
+            }
             // Precompute (rank_pos, freq_score) once per sibling to avoid repeated trie scans in sort_by.
-            let mut scored_sibs: Vec<(String, bool, usize, i64)> = siblings
+            let mut scored_sibs: Vec<(String, bool, usize, i64)> = filtered_sibs
                 .into_iter()
                 .map(|s| {
                     let is_act = s == active;
