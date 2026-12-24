@@ -3082,8 +3082,37 @@ fn test_lps_dicchi_smart_and_classic() {
                 res.candidates
             );
             assert!(
-                res.candidates.get(2).map(String::as_str) != Some("দিছছি"),
-                "Unexpected non-word 'দিছছি' at Slot 2 for {raw} in {mode:?}: {:?}",
+                !res.candidates.iter().any(|c| c == "দিছছি"),
+                "Unexpected non-word 'দিছছি' for {raw} in {mode:?}: {:?}",
+                res.candidates
+            );
+        }
+    }
+
+    // Generalized unjoined doubled-consonant artifact suppression in Smart mode
+    session.set_phonetic_mode(PhoneticEngineMode::Smart);
+    let banned_pairs: &[(&str, &[&str])] = &[
+        ("jacchi", &["যাচছি"]),
+        ("khacchi", &["খচছি"]),
+        ("sotto", &["সততো", "শততো"]),
+        ("chotto", &["চোততো"]),
+        ("chitta", &["চিটটা"]),
+        ("kutta", &["কুটটা"]),
+        ("britto", &["বৃততো"]),
+        ("abba", &["অববা"]),
+        ("dabba", &["দাববা", "ডাববা", "দববা"]),
+    ];
+    for &(raw, banned) in banned_pairs {
+        session.reset();
+        let mut last = None;
+        for ch in raw.chars() {
+            last = Some(session.process_key(ch.to_string()).unwrap());
+        }
+        let res = last.unwrap();
+        for b in banned {
+            assert!(
+                !res.candidates.iter().any(|c| c == *b),
+                "Unexpected unjoined artifact '{b}' for {raw}: {:?}",
                 res.candidates
             );
         }
