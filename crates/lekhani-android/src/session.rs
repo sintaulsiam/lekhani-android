@@ -1960,7 +1960,8 @@ impl AndroidLekhaniSession {
                 {
                     if let Some(raw_old) = action.raw_input.clone() {
                         if raw_old.len() > 2
-                            && raw_old.is_ascii()
+                            && raw_old.len() <= 32
+                            && raw_old.bytes().all(|b| b.is_ascii_alphabetic())
                             && !lekhani_parser::lps::has_lps_explicit_operator(&raw_old)
                         {
                             state.pending_retype_correction = Some((
@@ -2010,6 +2011,7 @@ impl AndroidLekhaniSession {
             // Reallocate the buffer to its pre-allocated capacity to avoid
             // the composing buffer shrinking to zero capacity after `take`.
             state.composing_buffer = String::with_capacity(64);
+            let from_chip = state.lps_buffer_from_chip;
             state.pinned_lps_positions.clear();
             state.lps_buffer_from_chip = false;
             let pending_taps = std::mem::take(&mut state.pending_touch_samples);
@@ -2070,6 +2072,7 @@ impl AndroidLekhaniSession {
                     state.layout,
                     LekhaniLayoutType::Avro | LekhaniLayoutType::LpsPhonetic
                 ) && !raw.is_empty()
+                    && !from_chip
                 {
                     Some(raw.clone())
                 } else {

@@ -1550,7 +1550,9 @@ fun DictionaryManagementSheet(
                     onClick = {
                         dictManager.clearLearnedHistory()
                         dictManager.saveLearned(learnedFile.absolutePath)
-                        learnedWordsCount = dictManager.getLearnedWordsCount()
+                        learnedWordsCount = 0
+                        learnerSnapshot = ContributionHelper.LearnerSnapshot()
+                        reloadNonce++
                         showClearLearnedConfirm = false
                         Toast.makeText(context, if (isEnglish) "Typing history reset" else "টাইপিং হিস্টোরি রিসেট করা হয়েছে", Toast.LENGTH_SHORT).show()
                     },

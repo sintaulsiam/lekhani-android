@@ -255,6 +255,16 @@ fun AboutPrivacyTab(
                 }
                 var contribRules by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
                 var contribRefresh by remember { mutableIntStateOf(0) }
+                val contribLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+                androidx.compose.runtime.DisposableEffect(contribLifecycleOwner) {
+                    val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                        if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                            contribRefresh++
+                        }
+                    }
+                    contribLifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose { contribLifecycleOwner.lifecycle.removeObserver(observer) }
+                }
                 LaunchedEffect(contribRefresh) {
                     val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         val mgr = com.lekhani.android.data.dictionary.LekhaniDictionaryManager()
