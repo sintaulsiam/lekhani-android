@@ -534,31 +534,33 @@ fn build_lps_chips_from_parsed(
             .iter()
             .position(|r| r == &variant_nfc)
             .unwrap_or(usize::MAX);
-        // When swapping a consonant immediately after a bare nasal (e.g. কাণদ -> ড),
-        // also check the canonical nasal conjunct (কাণ্ড) so the chip ranks as valid.
-        if exact_freq == 0
-            && idx > 0
-            && matches!(base_chars[idx - 1], 'ণ' | 'ন' | 'ঙ' | 'ঞ' | 'ম')
-            && sib
-                .chars()
-                .next()
-                .is_some_and(|sc| ('\u{0995}'..='\u{09B9}').contains(&sc))
-        {
-            let mut conj = String::with_capacity(out.len() + 3);
-            for (i, ch) in base_chars.iter().enumerate() {
-                if i == idx {
-                    conj.push('্');
-                    conj.push_str(sib);
-                } else {
-                    conj.push(*ch);
+        // When swapping a consonant immediately after another bare consonant that forms
+        // a licit Bengali cluster (e.g. কাণদ -> ড => কাণ্ড, কষত -> ট => কষ্ট), also check
+        // the conjunct form so the chip ranks with the dictionary word's frequency.
+        if exact_freq == 0 && idx > 0 {
+            let mut prev_buf = [0u8; 4];
+            let prev_str = base_chars[idx - 1].encode_utf8(&mut prev_buf);
+            let mut next_buf = [0u8; 4];
+            let forms_cluster = sib.chars().next().is_some_and(|sc| {
+                lekhani_parser::lps::is_licit_cluster(prev_str, sc.encode_utf8(&mut next_buf))
+            });
+            if forms_cluster {
+                let mut conj = String::with_capacity(out.len() + 3);
+                for (i, ch) in base_chars.iter().enumerate() {
+                    if i == idx {
+                        conj.push('্');
+                        conj.push_str(sib);
+                    } else {
+                        conj.push(*ch);
+                    }
                 }
-            }
-            let conj_nfc = nfc_normalize(&conj);
-            let conj_freq = db.get_frequency(&conj_nfc) as i64;
-            if conj_freq > 0 {
-                exact_freq = conj_freq;
-                if let Some(cp) = ranked.iter().position(|r| r == &conj_nfc) {
-                    rank_pos = rank_pos.min(cp);
+                let conj_nfc = nfc_normalize(&conj);
+                let conj_freq = db.get_frequency(&conj_nfc) as i64;
+                if conj_freq > 0 {
+                    exact_freq = conj_freq;
+                    if let Some(cp) = ranked.iter().position(|r| r == &conj_nfc) {
+                        rank_pos = rank_pos.min(cp);
+                    }
                 }
             }
         }
@@ -833,32 +835,37 @@ impl AndroidLekhaniSession {
         };
 
         let db = get_core_database();
-        // If swapping a consonant immediately after a bare nasal (e.g. কাণদ + ড -> কাণড)
-        // misses the dictionary while its nasal conjunct (কাণ্ড) is a real dictionary word,
-        // promote the conjunct so the user isn't left with a broken non-conjunct.
+        // If swapping a consonant immediately after another bare consonant that forms a licit
+        // Bengali cluster (e.g. কাণড -> কাণ্ড, কষট -> কষ্ট) misses the dictionary while the
+        // conjunct is a real dictionary word, promote the conjunct.
         let updated = if idx > 0
             && idx < base_chars.len()
             && !replacement.is_empty()
-            && matches!(base_chars[idx - 1], 'ণ' | 'ন' | 'ঙ' | 'ঞ' | 'ম')
-            && replacement
-                .chars()
-                .next()
-                .is_some_and(|rc| ('\u{0995}'..='\u{09B9}').contains(&rc))
             && !db.is_exact_dictionary_word(&updated)
             && !db.trie.contains_exact(&updated)
         {
-            let mut conj = String::with_capacity(base_text.len() + replacement.len() + 3);
-            for (i, ch) in base_chars.iter().enumerate() {
-                if i == idx {
-                    conj.push('্');
-                    conj.push_str(&replacement);
-                } else {
-                    conj.push(*ch);
+            let mut prev_buf = [0u8; 4];
+            let prev_str = base_chars[idx - 1].encode_utf8(&mut prev_buf);
+            let mut next_buf = [0u8; 4];
+            let forms_cluster = replacement.chars().next().is_some_and(|rc| {
+                lekhani_parser::lps::is_licit_cluster(prev_str, rc.encode_utf8(&mut next_buf))
+            });
+            if forms_cluster {
+                let mut conj = String::with_capacity(base_text.len() + replacement.len() + 3);
+                for (i, ch) in base_chars.iter().enumerate() {
+                    if i == idx {
+                        conj.push('্');
+                        conj.push_str(&replacement);
+                    } else {
+                        conj.push(*ch);
+                    }
                 }
-            }
-            let conj_nfc = nfc_normalize(&conj);
-            if db.is_exact_dictionary_word(&conj_nfc) || db.trie.contains_exact(&conj_nfc) {
-                conj_nfc
+                let conj_nfc = nfc_normalize(&conj);
+                if db.is_exact_dictionary_word(&conj_nfc) || db.trie.contains_exact(&conj_nfc) {
+                    conj_nfc
+                } else {
+                    updated
+                }
             } else {
                 updated
             }
