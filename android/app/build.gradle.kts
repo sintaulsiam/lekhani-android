@@ -192,6 +192,24 @@ val cargoBuild = tasks.register<Exec>("cargoBuild") {
     }
     commandLine(cmd)
 
+    // Enable Gradle up-to-date checks so Kotlin/UI-only edits skip Cargo completely.
+    val repoRoot = rootDir.parentFile
+    inputs.property("isRelease", isRelease)
+    inputs.property("requestedAbis", requestedAbis.joinToString(","))
+    inputs.file(File(repoRoot, "Cargo.toml"))
+    inputs.file(File(repoRoot, "crates/lekhani-android/Cargo.toml"))
+    inputs.dir(File(repoRoot, "crates/lekhani-android/src"))
+    if (siblingEngineDir.isDirectory && System.getenv("CI") != "true") {
+        listOf("lekhani-parser", "lekhani-core", "lekhani-ai", "lekhani-neural").forEach { crate ->
+            val crateDir = File(siblingEngineDir, crate)
+            val crateCargo = File(crateDir, "Cargo.toml")
+            val crateSrc = File(crateDir, "src")
+            if (crateCargo.isFile) inputs.file(crateCargo)
+            if (crateSrc.isDirectory) inputs.dir(crateSrc)
+        }
+    }
+    outputs.dir(File(projectDir, "src/main/jniLibs"))
+
     onlyIf {
         val cargoBin = File(cargoHome, "cargo")
         cargoBin.exists() || (System.getenv("PATH")?.split(":")?.any { File(it, "cargo").exists() } == true)
