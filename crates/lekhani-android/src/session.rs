@@ -428,7 +428,17 @@ fn build_lps_chips_from_parsed(
         if nfc_normalize(&cand.text).chars().count() == base_chars.len() {
             for c in &cand.chips {
                 if c.siblings.len() > 1 && c.char_index < base_chars.len() {
-                    let active_ch = base_chars[c.char_index].to_string();
+                    let base_ch = base_chars[c.char_index];
+                    let active_ch = base_ch.to_string();
+                    let matches_class = c.siblings.iter().any(|s| s == &active_ch)
+                        || (('\u{0995}'..='\u{09B9}').contains(&base_ch)
+                            && c.active
+                                .chars()
+                                .next()
+                                .is_some_and(|ac| ('\u{0995}'..='\u{09B9}').contains(&ac)));
+                    if !matches_class {
+                        continue;
+                    }
                     let mut sibs = c.siblings.clone();
                     if !sibs.contains(&active_ch) {
                         sibs.insert(0, active_ch.clone());
@@ -519,11 +529,39 @@ fn build_lps_chips_from_parsed(
             }
         }
         let variant_nfc = nfc_normalize(&out);
-        let rank_pos = ranked
+        let mut exact_freq = db.get_frequency(&variant_nfc) as i64;
+        let mut rank_pos = ranked
             .iter()
             .position(|r| r == &variant_nfc)
             .unwrap_or(usize::MAX);
-        let exact_freq = db.get_frequency(&variant_nfc) as i64;
+        // When swapping a consonant immediately after a bare nasal (e.g. কাণদ -> ড),
+        // also check the canonical nasal conjunct (কাণ্ড) so the chip ranks as valid.
+        if exact_freq == 0
+            && idx > 0
+            && matches!(base_chars[idx - 1], 'ণ' | 'ন' | 'ঙ' | 'ঞ' | 'ম')
+            && sib
+                .chars()
+                .next()
+                .is_some_and(|sc| ('\u{0995}'..='\u{09B9}').contains(&sc))
+        {
+            let mut conj = String::with_capacity(out.len() + 3);
+            for (i, ch) in base_chars.iter().enumerate() {
+                if i == idx {
+                    conj.push('্');
+                    conj.push_str(sib);
+                } else {
+                    conj.push(*ch);
+                }
+            }
+            let conj_nfc = nfc_normalize(&conj);
+            let conj_freq = db.get_frequency(&conj_nfc) as i64;
+            if conj_freq > 0 {
+                exact_freq = conj_freq;
+                if let Some(cp) = ranked.iter().position(|r| r == &conj_nfc) {
+                    rank_pos = rank_pos.min(cp);
+                }
+            }
+        }
         let prefix_freq = db
             .trie
             .find_prefix_entries(&variant_nfc, 3)
@@ -795,6 +833,38 @@ impl AndroidLekhaniSession {
         };
 
         let db = get_core_database();
+        // If swapping a consonant immediately after a bare nasal (e.g. কাণদ + ড -> কাণড)
+        // misses the dictionary while its nasal conjunct (কাণ্ড) is a real dictionary word,
+        // promote the conjunct so the user isn't left with a broken non-conjunct.
+        let updated = if idx > 0
+            && idx < base_chars.len()
+            && !replacement.is_empty()
+            && matches!(base_chars[idx - 1], 'ণ' | 'ন' | 'ঙ' | 'ঞ' | 'ম')
+            && replacement
+                .chars()
+                .next()
+                .is_some_and(|rc| ('\u{0995}'..='\u{09B9}').contains(&rc))
+            && !db.is_exact_dictionary_word(&updated)
+            && !db.trie.contains_exact(&updated)
+        {
+            let mut conj = String::with_capacity(base_text.len() + replacement.len() + 3);
+            for (i, ch) in base_chars.iter().enumerate() {
+                if i == idx {
+                    conj.push('্');
+                    conj.push_str(&replacement);
+                } else {
+                    conj.push(*ch);
+                }
+            }
+            let conj_nfc = nfc_normalize(&conj);
+            if db.is_exact_dictionary_word(&conj_nfc) || db.trie.contains_exact(&conj_nfc) {
+                conj_nfc
+            } else {
+                updated
+            }
+        } else {
+            updated
+        };
         if !state.is_private_field
             && state.auto_learn_enabled
             && !state.is_classic_mode()

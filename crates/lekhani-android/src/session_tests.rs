@@ -2960,4 +2960,33 @@ fn test_lps_chip_tap_hides_synthetic_exact_and_keeps_ortho_alternates() {
         "Expected inverse ণ -> ন toggle-back chip to remain available, got: {:?}",
         chips_after
     );
+
+    // Explicit `kan'd` in Classic parses without hasanta (কাণদ); tapping ড must promote কাণ্ড
+    // and `kando` must never attach a consonant chip to the vowel sign ো.
+    session.reset();
+    for ch in ["k", "a", "n", "'", "d"] {
+        let _ = session.process_key(ch.into()).unwrap();
+    }
+    let chips_kand_exact = session.get_lps_letter_chips();
+    let d_chip = chips_kand_exact
+        .iter()
+        .find(|c| c.active == "দ" && c.siblings.iter().any(|s| s == "ড"))
+        .expect("Expected দ -> ড chip on kan'd");
+    let after_d = session
+        .apply_lps_letter_chip(d_chip.char_index, "ড".into())
+        .unwrap();
+    assert_eq!(after_d.preedit, "কাণ্ড");
+
+    session.reset();
+    for ch in ["k", "a", "n", "d", "o"] {
+        let _ = session.process_key(ch.into()).unwrap();
+    }
+    let chips_kando = session.get_lps_letter_chips();
+    assert!(
+        !chips_kando
+            .iter()
+            .any(|c| c.active == "ো" && c.siblings.iter().any(|s| s == "ড" || s == "দ")),
+        "Vowel sign ো must never receive consonant chips: {:?}",
+        chips_kando
+    );
 }
