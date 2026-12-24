@@ -296,6 +296,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
         override fun postInvalidateDelayed(delayMs: Long) = this@KeyboardCanvasView.postInvalidateDelayed(delayMs)
         override val isPowerSaveMode: Boolean get() = this@KeyboardCanvasView.cachedPowerSaveMode
         override val isLowRamDevice: Boolean get() = this@KeyboardCanvasView.cachedLowRamDevice
+        override val motionMode: KeyboardPreferences.MotionMode get() = this@KeyboardCanvasView.motionMode
         override val isPasswordField: Boolean get() = this@KeyboardCanvasView.isPasswordField
         override val textLengthBeforeCursor: Int get() = this@KeyboardCanvasView.cachedTextLength
         override val isSpaceLayoutCarouselActive: Boolean get() = touchGestureDispatcher.isSpaceLayoutCarouselActive
@@ -343,6 +344,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
         }
     }
     @Volatile private var cachedPowerSaveMode: Boolean = false
+    @Volatile private var motionMode: KeyboardPreferences.MotionMode = KeyboardPreferences.MotionMode.AUTO
     private var lastPowerSavePollMs: Long = 0L
 
     private fun refreshPowerSaveStateIfNeeded() {
@@ -599,6 +601,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
         this.showKeyHints = prefs.showKeyHints
         this.swipeUpFlickEnabled = prefs.isSwipeUpFlickActive(layoutType)
         this.longPressClipboardShortcuts = prefs.longPressClipboardShortcuts
+        this.motionMode = prefs.motionMode
         syncHeatmapPrefs(prefs)
 
         val styleId = prefs.fontStyle

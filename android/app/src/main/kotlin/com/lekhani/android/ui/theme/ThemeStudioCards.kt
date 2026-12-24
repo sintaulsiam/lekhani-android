@@ -1527,6 +1527,80 @@ internal fun ThemePreviewBottomBar(
                     }
                 }
             } // end Effects Row
+            // Motion mode control + transparent paused-by-OS status hint
+            run {
+                val motionCtx = androidx.compose.ui.platform.LocalContext.current
+                val motionPrefs = remember(motionCtx) {
+                    com.lekhani.android.data.settings.KeyboardPreferences.get(motionCtx)
+                }
+                var motionMode by remember { mutableStateOf(motionPrefs.motionMode) }
+                val isPowerSave = remember(motionCtx, motionMode) {
+                    runCatching {
+                        motionCtx.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode == true
+                    }.getOrDefault(false)
+                }
+                val sysAnimEnabled = remember(motionMode) {
+                    runCatching { android.animation.ValueAnimator.areAnimatorsEnabled() }.getOrDefault(true)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    com.lekhani.android.ui.components.SettingsSegmentedRow(
+                        label = if (isEnglish) "Motion" else "মোশন",
+                        options = listOf(
+                            KeyboardPreferences.MotionMode.AUTO to (if (isEnglish) "Auto" else "অটো"),
+                            KeyboardPreferences.MotionMode.ON to (if (isEnglish) "On" else "চালু"),
+                            KeyboardPreferences.MotionMode.OFF to (if (isEnglish) "Off" else "বন্ধ"),
+                        ),
+                        selectedValue = motionMode,
+                        onSelect = { mode ->
+                            motionMode = mode
+                            motionPrefs.motionMode = mode
+                        },
+                    )
+                    if (motionMode == KeyboardPreferences.MotionMode.AUTO && (isPowerSave || !sysAnimEnabled)) {
+                        val reason = when {
+                            isPowerSave -> if (isEnglish) "Paused by Battery Saver" else "ব্যাটারি সেভার চালু থাকায় থামানো আছে"
+                            else -> if (isEnglish) "System animations are off" else "সিস্টেম অ্যানিমেশন বন্ধ আছে"
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(
+                                    imageVector = if (isPowerSave) Icons.Filled.Bolt else Icons.Filled.Animation,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Text(
+                                    text = reason,
+                                    fontSize = 11.5.sp,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = if (isEnglish) "Keep On" else "চালু রাখুন",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .clickable {
+                                            motionMode = KeyboardPreferences.MotionMode.ON
+                                            motionPrefs.motionMode = KeyboardPreferences.MotionMode.ON
+                                        }
+                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             // Contextual Heatmap controls — shown ONLY when Heat effect is enabled
             if ((selectedEffectsMask and com.lekhani.android.theme.PressEffect.HEATMAP.bit) != 0) {
                 val heatCtx = androidx.compose.ui.platform.LocalContext.current

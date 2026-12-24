@@ -98,6 +98,7 @@ class KeycapPaintPipeline(
         fun postInvalidateDelayed(delayMs: Long)
         val isPowerSaveMode: Boolean
         val isLowRamDevice: Boolean
+        val motionMode: com.lekhani.android.data.settings.KeyboardPreferences.MotionMode
         val isPasswordField: Boolean
         val textLengthBeforeCursor: Int
         val isSpaceLayoutCarouselActive: Boolean
@@ -1117,7 +1118,7 @@ class KeycapPaintPipeline(
                         auroraLowResBitmap = lBmp
                         auroraLowResCanvas = lCanvas
                     }
-                    val t = if (host.isPowerSaveMode || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                    val t = if (!isMotionEnabled(host)) {
                         0.4f
                     } else {
                         (SystemClock.uptimeMillis() % 28000L) / 28000f * (2f * Math.PI.toFloat())
@@ -1211,7 +1212,7 @@ class KeycapPaintPipeline(
                 KeySurfaceStyle.CONSTELLATION_DRIFT -> {
                     val w = host.width
                     val h = host.height
-                    val tSec = if (host.isPowerSaveMode || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                    val tSec = if (!isMotionEnabled(host)) {
                         12f
                     } else {
                         (SystemClock.uptimeMillis() % 600000L) / 1000f
@@ -1294,11 +1295,18 @@ class KeycapPaintPipeline(
         }
     }
 
+    private fun isMotionEnabled(host: Host): Boolean = when (host.motionMode) {
+        com.lekhani.android.data.settings.KeyboardPreferences.MotionMode.OFF -> false
+        com.lekhani.android.data.settings.KeyboardPreferences.MotionMode.ON -> true
+        com.lekhani.android.data.settings.KeyboardPreferences.MotionMode.AUTO ->
+            android.animation.ValueAnimator.areAnimatorsEnabled() && !host.isPowerSaveMode
+    }
+
     private fun renderRestOfFrame(canvas: Canvas, host: Host, activeTheme: KeyboardTheme, density: Float) {
 
         val isReactiveRipple = activeTheme.isRgbChroma && activeTheme.chromaMode == ChromaMode.REACTIVE_RIPPLE && !host.isPasswordField
         val isContinuousChroma = activeTheme.isRgbChroma && !isReactiveRipple && !host.isPasswordField
-        val animatorsEnabled = android.animation.ValueAnimator.areAnimatorsEnabled() && !host.isPowerSaveMode
+        val animatorsEnabled = isMotionEnabled(host)
         // Track Jelly Squash trigger (fixed touch rect; drawing-only scale)
         if (activeTheme.hasPressEffect(PressEffect.JELLY_SQUASH) && !host.isPasswordField && animatorsEnabled) {
             if (host.pressedKeyIndex in host.resolvedKeys.indices && host.pressedKeyIndex != jellyLastPressedIndex) {

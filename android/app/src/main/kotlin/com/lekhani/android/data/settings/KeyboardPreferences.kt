@@ -143,6 +143,22 @@ class KeyboardPreferences private constructor(context: Context) {
         get() = prefs.getInt(KEY_PREVIEW_EFFECTS_MASK, -1)
         set(value) = prefs.edit().putInt(KEY_PREVIEW_EFFECTS_MASK, value).apply()
 
+    enum class MotionMode(val key: String) {
+        AUTO("auto"),
+        ON("on"),
+        OFF("off");
+
+        companion object {
+            fun fromKey(raw: String?): MotionMode =
+                entries.firstOrNull { it.key == raw } ?: AUTO
+        }
+    }
+
+    /** Controls canvas ripples, theme loops, and press animations (AUTO, ON, OFF). */
+    var motionMode: MotionMode
+        get() = MotionMode.fromKey(prefs.getString(KEY_MOTION_MODE, MotionMode.AUTO.key))
+        set(value) = prefs.edit().putString(KEY_MOTION_MODE, value.key).apply()
+
     /** Tap feedback style for continuous chroma themes: SHOCKWAVE, KEY_GLOW, or OFF. */
     var chromaTapEffect: String
         get() = prefs.getString(KEY_CHROMA_TAP_EFFECT, CHROMA_TAP_SHOCKWAVE) ?: CHROMA_TAP_SHOCKWAVE
@@ -931,6 +947,7 @@ class KeyboardPreferences private constructor(context: Context) {
         const val KEY_THEME_EFFECTS_OVERRIDES = "theme_effects_overrides"
         const val KEY_PREVIEW_EFFECTS_MASK = "preview_effects_mask"
         const val KEY_CHROMA_TAP_EFFECT = "chroma_tap_effect"
+        const val KEY_MOTION_MODE = "effects_motion_mode"
         const val KEY_THEME_CHROMA_SPEED_OVERRIDE = "theme_chroma_speed_override"
         const val KEY_THEME_GLOW_OVERRIDE = "theme_glow_override"
         const val KEY_THEME_GLASS_OVERRIDE = "theme_glass_override"
