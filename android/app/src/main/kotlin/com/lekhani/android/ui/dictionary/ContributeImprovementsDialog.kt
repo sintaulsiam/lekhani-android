@@ -90,6 +90,8 @@ import com.lekhani.android.data.dictionary.ContributionHelper
 import com.lekhani.android.data.dictionary.ContributionHelper.ContributionItem
 import com.lekhani.android.data.dictionary.ContributionHelper.ContributionKind
 import com.lekhani.android.data.settings.KeyboardPreferences
+import com.lekhani.android.data.settings.LekhaniPrefsProvider
+import com.lekhani.android.model.LayoutRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -116,6 +118,11 @@ fun ContributeImprovementsDialog(
     val coroutineScope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val contribPrefs = remember(context) { KeyboardPreferences.get(context) }
+    val activeLayoutHint = remember(context) {
+        LekhaniPrefsProvider.getDevicePrefs(context)
+            .getString(LayoutRegistry.PREF_ACTIVE_LAYOUT, "LPS_PHONETIC")
+            ?.takeIf { it.isNotBlank() } ?: "LPS_PHONETIC"
+    }
 
     var sentHashes by remember { mutableStateOf(contribPrefs.contributedItemHashes) }
     var selectedCategory by remember { mutableStateOf<ContributionKind?>(null) } // null = All (no pairs)
@@ -167,8 +174,8 @@ fun ContributeImprovementsDialog(
             }
         }
     }
-    val payloadJson = remember(selectedItems) {
-        ContributionHelper.buildContributionJson(selectedItems)
+    val payloadJson = remember(selectedItems, activeLayoutHint) {
+        ContributionHelper.buildContributionJson(selectedItems, layoutHint = activeLayoutHint)
     }
 
     ModalBottomSheet(
@@ -628,25 +635,43 @@ fun ContributeImprovementsDialog(
                                     isSubmitting = true
                                     val itemsToSend = selectedItems
                                     coroutineScope.launch {
-                                        val res = withContext(Dispatchers.IO) {
-                                            ContributionHelper.submitContribution(payloadJson)
+                                        val batchResult = withContext(Dispatchers.IO) {
+                                            ContributionHelper.submitContributionsBatched(
+                                                items = itemsToSend,
+                                                layoutHint = activeLayoutHint,
+                                            )
                                         }
                                         isSubmitting = false
-                                        res.onSuccess { count ->
+                                        if (batchResult.succeededItems.isNotEmpty()) {
+                                            val sentIds = batchResult.succeededItems.map { it.id }.toSet()
                                             contribPrefs.recordContributedItemHashes(
-                                                itemsToSend.map { it.shortHash() },
+                                                batchResult.succeededItems.map { it.shortHash() },
                                             )
                                             sentHashes = contribPrefs.contributedItemHashes
+                                            selectedIds = selectedIds - sentIds
+                                            onSubmitted()
+                                            val stillHasCategory = selectedCategory == null ||
+                                                allCandidates.any {
+                                                    it.kind == selectedCategory && it.shortHash() !in sentHashes
+                                                }
+                                            if (!stillHasCategory) selectedCategory = null
+                                        }
+                                        if (batchResult.error == null) {
                                             selectedIds = emptySet()
                                             searchQuery = ""
                                             showJsonPreview = false
-                                            lastSentCount = if (count > 0) count else itemsToSend.size
+                                            lastSentCount = batchResult.acceptedCount
                                             showSuccessState = true
-                                            onSubmitted()
-                                        }.onFailure { err ->
+                                        } else {
+                                            val partialPrefix = if (batchResult.succeededItems.isNotEmpty()) {
+                                                if (isEnglish) "Sent ${batchResult.succeededItems.size}, remaining failed: "
+                                                else "${batchResult.succeededItems.size} টি পাঠানো হয়েছে, বাকি ব্যর্থ: "
+                                            } else {
+                                                if (isEnglish) "Failed: " else "ব্যর্থ: "
+                                            }
                                             Toast.makeText(
                                                 context,
-                                                if (isEnglish) "Failed: ${err.message}" else "ব্যর্থ: ${err.message}",
+                                                "$partialPrefix${batchResult.error.message}",
                                                 Toast.LENGTH_LONG,
                                             ).show()
                                         }

@@ -68,7 +68,8 @@ export default {
     }
 
     const rawText = await request.text();
-    if (rawText.length > MAX_BODY_BYTES) {
+    const rawBytes = new TextEncoder().encode(rawText).length;
+    if (rawBytes > MAX_BODY_BYTES) {
       return jsonResponse({ error: "Payload too large" }, 413);
     }
 
@@ -85,9 +86,13 @@ export default {
 
     const layoutHint = ALLOWED_LAYOUTS.has(payload.layoutHint) ? payload.layoutHint : "UNKNOWN";
     const rows = [];
+    const seenRows = new Set();
 
     const pushRow = (kind, sourceKey, targetBn) => {
       if (rows.length >= 200) return;
+      const dedupKey = `${kind}:${sourceKey}:${targetBn}`;
+      if (seenRows.has(dedupKey)) return;
+      seenRows.add(dedupKey);
       rows.push([kind, sourceKey, targetBn, layoutHint]);
     };
 

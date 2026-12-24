@@ -160,19 +160,32 @@ class KeyboardPreferences private constructor(context: Context) {
         set(value) = prefs.edit().putString(KEY_MOTION_MODE, value.key).apply()
 
     var contributedItemHashes: Set<String>
-        get() = prefs.getStringSet(KEY_CONTRIBUTED_ITEM_HASHES, emptySet())?.toSet() ?: emptySet()
+        get() {
+            val ordered = prefs.getString(KEY_CONTRIBUTED_ITEM_HASHES_ORDERED, null)
+            if (!ordered.isNullOrEmpty()) {
+                return ordered.split(',').filterTo(LinkedHashSet()) { it.isNotBlank() }
+            }
+            return prefs.getStringSet(KEY_CONTRIBUTED_ITEM_HASHES, emptySet())
+                ?.toCollection(LinkedHashSet()) ?: emptySet()
+        }
         set(value) {
-            val capped = if (value.size > 500) value.toList().takeLast(500).toSet() else value
-            prefs.edit().putStringSet(KEY_CONTRIBUTED_ITEM_HASHES, capped).apply()
+            val capped = if (value.size > 500) value.toList().takeLast(500) else value.toList()
+            prefs.edit()
+                .putString(KEY_CONTRIBUTED_ITEM_HASHES_ORDERED, capped.joinToString(","))
+                .remove(KEY_CONTRIBUTED_ITEM_HASHES)
+                .apply()
         }
 
     fun recordContributedItemHashes(newHashes: Collection<String>) {
         if (newHashes.isEmpty()) return
-        val merged = contributedItemHashes.toMutableList()
+        val merged = LinkedHashSet<String>(contributedItemHashes)
         for (h in newHashes) {
-            if (!merged.contains(h)) merged.add(h)
+            if (h.isNotBlank()) {
+                merged.remove(h)
+                merged.add(h)
+            }
         }
-        contributedItemHashes = merged.takeLast(500).toSet()
+        contributedItemHashes = merged
     }
 
     /** Tap feedback style for continuous chroma themes: SHOCKWAVE, KEY_GLOW, or OFF. */
@@ -965,6 +978,7 @@ class KeyboardPreferences private constructor(context: Context) {
         const val KEY_CHROMA_TAP_EFFECT = "chroma_tap_effect"
         const val KEY_MOTION_MODE = "effects_motion_mode"
         const val KEY_CONTRIBUTED_ITEM_HASHES = "contributed_item_hashes"
+        const val KEY_CONTRIBUTED_ITEM_HASHES_ORDERED = "contributed_item_hashes_ordered"
         const val KEY_THEME_CHROMA_SPEED_OVERRIDE = "theme_chroma_speed_override"
         const val KEY_THEME_GLOW_OVERRIDE = "theme_glow_override"
         const val KEY_THEME_GLASS_OVERRIDE = "theme_glass_override"

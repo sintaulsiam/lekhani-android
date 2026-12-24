@@ -19,6 +19,15 @@ object ContributionHelper {
     const val CONTRIBUTE_ENDPOINT_URL =
         "https://lekhani-contribute-worker.sintaulsiam.workers.dev/v1/contribute"
 
+    private const val MAX_ITEMS_PER_BUCKET = 50
+    private const val MAX_BATCH_UTF8_BYTES = 14_000
+
+    data class BatchSubmissionResult(
+        val acceptedCount: Int,
+        val succeededItems: List<ContributionItem>,
+        val error: Throwable? = null,
+    )
+
     data class LearnerSnapshot(
         val learnedWords: List<String> = emptyList(),
         val observingCounts: Map<String, Int> = emptyMap(),
@@ -243,6 +252,79 @@ object ContributionHelper {
         val bodyText = "```json\n$payloadJson\n```"
         val body = URLEncoder.encode(bodyText, "UTF-8")
         return "https://github.com/sintaulsiam/lekhani-engine/issues/new?title=$title&body=$body"
+    }
+
+    /**
+     * Splits selected items into Worker-safe batches so no bucket exceeds 50 items
+     * and no UTF-8 JSON payload exceeds 14 KB (comfortably under the 16 KB Worker limit).
+     */
+    fun chunkItemsForSubmission(
+        items: List<ContributionItem>,
+        layoutHint: String = "LPS_PHONETIC",
+        maxPerBucket: Int = MAX_ITEMS_PER_BUCKET,
+        maxUtf8Bytes: Int = MAX_BATCH_UTF8_BYTES,
+    ): List<List<ContributionItem>> {
+        if (items.isEmpty()) return emptyList()
+        val batches = mutableListOf<List<ContributionItem>>()
+        var current = mutableListOf<ContributionItem>()
+        var bucketCounts = mutableMapOf<ContributionKind, Int>()
+
+        for (item in items) {
+            val currentKindCount = bucketCounts[item.kind] ?: 0
+            val candidate = if (current.isEmpty()) listOf(item) else current + item
+            val fitsBucket = currentKindCount < maxPerBucket
+            val fitsSize = current.isEmpty() ||
+                buildContributionJson(candidate, layoutHint).toByteArray(Charsets.UTF_8).size <= maxUtf8Bytes
+
+            if (fitsBucket && fitsSize) {
+                current.add(item)
+                bucketCounts[item.kind] = currentKindCount + 1
+            } else {
+                if (current.isNotEmpty()) {
+                    batches.add(current)
+                }
+                current = mutableListOf(item)
+                bucketCounts = mutableMapOf(item.kind to 1)
+            }
+        }
+        if (current.isNotEmpty()) {
+            batches.add(current)
+        }
+        return batches
+    }
+
+    /**
+     * Submits selected items in Worker-safe batches. If a later batch fails,
+     * returns all previously succeeded items so the caller only marks succeeded
+     * items as sent and leaves remaining items selectable for retry.
+     */
+    fun submitContributionsBatched(
+        items: List<ContributionItem>,
+        layoutHint: String = "LPS_PHONETIC",
+        endpointUrl: String = CONTRIBUTE_ENDPOINT_URL,
+    ): BatchSubmissionResult {
+        val batches = chunkItemsForSubmission(items, layoutHint)
+        var totalAccepted = 0
+        val succeeded = mutableListOf<ContributionItem>()
+
+        for (batch in batches) {
+            val json = buildContributionJson(batch, layoutHint)
+            val res = submitContribution(json, endpointUrl)
+            val accepted = res.getOrElse { err ->
+                return BatchSubmissionResult(
+                    acceptedCount = totalAccepted,
+                    succeededItems = succeeded,
+                    error = err,
+                )
+            }
+            totalAccepted += if (accepted > 0) accepted else batch.size
+            succeeded.addAll(batch)
+        }
+        return BatchSubmissionResult(
+            acceptedCount = totalAccepted,
+            succeededItems = succeeded,
+            error = null,
+        )
     }
 
     /**

@@ -90,4 +90,38 @@ class ContributionHelperTest {
         )
         assertFalse(filtered.any { it.id == "override:kand:কাণ্ড" })
     }
+
+    @Test
+    fun chunkItemsForSubmission_splitsLargeBucketsAndRespectsUtf8Limit() {
+        val manyWords = (1..120).map { i ->
+            ContributionHelper.ContributionItem(
+                id = "missing_word::বাংলাশব্দ${i}",
+                kind = ContributionHelper.ContributionKind.MISSING_WORD,
+                sourceKey = "",
+                targetBn = "বাংলাশব্দ",
+            )
+        }
+        val batches = ContributionHelper.chunkItemsForSubmission(manyWords, layoutHint = "AVRO")
+        assertTrue(batches.size >= 3)
+        assertEquals(120, batches.sumOf { it.size })
+        for (batch in batches) {
+            val countPerKind = batch.groupingBy { it.kind }.eachCount()
+            assertTrue(countPerKind.values.all { it <= 50 })
+            val jsonBytes = ContributionHelper.buildContributionJson(batch, layoutHint = "AVRO")
+                .toByteArray(Charsets.UTF_8).size
+            assertTrue("Expected <= 14000 bytes, got $jsonBytes", jsonBytes <= 14_000)
+        }
+    }
+
+    @Test
+    fun buildContributionJson_preservesLayoutHint() {
+        val item = ContributionHelper.ContributionItem(
+            id = "override:kand:কাণ্ড",
+            kind = ContributionHelper.ContributionKind.OVERRIDE,
+            sourceKey = "kand",
+            targetBn = "কাণ্ড",
+        )
+        val json = ContributionHelper.buildContributionJson(listOf(item), layoutHint = "PROBHAT")
+        assertTrue(json.contains("\"layoutHint\": \"PROBHAT\""))
+    }
 }
