@@ -312,6 +312,7 @@ class LekhaniInputMethodService : InputMethodService() {
         get() = assetPersistenceCoordinator.isEnglishDictLoaded
     private var previousLayoutBeforePassword: LekhaniLayoutType? = null
     private var layoutPrefListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
+    private var crossWindowBlurListener: java.util.function.Consumer<Boolean>? = null
     private var lastMeasuredKeyboardHeightPx: Int = 0
     private var lastMeasuredStripHeightPx: Int = 0
     private var lastTouchCoordinates: Pair<Float, Float>? = null
@@ -703,6 +704,7 @@ class LekhaniInputMethodService : InputMethodService() {
             devicePrefs.unregisterOnSharedPreferenceChangeListener(listener)
             layoutPrefListener = null
         }
+        unregisterCrossWindowBlurListener()
         // Launch persist and spatial export on a separate IO scope so teardown
         // never blocks the main thread on disk I/O or the Rust session mutex.
         val file = getUserLearnedFile()
@@ -814,6 +816,7 @@ class LekhaniInputMethodService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        registerCrossWindowBlurListener()
         keyboardView?.updateTextLength(info.initialSelEnd.coerceAtLeast(0))
         val engineReady = assetsReadyLatch.count == 0L
         // Defer clipboard Binder IPC and expiry pruning until after the first frame
@@ -2408,6 +2411,7 @@ class LekhaniInputMethodService : InputMethodService() {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
+        unregisterCrossWindowBlurListener()
         if (currentMode != InputViewMode.KEYBOARD) {
             setInputViewMode(InputViewMode.KEYBOARD)
         }
@@ -4358,6 +4362,32 @@ class LekhaniInputMethodService : InputMethodService() {
                 ic.sendKeyEvent(curRightUp)
             }
         }
+    }
+
+    private fun registerCrossWindowBlurListener() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) return
+        if (crossWindowBlurListener != null) return
+        val wm = getSystemService(android.view.WindowManager::class.java) ?: return
+        keyboardView?.isSystemBlurEnabled = wm.isCrossWindowBlurEnabled
+        val listener = java.util.function.Consumer<Boolean> { enabled ->
+            keyboardView?.isSystemBlurEnabled = enabled
+        }
+        try {
+            wm.addCrossWindowBlurEnabledListener(mainExecutor, listener)
+            crossWindowBlurListener = listener
+        } catch (_: Exception) {
+            crossWindowBlurListener = null
+        }
+    }
+
+    private fun unregisterCrossWindowBlurListener() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) return
+        val listener = crossWindowBlurListener ?: return
+        crossWindowBlurListener = null
+        try {
+            val wm = getSystemService(android.view.WindowManager::class.java) ?: return
+            wm.removeCrossWindowBlurEnabledListener(listener)
+        } catch (_: Exception) {}
     }
 
     private fun handleSwipeDeletePreview(wordCount: Int) {

@@ -123,6 +123,16 @@
                 <data android:scheme="lekhani" android:host="theme" />
                 <data android:scheme="lekhani" android:host="theme-pack" />
             </intent-filter>
+            <!-- Scoped portable .lekhanitheme ZIP pack filter (never application/octet-stream) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/x-lekhanitheme" />
+                <data android:pathSuffix=".lekhanitheme" />
+            </intent-filter>
         </activity>
 
         <!-- ── Direct-Boot Multi-Process Preferences Bridge ───────────────────

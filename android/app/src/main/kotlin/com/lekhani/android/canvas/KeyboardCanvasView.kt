@@ -297,6 +297,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
         override fun postInvalidateDelayed(delayMs: Long) = this@KeyboardCanvasView.postInvalidateDelayed(delayMs)
         override val isPowerSaveMode: Boolean get() = this@KeyboardCanvasView.cachedPowerSaveMode
         override val isLowRamDevice: Boolean get() = this@KeyboardCanvasView.cachedLowRamDevice
+        override val isSystemBlurEnabled: Boolean get() = this@KeyboardCanvasView.isSystemBlurEnabled
         override val motionMode: KeyboardPreferences.MotionMode get() = this@KeyboardCanvasView.motionMode
         override val isPasswordField: Boolean get() = this@KeyboardCanvasView.isPasswordField
         override val textLengthBeforeCursor: Int get() = this@KeyboardCanvasView.cachedTextLength
@@ -310,6 +311,13 @@ class KeyboardCanvasView @JvmOverloads constructor(
     var enabledLayoutLabels: List<String> = emptyList()
     var enabledLayoutIndex: Int = 0
 
+    @Volatile var isSystemBlurEnabled: Boolean = true
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
     @Volatile var isPasswordField: Boolean = false
         private set
     @Volatile var cachedTextLength: Int = -1

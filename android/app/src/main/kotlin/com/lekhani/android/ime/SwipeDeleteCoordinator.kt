@@ -29,10 +29,16 @@ internal class SwipeDeleteCoordinator(
 ) {
     var isActive: Boolean = false
         private set
+    @Volatile
+    var suppressRecomposeUntilMs: Long = 0L
+        private set
     private var anchorCursor: Int = -1
     private var previewText: String = ""
     @Volatile
     private var snapshotText: String = ""
+
+    fun isRecomposeSuppressed(): Boolean =
+        android.os.SystemClock.uptimeMillis() < suppressRecomposeUntilMs
 
     fun reset() {
         isActive = false
@@ -188,8 +194,13 @@ internal class SwipeDeleteCoordinator(
             ic.endBatchEdit()
         }
 
+        suppressRecomposeUntilMs = android.os.SystemClock.uptimeMillis() + RECOMPOSE_COOLDOWN_MS
         onWordDeletedWithUndo(UndoInfo(originalText = previewToDelete, committedText = ""))
         onCommitCleanup()
+    }
+
+    companion object {
+        const val RECOMPOSE_COOLDOWN_MS = 250L
     }
 
     private fun isWordBoundaryPunctuation(ch: Char): Boolean =

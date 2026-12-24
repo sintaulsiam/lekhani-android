@@ -6,8 +6,12 @@ import android.net.Uri
 import androidx.core.content.FileProvider
 import androidx.core.content.edit
 import org.json.JSONArray
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Locale
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 /**
  * CustomThemeManager
@@ -196,6 +200,102 @@ class CustomThemeManager private constructor(context: Context) {
     }
 
     /**
+     * Exports a single custom theme (plus optional capped WebP background artwork) into
+     * a portable `.lekhanitheme` ZIP archive and returns a share Intent via FileProvider.
+     */
+    fun createThemePackShareIntent(
+        theme: KeyboardTheme,
+        baseName: String,
+        chooserTitle: String,
+        artworkBytes: ByteArray? = null,
+    ): Intent {
+        val safeBase = sanitizeFilename(baseName).ifBlank { "lekhani_theme" }
+        val dir = File(appContext.cacheDir, "themes").apply { mkdirs() }
+        val file = File(dir, "$safeBase$EXT_THEME_PACK")
+        val themeJsonBytes = ThemeSchema.encodeThemeObject(theme).toString().toByteArray(Charsets.UTF_8)
+        ZipOutputStream(file.outputStream().buffered()).use { zip ->
+            zip.putNextEntry(ZipEntry(ENTRY_THEME_JSON))
+            zip.write(themeJsonBytes)
+            zip.closeEntry()
+            if (artworkBytes != null && artworkBytes.size in 1..MAX_PACK_ARTWORK_BYTES) {
+                zip.putNextEntry(ZipEntry(ENTRY_BACKGROUND_WEBP))
+                zip.write(artworkBytes)
+                zip.closeEntry()
+            }
+        }
+        val uri = FileProvider.getUriForFile(
+            appContext,
+            "${appContext.packageName}.fileprovider",
+            file,
+        )
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = MIME_THEME_PACK
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, "$safeBase$EXT_THEME_PACK")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        return Intent.createChooser(sendIntent, chooserTitle)
+    }
+
+    /**
+     * Safely parses a `.lekhanitheme` ZIP package from a content URI.
+     * Enforces strict entry allowlist, max entry count, and uncompressed size caps.
+     */
+    fun readThemePackFromUri(uri: Uri): Pair<KeyboardTheme, ByteArray?>? {
+        return try {
+            appContext.contentResolver.openInputStream(uri)?.use { raw ->
+                var themeJson: String? = null
+                var artwork: ByteArray? = null
+                var entryCount = 0
+                ZipInputStream(raw.buffered()).use { zip ->
+                    while (true) {
+                        val entry = zip.nextEntry ?: break
+                        entryCount++
+                        if (entryCount > MAX_PACK_ENTRIES) return null
+                        if (entry.isDirectory) {
+                            zip.closeEntry()
+                            continue
+                        }
+                        val name = entry.name
+                        if (name.contains("..") || name.contains('/') || name.contains('\\')) {
+                            return null
+                        }
+                        when (name) {
+                            ENTRY_THEME_JSON -> {
+                                val bytes = readCappedBytes(zip, MAX_PACK_JSON_BYTES) ?: return null
+                                themeJson = bytes.toString(Charsets.UTF_8)
+                            }
+                            ENTRY_BACKGROUND_WEBP -> {
+                                artwork = readCappedBytes(zip, MAX_PACK_ARTWORK_BYTES) ?: return null
+                            }
+                        }
+                        zip.closeEntry()
+                    }
+                }
+                val json = themeJson ?: return null
+                val parsed = ThemeSchema.parseThemeObject(org.json.JSONObject(json)).theme
+                parsed to artwork
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun readCappedBytes(stream: java.io.InputStream, maxBytes: Int): ByteArray? {
+        val buf = ByteArray(8192)
+        val out = ByteArrayOutputStream()
+        var total = 0
+        while (true) {
+            val read = stream.read(buf)
+            if (read <= 0) break
+            total += read
+            if (total > maxBytes) return null
+            out.write(buf, 0, read)
+        }
+        return out.toByteArray()
+    }
+
+    /**
      * Builds an Android Share Intent sharing a compact offline `lekhani://` text link.
      */
     fun createShareCodeIntent(shareCode: String, title: String, chooserTitle: String): Intent {
@@ -243,6 +343,14 @@ class CustomThemeManager private constructor(context: Context) {
     }
 
     companion object {
+        const val EXT_THEME_PACK = ".lekhanitheme"
+        const val MIME_THEME_PACK = "application/x-lekhanitheme"
+        private const val ENTRY_THEME_JSON = "theme.json"
+        private const val ENTRY_BACKGROUND_WEBP = "bg.webp"
+        private const val MAX_PACK_ENTRIES = 4
+        private const val MAX_PACK_JSON_BYTES = 256 * 1024
+        private const val MAX_PACK_ARTWORK_BYTES = 2 * 1024 * 1024
+
         private const val PREFS_NAME = "lekhani_custom_themes"
         private const val KEY_CUSTOM_THEMES_JSON = "custom_themes_json"
 

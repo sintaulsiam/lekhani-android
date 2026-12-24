@@ -98,6 +98,7 @@ class KeycapPaintPipeline(
         fun postInvalidateDelayed(delayMs: Long)
         val isPowerSaveMode: Boolean
         val isLowRamDevice: Boolean
+        val isSystemBlurEnabled: Boolean get() = true
         val motionMode: com.lekhani.android.data.settings.KeyboardPreferences.MotionMode
         val isPasswordField: Boolean
         val textLengthBeforeCursor: Int
@@ -1891,11 +1892,17 @@ class KeycapPaintPipeline(
                 jellySaved = true
             }
             val glassScale = activeTheme.glassOpacity.coerceIn(0.4f, 1.4f)
-            val useGlassAlpha = (activeTheme.surfaceStyle == KeySurfaceStyle.FROSTED_GLASS || activeTheme.hasGradient()) &&
-                kotlin.math.abs(glassScale - 1.0f) > 0.02f
+            val isGlassSurface = activeTheme.surfaceStyle == KeySurfaceStyle.FROSTED_GLASS || activeTheme.hasGradient()
+            val fallbackOpaqueGlass = isGlassSurface && !host.isSystemBlurEnabled
+            val useGlassAlpha = isGlassSurface && (fallbackOpaqueGlass || kotlin.math.abs(glassScale - 1.0f) > 0.02f)
             val prevBgAlpha = if (useGlassAlpha) bgPaint.alpha else 255
             if (useGlassAlpha) {
-                bgPaint.alpha = (prevBgAlpha * glassScale).toInt().coerceIn(36, 255)
+                val targetAlpha = if (fallbackOpaqueGlass) {
+                    maxOf((prevBgAlpha * glassScale).toInt(), 230)
+                } else {
+                    (prevBgAlpha * glassScale).toInt()
+                }
+                bgPaint.alpha = targetAlpha.coerceIn(36, 255)
             }
             canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, bgPaint)
             if (useGlassAlpha) {
