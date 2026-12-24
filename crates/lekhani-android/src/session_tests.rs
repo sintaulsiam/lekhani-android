@@ -2990,3 +2990,48 @@ fn test_lps_chip_tap_hides_synthetic_exact_and_keeps_ortho_alternates() {
         chips_kando
     );
 }
+
+#[test]
+#[serial]
+fn test_retype_correction_and_local_user_trigrams() {
+    clear_candidate_memory();
+    let session = AndroidLekhaniSession::new();
+    session.set_layout(LekhaniLayoutType::LpsPhonetic);
+    session.set_phonetic_mode(PhoneticEngineMode::Smart);
+    session.set_auto_learn_enabled(true);
+    session.reset();
+
+    // 1. Re-type correction loop: commit "kand", rapid-backspace, commit "কান্দ".
+    for ch in ["k", "a", "n", "d"] {
+        let _ = session.process_key(ch.into()).unwrap();
+    }
+    let _ = session.handle_space().unwrap();
+    let _ = session.handle_backspace().unwrap();
+    for ch in ["k", "o", "s", "h", "t"] {
+        let _ = session.process_key(ch.into()).unwrap();
+    }
+    let _ = session.handle_space_with_choice(Some("কষ্ট".into())).unwrap();
+    {
+        let db = get_core_database();
+        let learner = db.learner.read().unwrap();
+        assert_eq!(
+            learner.input_error_map.get("kand").map(String::as_str),
+            Some("কষ্ট"),
+            "Expected rapid backspace + retype to record input_error_map"
+        );
+    }
+
+    // 2. Local-only user trigram: "আমি ঢাকা যাবো" -> predicting after "আমি ঢাকা" puts "যাবো" first.
+    session.reset();
+    session.set_context("আমি ঢাকা".into());
+    let _ = session.process_key("j".into()).unwrap();
+    let _ = session.handle_space_with_choice(Some("যাবো".into())).unwrap();
+    session.set_context("আমি ঢাকা".into());
+    let preds = session.predict_next_words(3);
+    assert_eq!(
+        preds.first().map(String::as_str),
+        Some("যাবো"),
+        "Expected local user trigram to prioritize 'যাবো' after 'আমি ঢাকা', got {preds:?}"
+    );
+    clear_candidate_memory();
+}

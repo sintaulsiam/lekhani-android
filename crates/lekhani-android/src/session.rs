@@ -18,14 +18,24 @@ const MAX_CONTEXT_CHARS: usize = 512;
 pub(crate) struct CommitAction {
     pub(crate) previous_word: Option<String>,
     pub(crate) committed_text: String,
+    pub(crate) raw_input: Option<String>,
     pub(crate) timestamp: std::time::Instant,
 }
 
 impl CommitAction {
     pub(crate) fn new(previous_word: Option<String>, committed_text: String) -> Self {
+        Self::with_raw(previous_word, committed_text, None)
+    }
+
+    pub(crate) fn with_raw(
+        previous_word: Option<String>,
+        committed_text: String,
+        raw_input: Option<String>,
+    ) -> Self {
         Self {
             previous_word,
             committed_text,
+            raw_input,
             timestamp: std::time::Instant::now(),
         }
     }
@@ -108,11 +118,65 @@ pub(crate) struct SessionState {
     /// True when `composing_buffer` contains synthetic `lps::exact()` operators inserted by
     /// a chip tap or Classic backspace rather than typed directly by the user.
     pub(crate) lps_buffer_from_chip: bool,
+    /// Stashed `(old_raw, old_committed_bn, timestamp)` after a rapid backspace so committing
+    /// a different Bengali spelling within 5s records `old_raw -> new_word` into `input_error_map`.
+    pub(crate) pending_retype_correction: Option<(String, String, std::time::Instant)>,
+    /// Bounded local-only user trigram memory: `(prev2, prev1) -> Vec<(next, count)>`.
+    /// Never exported or transmitted off-device; capped at 128 contexts × 3 continuations.
+    pub(crate) user_trigrams: std::collections::HashMap<(String, String), Vec<(String, u16)>>,
 }
 
 impl SessionState {
     pub(crate) fn is_classic_mode(&self) -> bool {
         self.pure_avro_mode || self.phonetic_mode == PhoneticEngineMode::Classic
+    }
+
+    /// Records a local-only `(prev2, prev1) -> next` trigram with bounded storage.
+    pub(crate) fn record_user_trigram(&mut self, prev2: &str, prev1: &str, next: &str) {
+        if prev2.is_empty() || prev1.is_empty() || next.is_empty() {
+            return;
+        }
+        const MAX_TRIGRAM_CONTEXTS: usize = 128;
+        const MAX_TRIGRAM_CONTINUATIONS: usize = 3;
+        let key = (prev2.to_string(), prev1.to_string());
+        if !self.user_trigrams.contains_key(&key) && self.user_trigrams.len() >= MAX_TRIGRAM_CONTEXTS
+        {
+            if let Some(evict_key) = self
+                .user_trigrams
+                .iter()
+                .min_by_key(|(_, list)| list.iter().map(|(_, c)| *c).sum::<u16>())
+                .map(|(k, _)| k.clone())
+            {
+                self.user_trigrams.remove(&evict_key);
+            }
+        }
+        let list = self.user_trigrams.entry(key).or_default();
+        if let Some(entry) = list.iter_mut().find(|(w, _)| w == next) {
+            entry.1 = entry.1.saturating_add(1);
+        } else {
+            list.push((next.to_string(), 1));
+        }
+        list.sort_by_key(|a| std::cmp::Reverse(a.1));
+        if list.len() > MAX_TRIGRAM_CONTINUATIONS {
+            list.truncate(MAX_TRIGRAM_CONTINUATIONS);
+        }
+    }
+
+    /// Returns up to `limit` local-only trigram continuations for the trailing 2 words of context.
+    pub(crate) fn lookup_user_trigrams(&self, limit: usize) -> Vec<String> {
+        let mut words_buf = [""; 16];
+        let count = self.fill_context_words(&mut words_buf);
+        if count < 2 {
+            return Vec::new();
+        }
+        let key = (
+            words_buf[count - 2].to_string(),
+            words_buf[count - 1].to_string(),
+        );
+        self.user_trigrams
+            .get(&key)
+            .map(|list| list.iter().take(limit).map(|(w, _)| w.clone()).collect())
+            .unwrap_or_default()
     }
 
     pub(crate) fn append_to_context(&mut self, text: &str) {
@@ -696,6 +760,8 @@ impl AndroidLekhaniSession {
                 lps_cache: None,
                 pinned_lps_positions: Vec::with_capacity(4),
                 lps_buffer_from_chip: false,
+                pending_retype_correction: None,
+                user_trigrams: std::collections::HashMap::with_capacity(16),
             }),
         }
     }
@@ -710,6 +776,7 @@ impl AndroidLekhaniSession {
             state.composing_buffer.clear();
             state.pinned_lps_positions.clear();
             state.lps_buffer_from_chip = false;
+            state.pending_retype_correction = None;
             state.pending_touch_samples.clear();
             state.last_consonant_tap = None;
             state.lps_cache = None;
@@ -1885,6 +1952,24 @@ impl AndroidLekhaniSession {
                         );
                     };
                 }
+                if action.is_rapid_backspace(2500)
+                    && !state.is_private_field
+                    && state.auto_learn_enabled
+                    && !state.is_classic_mode()
+                {
+                    if let Some(raw_old) = action.raw_input.clone() {
+                        if raw_old.len() > 2
+                            && raw_old.is_ascii()
+                            && !lekhani_parser::lps::has_lps_explicit_operator(&raw_old)
+                        {
+                            state.pending_retype_correction = Some((
+                                raw_old,
+                                action.committed_text.clone(),
+                                std::time::Instant::now(),
+                            ));
+                        }
+                    }
+                }
                 action.undo_context(&mut state.surrounding_context);
                 state.surrounding_context_len = state.surrounding_context.chars().count();
                 state.rebuild_context_spans();
@@ -1952,6 +2037,15 @@ impl AndroidLekhaniSession {
                 && !state.is_classic_mode()
                 && state.layout != LekhaniLayoutType::English
             {
+                let mut prev2_opt: Option<String> = None;
+                {
+                    let mut wbuf = [""; 16];
+                    let wc = state.fill_context_words(&mut wbuf);
+                    if wc >= 2 {
+                        prev2_opt = Some(wbuf[wc - 2].to_string());
+                    }
+                }
+                let retype_old = state.pending_retype_correction.take();
                 let db = get_core_database();
                 if let Ok(mut learner) = db.learner.write() {
                     if !word.is_ascii() {
@@ -1959,10 +2053,31 @@ impl AndroidLekhaniSession {
                         if let Some(ref p) = prev_word {
                             learner.observe_committed_pair(p, &word);
                         }
+                        if let Some((old_raw, old_bn, ts)) = retype_old {
+                            if ts.elapsed().as_millis() <= 5000 && old_bn != word {
+                                learner.record_input_error_direct(&old_raw, &word);
+                            }
+                        }
                     }
                 }
-                state.last_commit_action = Some(CommitAction::new(prev_word, word.clone()));
+                if !word.is_ascii() {
+                    if let (Some(ref p2), Some(ref p1)) = (prev2_opt, &prev_word) {
+                        state.record_user_trigram(p2, p1, &word);
+                    }
+                }
+                let raw_for_action = if matches!(
+                    state.layout,
+                    LekhaniLayoutType::Avro | LekhaniLayoutType::LpsPhonetic
+                ) && !raw.is_empty()
+                {
+                    Some(raw.clone())
+                } else {
+                    None
+                };
+                state.last_commit_action =
+                    Some(CommitAction::with_raw(prev_word, word.clone(), raw_for_action));
             } else {
+                state.pending_retype_correction = None;
                 state.last_commit_action = None;
             }
 
@@ -2183,7 +2298,8 @@ impl AndroidLekhaniSession {
             let _ = get_neural_predictor();
             return Vec::new();
         }
-        let (layout, ctx, right_ctx) = {
+        let limit = (max_results as usize).clamp(1, 10);
+        let (layout, ctx, right_ctx, trigram_hits) = {
             let state = match self.state.lock() {
                 Ok(s) => s,
                 Err(_) => return Vec::new(),
@@ -2195,18 +2311,29 @@ impl AndroidLekhaniSession {
                 state.layout,
                 state.surrounding_context.clone(),
                 state.right_context.clone(),
+                if state.layout != LekhaniLayoutType::English && !state.is_classic_mode() {
+                    state.lookup_user_trigrams(limit.min(3))
+                } else {
+                    Vec::new()
+                },
             )
         }; // Lock released BEFORE running N-gram / GRU neural inference
 
-        let limit = (max_results as usize).clamp(1, 10);
         if layout == LekhaniLayoutType::English {
             let words: Vec<&str> = ctx.split_whitespace().collect();
             crate::english::get_english_next_words(&words, limit)
         } else {
-            get_bengali_next_words(&ctx, Some(&right_ctx))
-                .into_iter()
-                .take(limit)
-                .collect()
+            let mut merged = trigram_hits;
+            for w in get_bengali_next_words(&ctx, Some(&right_ctx)) {
+                if !merged.contains(&w) {
+                    merged.push(w);
+                    if merged.len() >= limit {
+                        break;
+                    }
+                }
+            }
+            merged.truncate(limit);
+            merged
         }
     }
 
@@ -2233,6 +2360,7 @@ impl AndroidLekhaniSession {
             state.lps_cache = None;
             state.pinned_lps_positions.clear();
             state.lps_buffer_from_chip = false;
+            state.pending_retype_correction = None;
         }
     }
 
