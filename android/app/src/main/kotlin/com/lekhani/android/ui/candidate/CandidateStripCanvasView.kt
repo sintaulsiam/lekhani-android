@@ -100,6 +100,9 @@ class CandidateStripCanvasView(context: Context) : View(context) {
     private val lpsCharIndices = IntArray(maxLpsChips)
     private val lpsWidths = FloatArray(maxLpsChips)
     private val lpsRects = Array(maxLpsChips) { RectF() }
+    private var lpsExtraCount: Int = 0
+    private var lpsBadgeText: String? = null
+    private var lpsBadgeWidth: Float = 0f
     private var lpsChipCount = 0
     private var lpsDockW = 0f
     private var pressedLpsIndex = -1
@@ -203,7 +206,21 @@ class CandidateStripCanvasView(context: Context) : View(context) {
         }
         totalContentWidth = x + 6f * density
         // Measure right-docked actionable LPS/kar chips (zero-alloc)
-        val targetChip = lpsChips.lastOrNull { c -> c.siblings.any { it != c.active } }
+        var actionableCount = 0
+        var targetChip: com.lekhani.android.ffi.LpsLetterChipItem? = null
+        for (c in lpsChips) {
+            var hasAlt = false
+            for (s in c.siblings) {
+                if (s != c.active) {
+                    hasAlt = true
+                    break
+                }
+            }
+            if (hasAlt) {
+                actionableCount++
+                targetChip = c
+            }
+        }
         if (targetChip != null) {
             var ci = 0
             var dw = lpsDockPad * 2f
@@ -219,9 +236,22 @@ class CandidateStripCanvasView(context: Context) : View(context) {
                 ci++
             }
             lpsChipCount = ci
+            lpsExtraCount = (actionableCount - 1).coerceAtLeast(0)
+            if (lpsExtraCount > 0 && ci > 0) {
+                val badge = "+$lpsExtraCount"
+                lpsBadgeText = badge
+                lpsBadgeWidth = (subLabelPaint.measureText(badge) + 8f * density).coerceAtLeast(18f * density)
+                dw += lpsChipGap + lpsBadgeWidth
+            } else {
+                lpsBadgeText = null
+                lpsBadgeWidth = 0f
+            }
             lpsDockW = if (ci > 0) dw else 0f
         } else {
             lpsChipCount = 0
+            lpsExtraCount = 0
+            lpsBadgeText = null
+            lpsBadgeWidth = 0f
             lpsDockW = 0f
         }
         for (ci in lpsChipCount until maxLpsChips) {
@@ -413,6 +443,14 @@ class CandidateStripCanvasView(context: Context) : View(context) {
                 canvas.drawRoundRect(r, lpsChipCorner, lpsChipCorner, if (ci == pressedLpsIndex) pressedPillPaint else lpsChipPaint)
                 canvas.drawText(label, r.centerX(), chipBaselineY, lpsChipTextPaint)
                 cx += cw + lpsChipGap
+            }
+            val badge = lpsBadgeText
+            if (badge != null && lpsBadgeWidth > 0f) {
+                val bt = h * 0.5f - 8.5f * density
+                val bb = h * 0.5f + 8.5f * density
+                scratchRect.set(cx, bt, cx + lpsBadgeWidth, bb)
+                canvas.drawRoundRect(scratchRect, (bb - bt) * 0.5f, (bb - bt) * 0.5f, subPillPaint)
+                canvas.drawText(badge, scratchRect.centerX(), subBaselineY, subLabelPaint)
             }
         }
     }
