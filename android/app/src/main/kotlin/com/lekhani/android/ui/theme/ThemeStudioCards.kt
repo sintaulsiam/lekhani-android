@@ -61,6 +61,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -97,6 +98,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -1280,11 +1282,11 @@ internal fun ThemePreviewBottomBar(
             if (theme.isRgbChroma && theme.chromaMode == ChromaMode.REACTIVE_RIPPLE) {
                 val glowKey = if (effectivePreviewTheme.glowIntensity < 0.9f) 0.65f else 1.25f
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    @OptIn(ExperimentalLayoutApi::class)
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         RippleStyle.values().forEach { style ->
                             val active = selectedRippleStyle == style
@@ -1306,7 +1308,8 @@ internal fun ThemePreviewBottomBar(
                                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                                     color = if (active) MaterialTheme.colorScheme.onPrimaryContainer
                                     else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                 )
                             }
                         }
@@ -1435,24 +1438,41 @@ internal fun ThemePreviewBottomBar(
                 }
             }
 
-            // Composable Press Effects (compact 1-row layout aligned with SettingsSegmentedRow)
+            // Composable Press Effects (compact single scrollable row aligned with SettingsSegmentedRow)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    text = if (isEnglish) "Effects" else "ইফেক্ট",
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.width(46.dp),
-                    maxLines = 1,
-                )
-                @OptIn(ExperimentalLayoutApi::class)
-                FlowRow(
-                    modifier = Modifier.weight(1f),
+                Row(
+                    modifier = Modifier.width(if (selectedEffectsMask != theme.pressEffectsMask) 66.dp else 46.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = if (isEnglish) "Effects" else "ইফেক্ট",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                    if (selectedEffectsMask != theme.pressEffectsMask) {
+                        Icon(
+                            imageVector = Icons.Filled.RestartAlt,
+                            contentDescription = if (isEnglish) "Reset effects" else "ইফেক্ট রিসেট",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .size(16.dp)
+                                .clip(CircleShape)
+                                .clickable { onEffectsMaskChanged(theme.pressEffectsMask) },
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val allEffects = remember {
                         listOf(
@@ -1500,23 +1520,9 @@ internal fun ThemePreviewBottomBar(
                                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                                     color = if (active) MaterialTheme.colorScheme.onPrimaryContainer
                                     else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
                                 )
                             }
-                        }
-                    }
-                    if (selectedEffectsMask != theme.pressEffectsMask) {
-                        Surface(
-                            onClick = { onEffectsMaskChanged(theme.pressEffectsMask) },
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                        ) {
-                            Text(
-                                text = if (isEnglish) "Reset" else "রিসেট",
-                                fontSize = 10.5.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
-                            )
                         }
                     }
                 }
@@ -1532,16 +1538,17 @@ internal fun ThemePreviewBottomBar(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .height(34.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainer)
                         .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                        .padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
                         text = if (isEnglish) "Save heatmap counts" else "হিটম্যাপ হিসাব সংরক্ষণ",
-                        fontSize = 11.5.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f),
@@ -1553,26 +1560,26 @@ internal fun ThemePreviewBottomBar(
                             heatPrefs.heatmapPersistEnabled = it
                             if (!it) heatPrefs.clearHeatmapData()
                         },
-                        modifier = Modifier.height(26.dp),
+                        modifier = Modifier.scale(0.82f),
                     )
                     Surface(
                         onClick = {
                             heatPrefs.clearHeatmapData()
                             heatCleared = true
                         },
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(7.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHighest,
                     ) {
                         Text(
                             text = if (heatCleared) {
                                 if (isEnglish) "Cleared" else "মুছেছে"
                             } else {
-                                if (isEnglish) "Reset" else "রিসেট"
+                                if (isEnglish) "Clear" else "মুছুন"
                             },
-                            fontSize = 11.sp,
+                            fontSize = 10.5.sp,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                         )
                     }
                 }
