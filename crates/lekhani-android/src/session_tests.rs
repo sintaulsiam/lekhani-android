@@ -2906,3 +2906,58 @@ fn test_rapid_backspace_rebuilds_context_spans_without_panic() {
     assert!(!res.preedit.is_empty());
     let _ = session.handle_space().unwrap();
 }
+
+#[test]
+fn test_lps_chip_tap_hides_synthetic_exact_and_keeps_ortho_alternates() {
+    let session = AndroidLekhaniSession::new();
+    session.set_layout(LekhaniLayoutType::LpsPhonetic);
+    session.set_phonetic_mode(PhoneticEngineMode::Classic);
+    session.reset();
+
+    for ch in ["k", "a", "n", "d"] {
+        let _ = session.process_key(ch.into()).unwrap();
+    }
+
+    let chips_before = session.get_lps_letter_chips();
+    let n_chip = chips_before
+        .iter()
+        .find(|c| c.active == "ন" && c.siblings.iter().any(|s| s == "ণ"))
+        .expect("Expected ন -> ণ chip for 'kand'");
+
+    let after = session
+        .apply_lps_letter_chip(n_chip.char_index, "ণ".into())
+        .unwrap();
+
+    assert_eq!(after.preedit, "কাণ্দ");
+    assert!(
+        !after
+            .candidates
+            .iter()
+            .any(|c| c.contains('\'') || c.contains('+') || c.contains('-')),
+        "Synthetic exact() artifact leaked into candidates: {:?}",
+        after.candidates
+    );
+
+    let chips_after = session.get_lps_letter_chips();
+    assert!(
+        chips_after
+            .iter()
+            .any(|c| c.active == "দ" && c.siblings.iter().any(|s| s == "ড")),
+        "Expected দ -> ড chip to remain available after tapping ণ, got: {:?}",
+        chips_after
+    );
+    assert!(
+        chips_after
+            .last()
+            .is_some_and(|c| c.active == "দ"),
+        "Expected unresolved দ -> ড chip to be prioritized last (selected first in strip), got: {:?}",
+        chips_after
+    );
+    assert!(
+        chips_after
+            .iter()
+            .any(|c| c.active == "ণ" && c.siblings.iter().any(|s| s == "ন")),
+        "Expected inverse ণ -> ন toggle-back chip to remain available, got: {:?}",
+        chips_after
+    );
+}

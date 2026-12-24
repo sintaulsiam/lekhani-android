@@ -1237,7 +1237,11 @@ pub(crate) fn resolve_lps_candidates_detailed(
         if candidates.len() > 6 {
             candidates.truncate(6);
         }
-        if !state.is_private_field && !candidates.iter().any(|c| c == input) {
+        let hide_synthetic_exact = state.lps_buffer_from_chip && has_explicit_operator;
+        if !hide_synthetic_exact
+            && !state.is_private_field
+            && !candidates.iter().any(|c| c == input)
+        {
             let insert_idx = candidates.len().min(1);
             candidates.insert(insert_idx, input.to_string());
         }

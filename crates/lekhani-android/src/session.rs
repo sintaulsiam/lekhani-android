@@ -105,6 +105,9 @@ pub(crate) struct SessionState {
     /// Character indices explicitly resolved by tapping an LPS letter chip in the active word.
     /// Automatically skipped in subsequent chip lists and cleared on commit / reset / layout switch.
     pub(crate) pinned_lps_positions: Vec<usize>,
+    /// True when `composing_buffer` contains synthetic `lps::exact()` operators inserted by
+    /// a chip tap or Classic backspace rather than typed directly by the user.
+    pub(crate) lps_buffer_from_chip: bool,
 }
 
 impl SessionState {
@@ -600,15 +603,14 @@ fn build_lps_chips_from_parsed(
         })
         .collect();
 
-    if scored_items.iter().any(|(_, _, valid, _, _)| *valid) {
-        scored_items.retain(|(_, _, valid, _, _)| *valid);
-    }
-
-    // Order ascending by (is_unresolved, best_alt_freq, char_index) so unresolved positions
+    // Keep all real orthographic alternates (e.g. দ/ড, ন/ণ, ত/ট) even when the intermediate
+    // word isn't yet in the dictionary so tapping one chip never traps the user without the next.
+    // Order ascending by (is_unresolved, valid, best_alt_freq, char_index) so unresolved positions
     // always sit last (selected first via lastOrNull), while resolved positions keep their
     // inverse chip available as a 1-tap toggle-back.
     scored_items.sort_by(|a, b| {
         a.0.cmp(&b.0)
+            .then_with(|| a.2.cmp(&b.2))
             .then_with(|| a.1.cmp(&b.1))
             .then_with(|| a.3.cmp(&b.3))
     });
@@ -657,6 +659,7 @@ impl AndroidLekhaniSession {
                 retro_dampener: RetroDampener::default(),
                 lps_cache: None,
                 pinned_lps_positions: Vec::with_capacity(4),
+                lps_buffer_from_chip: false,
             }),
         }
     }
@@ -670,6 +673,7 @@ impl AndroidLekhaniSession {
             state.layout = layout;
             state.composing_buffer.clear();
             state.pinned_lps_positions.clear();
+            state.lps_buffer_from_chip = false;
             state.pending_touch_samples.clear();
             state.last_consonant_tap = None;
             state.lps_cache = None;
@@ -809,6 +813,7 @@ impl AndroidLekhaniSession {
         let exact_latin = lekhani_parser::lps::exact(&updated);
         if !exact_latin.is_empty() {
             state.composing_buffer = exact_latin;
+            state.lps_buffer_from_chip = true;
         }
         // Invalidate cached LPS parse and pin this position so the strip advances cleanly
         // to the next unresolved ambiguous letter in the active word.
@@ -1229,6 +1234,7 @@ impl AndroidLekhaniSession {
                 };
             state.composing_buffer = String::with_capacity(64);
             state.pinned_lps_positions.clear();
+            state.lps_buffer_from_chip = false;
 
             let word = committed.clone();
             if !word.is_empty()
@@ -1738,13 +1744,18 @@ impl AndroidLekhaniSession {
                     cur_bengali.pop();
                     if cur_bengali.is_empty() {
                         state.composing_buffer.clear();
+                        state.pinned_lps_positions.clear();
+                        state.lps_buffer_from_chip = false;
                     } else {
                         state.composing_buffer = lekhani_parser::lps::exact(&cur_bengali);
+                        state.lps_buffer_from_chip = true;
                     }
                 } else {
                     state.composing_buffer.pop();
                 }
                 if state.composing_buffer.is_empty() {
+                    state.pinned_lps_positions.clear();
+                    state.lps_buffer_from_chip = false;
                     Ok(TypingResult {
                         preedit: String::new(),
                         commit_text: None,
@@ -1858,6 +1869,7 @@ impl AndroidLekhaniSession {
             // the composing buffer shrinking to zero capacity after `take`.
             state.composing_buffer = String::with_capacity(64);
             state.pinned_lps_positions.clear();
+            state.lps_buffer_from_chip = false;
             let pending_taps = std::mem::take(&mut state.pending_touch_samples);
             if chosen_candidate.is_none()
                 && !state.is_private_field
@@ -2157,6 +2169,7 @@ impl AndroidLekhaniSession {
             state.last_consonant_tap = None;
             state.lps_cache = None;
             state.pinned_lps_positions.clear();
+            state.lps_buffer_from_chip = false;
         }
     }
 
