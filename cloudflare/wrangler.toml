@@ -5,4 +5,4 @@ compatibility_date = "2026-01-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "lekhani-suggestions"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "6e9deb96-b91c-4ef8-96ae-692b08f9b943"

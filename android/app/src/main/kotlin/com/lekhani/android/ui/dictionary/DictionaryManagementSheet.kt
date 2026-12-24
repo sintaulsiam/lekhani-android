@@ -53,6 +53,7 @@ import android.content.ClipboardManager
 import android.net.Uri
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.ContentCopy
+import kotlinx.coroutines.launch
 import java.io.File
 
 /**
@@ -985,13 +986,20 @@ fun DictionaryManagementSheet(
         }
     }
 
-    // ── Opt-In Community Contribution Review Dialog (Option A: Zero Backend) ──
+    // ── Opt-In Community Contribution Review Dialog (Cloudflare Worker + GitHub/Copy) ──
     if (showContributeDialog) {
-        val candidates = remember(learnerSnapshot, autocorrectRules) {
-            ContributionHelper.buildContributionCandidates(learnerSnapshot, autocorrectRules)
+        val coroutineScope = rememberCoroutineScope()
+        var includeWordBigrams by remember { mutableStateOf(false) }
+        var isSubmitting by remember { mutableStateOf(false) }
+        val candidates = remember(learnerSnapshot, autocorrectRules, includeWordBigrams) {
+            ContributionHelper.buildContributionCandidates(
+                snapshot = learnerSnapshot,
+                shortcuts = autocorrectRules,
+                includeWordBigrams = includeWordBigrams,
+            )
         }
         // Strictest opt-in: every checkbox starts UNCHECKED until the user explicitly selects it.
-        var selectedIds by remember(candidates) { mutableStateOf(emptySet<String>()) }
+        var selectedIds by remember(learnerSnapshot, autocorrectRules) { mutableStateOf(emptySet<String>()) }
         val selectedItems = remember(candidates, selectedIds) {
             candidates.filter { it.id in selectedIds }
         }
@@ -999,7 +1007,7 @@ fun DictionaryManagementSheet(
             ContributionHelper.buildContributionJson(selectedItems)
         }
         AlertDialog(
-            onDismissRequest = { showContributeDialog = false },
+            onDismissRequest = { if (!isSubmitting) showContributeDialog = false },
             title = {
                 Text(
                     text = if (isEnglish) "Review & Share Improvements" else "উন্নতি পর্যালোচনা ও শেয়ার",
@@ -1016,12 +1024,32 @@ fun DictionaryManagementSheet(
                 ) {
                     Text(
                         text = if (isEnglish)
-                            "Select only items you want to share. No sentences, bigrams, timestamps, or device IDs are ever included."
+                            "Select only items you want to share. No device IDs, IPs, timestamps, or raw sentences are ever sent."
                         else
-                            "শুধুমাত্র যে আইটেমগুলো শেয়ার করতে চান তা নির্বাচন করুন। কোনো বাক্য, টাইমস্ট্যাম্প বা ডিভাইস আইডি যুক্ত হয় না।",
+                            "শুধুমাত্র যে আইটেমগুলো শেয়ার করতে চান তা নির্বাচন করুন। কোনো ডিভাইস আইডি, আইপি, টাইমস্ট্যাম্প বা পুরো বাক্য পাঠানো হয় না।",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (learnerSnapshot.userBigrams.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { includeWordBigrams = !includeWordBigrams }
+                                .padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = includeWordBigrams,
+                                onCheckedChange = { includeWordBigrams = it },
+                            )
+                            Text(
+                                text = if (isEnglish) "Include word pairs (${learnerSnapshot.userBigrams.size})"
+                                else "শব্দ-জোড়া দেখান (${learnerSnapshot.userBigrams.size})",
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                            )
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = { selectedIds = candidates.map { it.id }.toSet() }) {
                             Text(if (isEnglish) "Select All" else "সব নির্বাচন")
@@ -1076,7 +1104,7 @@ fun DictionaryManagementSheet(
             confirmButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(
-                        enabled = selectedItems.isNotEmpty(),
+                        enabled = selectedItems.isNotEmpty() && !isSubmitting,
                         onClick = {
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                             cm?.setPrimaryClip(ClipData.newPlainText("Lekhani Suggestions", payloadJson))
@@ -1092,7 +1120,7 @@ fun DictionaryManagementSheet(
                         Text(if (isEnglish) "Copy" else "কপি")
                     }
                     TextButton(
-                        enabled = selectedItems.isNotEmpty(),
+                        enabled = selectedItems.isNotEmpty() && !isSubmitting,
                         onClick = {
                             val url = ContributionHelper.buildGitHubIssueUrl(payloadJson)
                             runCatching {
@@ -1108,10 +1136,38 @@ fun DictionaryManagementSheet(
                     ) {
                         Text(if (isEnglish) "GitHub" else "GitHub")
                     }
+                    Button(
+                        enabled = selectedItems.isNotEmpty() && !isSubmitting,
+                        onClick = {
+                            isSubmitting = true
+                            coroutineScope.launch {
+                                val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    ContributionHelper.submitContribution(payloadJson)
+                                }
+                                isSubmitting = false
+                                res.onSuccess { count ->
+                                    Toast.makeText(
+                                        context,
+                                        if (isEnglish) "Sent $count items. Thank you!" else "$count টি আইটেম পাঠানো হয়েছে। ধন্যবাদ!",
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                    showContributeDialog = false
+                                }.onFailure { err ->
+                                    Toast.makeText(
+                                        context,
+                                        if (isEnglish) "Send failed: ${err.message}" else "পাঠানো যায়নি: ${err.message}",
+                                        Toast.LENGTH_LONG,
+                                    ).show()
+                                }
+                            }
+                        },
+                    ) {
+                        Text(if (isSubmitting) "..." else if (isEnglish) "Submit" else "পাঠান")
+                    }
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showContributeDialog = false }) {
+                TextButton(enabled = !isSubmitting, onClick = { showContributeDialog = false }) {
                     Text(if (isEnglish) "Close" else "বন্ধ")
                 }
             },

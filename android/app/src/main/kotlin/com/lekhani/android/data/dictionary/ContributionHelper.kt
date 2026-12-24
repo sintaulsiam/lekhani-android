@@ -16,6 +16,9 @@ import java.text.Normalizer
  */
 object ContributionHelper {
 
+    const val CONTRIBUTE_ENDPOINT_URL =
+        "https://lekhani-contribute-worker.sintaulsiam.workers.dev/v1/contribute"
+
     data class LearnerSnapshot(
         val learnedWords: List<String> = emptyList(),
         val observingCounts: Map<String, Int> = emptyMap(),
@@ -222,5 +225,36 @@ object ContributionHelper {
         val bodyText = "```json\n$payloadJson\n```"
         val body = URLEncoder.encode(bodyText, "UTF-8")
         return "https://github.com/sintaulsiam/lekhani-engine/issues/new?title=$title&body=$body"
+    }
+
+    /**
+     * Explicitly submits ONLY the user-selected, sanitized JSON payload to the
+     * zero-telemetry Cloudflare Worker endpoint. Never called automatically.
+     */
+    fun submitContribution(
+        payloadJson: String,
+        endpointUrl: String = CONTRIBUTE_ENDPOINT_URL,
+    ): Result<Int> = runCatching {
+        val conn = (java.net.URL(endpointUrl).openConnection() as java.net.HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 8_000
+            readTimeout = 8_000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        }
+        try {
+            val bytes = payloadJson.toByteArray(Charsets.UTF_8)
+            conn.setFixedLengthStreamingMode(bytes.size)
+            conn.outputStream.use { it.write(bytes) }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                throw IllegalStateException("HTTP $code: $body")
+            }
+            JSONObject(body).optInt("accepted", 0)
+        } finally {
+            conn.disconnect()
+        }
     }
 }
