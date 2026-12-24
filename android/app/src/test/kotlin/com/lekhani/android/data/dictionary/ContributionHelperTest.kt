@@ -107,10 +107,47 @@ class ContributionHelperTest {
         for (batch in batches) {
             val countPerKind = batch.groupingBy { it.kind }.eachCount()
             assertTrue(countPerKind.values.all { it <= 50 })
-            val jsonBytes = ContributionHelper.buildContributionJson(batch, layoutHint = "AVRO")
+            assertTrue(batch.size <= 100)
+            val jsonBytes = ContributionHelper.buildContributionJson(batch, layoutHint = "AVRO", pretty = false)
                 .toByteArray(Charsets.UTF_8).size
             assertTrue("Expected <= 14000 bytes, got $jsonBytes", jsonBytes <= 14_000)
         }
+    }
+
+    @Test
+    fun chunkItemsForSubmission_capsTotalItemsPerBatch() {
+        val mixed = buildList {
+            for (i in 1..40) {
+                add(
+                    ContributionHelper.ContributionItem(
+                        id = "override:aaa$i:বাংলা",
+                        kind = ContributionHelper.ContributionKind.OVERRIDE,
+                        sourceKey = "aaa",
+                        targetBn = "বাংলা",
+                    ),
+                )
+                add(
+                    ContributionHelper.ContributionItem(
+                        id = "typo_fix:bbb$i:বাংলা",
+                        kind = ContributionHelper.ContributionKind.TYPO_FIX,
+                        sourceKey = "bbb",
+                        targetBn = "বাংলা",
+                    ),
+                )
+                add(
+                    ContributionHelper.ContributionItem(
+                        id = "shorthand:ccc$i:বাংলা",
+                        kind = ContributionHelper.ContributionKind.SHORTHAND,
+                        sourceKey = "ccc",
+                        targetBn = "বাংলা",
+                    ),
+                )
+            }
+        }
+        val batches = ContributionHelper.chunkItemsForSubmission(mixed, layoutHint = "AVRO")
+        assertTrue(batches.size >= 2)
+        assertTrue(batches.all { it.size <= 100 })
+        assertEquals(120, batches.sumOf { it.size })
     }
 
     @Test

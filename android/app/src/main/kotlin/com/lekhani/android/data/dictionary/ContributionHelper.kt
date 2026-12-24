@@ -20,6 +20,7 @@ object ContributionHelper {
         "https://lekhani-contribute-worker.sintaulsiam.workers.dev/v1/contribute"
 
     private const val MAX_ITEMS_PER_BUCKET = 50
+    private const val MAX_ITEMS_PER_BATCH = 100
     private const val MAX_BATCH_UTF8_BYTES = 14_000
 
     data class BatchSubmissionResult(
@@ -211,6 +212,7 @@ object ContributionHelper {
     fun buildContributionJson(
         selected: List<ContributionItem>,
         layoutHint: String = "LPS_PHONETIC",
+        pretty: Boolean = true,
     ): String {
         val overrides = JSONArray()
         val typoFixes = JSONArray()
@@ -244,7 +246,7 @@ object ContributionHelper {
             .put("missingWords", missingWords)
             .put("shorthands", shorthands)
             .put("wordBigrams", wordBigrams)
-            .toString(2)
+            .let { if (pretty) it.toString(2) else it.toString() }
     }
 
     fun buildGitHubIssueUrl(payloadJson: String): String {
@@ -262,6 +264,7 @@ object ContributionHelper {
         items: List<ContributionItem>,
         layoutHint: String = "LPS_PHONETIC",
         maxPerBucket: Int = MAX_ITEMS_PER_BUCKET,
+        maxTotalItems: Int = MAX_ITEMS_PER_BATCH,
         maxUtf8Bytes: Int = MAX_BATCH_UTF8_BYTES,
     ): List<List<ContributionItem>> {
         if (items.isEmpty()) return emptyList()
@@ -273,10 +276,12 @@ object ContributionHelper {
             val currentKindCount = bucketCounts[item.kind] ?: 0
             val candidate = if (current.isEmpty()) listOf(item) else current + item
             val fitsBucket = currentKindCount < maxPerBucket
+            val fitsTotal = current.size < maxTotalItems
             val fitsSize = current.isEmpty() ||
-                buildContributionJson(candidate, layoutHint).toByteArray(Charsets.UTF_8).size <= maxUtf8Bytes
+                buildContributionJson(candidate, layoutHint, pretty = false)
+                    .toByteArray(Charsets.UTF_8).size <= maxUtf8Bytes
 
-            if (fitsBucket && fitsSize) {
+            if (fitsBucket && fitsTotal && fitsSize) {
                 current.add(item)
                 bucketCounts[item.kind] = currentKindCount + 1
             } else {
@@ -308,7 +313,7 @@ object ContributionHelper {
         val succeeded = mutableListOf<ContributionItem>()
 
         for (batch in batches) {
-            val json = buildContributionJson(batch, layoutHint)
+            val json = buildContributionJson(batch, layoutHint, pretty = false)
             val res = submitContribution(json, endpointUrl)
             val accepted = res.getOrElse { err ->
                 return BatchSubmissionResult(

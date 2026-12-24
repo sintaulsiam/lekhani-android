@@ -55,6 +55,13 @@ data/dictionaries/*.mmap.bin
 Thumbs.db
 *~
 
+# ─── Cloudflare / Wrangler ─────────────────────────────────────────────────────
+.wrangler/
+**/.wrangler/
+node_modules/
+.dev.vars
+.env.*
+
 # ─── Editor / tooling ─────────────────────────────────────────────────────────
 .vscode/
 .env
