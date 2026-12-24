@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,14 +15,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -43,14 +46,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lekhani.android.data.dictionary.ContributionHelper
+import com.lekhani.android.data.dictionary.ContributionHelper.ContributionKind
 import com.lekhani.android.data.settings.KeyboardPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Modern Material 3 bottom sheet for opt-in dictionary suggestions.
- * Drag handle, generous spacing, flat checkbox rows, thumb-friendly actions.
+ * Scalable Material 3 bottom sheet for opt-in dictionary suggestions.
+ * - Category FilterChips (All excludes Pairs so bigrams stay strictly opt-in).
+ * - LazyColumn for smooth scrolling with hundreds of items.
+ * - Select all / Clear scoped strictly to the currently visible category.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,21 +72,34 @@ fun ContributeImprovementsDialog(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val contribPrefs = remember(context) { KeyboardPreferences.get(context) }
     var sentHashes by remember { mutableStateOf(contribPrefs.contributedItemHashes) }
-    var includeWordBigrams by remember { mutableStateOf(false) }
+    var selectedCategory by remember { mutableStateOf<ContributionKind?>(null) } // null = All (no pairs)
     var showJsonPreview by remember { mutableStateOf(false) }
     var isSubmitting by remember { mutableStateOf(false) }
 
-    val candidates = remember(learnerSnapshot, shortcuts, includeWordBigrams, sentHashes) {
+    val allCandidates = remember(learnerSnapshot, shortcuts, sentHashes) {
         ContributionHelper.buildContributionCandidates(
             snapshot = learnerSnapshot,
             shortcuts = shortcuts,
-            includeWordBigrams = includeWordBigrams,
+            includeWordBigrams = true,
             alreadySentHashes = sentHashes,
         )
     }
+    val nonPairCandidates = remember(allCandidates) {
+        allCandidates.filter { it.kind != ContributionKind.WORD_BIGRAM }
+    }
+    val countsByKind = remember(allCandidates) {
+        allCandidates.groupingBy { it.kind }.eachCount()
+    }
+    val visibleCandidates = remember(allCandidates, nonPairCandidates, selectedCategory) {
+        when (selectedCategory) {
+            null -> nonPairCandidates
+            else -> allCandidates.filter { it.kind == selectedCategory }
+        }
+    }
+
     var selectedIds by remember(learnerSnapshot, shortcuts) { mutableStateOf(emptySet<String>()) }
-    val selectedItems = remember(candidates, selectedIds) {
-        candidates.filter { it.id in selectedIds }
+    val selectedItems = remember(allCandidates, selectedIds) {
+        allCandidates.filter { it.id in selectedIds }
     }
     val payloadJson = remember(selectedItems) {
         ContributionHelper.buildContributionJson(selectedItems)
@@ -110,10 +129,10 @@ fun ContributeImprovementsDialog(
                     "শুধু পছন্দের আইটেমগুলো বাছুন। কোনো আইডি, আইপি বা বাক্য পাঠানো হয় না।",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 6.dp, bottom = 16.dp),
+                modifier = Modifier.padding(top = 6.dp, bottom = 12.dp),
             )
 
-            if (candidates.isEmpty() && learnerSnapshot.userBigrams.isEmpty()) {
+            if (allCandidates.isEmpty()) {
                 Text(
                     text = if (isEnglish)
                         "Nothing to share yet. Add a custom word, shortcut, or pick a suggestion while typing."
@@ -121,7 +140,7 @@ fun ContributeImprovementsDialog(
                         "এখনও শেয়ার করার মতো কিছু নেই। নতুন শব্দ বা শর্টকাট যোগ করলে এখানে দেখাবে।",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 20.dp),
+                    modifier = Modifier.padding(top = 4.dp, bottom = 20.dp),
                 )
                 FilledTonalButton(
                     onClick = onDismiss,
@@ -131,67 +150,96 @@ fun ContributeImprovementsDialog(
                     Text(if (isEnglish) "Done" else "ঠিক আছে")
                 }
             } else {
-                if (learnerSnapshot.userBigrams.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { includeWordBigrams = !includeWordBigrams }
-                            .padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(
-                            checked = includeWordBigrams,
-                            onCheckedChange = { includeWordBigrams = it },
-                        )
-                        Text(
-                            text = if (isEnglish) "Include word pairs (${learnerSnapshot.userBigrams.size})"
-                            else "শব্দ-জোড়া দেখান (${learnerSnapshot.userBigrams.size})",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                // Horizontally scrollable category filter chips (scales cleanly to future kinds)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(bottom = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilterChip(
+                        selected = selectedCategory == null,
+                        onClick = { selectedCategory = null },
+                        label = {
+                            Text(
+                                if (isEnglish) "All (${nonPairCandidates.size})"
+                                else "সব (${nonPairCandidates.size})",
+                            )
+                        },
+                    )
+                    val orderedKinds = listOf(
+                        ContributionKind.OVERRIDE to (if (isEnglish) "Overrides" else "ওভাররাইড"),
+                        ContributionKind.TYPO_FIX to (if (isEnglish) "Fixes" else "সংশোধন"),
+                        ContributionKind.MISSING_WORD to (if (isEnglish) "Words" else "শব্দ"),
+                        ContributionKind.SHORTHAND to (if (isEnglish) "Shortcuts" else "শর্টকাট"),
+                        ContributionKind.WORD_BIGRAM to (if (isEnglish) "Pairs" else "জোড়া"),
+                    )
+                    for ((kind, label) in orderedKinds) {
+                        val cnt = countsByKind[kind] ?: 0
+                        if (cnt > 0) {
+                            FilterChip(
+                                selected = selectedCategory == kind,
+                                onClick = { selectedCategory = kind },
+                                label = { Text("$label ($cnt)") },
+                            )
+                        }
                     }
                 }
 
-                if (candidates.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = if (isEnglish) "${selectedItems.size} selected"
-                            else "${selectedItems.size} টি নির্বাচিত",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Row {
-                            TextButton(onClick = { selectedIds = candidates.map { it.id }.toSet() }) {
-                                Text(if (isEnglish) "Select all" else "সব")
+                // Scoped selection header
+                val visibleIds = remember(visibleCandidates) { visibleCandidates.map { it.id }.toSet() }
+                val visibleSelectedCount = remember(visibleIds, selectedIds) {
+                    visibleIds.count { it in selectedIds }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = if (isEnglish) "${selectedItems.size} selected"
+                        else "${selectedItems.size} টি নির্বাচিত",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row {
+                        if (visibleCandidates.isNotEmpty() && visibleSelectedCount < visibleCandidates.size) {
+                            TextButton(onClick = { selectedIds = selectedIds + visibleIds }) {
+                                Text(if (isEnglish) "Select all" else "সব নির্বাচন")
                             }
-                            if (selectedItems.isNotEmpty()) {
-                                TextButton(onClick = { selectedIds = emptySet() }) {
-                                    Text(if (isEnglish) "Clear" else "মুছুন")
-                                }
+                        }
+                        if (selectedItems.isNotEmpty()) {
+                            TextButton(onClick = { selectedIds = emptySet() }) {
+                                Text(if (isEnglish) "Clear" else "মুছুন")
                             }
                         }
                     }
+                }
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
-                    Column(
+                if (visibleCandidates.isEmpty()) {
+                    Text(
+                        text = if (isEnglish) "No items in this category." else "এই বিভাগে কোনো আইটেম নেই।",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 18.dp),
+                    )
+                } else {
+                    LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 280.dp)
-                            .verticalScroll(rememberScrollState()),
+                            .heightIn(max = 280.dp),
                     ) {
-                        candidates.forEach { item ->
+                        items(visibleCandidates, key = { it.id }) { item ->
                             val checked = item.id in selectedIds
                             val typeLabel = when (item.kind) {
-                                ContributionHelper.ContributionKind.OVERRIDE -> if (isEnglish) "override" else "ওভাররাইড"
-                                ContributionHelper.ContributionKind.TYPO_FIX -> if (isEnglish) "fix" else "সংশোধন"
-                                ContributionHelper.ContributionKind.MISSING_WORD -> if (isEnglish) "word" else "শব্দ"
-                                ContributionHelper.ContributionKind.SHORTHAND -> if (isEnglish) "shortcut" else "শর্টকাট"
-                                ContributionHelper.ContributionKind.WORD_BIGRAM -> if (isEnglish) "pair" else "জোড়া"
+                                ContributionKind.OVERRIDE -> if (isEnglish) "override" else "ওভাররাইড"
+                                ContributionKind.TYPO_FIX -> if (isEnglish) "fix" else "সংশোধন"
+                                ContributionKind.MISSING_WORD -> if (isEnglish) "word" else "শব্দ"
+                                ContributionKind.SHORTHAND -> if (isEnglish) "shortcut" else "শর্টকাট"
+                                ContributionKind.WORD_BIGRAM -> if (isEnglish) "pair" else "জোড়া"
                             }
                             Row(
                                 modifier = Modifier
@@ -215,51 +263,46 @@ fun ContributeImprovementsDialog(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                Text(
-                                    text = typeLabel,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(end = 6.dp),
-                                )
-                            }
-                        }
-
-                        if (selectedItems.isNotEmpty()) {
-                            TextButton(
-                                onClick = { showJsonPreview = !showJsonPreview },
-                                modifier = Modifier.padding(top = 4.dp),
-                            ) {
-                                Text(
-                                    if (showJsonPreview) {
-                                        if (isEnglish) "Hide data preview" else "ডেটা লুকান"
-                                    } else {
-                                        if (isEnglish) "Preview exact data" else "ডেটা দেখুন"
-                                    },
-                                )
-                            }
-                            if (showJsonPreview) {
-                                Text(
-                                    text = payloadJson,
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = 10.sp,
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                )
+                                if (selectedCategory == null) {
+                                    Text(
+                                        text = typeLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(end = 6.dp),
+                                    )
+                                }
                             }
                         }
                     }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                } else {
-                    Text(
-                        text = if (isEnglish) "No new items." else "নতুন কোনো আইটেম নেই।",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 12.dp),
-                    )
                 }
+
+                if (selectedItems.isNotEmpty()) {
+                    TextButton(onClick = { showJsonPreview = !showJsonPreview }) {
+                        Text(
+                            if (showJsonPreview) {
+                                if (isEnglish) "Hide data preview" else "ডেটা লুকান"
+                            } else {
+                                if (isEnglish) "Preview exact data" else "ডেটা দেখুন"
+                            },
+                        )
+                    }
+                    if (showJsonPreview) {
+                        Text(
+                            text = payloadJson,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 10.sp,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 120.dp)
+                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
                 Row(
                     modifier = Modifier
