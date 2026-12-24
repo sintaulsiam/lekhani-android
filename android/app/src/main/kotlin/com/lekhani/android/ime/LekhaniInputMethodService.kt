@@ -3623,7 +3623,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 undoController.clear()
             }
 
-            val currentBefore = try { ic.getTextBeforeCursor(CONTEXT_CHAR_LIMIT, 0)?.toString() } catch (_: Exception) { null } ?: ""
+            val currentBefore = cachedSurroundingContext
             if (text.endsWith(" ")) {
                 lastCommitWithTrailingSpaceTime = android.os.SystemClock.uptimeMillis()
             }
@@ -4111,18 +4111,17 @@ class LekhaniInputMethodService : InputMethodService() {
         undo: UndoInfo? = null,
         annotateHomophones: Boolean = true,
     ) {
-        android.util.Log.i("LekhaniNW", "publishCandidates count=${raw.size} layout=${session.getLayout()} mode=$currentMode priv=$isCurrentFieldPrivate")
         if (currentMode == InputViewMode.EMOJI_SEARCH || isCurrentFieldPrivate) return
         if (undo != null) {
             undoController.setUndo(undo)
         }
-        val isEngLayout = session.getLayout() == LekhaniLayoutType.ENGLISH
+        val layoutSnapshot = session.getLayout()
+        val isEngLayout = layoutSnapshot == LekhaniLayoutType.ENGLISH
         if (isEngLayout && !keyboardPrefs.englishPredictiveSuggestions) {
             clearCandidates()
             return
         }
 
-        val layoutSnapshot = session.getLayout()
         val wantsLpsChips = layoutSnapshot == LekhaniLayoutType.LPS_PHONETIC &&
             keyboardPrefs.lpsDisambiguationChips
         val isClassicSnapshot = keyboardPrefs.isPhoneticClassicActive(layoutSnapshot)
