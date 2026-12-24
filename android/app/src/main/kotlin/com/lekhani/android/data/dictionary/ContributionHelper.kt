@@ -23,6 +23,7 @@ object ContributionHelper {
         val candidateMemory: Map<String, String> = emptyMap(),
         val inputErrorMap: Map<String, String> = emptyMap(),
         val customUserWords: List<String> = emptyList(),
+        val userBigrams: Map<String, Int> = emptyMap(),
     )
 
     enum class ContributionKind(val key: String) {
@@ -30,6 +31,7 @@ object ContributionHelper {
         TYPO_FIX("typo_fix"),
         MISSING_WORD("missing_word"),
         SHORTHAND("shorthand"),
+        WORD_BIGRAM("word_bigram"),
     }
 
     data class ContributionItem(
@@ -40,6 +42,7 @@ object ContributionHelper {
     ) {
         fun displayLabel(): String = when (kind) {
             ContributionKind.MISSING_WORD -> targetBn
+            ContributionKind.WORD_BIGRAM -> "$sourceKey + $targetBn"
             else -> "$sourceKey → $targetBn"
         }
     }
@@ -87,6 +90,15 @@ object ContributionHelper {
                     if (k.isNotBlank() && v.isNotBlank()) errMap[k] = v
                 }
             }
+            val bigrams = mutableMapOf<String, Int>()
+            root.optJSONObject("user_bigrams")?.let { obj ->
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val v = obj.optInt(k, 0)
+                    if (k.contains('\t') && v > 0) bigrams[k] = v
+                }
+            }
             val threshold = root.optInt("auto_learn_threshold", 3).coerceAtLeast(1)
             LearnerSnapshot(
                 learnedWords = learned,
@@ -95,6 +107,7 @@ object ContributionHelper {
                 candidateMemory = candMem,
                 inputErrorMap = errMap,
                 customUserWords = custom,
+                userBigrams = bigrams,
             )
         }.getOrDefault(LearnerSnapshot())
     }
@@ -124,15 +137,20 @@ object ContributionHelper {
     fun buildContributionCandidates(
         snapshot: LearnerSnapshot,
         shortcuts: Map<String, String>,
+        includeWordBigrams: Boolean = false,
     ): List<ContributionItem> {
         val out = mutableListOf<ContributionItem>()
         val seen = mutableSetOf<String>()
 
         fun addIfNew(kind: ContributionKind, key: String, bn: String) {
             val cleanBn = nfc(bn)
-            val cleanKey = key.trim().lowercase()
+            val cleanKey = if (kind == ContributionKind.WORD_BIGRAM) nfc(key) else key.trim().lowercase()
             if (!isSafeBengaliWord(cleanBn)) return
-            if (kind != ContributionKind.MISSING_WORD && !isSafeLatinKey(cleanKey)) return
+            when (kind) {
+                ContributionKind.MISSING_WORD -> Unit
+                ContributionKind.WORD_BIGRAM -> if (!isSafeBengaliWord(cleanKey)) return
+                else -> if (!isSafeLatinKey(cleanKey)) return
+            }
             val id = "${kind.key}:$cleanKey:$cleanBn"
             if (seen.add(id)) {
                 out.add(ContributionItem(id = id, kind = kind, sourceKey = cleanKey, targetBn = cleanBn))
@@ -144,13 +162,21 @@ object ContributionHelper {
         shortcuts.forEach { (k, v) -> addIfNew(ContributionKind.SHORTHAND, k, v) }
         snapshot.customUserWords.forEach { w -> addIfNew(ContributionKind.MISSING_WORD, "", w) }
         snapshot.learnedWords.forEach { w -> addIfNew(ContributionKind.MISSING_WORD, "", w) }
+        if (includeWordBigrams) {
+            snapshot.userBigrams.keys.forEach { pair ->
+                val parts = pair.split('\t')
+                if (parts.size == 2) {
+                    addIfNew(ContributionKind.WORD_BIGRAM, parts[0], parts[1])
+                }
+            }
+        }
 
         return out
     }
 
     /**
      * Builds the strict zero-telemetry `schemaVersion: 1` JSON payload.
-     * Contains NO userId, deviceId, timestamp, bigrams, or preferences.
+     * Contains NO userId, deviceId, timestamp, or preferences.
      */
     fun buildContributionJson(
         selected: List<ContributionItem>,
@@ -160,6 +186,7 @@ object ContributionHelper {
         val typoFixes = JSONArray()
         val missingWords = JSONArray()
         val shorthands = JSONArray()
+        val wordBigrams = JSONArray()
 
         for (item in selected) {
             when (item.kind) {
@@ -173,6 +200,9 @@ object ContributionHelper {
                 ContributionKind.SHORTHAND -> shorthands.put(
                     JSONObject().put("abbr", item.sourceKey).put("bn", item.targetBn),
                 )
+                ContributionKind.WORD_BIGRAM -> wordBigrams.put(
+                    JSONObject().put("prev", item.sourceKey).put("next", item.targetBn),
+                )
             }
         }
 
@@ -183,6 +213,7 @@ object ContributionHelper {
             .put("typoFixes", typoFixes)
             .put("missingWords", missingWords)
             .put("shorthands", shorthands)
+            .put("wordBigrams", wordBigrams)
             .toString(2)
     }
 

@@ -66,5 +66,17 @@ class ContributionHelperTest {
         assertFalse(json.contains("timestamp"))
         assertFalse(json.contains("user_bigrams"))
         assertFalse(json.contains("foo@bar"))
+
+        // Opt-in word bigrams are excluded by default and included only when explicitly requested.
+        val snapWithBigrams = snap.copy(userBigrams = mapOf("এতো\tটাকা" to 1, "bad\t123" to 1))
+        val withoutBigrams = ContributionHelper.buildContributionCandidates(snapWithBigrams, shortcuts)
+        assertFalse(withoutBigrams.any { it.kind == ContributionHelper.ContributionKind.WORD_BIGRAM })
+        val withBigrams = ContributionHelper.buildContributionCandidates(
+            snapWithBigrams,
+            shortcuts,
+            includeWordBigrams = true,
+        )
+        assertTrue(withBigrams.any { it.id == "word_bigram:এতো:টাকা" })
+        assertFalse(withBigrams.any { it.sourceKey == "bad" })
     }
 }
