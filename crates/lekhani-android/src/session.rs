@@ -602,6 +602,12 @@ fn build_lps_chips_from_parsed(
                     (s, is_act, rpos, fscore)
                 })
                 .collect();
+            // Drop speculative য-ফলা siblings (e.g. ক -> ক্য on কাণ) when they have 0 dictionary
+            // frequency, while always keeping real orthographic alternates (ন/ণ, ত/ট, দ/ড, etc.).
+            scored_sibs.retain(|(s, is_act, _, fscore)| *is_act || !s.ends_with("্য") || *fscore > 0);
+            if scored_sibs.len() <= 1 {
+                return None;
+            }
             scored_sibs.sort_by(|a, b| {
                 b.1.cmp(&a.1)
                     .then_with(|| a.2.cmp(&b.2))
