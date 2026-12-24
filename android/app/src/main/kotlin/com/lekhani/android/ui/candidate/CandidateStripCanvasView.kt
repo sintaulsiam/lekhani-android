@@ -114,6 +114,17 @@ class CandidateStripCanvasView(context: Context) : View(context) {
     private var lpsDockW = 0f
     private var pressedLpsIndex = -1
     private val lpsChipPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val lpsBadgeBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1f * density
+    }
+    private val activeLetterUnderlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2.2f * density
+        strokeCap = Paint.Cap.ROUND
+    }
+    private var activeHighlightOffset = -1f
+    private var activeHighlightWidth = 0f
     private val lpsChipTextPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
         textAlign = Paint.Align.CENTER
         textSize = 12.5f * density
@@ -162,6 +173,8 @@ class CandidateStripCanvasView(context: Context) : View(context) {
         toolbarBgPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.labelColor, 0x14)
         chevronPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.labelColor, 0xDF)
         lpsChipPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.accentColor, 0x29)
+        lpsBadgeBorderPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.accentColor, 0x7A)
+        activeLetterUnderlinePaint.color = theme.accentColor
         lpsChipTextPaint.color = theme.accentColor
         dotPaint.color = theme.accentColor
         invalidate()
@@ -285,6 +298,25 @@ class CandidateStripCanvasView(context: Context) : View(context) {
                 lpsBadgeRect.setEmpty()
             }
             lpsDockW = if (ci > 0) dw else 0f
+            // Pre-compute active target letter underline span inside Slot 0 (zero-alloc in onDraw)
+            activeHighlightOffset = -1f
+            activeHighlightWidth = 0f
+            val primaryItem = slotItems[0]
+            if (ci > 0 && primaryItem != null && primaryItem.isPrimary) {
+                val word = primaryItem.text
+                val cpIdx = targetChip.charIndex.toInt()
+                val cpCount = word.codePointCount(0, word.length)
+                if (cpIdx in 0 until cpCount) {
+                    val startUtf16 = word.offsetByCodePoints(0, cpIdx)
+                    val endUtf16 = word.offsetByCodePoints(startUtf16, 1)
+                    val prefixW = if (startUtf16 > 0) primaryTextPaint.measureText(word, 0, startUtf16) else 0f
+                    val charW = primaryTextPaint.measureText(word, startUtf16, endUtf16)
+                    if (charW > 0f) {
+                        activeHighlightOffset = prefixW
+                        activeHighlightWidth = charW.coerceAtLeast(6f * density)
+                    }
+                }
+            }
         } else {
             lpsChipCount = 0
             lpsExtraCount = 0
@@ -292,6 +324,8 @@ class CandidateStripCanvasView(context: Context) : View(context) {
             lpsBadgeWidth = 0f
             lpsBadgeRect.setEmpty()
             lpsDockW = 0f
+            activeHighlightOffset = -1f
+            activeHighlightWidth = 0f
         }
         for (ci in lpsChipCount until maxLpsChips) {
             lpsLabels[ci] = null
@@ -428,6 +462,11 @@ class CandidateStripCanvasView(context: Context) : View(context) {
                 val pillBottom = h * 0.5f + 8.5f * density
                 if (item.isPrimary) {
                     canvas.drawText(item.text, mainCx, primaryBaselineY, primaryTextPaint)
+                    if (activeHighlightOffset >= 0f && activeHighlightWidth > 0f) {
+                        val ux = (mainCx - mainW * 0.5f) + activeHighlightOffset
+                        val uy = primaryBaselineY + 4.5f * density
+                        canvas.drawLine(ux, uy, ux + activeHighlightWidth, uy, activeLetterUnderlinePaint)
+                    }
                 } else {
                     canvas.drawText(item.text, mainCx, textBaselineY, textPaint)
                 }
@@ -437,6 +476,11 @@ class CandidateStripCanvasView(context: Context) : View(context) {
             } else {
                 if (item.isPrimary) {
                     canvas.drawText(item.text, cx, primaryBaselineY, primaryTextPaint)
+                    if (activeHighlightOffset >= 0f && activeHighlightWidth > 0f) {
+                        val ux = (cx - slotTextWidths[i] * 0.5f) + activeHighlightOffset
+                        val uy = primaryBaselineY + 4.5f * density
+                        canvas.drawLine(ux, uy, ux + activeHighlightWidth, uy, activeLetterUnderlinePaint)
+                    }
                 } else {
                     canvas.drawText(item.text, cx, textBaselineY, textPaint)
                 }
@@ -485,6 +529,12 @@ class CandidateStripCanvasView(context: Context) : View(context) {
                     (bb - bt) * 0.5f,
                     (bb - bt) * 0.5f,
                     if (lpsBadgePressed) pressedPillPaint else subPillPaint,
+                )
+                canvas.drawRoundRect(
+                    lpsBadgeRect,
+                    (bb - bt) * 0.5f,
+                    (bb - bt) * 0.5f,
+                    lpsBadgeBorderPaint,
                 )
                 canvas.drawText(badge, lpsBadgeRect.centerX(), subBaselineY, subLabelPaint)
             } else {
