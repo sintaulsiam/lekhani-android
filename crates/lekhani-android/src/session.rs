@@ -742,8 +742,8 @@ impl AndroidLekhaniSession {
             && (db.is_exact_dictionary_word(&updated) || db.trie.contains_exact(&updated))
         {
             if let Ok(mut learner) = db.learner.write() {
-                learner.record_candidate_selection(&state.composing_buffer, &updated);
-                learner.record_input_error(&state.composing_buffer, &updated);
+                learner.record_candidate_selection_direct(&state.composing_buffer, &updated);
+                learner.record_input_error_direct(&state.composing_buffer, &updated);
             }
         }
 
@@ -751,6 +751,8 @@ impl AndroidLekhaniSession {
         if !exact_latin.is_empty() {
             state.composing_buffer = exact_latin;
         }
+        // Invalidate cached LPS parse so get_lps_letter_chips() immediately reflects the new word.
+        state.lps_cache = None;
 
         let mut candidates = crate::layout::resolve_lps_candidates(&state, &state.composing_buffer);
         if let Some(pos) = candidates.iter().position(|c| c == &updated) {

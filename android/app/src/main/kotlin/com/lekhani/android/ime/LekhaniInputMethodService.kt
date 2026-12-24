@@ -3829,20 +3829,27 @@ class LekhaniInputMethodService : InputMethodService() {
      */
     fun onLpsChipSelected(charIndex: Int, replacement: String) {
         clearUndo()
+        lastActiveLpsChips = emptyList()
         val ic = currentInputConnection ?: return
         if (!session.isComposing()) {
             val inspected = avroInspectionCoordinator.activeInspectedWord
-            if (inspected != null && charIndex in inspected.word.indices) {
-                val updated = inspected.word.substring(0, charIndex) +
-                    replacement +
-                    inspected.word.substring((charIndex + 1).coerceAtMost(inspected.word.length))
-                val commitRes = avroInspectionCoordinator.commitCandidateForInspectedWord(updated, ic)
-                if (commitRes != null) {
-                    preeditShadow = ""
-                    refreshSurroundingContext()
-                    updateAutoCaps()
-                    updateAvroStripForWordAtCursor(ic)
-                    return
+            if (inspected != null) {
+                val word = inspected.word
+                val cpCount = word.codePointCount(0, word.length)
+                if (charIndex in 0 until cpCount) {
+                    val startUtf16 = word.offsetByCodePoints(0, charIndex)
+                    val endUtf16 = word.offsetByCodePoints(startUtf16, 1)
+                    val updated = word.substring(0, startUtf16) +
+                        replacement +
+                        word.substring(endUtf16)
+                    val commitRes = avroInspectionCoordinator.commitCandidateForInspectedWord(updated, ic)
+                    if (commitRes != null) {
+                        preeditShadow = ""
+                        refreshSurroundingContext()
+                        updateAutoCaps()
+                        updateAvroStripForWordAtCursor(ic)
+                        return
+                    }
                 }
             }
         }
