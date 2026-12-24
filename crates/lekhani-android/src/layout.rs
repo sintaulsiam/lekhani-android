@@ -1375,7 +1375,7 @@ pub(crate) fn resolve_lps_candidates_detailed(
     if !skip_heavy_or_dead && !is_english_word_fast {
         for (suf, bn_suf) in [("si", "ছি"), ("so", "ছো"), ("se", "ছে")] {
             if let Some(stem) = lower.strip_suffix(suf) {
-                if stem.len() >= 3 && !stem.ends_with('s') {
+                if lekhani_parser::lps::is_colloquial_ch_verb_stem(stem) {
                     for sc in engine.convert_to_strings(stem).into_iter().take(2) {
                         let probe = format!("{}{}", crate::probaho::nfc_normalize(&sc), bn_suf);
                         if db.is_exact_dictionary_word(&probe) || db.trie.contains_exact(&probe) {
@@ -1669,17 +1669,12 @@ pub(crate) fn resolve_lps_candidates_detailed(
     // সত্য, ছোট্ট, চিত্ত, কুত্তা, বৃত্ত, আব্বা, ডাব্বা), drop non-trie stemmer/beam artifacts
     // containing unjoined doubled consonant pairs (e.g. দিছছি, যাচছি, সততো, চোটতো, অববা, দাববা).
     if candidates.len() > 1 && candidates.iter().any(|c| db.trie.contains_exact(c)) {
-        const UNJOINED_DOUBLES: [&str; 29] = [
-            "চচ", "ছছ", "ছচ", "চছ", "তত", "টট", "ডড", "দদ", "ধধ", "থথ", "ঠঠ", "ঢঢ", "কক", "খখ",
-            "গগ", "ঘঘ", "পপ", "ফফ", "বব", "ভভ", "লল", "মম", "নন", "ণণ", "জজ", "ঝঝ", "সস", "শশ",
-            "ষষ",
-        ];
         let first = candidates[0].clone();
         candidates.retain(|c| {
             c == &first
                 || c.is_ascii()
                 || db.trie.contains_exact(c)
-                || !UNJOINED_DOUBLES.iter().any(|p| c.contains(p))
+                || !lekhani_parser::lps::has_unjoined_double_consonant(c)
         });
     }
     // Cap Bengali candidates to top 6 and place verbatim Latin input at Slot 0 for acronyms /
