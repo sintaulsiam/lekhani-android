@@ -2639,7 +2639,7 @@ class KeycapPaintPipeline(
         val clipLeft = carouselRect.left + 16f * density
         val clipRight = carouselRect.right - 16f * density
         val itemSpacing = maxOf(68f * density, maxLabelW + 20f * density)
-        val stepPx = 56f * density
+        val stepPx = TouchGestureDispatcher.SPACE_CAROUSEL_STEP_DP * density
         val fractionalOffset = (host.spaceLayoutDragOffsetPx / stepPx) * itemSpacing
         val baselineY = chevCy - (carouselTextPaint.ascent() + carouselTextPaint.descent()) * 0.5f
 

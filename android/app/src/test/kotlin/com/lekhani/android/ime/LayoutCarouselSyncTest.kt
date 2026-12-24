@@ -78,4 +78,18 @@ class LayoutCarouselSyncTest {
             }
         }
     }
+
+    @Test
+    fun carouselHysteresisPreventsBoundaryOscillation() {
+        val density = 1f
+        // Just past 0.5 (32dp) stays at 0 until 0.64 (~41dp)
+        assertEquals(0, com.lekhani.android.canvas.TouchGestureDispatcher.computeSpaceCarouselStepWithHysteresis(33f, density, 0))
+        assertEquals(1, com.lekhani.android.canvas.TouchGestureDispatcher.computeSpaceCarouselStepWithHysteresis(42f, density, 0))
+        // Once at 1, jittering slightly below 0.5 (31dp) stays at 1 until 0.36 (~23dp)
+        assertEquals(1, com.lekhani.android.canvas.TouchGestureDispatcher.computeSpaceCarouselStepWithHysteresis(31f, density, 1))
+        assertEquals(0, com.lekhani.android.canvas.TouchGestureDispatcher.computeSpaceCarouselStepWithHysteresis(22f, density, 1))
+        // Negative direction symmetric
+        assertEquals(0, com.lekhani.android.canvas.TouchGestureDispatcher.computeSpaceCarouselStepWithHysteresis(-33f, density, 0))
+        assertEquals(-1, com.lekhani.android.canvas.TouchGestureDispatcher.computeSpaceCarouselStepWithHysteresis(-42f, density, 0))
+    }
 }

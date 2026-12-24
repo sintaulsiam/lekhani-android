@@ -578,7 +578,7 @@ class TouchGestureDispatcher(
                             host.view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                             host.keyListener?.onSpaceSwipeUp()
                             return true
-                        } else if (isSpaceLayoutCarouselActive || (absDx > 16f * host.density && absDx > absDy * 1.2f && host.keyListener?.canSwipeSwitchLayout() != false)) {
+                        } else if (isSpaceLayoutCarouselActive || (absDx > SPACE_CAROUSEL_TRIGGER_DP * host.density && absDx > absDy * 1.2f && host.keyListener?.canSwipeSwitchLayout() != false)) {
                             if (!isSpaceLayoutCarouselActive) {
                                 isSpaceLayoutCarouselActive = true
                                 isSpaceSwiping = true
@@ -587,8 +587,7 @@ class TouchGestureDispatcher(
                                     ?: host.view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                             }
                             spaceLayoutDragOffsetPx = dx
-                            val stepPx = 56f * host.density
-                            val newStep = kotlin.math.round(dx / stepPx).toInt()
+                            val newStep = computeSpaceCarouselStepWithHysteresis(dx, host.density, spaceLayoutStepIndex)
                             if (newStep != spaceLayoutStepIndex) {
                                 spaceLayoutStepIndex = newStep
                                 host.feedbackManager?.onTickFeedback(host.view)
@@ -743,8 +742,15 @@ class TouchGestureDispatcher(
                 }
 
                 if (isSpaceSwiping) {
-                    val commitStep = if (isSpaceLayoutCarouselActive) spaceLayoutStepIndex else 0
                     val wasCarousel = isSpaceLayoutCarouselActive
+                    val dxFinal = spaceLayoutDragOffsetPx
+                    val flickCommitPx = SPACE_CAROUSEL_FLICK_COMMIT_DP * host.density
+                    val commitStep = when {
+                        !wasCarousel -> 0
+                        spaceLayoutStepIndex != 0 -> spaceLayoutStepIndex
+                        kotlin.math.abs(dxFinal) >= flickCommitPx -> if (dxFinal > 0f) 1 else -1
+                        else -> 0
+                    }
                     isSpaceSwiping = false
                     isSpaceLayoutCarouselActive = false
                     spaceLayoutDragOffsetPx = 0f
@@ -914,5 +920,31 @@ class TouchGestureDispatcher(
             }
         }
         return false
+    }
+
+    companion object {
+        const val SPACE_CAROUSEL_STEP_DP = 64f
+        const val SPACE_CAROUSEL_TRIGGER_DP = 20f
+        const val SPACE_CAROUSEL_FLICK_COMMIT_DP = 24f
+        private const val STEP_HYSTERESIS = 0.14f
+
+        /**
+         * Computes the active carousel step with a hysteresis dead-band so tiny thumb
+         * jitter near step boundaries never oscillates between adjacent layouts.
+         */
+        fun computeSpaceCarouselStepWithHysteresis(
+            dxPx: Float,
+            density: Float,
+            currentStep: Int,
+        ): Int {
+            val stepPx = SPACE_CAROUSEL_STEP_DP * density
+            if (stepPx <= 0f) return 0
+            val raw = dxPx / stepPx
+            return when {
+                raw >= currentStep + 0.5f + STEP_HYSTERESIS -> kotlin.math.round(raw).toInt()
+                raw <= currentStep - 0.5f - STEP_HYSTERESIS -> kotlin.math.round(raw).toInt()
+                else -> currentStep
+            }
+        }
     }
 }
