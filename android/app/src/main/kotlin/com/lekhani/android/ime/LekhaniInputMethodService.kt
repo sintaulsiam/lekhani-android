@@ -587,11 +587,10 @@ class LekhaniInputMethodService : InputMethodService() {
                 Log.e(TAG, "Error loading user learned dictionary or autocorrect: ${e.message}")
             } finally {
                 assetsReadyLatch.countDown()
-                // Pre-warm LM / neural predictor off the main thread on normal-RAM devices
-                // so the first keystroke never stalls; skip on low-RAM devices (AGENTS.md).
-                val am = getSystemService(android.app.ActivityManager::class.java)
-                val isLowRam = am?.isLowRamDevice == true
-                if (!isLowRam && savedLayout != LekhaniLayoutType.ENGLISH) {
+                // Pre-warm LM / neural predictor off the main thread only on high-RAM devices (> 4.5 GB).
+                // Budget 3–4 GB phones (like Redmi 13C) rarely set ro.config.low_ram=true, so checking
+                // totalMem avoids bloating Native Heap into zRAM and freezing on popup (AGENTS.md).
+                if (!isCompactRamDevice() && savedLayout != LekhaniLayoutType.ENGLISH) {
                     serviceScope.launch(Dispatchers.Default) {
                         // max_results = 0 triggers a lock-free pre-warm of LM + neural weights.
                         runCatching { session.predictNextWords(0u) }
@@ -947,6 +946,28 @@ class LekhaniInputMethodService : InputMethodService() {
         destroyEmojiSearchSession()
         clearInlineAutofillSuggestions()
         _candidateState.value = CandidateStripState.Empty
+        if (isCompactRamDevice()) {
+            runCatching { com.lekhani.android.ffi.trimNativeCaches() }
+        }
+    }
+
+    private var cachedIsCompactRamDevice: Boolean? = null
+
+    /**
+     * Returns true for Android Go (`isLowRamDevice`) and budget 3–4 GB devices whose
+     * tight memory causes backgrounded IME heaps to get pushed into zRAM swap.
+     */
+    private fun isCompactRamDevice(): Boolean {
+        cachedIsCompactRamDevice?.let { return it }
+        val result = runCatching {
+            val am = getSystemService(android.app.ActivityManager::class.java) ?: return@runCatching false
+            if (am.isLowRamDevice) return@runCatching true
+            val memInfo = android.app.ActivityManager.MemoryInfo()
+            am.getMemoryInfo(memInfo)
+            memInfo.totalMem in 1L..4_800_000_000L
+        }.getOrDefault(false)
+        cachedIsCompactRamDevice = result
+        return result
     }
 
     override fun onTrimMemory(level: Int) {
@@ -4966,7 +4987,7 @@ class LekhaniInputMethodService : InputMethodService() {
             return
         }
         if (kv.isShiftLocked) return
-        val ic = currentInputConnection ?: return
+        if (currentInputConnection == null) return
         val info = currentInputEditorInfo ?: return
         val inputType = info.inputType
         val inputClass = inputType and InputType.TYPE_MASK_CLASS
@@ -5004,16 +5025,19 @@ class LekhaniInputMethodService : InputMethodService() {
             return
         }
 
-        var shouldShift = try {
-            ic.getCursorCapsMode(reqModes) != 0
-        } catch (_: Exception) {
-            false
+        // Evaluate auto-caps purely from shadowed context (zero synchronous Binder IPC).
+        // Matches Gboard/OpenBoard: never stall the main thread on ic.getCursorCapsMode()
+        // or ic.getTextBeforeCursor() while the target app is animating the IME window.
+        val ctx = cachedSurroundingContext
+        var shouldShift = if (ctx.isEmpty() && currentSelStart > 0) {
+            (info.initialCapsMode and reqModes) != 0
+        } else {
+            android.text.TextUtils.getCapsMode(ctx, ctx.length, reqModes) != 0
         }
 
         // Support Bengali Dari ('।') as sentence terminator for English
-        if (!shouldShift) {
-            val textBefore = try { ic.getTextBeforeCursor(4, 0)?.toString() } catch (_: Exception) { null }
-            if (textBefore != null && (textBefore.endsWith("। ") || textBefore.endsWith("।\n") || textBefore == "।")) {
+        if (!shouldShift && ctx.isNotEmpty()) {
+            if (ctx.endsWith("। ") || ctx.endsWith("।\n") || ctx == "।") {
                 shouldShift = true
             }
         }
@@ -5110,7 +5134,6 @@ class LekhaniInputMethodService : InputMethodService() {
                 // It is cleared on the first keystroke of the next word, preventing the
                 // "post-space flash" where predictions briefly overwrite the empty strip.
                 val allowNextWordNow = keyboardPrefs.isNextWordActive(queryLayout)
-                android.util.Log.i("LekhaniNW", "refreshCtx layout=$queryLayout allow=$allowNextWordNow suppress=$suppressNextWordAfterCommit ctx='$effectiveContext' lastPred='$lastPredictedContext'")
                 if (!isCurrentFieldPrivate && preeditShadow.isEmpty() &&
                     effectiveContext.isNotBlank() && (!suppressNextWordAfterCommit || allowNextWordNow)) {
                     val retroCorrection = try {
@@ -5304,7 +5327,6 @@ class LekhaniInputMethodService : InputMethodService() {
                 } else {
                     emptyList()
                 }
-                android.util.Log.i("LekhaniNW", "avroStrip boundary layout=$initialLayout before='$before' next=${nextWords.size} $nextWords gen=$avroGen/${refreshContextGen.get()} comp=${session.isComposing()} pre='$preeditShadow' raw='$rawInputBuffer'")
                 withContext(Dispatchers.Main) {
                     if (avroGen == refreshContextGen.get() &&
                         currentMode == InputViewMode.KEYBOARD &&
