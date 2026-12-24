@@ -4,6 +4,7 @@ import android.os.SystemClock
 import android.os.Trace
 import android.view.Choreographer
 import com.lekhani.android.ffi.CandidateTopicAnnotation
+import com.lekhani.android.ffi.LpsLetterChipItem
 import com.lekhani.android.ui.candidate.CandidateStripState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -59,11 +60,13 @@ class CandidateStripController(
         buildParams: (
             verbChecker: (String) -> Boolean,
             topicAnnotator: (List<String>) -> List<CandidateTopicAnnotation>,
+            lpsChips: List<LpsLetterChipItem>,
         ) -> CandidateStripCoordinator.Params,
         isClassic: Boolean,
         contextSnapshot: String,
         fetchVerbParadigmCount: (String) -> Int,
         fetchTopicAnnotations: (List<String>) -> List<CandidateTopicAnnotation>,
+        fetchLpsChips: () -> List<LpsLetterChipItem> = { emptyList() },
     ) {
         val gen = generation.incrementAndGet()
         pendingJob?.cancel()
@@ -116,7 +119,13 @@ class CandidateStripController(
                 }
             }
 
-            val params = buildParams(verbChecker, topicAnnotator)
+            val lpsChips = try {
+                fetchLpsChips()
+            } catch (_: Exception) {
+                emptyList()
+            }
+            if (gen != generation.get()) return@launch
+            val params = buildParams(verbChecker, topicAnnotator, lpsChips)
             Trace.beginSection("lekhani.candidate_strip")
             val newState = try {
                 CandidateStripCoordinator.resolveStripState(params)

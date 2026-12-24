@@ -228,6 +228,10 @@ class LekhaniInputMethodService : InputMethodService() {
     private val _phoneticClassicFlow = MutableStateFlow(false)
     private val _phoneticModeApplicableFlow = MutableStateFlow(true)
     private var lastUserAutocorrectMtime = 0L
+    private var lastPopupThemeId: String? = null
+    private var lastPopupThemeBg: Int = 0
+    private var lastPopupFormFactor: KeyboardPreferences.FormFactor? = null
+    private var lastPopupFloatingTransparent: Boolean = false
 
     private fun syncPhoneticModeState(layout: LekhaniLayoutType) {
         val applicable = layout == LekhaniLayoutType.AVRO || layout == LekhaniLayoutType.LPS_PHONETIC
@@ -581,7 +585,8 @@ class LekhaniInputMethodService : InputMethodService() {
                 val isLowRam = am?.isLowRamDevice == true
                 if (!isLowRam && savedLayout != LekhaniLayoutType.ENGLISH) {
                     serviceScope.launch(Dispatchers.Default) {
-                        runCatching { session.predictNextWords(1u) }
+                        // max_results = 0 triggers a lock-free pre-warm of LM + neural weights.
+                        runCatching { session.predictNextWords(0u) }
                     }
                 }
             }
@@ -816,15 +821,18 @@ class LekhaniInputMethodService : InputMethodService() {
             ensureEnglishDictionaryLoaded()
             if (assetsReadyLatch.count == 0L) {
                 val acFile = getUserAutocorrectFile()
-                val curMtime = if (acFile.exists()) acFile.lastModified() else 0L
-                if (curMtime != lastUserAutocorrectMtime) {
-                    lastUserAutocorrectMtime = curMtime
-                    try {
-                        session.clearAutocorrectRules()
-                        if (acFile.exists()) {
-                            session.loadUserAutocorrect(acFile.absolutePath)
-                        }
-                    } catch (_: Exception) {}
+                val exists = acFile.exists()
+                if (exists || lastUserAutocorrectMtime != 0L) {
+                    val curMtime = if (exists) acFile.lastModified() else 0L
+                    if (curMtime != lastUserAutocorrectMtime) {
+                        lastUserAutocorrectMtime = curMtime
+                        try {
+                            session.clearAutocorrectRules()
+                            if (exists) {
+                                session.loadUserAutocorrect(acFile.absolutePath)
+                            }
+                        } catch (_: Exception) {}
+                    }
                 }
             }
         }
@@ -837,7 +845,12 @@ class LekhaniInputMethodService : InputMethodService() {
         }
         updateEnterActionAndFieldType(info)
         val activeTheme = resolveActiveTheme()
-        _themeFlow.value = activeTheme
+        val themeChanged = (_themeFlow.value != activeTheme) ||
+            (lastPopupThemeId != activeTheme.id) ||
+            (lastPopupThemeBg != activeTheme.backgroundColor)
+        if (_themeFlow.value != activeTheme) {
+            _themeFlow.value = activeTheme
+        }
         keyboardView?.setChromaTapEffect(keyboardPrefs.chromaTapEffect)
         keyboardView?.setGboardKarsActive(false)
         syncEnabledLayoutCarousel()
@@ -864,21 +877,32 @@ class LekhaniInputMethodService : InputMethodService() {
         applyLayoutSpecificPreferences(curLayout)
         feedbackManager.updateCache()
         keyboardView?.applyPreferences(keyboardPrefs, feedbackManager)
-        applyFloatingCardLayout(keyboardPrefs.formFactor)
-        rootInputContainer?.post {
-            updateParentLayoutHierarchy(keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING)
+        val curFormFactor = keyboardPrefs.formFactor
+        val isFloating = (curFormFactor == KeyboardPreferences.FormFactor.FLOATING)
+        val formFactorChanged = (lastPopupFormFactor != curFormFactor)
+        if (formFactorChanged) {
+            applyFloatingCardLayout(curFormFactor)
+            rootInputContainer?.post {
+                updateParentLayoutHierarchy(isFloating)
+            }
+            lastPopupFormFactor = curFormFactor
         }
-        val stripBg = InlineAutofillController.resolveBackgroundColor(
-            isFloating = keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING,
-            themeBackgroundColor = activeTheme.backgroundColor,
-        )
-        inlineAutofillController.setBackgroundColor(stripBg)
-        candidateStripComposeView?.setBackgroundColor(stripBg)
-        candidateStripCanvasView?.applyTheme(
-            activeTheme,
-            transparentBackground = (keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING),
-        )
-        updateWindowSystemBars(theme = activeTheme)
+        if (themeChanged || formFactorChanged || lastPopupFloatingTransparent != isFloating) {
+            val stripBg = InlineAutofillController.resolveBackgroundColor(
+                isFloating = isFloating,
+                themeBackgroundColor = activeTheme.backgroundColor,
+            )
+            inlineAutofillController.setBackgroundColor(stripBg)
+            candidateStripComposeView?.setBackgroundColor(stripBg)
+            candidateStripCanvasView?.applyTheme(
+                activeTheme,
+                transparentBackground = isFloating,
+            )
+            updateWindowSystemBars(theme = activeTheme)
+            lastPopupThemeId = activeTheme.id
+            lastPopupThemeBg = activeTheme.backgroundColor
+            lastPopupFloatingTransparent = isFloating
+        }
         syncNavBarInsets()
         if (engineReady) {
             session.setAutoLearnEnabled(keyboardPrefs.autoLearnWordsEnabled && !isCurrentFieldLearningFrozen)
@@ -2957,11 +2981,11 @@ class LekhaniInputMethodService : InputMethodService() {
      * that is unavoidable at the Android layer).
      */
     fun onKey(keyToken: String) {
+        // Never block the main UI thread waiting on cold-boot asset installation.
+        // Fall through to direct raw commit until the Rust engine finishes loading.
         if (assetsReadyLatch.count > 0L) {
-            try {
-                assetsReadyLatch.await(120L, java.util.concurrent.TimeUnit.MILLISECONDS)
-            } catch (_: InterruptedException) {
-            }
+            currentInputConnection?.commitText(keyToken, 1)
+            return
         }
         // User is now typing the next word — cancel any pending idle Avro strip inspection.
         avroStripJob?.cancel()
@@ -2997,11 +3021,8 @@ class LekhaniInputMethodService : InputMethodService() {
         ) {
             val now = android.os.SystemClock.uptimeMillis()
             if (now - lastCommitWithTrailingSpaceTime <= 2500) {
-                val endsWithSpace = try {
-                    ic.getTextBeforeCursor(1, 0)?.toString() == " "
-                } catch (_: Exception) {
-                    false
-                }
+                // Rely on shadowed surrounding context instead of synchronous Binder IPC in onKey().
+                val endsWithSpace = cachedSurroundingContext.endsWith(' ')
                 if (endsWithSpace) {
                     ic.beginBatchEdit()
                     try {
@@ -4082,15 +4103,9 @@ class LekhaniInputMethodService : InputMethodService() {
             return
         }
 
-        val lpsChips = if (session.getLayout() == LekhaniLayoutType.LPS_PHONETIC &&
-            keyboardPrefs.lpsDisambiguationChips
-        ) {
-            try { session.getLpsLetterChips() } catch (_: Exception) { emptyList() }
-        } else {
-            emptyList()
-        }
-
         val layoutSnapshot = session.getLayout()
+        val wantsLpsChips = layoutSnapshot == LekhaniLayoutType.LPS_PHONETIC &&
+            keyboardPrefs.lpsDisambiguationChips
         val isClassicSnapshot = keyboardPrefs.isPhoneticClassicActive(layoutSnapshot)
         val isFormalSnapshot = isCurrentFieldFormalApp
         val isPrivateSnapshot = isCurrentFieldPrivate
@@ -4107,7 +4122,10 @@ class LekhaniInputMethodService : InputMethodService() {
             contextSnapshot = contextSnapshot,
             fetchVerbParadigmCount = { word -> session.getVerbHonorificParadigm(word).size },
             fetchTopicAnnotations = { topBn -> session.annotateCandidateTopics(topBn) },
-            buildParams = { verbChecker, topicAnnotator ->
+            fetchLpsChips = {
+                if (wantsLpsChips) session.getLpsLetterChips() else emptyList()
+            },
+            buildParams = { verbChecker, topicAnnotator, lpsChips ->
                 CandidateStripCoordinator.Params(
                     rawCandidates = rawSnapshot,
                     rawInput = rawInputSnapshot,

@@ -2168,6 +2168,13 @@ impl AndroidLekhaniSession {
     /// Asynchronous next-word prediction helper for background coroutine dispatch.
     /// Reads surrounding context without blocking UI typing loop.
     pub fn predict_next_words(&self, max_results: u32) -> Vec<String> {
+        // Explicit lock-free pre-warm when called with 0 (used on cold boot off the UI thread).
+        if max_results == 0 {
+            let _ = get_context_scorer();
+            let _ = get_next_word_predictor();
+            let _ = get_neural_predictor();
+            return Vec::new();
+        }
         let (layout, ctx, right_ctx) = {
             let state = match self.state.lock() {
                 Ok(s) => s,
