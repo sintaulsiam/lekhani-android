@@ -1648,6 +1648,14 @@ pub(crate) fn resolve_lps_candidates_detailed(
 
     dedup_nfc_in_place(&mut candidates);
     crate::avro_helpers::prune_unreduced_duplicate_noise(&db, &mut candidates);
+    // Drop unjoined stemmer/beam artifacts like "দিছছি" when a verified trie word with "চ্ছ"
+    // (e.g. "দিচ্ছি", "ইচ্ছা") is already present.
+    if candidates
+        .iter()
+        .any(|c| c.contains("চ্ছ") && db.trie.contains_exact(c))
+    {
+        candidates.retain(|c| !c.contains("ছছ") || db.trie.contains_exact(c));
+    }
     // Cap Bengali candidates to top 6 and place verbatim Latin input at Slot 0 for acronyms /
     // OOV recognized English words (matching Avro), or Slot 1 otherwise.
     if candidates.len() > 6 {

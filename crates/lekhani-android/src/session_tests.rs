@@ -3062,3 +3062,30 @@ fn test_next_word_does_not_hijack_slot0_with_nagor() {
         );
     }
 }
+
+#[test]
+fn test_lps_dicchi_smart_and_classic() {
+    let session = AndroidLekhaniSession::new();
+    session.set_layout(LekhaniLayoutType::LpsPhonetic);
+    for mode in [PhoneticEngineMode::Smart, PhoneticEngineMode::Classic] {
+        session.set_phonetic_mode(mode);
+        for raw in ["dicchi", "dicci", "dichchi"] {
+            session.reset();
+            let mut last = None;
+            for ch in raw.chars() {
+                last = Some(session.process_key(ch.to_string()).unwrap());
+            }
+            let res = last.unwrap();
+            assert_eq!(
+                res.preedit, "দিচ্ছি",
+                "Expected 'দিচ্ছি' for {raw} in {mode:?}, got {:?}",
+                res.candidates
+            );
+            assert!(
+                res.candidates.get(2).map(String::as_str) != Some("দিছছি"),
+                "Unexpected non-word 'দিছছি' at Slot 2 for {raw} in {mode:?}: {:?}",
+                res.candidates
+            );
+        }
+    }
+}
