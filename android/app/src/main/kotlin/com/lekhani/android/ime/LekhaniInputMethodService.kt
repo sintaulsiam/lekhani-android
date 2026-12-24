@@ -1518,6 +1518,8 @@ class LekhaniInputMethodService : InputMethodService() {
                 override fun onSpaceSwipe(direction: Int) {
                     commitActiveComposingText()
                     cycleLayout(direction)
+                    val label = LayoutRegistry.getEnglishName(getCurrentLayoutSlot())
+                    keyboardView?.announceForAccessibility(label)
                 }
 
                 override fun onSpaceSwipeUp() {

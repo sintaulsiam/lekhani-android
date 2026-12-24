@@ -116,6 +116,9 @@ class TouchGestureDispatcher(
         private set
     var spaceSlideLastX: Float = 0f
         private set
+    private var spaceHoldLayoutUnlocked: Boolean = false
+    private var cursorEmaVelocity: Float = 0f
+    private var cursorLastMoveTimeMs: Long = 0L
     private var swipeThresholdPx: Float = 0f
     private var backspaceSwipeThresholdPx: Float = 0f
     private var spaceSlideThresholdPx: Float = 0f
@@ -171,7 +174,34 @@ class TouchGestureDispatcher(
 
             val alts = host.getResolvedAlternates(key, host.isShifted)
             when {
-                key.action == KeyAction.Space || key.action == KeyAction.SwitchLayout -> {
+                key.action == KeyAction.Space -> {
+                    when (host.spacebarSwipeMode) {
+                        KeyboardPreferences.SpacebarSwipeMode.LAYOUT_SWITCH -> {
+                            isSpaceCursorMoving = true
+                            isSpaceSwiping = false
+                            spaceSlideLastX = touchStartX
+                            cursorEmaVelocity = 0f
+                            cursorLastMoveTimeMs = 0L
+                            host.dismissKeyPreview()
+                            host.feedbackManager?.onTickFeedback(host.view)
+                                ?: host.view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        }
+                        KeyboardPreferences.SpacebarSwipeMode.CURSOR_NAV -> {
+                            if (!host.isNumpad && host.keyListener?.canSwipeSwitchLayout() != false) {
+                                spaceHoldLayoutUnlocked = true
+                                host.dismissKeyPreview()
+                                host.feedbackManager?.onTickFeedback(host.view)
+                                    ?: host.view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            } else {
+                                host.keyListener?.onSpaceLongPress()
+                            }
+                        }
+                        KeyboardPreferences.SpacebarSwipeMode.DISABLED -> {
+                            host.keyListener?.onSpaceLongPress()
+                        }
+                    }
+                }
+                key.action == KeyAction.SwitchLayout -> {
                     host.keyListener?.onSpaceLongPress()
                 }
                 alts.isNotEmpty() -> {
@@ -266,6 +296,9 @@ class TouchGestureDispatcher(
         isFlickDownActive = false
         isSpaceSwiping = false
         isSpaceCursorMoving = false
+        spaceHoldLayoutUnlocked = false
+        cursorEmaVelocity = 0f
+        cursorLastMoveTimeMs = 0L
         isGliding = false
         glidePointCount = 0
         visitedGlideKeys.clear()
@@ -367,6 +400,9 @@ class TouchGestureDispatcher(
                     isFlickDownActive = false
                     isSpaceSwiping = false
                     isSpaceCursorMoving = false
+                    spaceHoldLayoutUnlocked = false
+                    cursorEmaVelocity = 0f
+                    cursorLastMoveTimeMs = 0L
                     isBackspaceSwiping = false
                     backspaceDeletedWordCount = 0
 
@@ -453,28 +489,45 @@ class TouchGestureDispatcher(
                 if (pressedKeyIndex in host.resolvedKeys.indices) {
                     val key = host.resolvedKeys[pressedKeyIndex].key
 
-                    // Spacebar cursor slide navigation (active when spacebarSwipeMode == CURSOR_NAV)
-                    if (key.action == KeyAction.Space && host.spacebarSwipeMode == KeyboardPreferences.SpacebarSwipeMode.CURSOR_NAV) {
+                    // Spacebar cursor slide navigation: active directly in CURSOR_NAV (before long-press unlocks layout)
+                    // or after 400ms long-press in LAYOUT_SWITCH mode. Uses EMA velocity scaling.
+                    val cursorModeActive = isSpaceCursorMoving ||
+                        (host.spacebarSwipeMode == KeyboardPreferences.SpacebarSwipeMode.CURSOR_NAV && !spaceHoldLayoutUnlocked)
+                    if (key.action == KeyAction.Space && cursorModeActive) {
                         val dx = curX - spaceTouchStartX
                         val absDx = kotlin.math.abs(dx)
                         if (!isSpaceCursorMoving && absDx > spaceSlideThresholdPx) {
                             isSpaceCursorMoving = true
                             isSpaceSwiping = false
+                            spaceSlideLastX = curX
+                            cursorEmaVelocity = 0f
+                            cursorLastMoveTimeMs = event.eventTime
                             host.view.removeCallbacks(longPressRunnable)
                         }
                         if (isSpaceCursorMoving) {
+                            val nowMs = event.eventTime
+                            val rawDt = if (cursorLastMoveTimeMs > 0L) (nowMs - cursorLastMoveTimeMs) else 16L
+                            if (rawDt > CURSOR_VELOCITY_IDLE_RESET_MS) {
+                                cursorEmaVelocity = 0f
+                            }
+                            val dtMs = rawDt.toFloat().coerceIn(4f, 50f)
                             val stepDelta = curX - spaceSlideLastX
-                            if (stepDelta >= spaceSlideStepPx) {
-                                val steps = (stepDelta / spaceSlideStepPx).toInt()
+                            val vCurr = kotlin.math.abs(stepDelta) / dtMs // px per ms
+                            cursorEmaVelocity = 0.45f * cursorEmaVelocity + 0.55f * vCurr
+                            cursorLastMoveTimeMs = nowMs
+                            val speedFactor = (1.2f - (cursorEmaVelocity / host.density) * 0.7f).coerceIn(0.35f, 1.35f)
+                            val effectiveStepPx = (spaceSlideStepPx * speedFactor).coerceAtLeast(4f * host.density)
+                            if (stepDelta >= effectiveStepPx) {
+                                val steps = (stepDelta / effectiveStepPx).toInt()
                                 host.keyListener?.onCursorMove(steps)
-                                spaceSlideLastX += steps * spaceSlideStepPx
+                                spaceSlideLastX += steps * effectiveStepPx
                                 host.feedbackManager?.onTickFeedback(host.view)
                                     ?: host.view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                 host.invalidate()
-                            } else if (stepDelta <= -spaceSlideStepPx) {
-                                val steps = (-stepDelta / spaceSlideStepPx).toInt()
+                            } else if (stepDelta <= -effectiveStepPx) {
+                                val steps = (-stepDelta / effectiveStepPx).toInt()
                                 host.keyListener?.onCursorMove(-steps)
-                                spaceSlideLastX -= steps * spaceSlideStepPx
+                                spaceSlideLastX -= steps * effectiveStepPx
                                 host.feedbackManager?.onTickFeedback(host.view)
                                     ?: host.view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                 host.invalidate()
@@ -562,13 +615,16 @@ class TouchGestureDispatcher(
                         }
                     }
 
-                    // Spacebar layout swipe detection (active when spacebarSwipeMode == LAYOUT_SWITCH, disabled on numpad)
-                    if (key.action == KeyAction.Space && !host.isNumpad && host.spacebarSwipeMode == KeyboardPreferences.SpacebarSwipeMode.LAYOUT_SWITCH &&
-                        !isSpaceCursorMoving && !isLongPressTriggered) {
+                    // Spacebar layout swipe detection: active directly in LAYOUT_SWITCH (30dp trigger)
+                    // or after 400ms long-press in CURSOR_NAV (20dp trigger).
+                    val layoutModeActive = (host.spacebarSwipeMode == KeyboardPreferences.SpacebarSwipeMode.LAYOUT_SWITCH && !isSpaceCursorMoving && !isLongPressTriggered) ||
+                        (host.spacebarSwipeMode == KeyboardPreferences.SpacebarSwipeMode.CURSOR_NAV && spaceHoldLayoutUnlocked)
+                    if (key.action == KeyAction.Space && !host.isNumpad && layoutModeActive && !isSpaceCursorMoving) {
                         val dx = curX - spaceTouchStartX
                         val dy = curY - spaceTouchStartY
                         val absDx = kotlin.math.abs(dx)
                         val absDy = kotlin.math.abs(dy)
+                        val triggerDp = if (spaceHoldLayoutUnlocked) SPACE_CAROUSEL_TRIGGER_AFTER_HOLD_DP else SPACE_CAROUSEL_TRIGGER_DP
                         if (!isSpaceLayoutCarouselActive && !isSpaceSwiping && dy < -swipeThresholdPx && absDy > absDx * 1.3f) {
                             // Upward swipe on spacebar opens Cursor/Text Editor immediately
                             isSpaceSwiping = true
@@ -578,13 +634,20 @@ class TouchGestureDispatcher(
                             host.view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                             host.keyListener?.onSpaceSwipeUp()
                             return true
-                        } else if (isSpaceLayoutCarouselActive || (absDx > SPACE_CAROUSEL_TRIGGER_DP * host.density && absDx > absDy * 1.2f && host.keyListener?.canSwipeSwitchLayout() != false)) {
+                        } else if (isSpaceLayoutCarouselActive || (absDx > triggerDp * host.density && absDx > absDy * 1.2f && host.keyListener?.canSwipeSwitchLayout() != false)) {
                             if (!isSpaceLayoutCarouselActive) {
                                 isSpaceLayoutCarouselActive = true
                                 isSpaceSwiping = true
+                                // Lock drag origin so visual carousel delta starts cleanly at 0
+                                spaceTouchStartX = curX
+                                spaceLayoutDragOffsetPx = 0f
+                                spaceLayoutStepIndex = 0
                                 host.view.removeCallbacks(longPressRunnable)
+                                host.dismissKeyPreview()
                                 host.feedbackManager?.onTickFeedback(host.view)
                                     ?: host.view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                host.invalidate()
+                                return true
                             }
                             spaceLayoutDragOffsetPx = dx
                             val newStep = computeSpaceCarouselStepWithHysteresis(dx, host.density, spaceLayoutStepIndex)
@@ -753,6 +816,9 @@ class TouchGestureDispatcher(
                     }
                     isSpaceSwiping = false
                     isSpaceLayoutCarouselActive = false
+                    spaceHoldLayoutUnlocked = false
+                    cursorEmaVelocity = 0f
+                    cursorLastMoveTimeMs = 0L
                     spaceLayoutDragOffsetPx = 0f
                     spaceLayoutStepIndex = 0
                     pressedKeyIndex = -1
@@ -907,8 +973,12 @@ class TouchGestureDispatcher(
                 isBackspaceDisarmed = false
                 backspaceDeletedWordCount = 0
                 host.keyListener?.onSwipeDeletePreview(0)
+                isSpaceCursorMoving = false
                 isSpaceSwiping = false
                 isSpaceLayoutCarouselActive = false
+                spaceHoldLayoutUnlocked = false
+                cursorEmaVelocity = 0f
+                cursorLastMoveTimeMs = 0L
                 spaceLayoutDragOffsetPx = 0f
                 spaceLayoutStepIndex = 0
                 isFlickGestureActive = false
@@ -924,8 +994,10 @@ class TouchGestureDispatcher(
 
     companion object {
         const val SPACE_CAROUSEL_STEP_DP = 64f
-        const val SPACE_CAROUSEL_TRIGGER_DP = 20f
+        const val SPACE_CAROUSEL_TRIGGER_DP = 30f
+        const val SPACE_CAROUSEL_TRIGGER_AFTER_HOLD_DP = 20f
         const val SPACE_CAROUSEL_FLICK_COMMIT_DP = 24f
+        private const val CURSOR_VELOCITY_IDLE_RESET_MS = 80L
         private const val STEP_HYSTERESIS = 0.14f
 
         /**

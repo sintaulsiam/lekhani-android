@@ -1,13 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    res/xml/ime_method.xml — IME Subtype Metadata
-    Declares the input method subtypes that appear in Android's Language &
-    Input settings. Each subtype corresponds to one keyboard layout mode.
+    res/xml/ime_method.xml — Universal Single-Subtype IME Metadata
 
-    android:subtypeLocale  — used by Android for language-based auto-switching
-    android:subtypeMode    — "keyboard" for all subtypes
-    android:isAuxiliary    — false means the subtype is shown in the main switcher
-    android:overridesImplicitlyEnabledSubtype — false keeps standard behaviour
+    Declares a single locale-less keyboard subtype with overridesImplicitlyEnabledSubtype="true"
+    so stock Android and OEM skins (Pixel, Samsung One UI, Xiaomi HyperOS/MIUI, OnePlus OxygenOS)
+    consistently display one clean Lekhani entry regardless of system language.
+    All 7 Bengali/English layouts are managed internally by Lekhani's switcher.
+    LekhaniSpellCheckerService declares its own locale metadata in @xml/spellchecker.
 -->
 <input-method
     xmlns:android="http://schemas.android.com/apk/res/android"
@@ -16,24 +15,11 @@
     android:supportsInlineSuggestions="true"
     android:isVrOnly="false">
 
-    <!-- Unified Bilingual Subtype (Lekhani manages Bengali/English layouts internally) -->
     <subtype
         android:label="@string/subtype_bilingual"
-        android:imeSubtypeLocale="en_US"
-        android:languageTag="en-US"
         android:imeSubtypeMode="keyboard"
         android:isAsciiCapable="true"
         android:isAuxiliary="false"
-        android:overridesImplicitlyEnabledSubtype="false" />
-
-    <!-- Bengali (Bangladesh) Subtype for system language/spellcheck/switcher discovery -->
-    <subtype
-        android:label="@string/subtype_bengali"
-        android:imeSubtypeLocale="bn_BD"
-        android:languageTag="bn-BD"
-        android:imeSubtypeMode="keyboard"
-        android:isAsciiCapable="false"
-        android:isAuxiliary="false"
-        android:overridesImplicitlyEnabledSubtype="false" />
+        android:overridesImplicitlyEnabledSubtype="true" />
 
 </input-method>

@@ -26,12 +26,20 @@
     <!-- In-app APK update installation for Android 8.0+ (API 26+) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- Package visibility for Android 11+ system speech recognition -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
+
     <!-- ── Application ─────────────────────────────────────────────────────── -->
     <application
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
+        android:allowBackup="false"
         android:hardwareAccelerated="true"
         android:enableOnBackInvokedCallback="true"
         android:theme="@style/Theme.Lekhani">
@@ -55,6 +63,7 @@
         <service
             android:name=".ime.LekhaniInputMethodService"
             android:label="@string/ime_name"
+            android:icon="@mipmap/ic_launcher"
             android:permission="android.permission.BIND_INPUT_METHOD"
             android:directBootAware="true"
             android:exported="true"

@@ -2610,90 +2610,146 @@ class KeycapPaintPipeline(
         activeTheme: KeyboardTheme,
         density: Float,
     ) {
-        val spaceBounds = host.resolvedKeys.firstOrNull { it.key.action == KeyAction.Space }?.bounds ?: return
+        val spaceBounds = host.resolvedKeys.firstOrNull { it.key.action == KeyAction.Space }?.bounds
         val labels = host.enabledLayoutLabels
         val count = labels.size
-        carouselTextPaint.textSize = 12.0f * density
-        carouselTextPaint.typeface = labelPaintSmall.typeface
-        var maxLabelW = 0f
-        for (li in 0 until count) {
-            val lw = carouselTextPaint.measureText(labels[li])
-            if (lw > maxLabelW) maxLabelW = lw
-        }
-        val pillW = minOf(host.width - 28f * density, maxOf(140f * density, maxLabelW + 52f * density))
-            .coerceAtLeast(116f * density)
-        val pillH = 32f * density
-        val pillMinCx = pillW * 0.5f + 8f * density
-        val pillMaxCx = host.width - pillW * 0.5f - 8f * density
-        val pillCx = if (pillMaxCx >= pillMinCx) {
-            spaceBounds.centerX().coerceIn(pillMinCx, pillMaxCx)
-        } else {
-            host.width * 0.5f
-        }
-        // Sweet spot: slightly lifted above the lower letter row's center so it stays clear of the thumb
-        // while remaining visually anchored to the Spacebar.
-        val pillBottom = (spaceBounds.top - spaceBounds.height() * 0.42f - 6f * density)
-            .coerceAtLeast(pillH + 4f * density)
+        if (count < 2) return
+
+        val spaceW = spaceBounds?.width() ?: (host.width * 0.55f)
+        val spaceCx = spaceBounds?.centerX() ?: (host.width * 0.5f)
+        val spaceTop = spaceBounds?.top ?: (host.height * 0.78f)
+
+        val pillW = minOf(maxOf(spaceW, 180f * density), host.width - 16f * density)
+            .coerceAtLeast(120f * density)
+        val pillH = (46f * density).coerceIn(42f * density, 52f * density)
+        val edgeMargin = 6f * density
+        val pillMinCx = pillW * 0.5f + edgeMargin
+        val pillMaxCx = host.width - pillW * 0.5f - edgeMargin
+        val pillCx = if (pillMaxCx >= pillMinCx) spaceCx.coerceIn(pillMinCx, pillMaxCx) else host.width * 0.5f
+
+        val gap = (12f * density).coerceIn(8f * density, 16f * density)
+        val pillBottom = (spaceTop - gap).coerceAtLeast(pillH + edgeMargin)
         carouselRect.set(pillCx - pillW * 0.5f, pillBottom - pillH, pillCx + pillW * 0.5f, pillBottom)
         val corner = pillH * 0.5f
 
-        // Subtle drop shadow + solid pill body + accent hairline border
+        // Drop shadow + elevated pill background
         keyShadowPaint.color = if (activeTheme.isDark) 0x66000000 else 0x33000000
-        scratchRect.set(carouselRect.left, carouselRect.top + 3f * density, carouselRect.right, carouselRect.bottom + 3f * density)
+        scratchRect.set(
+            carouselRect.left,
+            carouselRect.top + 4f * density,
+            carouselRect.right,
+            carouselRect.bottom + 4f * density,
+        )
         canvas.drawRoundRect(scratchRect, corner, corner, keyShadowPaint)
 
-        carouselBgPaint.color = if (activeTheme.isDark) {
-            androidx.core.graphics.ColorUtils.blendARGB(activeTheme.backgroundColor, 0xFF1F242D.toInt(), 0.72f)
+        val pillBg = if (activeTheme.isDark) {
+            androidx.core.graphics.ColorUtils.blendARGB(activeTheme.backgroundColor, 0xFF1F242D.toInt(), 0.78f)
         } else {
-            androidx.core.graphics.ColorUtils.blendARGB(activeTheme.backgroundColor, 0xFFFFFFFF.toInt(), 0.85f)
+            androidx.core.graphics.ColorUtils.blendARGB(activeTheme.backgroundColor, 0xFFFFFFFF.toInt(), 0.90f)
         }
+        carouselBgPaint.color = pillBg
         canvas.drawRoundRect(carouselRect, corner, corner, carouselBgPaint)
-        carouselBorderPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(activeTheme.accentColor, 0x88)
-        carouselBorderPaint.strokeWidth = 1.1f * density
+
+        // Contrast-adjusted accent (>= 2.8:1 against pill background)
+        var accent = activeTheme.accentColor
+        if (androidx.core.graphics.ColorUtils.calculateContrast(accent, pillBg) < 2.8) {
+            accent = if (activeTheme.isDark) {
+                androidx.core.graphics.ColorUtils.blendARGB(accent, 0xFFFFFFFF.toInt(), 0.5f)
+            } else {
+                androidx.core.graphics.ColorUtils.blendARGB(accent, 0xFF000000.toInt(), 0.45f)
+            }
+            if (androidx.core.graphics.ColorUtils.calculateContrast(accent, pillBg) < 2.8) {
+                accent = activeTheme.labelColor
+            }
+        }
+
+        val dragDeltaX = host.spaceLayoutDragOffsetPx
+        val commitThreshold = TouchGestureDispatcher.SPACE_CAROUSEL_FLICK_COMMIT_DP * density
+        val willCommitNext = dragDeltaX >= commitThreshold
+        val willCommitPrev = dragDeltaX <= -commitThreshold
+        val willCommit = willCommitNext || willCommitPrev
+
+        // 1dp border: accent on commit, subtle translucent divider otherwise
+        carouselBorderPaint.color = if (willCommit) {
+            accent
+        } else if (activeTheme.isDark) {
+            0x52FFFFFF
+        } else {
+            0x30000000
+        }
+        carouselBorderPaint.strokeWidth = 1f * density
         canvas.drawRoundRect(carouselRect, corner, corner, carouselBorderPaint)
 
-        // End chevrons ‹ and ›
-        val chevW = 2.8f * density
-        val chevH = 3.8f * density
+        // Side chevrons (18dp zone)
+        val chevW = 3.5f * density
+        val chevH = 5.0f * density
         val chevCy = carouselRect.centerY()
-        carouselChevronPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(activeTheme.labelColor, 0x99)
-        carouselChevronPaint.strokeWidth = 1.35f * density
-        val leftChevX = carouselRect.left + 9f * density
+        val dimChevron = androidx.core.graphics.ColorUtils.setAlphaComponent(activeTheme.labelColor, 0x59) // ~35%
+        carouselChevronPaint.strokeWidth = 1.6f * density
+
+        val leftChevX = carouselRect.left + 12f * density
+        carouselChevronPaint.color = if (willCommitPrev) accent else dimChevron
         carouselChevronPath.reset()
         carouselChevronPath.moveTo(leftChevX + chevW, chevCy - chevH)
         carouselChevronPath.lineTo(leftChevX, chevCy)
         carouselChevronPath.lineTo(leftChevX + chevW, chevCy + chevH)
-        val rightChevX = carouselRect.right - 9f * density
+        canvas.drawPath(carouselChevronPath, carouselChevronPaint)
+
+        val rightChevX = carouselRect.right - 12f * density
+        carouselChevronPaint.color = if (willCommitNext) accent else dimChevron
+        carouselChevronPath.reset()
         carouselChevronPath.moveTo(rightChevX - chevW, chevCy - chevH)
         carouselChevronPath.lineTo(rightChevX, chevCy)
         carouselChevronPath.lineTo(rightChevX - chevW, chevCy + chevH)
         canvas.drawPath(carouselChevronPath, carouselChevronPaint)
 
-        // Clipped 1:1 scrolling layout labels (dynamic spacing prevents overlap on long names)
-        val clipLeft = carouselRect.left + 16f * density
-        val clipRight = carouselRect.right - 16f * density
-        val itemSpacing = maxOf(68f * density, maxLabelW + 20f * density)
-        val stepPx = TouchGestureDispatcher.SPACE_CAROUSEL_STEP_DP * density
-        val fractionalOffset = (host.spaceLayoutDragOffsetPx / stepPx) * itemSpacing
+        // 3-slot rubber-band carousel (prev / current / next) with alpha & scale falloff
+        val span = (pillW * 0.5f).coerceAtLeast(1f)
+        val absDrag = kotlin.math.abs(dragDeltaX)
+        val damped = if (absDrag <= span) absDrag else span + (absDrag - span) * 0.22f
+        val visualOffset = if (dragDeltaX < 0f) -damped else damped
+
+        val baseIdx = host.enabledLayoutIndex.coerceIn(0, count - 1)
+        val prevIdx = (baseIdx - 1 + count) % count
+        val nextIdx = (baseIdx + 1) % count
+        val targetIdx = when {
+            willCommitNext -> nextIdx
+            willCommitPrev -> prevIdx
+            else -> baseIdx
+        }
+
+        carouselTextPaint.textSize = (15.5f * density).coerceIn(14f * density, 18f * density)
+        carouselTextPaint.typeface = labelPaintSmall.typeface
         val baselineY = chevCy - (carouselTextPaint.ascent() + carouselTextPaint.descent()) * 0.5f
+        val clipLeft = carouselRect.left + 22f * density
+        val clipRight = carouselRect.right - 22f * density
 
         val save = canvas.save()
         canvas.clipRect(clipLeft, carouselRect.top, clipRight, carouselRect.bottom)
-        val baseIdx = host.enabledLayoutIndex.coerceIn(0, count - 1)
-        val centerStep = kotlin.math.round(host.spaceLayoutDragOffsetPx / stepPx).toInt()
-        for (rel in (centerStep - 2)..(centerStep + 2)) {
-            val idx = ((baseIdx + rel) % count + count) % count
-            val x = pillCx + (rel * itemSpacing) - fractionalOffset
-            val dist = kotlin.math.abs(x - pillCx)
-            val normDist = (dist / (pillW * 0.45f)).coerceIn(0f, 1f)
-            val alpha = ((1f - normDist * 0.68f) * 255f).toInt().coerceIn(60, 255)
-            val isTarget = rel == centerStep
-            carouselTextPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
-                if (isTarget) activeTheme.accentColor else activeTheme.labelColor,
-                alpha,
-            )
+        for (slot in -1..1) {
+            val idx = when (slot) {
+                -1 -> prevIdx
+                1 -> nextIdx
+                else -> baseIdx
+            }
+            val slotX = slot * span + visualOffset
+            val t = (kotlin.math.abs(slotX) / span).coerceIn(0f, 1f)
+            val alpha = ((1f - t * 0.75f).coerceIn(0.15f, 1f) * 255f).toInt()
+            val scale = (1f - t * 0.12f).coerceIn(0.88f, 1f)
+            val isTarget = idx == targetIdx && (
+                (slot == 1 && willCommitNext) ||
+                    (slot == -1 && willCommitPrev) ||
+                    (slot == 0 && !willCommit)
+                )
+            val drawX = pillCx + slotX
+            val baseColor = if (isTarget) accent else androidx.core.graphics.ColorUtils.setAlphaComponent(activeTheme.labelColor, 0xBF)
+            carouselTextPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(baseColor, alpha)
             carouselTextPaint.isFakeBoldText = isTarget
-            canvas.drawText(labels[idx], x, baselineY, carouselTextPaint)
+
+            val slotSave = canvas.save()
+            canvas.scale(scale, scale, drawX, chevCy)
+            canvas.drawText(labels[idx], drawX, baselineY, carouselTextPaint)
+            canvas.restoreToCount(slotSave)
         }
         carouselTextPaint.isFakeBoldText = false
         canvas.restoreToCount(save)
