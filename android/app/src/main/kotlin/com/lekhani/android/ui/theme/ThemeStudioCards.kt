@@ -1527,7 +1527,7 @@ internal fun ThemePreviewBottomBar(
                     }
                 }
             } // end Effects Row
-            // Motion mode control + transparent paused-by-OS status hint
+            // Contextual paused-by-OS notice — shown ONLY when global Motion=Auto actually pauses effects
             run {
                 val motionCtx = androidx.compose.ui.platform.LocalContext.current
                 val motionPrefs = remember(motionCtx) {
@@ -1542,61 +1542,46 @@ internal fun ThemePreviewBottomBar(
                 val sysAnimEnabled = remember(motionMode) {
                     runCatching { android.animation.ValueAnimator.areAnimatorsEnabled() }.getOrDefault(true)
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    com.lekhani.android.ui.components.SettingsSegmentedRow(
-                        label = if (isEnglish) "Motion" else "মোশন",
-                        options = listOf(
-                            KeyboardPreferences.MotionMode.AUTO to (if (isEnglish) "Auto" else "অটো"),
-                            KeyboardPreferences.MotionMode.ON to (if (isEnglish) "On" else "চালু"),
-                            KeyboardPreferences.MotionMode.OFF to (if (isEnglish) "Off" else "বন্ধ"),
-                        ),
-                        selectedValue = motionMode,
-                        onSelect = { mode ->
-                            motionMode = mode
-                            motionPrefs.motionMode = mode
-                        },
-                    )
-                    if (motionMode == KeyboardPreferences.MotionMode.AUTO && (isPowerSave || !sysAnimEnabled)) {
-                        val reason = when {
-                            isPowerSave -> if (isEnglish) "Paused by Battery Saver" else "ব্যাটারি সেভার চালু থাকায় থামানো আছে"
-                            else -> if (isEnglish) "System animations are off" else "সিস্টেম অ্যানিমেশন বন্ধ আছে"
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
-                            modifier = Modifier.fillMaxWidth(),
+                if (motionMode == KeyboardPreferences.MotionMode.AUTO && (isPowerSave || !sysAnimEnabled)) {
+                    val reason = when {
+                        isPowerSave -> if (isEnglish) "Animations paused by Battery Saver" else "ব্যাটারি সেভার চালু থাকায় অ্যানিমেশন থামানো আছে"
+                        else -> if (isEnglish) "System animations are off" else "সিস্টেম অ্যানিমেশন বন্ধ আছে"
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Icon(
-                                    imageVector = if (isPowerSave) Icons.Filled.Bolt else Icons.Filled.Animation,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Text(
-                                    text = reason,
-                                    fontSize = 11.5.sp,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Text(
-                                    text = if (isEnglish) "Keep On" else "চালু রাখুন",
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .clickable {
-                                            motionMode = KeyboardPreferences.MotionMode.ON
-                                            motionPrefs.motionMode = KeyboardPreferences.MotionMode.ON
-                                        }
-                                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                                )
-                            }
+                            Icon(
+                                imageVector = if (isPowerSave) Icons.Filled.Bolt else Icons.Filled.Animation,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = reason,
+                                fontSize = 11.5.sp,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = if (isEnglish) "Keep On" else "চালু রাখুন",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable {
+                                        motionMode = KeyboardPreferences.MotionMode.ON
+                                        motionPrefs.motionMode = KeyboardPreferences.MotionMode.ON
+                                    }
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
                         }
                     }
                 }

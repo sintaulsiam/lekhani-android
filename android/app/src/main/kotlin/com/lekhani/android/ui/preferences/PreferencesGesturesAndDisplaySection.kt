@@ -884,6 +884,51 @@ internal fun PreferencesGesturesAndDisplaySection(
                             }
                         )
                     }
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    var motionMode by remember { mutableStateOf(prefs.motionMode) }
+                    val isPowerSave = remember(context, motionMode) {
+                        runCatching {
+                            context.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode == true
+                        }.getOrDefault(false)
+                    }
+                    val sysAnimEnabled = remember(motionMode) {
+                        runCatching { android.animation.ValueAnimator.areAnimatorsEnabled() }.getOrDefault(true)
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = if (isEnglish) "Effects Motion" else "ইফেক্ট মোশন",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                        )
+                        com.lekhani.android.ui.components.SettingsSegmentedRow(
+                            label = if (isEnglish) "Mode" else "মোড",
+                            options = listOf(
+                                KeyboardPreferences.MotionMode.AUTO to (if (isEnglish) "Auto" else "অটো"),
+                                KeyboardPreferences.MotionMode.ON to (if (isEnglish) "On" else "চালু"),
+                                KeyboardPreferences.MotionMode.OFF to (if (isEnglish) "Off" else "বন্ধ"),
+                            ),
+                            selectedValue = motionMode,
+                            onSelect = { mode ->
+                                motionMode = mode
+                                prefs.motionMode = mode
+                            },
+                        )
+                        Text(
+                            text = when {
+                                motionMode == KeyboardPreferences.MotionMode.AUTO && isPowerSave ->
+                                    if (isEnglish) "Paused by Battery Saver." else "ব্যাটারি সেভার চালু থাকায় থামানো আছে।"
+                                motionMode == KeyboardPreferences.MotionMode.AUTO && !sysAnimEnabled ->
+                                    if (isEnglish) "System animations are off." else "সিস্টেম অ্যানিমেশন বন্ধ আছে।"
+                                motionMode == KeyboardPreferences.MotionMode.AUTO ->
+                                    if (isEnglish) "Respects Battery Saver and system animation settings." else "ব্যাটারি সেভার ও সিস্টেম অ্যানিমেশন সেটিংস মেনে চলে।"
+                                motionMode == KeyboardPreferences.MotionMode.ON ->
+                                    if (isEnglish) "Keeps ripples and animations active even in Battery Saver." else "ব্যাটারি সেভারেও রিপল ও অ্যানিমেশন চালু রাখে।"
+                                else ->
+                                    if (isEnglish) "Disables all ripples, trails, and theme animations." else "সব রিপল, ট্রেইল ও থিম অ্যানিমেশন বন্ধ রাখে।"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
             }
         }
 }
