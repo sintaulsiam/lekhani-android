@@ -3039,3 +3039,26 @@ fn test_retype_correction_and_local_user_trigrams() {
     );
     clear_candidate_memory();
 }
+
+#[test]
+fn test_next_word_does_not_hijack_slot0_with_nagor() {
+    let session = AndroidLekhaniSession::new();
+    session.set_layout(LekhaniLayoutType::LpsPhonetic);
+    for ctx in ["কি কীর্তি করতেছ বলত", "আমার সোনার"]
+    {
+        session.reset();
+        session.set_context(ctx.into());
+        let preds = session.predict_next_words(5);
+        assert_ne!(
+            preds.first().map(String::as_str),
+            Some("নাগর"),
+            "Expected neural mode token 'নাগর' not to hijack Slot 0 for '{ctx}', got {preds:?}"
+        );
+        let unique: std::collections::HashSet<&str> = preds.iter().map(String::as_str).collect();
+        assert_eq!(
+            unique.len(),
+            preds.len(),
+            "Expected no duplicate predictions for '{ctx}', got {preds:?}"
+        );
+    }
+}
