@@ -232,6 +232,14 @@ class LekhaniInputMethodService : InputMethodService() {
     private var lastPopupThemeBg: Int = 0
     private var lastPopupFormFactor: KeyboardPreferences.FormFactor? = null
     private var lastPopupFloatingTransparent: Boolean = false
+    private var popupPrefsDirty: Boolean = true
+    private var lastPopupLayout: LekhaniLayoutType? = null
+    private var lastAppliedPhoneticMode: com.lekhani.android.ffi.PhoneticEngineMode? = null
+    private var lastAppliedAutoLearn: Boolean? = null
+    @Volatile
+    private var lastLpsChipsCacheKey: String? = null
+    @Volatile
+    private var lastLpsChipsCacheValue: List<com.lekhani.android.ffi.LpsLetterChipItem> = emptyList()
 
     private fun syncPhoneticModeState(layout: LekhaniLayoutType) {
         val applicable = layout == LekhaniLayoutType.AVRO || layout == LekhaniLayoutType.LPS_PHONETIC
@@ -601,6 +609,7 @@ class LekhaniInputMethodService : InputMethodService() {
 
         // Listen for layout changes from Settings (e.g. LayoutFlowScreen card tap, Chin slider)
         val prefListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
+            popupPrefsDirty = true
             when {
                 key == PREF_LAYOUT -> {
                     if (assetsReadyLatch.count == 0L) {
@@ -853,33 +862,39 @@ class LekhaniInputMethodService : InputMethodService() {
         }
         keyboardView?.setChromaTapEffect(keyboardPrefs.chromaTapEffect)
         keyboardView?.setGboardKarsActive(false)
-        syncEnabledLayoutCarousel()
-        // Self-healing synchronization: Ensure keyboardView's layout matches session layout
         val curLayout = if (engineReady) {
             val l = session.getLayout()
-            session.setPhoneticMode(
-                if (keyboardPrefs.isPhoneticClassicActive(l)) {
-                    com.lekhani.android.ffi.PhoneticEngineMode.CLASSIC
-                } else {
-                    com.lekhani.android.ffi.PhoneticEngineMode.SMART
-                }
-            )
+            val desiredMode = if (keyboardPrefs.isPhoneticClassicActive(l)) {
+                com.lekhani.android.ffi.PhoneticEngineMode.CLASSIC
+            } else {
+                com.lekhani.android.ffi.PhoneticEngineMode.SMART
+            }
+            if (lastAppliedPhoneticMode != desiredMode) {
+                session.setPhoneticMode(desiredMode)
+                lastAppliedPhoneticMode = desiredMode
+            }
             syncPhoneticModeState(l)
             l
         } else {
             getSavedLayout()
         }
+        val layoutChanged = (lastPopupLayout != curLayout)
         if (!isNumericMode && !isNumericFieldMode && !isPhoneDialpadMode && !isPinOnlyFieldMode && !isDateTimeFieldMode) {
             if (keyboardView?.currentLayoutType != curLayout) {
                 keyboardView?.setLayout(LayoutRegistry.get(curLayout), curLayout, shifted = false)
             }
         }
-        applyLayoutSpecificPreferences(curLayout)
-        feedbackManager.updateCache()
-        keyboardView?.applyPreferences(keyboardPrefs, feedbackManager)
         val curFormFactor = keyboardPrefs.formFactor
         val isFloating = (curFormFactor == KeyboardPreferences.FormFactor.FLOATING)
         val formFactorChanged = (lastPopupFormFactor != curFormFactor)
+        if (popupPrefsDirty || layoutChanged || themeChanged || formFactorChanged) {
+            syncEnabledLayoutCarousel()
+            applyLayoutSpecificPreferences(curLayout)
+            feedbackManager.updateCache()
+            keyboardView?.applyPreferences(keyboardPrefs, feedbackManager)
+            lastPopupLayout = curLayout
+            popupPrefsDirty = false
+        }
         if (formFactorChanged) {
             applyFloatingCardLayout(curFormFactor)
             rootInputContainer?.post {
@@ -905,7 +920,11 @@ class LekhaniInputMethodService : InputMethodService() {
         }
         syncNavBarInsets()
         if (engineReady) {
-            session.setAutoLearnEnabled(keyboardPrefs.autoLearnWordsEnabled && !isCurrentFieldLearningFrozen)
+            val desiredAutoLearn = keyboardPrefs.autoLearnWordsEnabled && !isCurrentFieldLearningFrozen
+            if (lastAppliedAutoLearn != desiredAutoLearn) {
+                session.setAutoLearnEnabled(desiredAutoLearn)
+                lastAppliedAutoLearn = desiredAutoLearn
+            }
         }
         updateCandidatesVisibility()
         checkAndShowQuickChip()
@@ -4123,7 +4142,20 @@ class LekhaniInputMethodService : InputMethodService() {
             fetchVerbParadigmCount = { word -> session.getVerbHonorificParadigm(word).size },
             fetchTopicAnnotations = { topBn -> session.annotateCandidateTopics(topBn) },
             fetchLpsChips = {
-                if (wantsLpsChips) session.getLpsLetterChips() else emptyList()
+                val primary = rawSnapshot.firstOrNull()
+                if (!wantsLpsChips || primary.isNullOrEmpty() || primary.all { it.code < 128 }) {
+                    emptyList()
+                } else {
+                    val key = "$layoutSnapshot:$isClassicSnapshot:$rawInputSnapshot:$primary"
+                    if (lastLpsChipsCacheKey == key) {
+                        lastLpsChipsCacheValue
+                    } else {
+                        val chips = session.getLpsLetterChips()
+                        lastLpsChipsCacheKey = key
+                        lastLpsChipsCacheValue = chips
+                        chips
+                    }
+                }
             },
             buildParams = { verbChecker, topicAnnotator, lpsChips ->
                 CandidateStripCoordinator.Params(
