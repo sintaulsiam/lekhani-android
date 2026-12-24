@@ -942,7 +942,8 @@ class LekhaniInputMethodService : InputMethodService() {
         // 2. Flush learned vocabulary/stats to DPS so Settings (:settings) sees fresh data.
         persistUserLearnedAsync()
 
-        // 3. Drop transient auxiliary engine sessions and candidate strip arrays.
+        // 3. Immediately halt in-flight canvas ripples/trails/glows and drop transient sessions.
+        keyboardView?.clearTransientEffects()
         destroyEmojiSearchSession()
         clearInlineAutofillSuggestions()
         _candidateState.value = CandidateStripState.Empty

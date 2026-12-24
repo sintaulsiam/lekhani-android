@@ -1057,6 +1057,11 @@ class KeyboardCanvasView @JvmOverloads constructor(
         alternatePopup.dismiss()
     }
 
+    /** Immediately halts all in-flight canvas ripples, shockwaves, jelly squash, and key trails. */
+    fun clearTransientEffects() {
+        keycapPaintPipeline.clearTransientEffects()
+    }
+
     private fun findKeyIndex(x: Float, y: Float): Int {
         return keyboardTouchTracker.findKeyIndex(x, y, resolvedKeys, width.toFloat(), height.toFloat())
     }

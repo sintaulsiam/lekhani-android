@@ -773,6 +773,20 @@ class KeycapPaintPipeline(
         heatmapDirty = false
     }
 
+    /** Clears all in-flight transient animations (ripples, shockwaves, jelly, key trails). */
+    fun clearTransientEffects() {
+        reactiveStartMs.fill(0L)
+        shockwaveTime = 0L
+        shockwaveX = -1f
+        lastShockwavePressedIndex = -1
+        jellyKeyIndex = -1
+        jellyStartMs = 0L
+        jellyLastPressedIndex = -1
+        trailKeyIndices.fill(-1)
+        trailTimeMs.fill(0L)
+        trailLastPressed = -1
+    }
+
     fun exportHeatmapState(): String {
         val sb = StringBuilder(256)
         val entries = com.lekhani.android.ffi.LekhaniLayoutType.entries
