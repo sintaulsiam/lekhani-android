@@ -54,7 +54,7 @@ Lekhani is partitioned into three specialized repositories:
    - `Cargo.lock` locked to `lekhani-engine` v1.1.0 (`9f17b66`).
    - All 30 native Rust unit tests in `lekhani-android` pass.
    - Kotlin Compose compilation (`:app:compileDebugKotlin`) completes with zero errors.
-   - Phases 0 through 11 in [`ROADMAP.md`](file:///mnt/data/lekhani-android/ROADMAP.md) are completed.
+   - Phases 0 through 11 in [`ROADMAP.md`](ROADMAP.md) are completed.
 
 ---
 

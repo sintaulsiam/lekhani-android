@@ -1,159 +1,86 @@
-# Lekhani for Android (লেখনী অ্যান্ড্রয়েড)
+# Lekhani for Android
 
-A fast, offline, privacy-first Bengali keyboard for Android built with Kotlin and Rust.
-
-<p align="center">
-  <img src="docs/screenshots/keyboard_probaho.png" alt="Lekhani Probaho Layout" width="600" />
-</p>
+Fast, offline Bengali keyboard for Android built with Kotlin, Jetpack Compose, and a Rust transliteration engine.
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Platform-Android_10+-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android" />
-  <img src="https://img.shields.io/badge/Languages-Rust_%7C_Kotlin-orange?style=flat-square&logo=rust&logoColor=white" alt="Rust & Kotlin" />
-  <img src="https://img.shields.io/badge/Privacy-100%25_Offline-00E5FF?style=flat-square&logo=shield&logoColor=white" alt="100% Offline" />
-  <img src="https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square" alt="GPL 3.0" />
+  <img src="docs/screenshots/showcase_hero.png" alt="Lekhani Android" width="100%" />
 </p>
 
----
+## Why Lekhani
 
-## Overview
+- **Rust engine on-device**: Phonetic parsing, dictionary lookup, ranking, and morphology run locally in native code via UniFFI (`lekhani-core`, `lekhani-parser`, `lekhani-ai`, `lekhani-neural`).
+- **120 FPS hardware canvas**: `KeyboardCanvasView` renders directly onto a pre-allocated canvas with zero GC allocations in draw and touch hot paths.
+- **Privacy-first by design**: Keystrokes, clipboard items, and learned words stay on your device. `android.permission.INTERNET` is used only for explicit, opt-in community suggestions (no device IDs, IPs, timestamps, or raw sentences) and optional static offline assets. Zero analytics or crash-reporting SDKs.
+- **Compact-RAM aware**: Devices with ≤ 4.8 GB RAM automatically trim native caches and skip heavy pre-warming to avoid launch freezes.
 
-Lekhani Android provides a responsive, privacy-respecting Bengali typing experience on mobile devices. Text processing, phonetic transliteration, candidate generation, and layout mapping are powered by upstream Rust engines (`lekhani-core`, `lekhani-parser`, `lekhani-ai`) compiled to native libraries via Mozilla UniFFI.
-
-### Key Highlights
-
-- **Zero Network Permissions**: The app does not request `android.permission.INTERNET`. Keystrokes, clipboard snippets, and user dictionary data never leave the device.
-- **Native Rust Engine**: Transliteration runs through `lekhani-parser` and `lekhani-core` directly in compiled native code with low latency and zero garbage collection overhead on the typing path.
-- **Hardware Canvas Rendering**: `KeyboardCanvasView` draws keys directly on a hardware-accelerated canvas, keeping touch response instantaneous.
-- **Bilingual & Multi-Layout**: Switch between phonetic transliteration, ergonomic layouts, fixed BBS standards, and English QWERTY on the fly.
-- **Offline Intelligence**: Local N-gram prediction and contextual homophone disambiguation running completely on-device.
-
-### 📖 Master Technical Specification
-For the authoritative engineering contract, including the **IME Finite-State Machine**, the **Keystroke & Gesture Arbitration Truth Table**, the **Candidate Strip Multi-Track Architecture**, and the **Autonomous Learner Privacy Rules**, consult **[SPECIFICATION.md](SPECIFICATION.md)**.
-
----
-
-## Keyboard Layouts
+## Themes
 
 <p align="center">
-  <img src="docs/screenshots/keyboard_probaho.png" width="48%" alt="Lekhani Probaho Layout" />
-  &nbsp;
-  <img src="docs/screenshots/keyboard_avro.png" width="48%" alt="Avro Phonetic Layout" />
-</p>
-<p align="center">
-  <img src="docs/screenshots/keyboard_probhat.png" width="48%" alt="Probhat Layout" />
-  &nbsp;
-  <img src="docs/screenshots/keyboard_english.png" width="48%" alt="English QWERTY Layout" />
+  <img src="docs/screenshots/showcase_themes.png" alt="Lekhani Themes" width="100%" />
 </p>
 
-- **Lekhani প্রবাহ (Flow)**: Custom two-thumb mobile layout designed for Bengali letter frequencies, separating vowels on the left thumb and consonants on the right thumb. See [LAYOUT_PROBAHO.md](LAYOUT_PROBAHO.md).
-- **Lekhani Phonetic (LPS v2)**: Zero-case smart phonetic layout with letter disambiguation chips (`ত/ট/ৎ`, `দ/ড`, `ন/ণ`, `চ/ছ`), compressed shortcuts (`c`/`ch`→`চ/ছ`, `x`→`ক্ষ/ক্স`, `q`→`ক/জ্ঞ`), consonant-skeleton shorthand (`kmn`→`কেমন`, `tmi`→`তুমি`, `bgl`→`বাংলা`), automatic nasal assimilation, bilingual clitics, and dedicated `LpsPhoneticSettingsDialog`.
-- **Avro Phonetic**: Standard English-to-Bengali phonetic transliteration matching classic Avro muscle memory.
-- **জাতীয় (National)**: Official Bangladesh standard fixed layout with full Shift/AltGr layer support.
-- **প্রভাত (Probhat)**: Classic fixed Bengali layout standard with dedicated dead-key combinations.
-- **English (QWERTY)**: Alphanumeric layer for seamless bilingual typing and password entry.
+Includes **50+ curated presets** — from heritage textures like **Jamdani Muslin** and editorial **Sumi & Vermilion**, to industrial **Braun Studio**, **Blueprint Draft**, **Amber Phosphor**, **OLED Pure Black**, and live 120 FPS **Aurora Borealis** and **RGB Chroma Flow** themes. Customize colors, ripples, glass/artwork opacity, and global motion modes (`Auto` / `On` / `Off`) inside Theme Studio.
 
----
-
-## Themes & Customization
+## Layouts
 
 <p align="center">
-  <img src="docs/screenshots/keyboard_oled.png" width="31%" alt="OLED Pure Black Theme" />
-  &nbsp;
-  <img src="docs/screenshots/keyboard_chroma.png" width="31%" alt="RGB Chroma Dynamic Theme" />
-  &nbsp;
-  <img src="docs/screenshots/keyboard_teal.png" width="31%" alt="Cyber Teal Theme" />
+  <img src="docs/screenshots/showcase_layouts.png" alt="Lekhani Layouts" width="100%" />
 </p>
 
-<p align="center">
-  <img src="docs/screenshots/settings_themes.png" width="31%" alt="Theme Studio" />
-  &nbsp;
-  <img src="docs/screenshots/feature_tool_vault.png" width="31%" alt="Tool Vault" />
-  &nbsp;
-  <img src="docs/screenshots/settings_clipboard.png" width="31%" alt="Clipboard Vault" />
-</p>
+- **Lekhani Phonetic (LPS v2)**: Zero-case smart phonetic layout with tappable letter disambiguation chips (`ত/ট/ৎ`, `দ/ড`, `ন/ণ`, `চ/ছ`), consonant-skeleton shortcuts (`kmn` → `কেমন`, `tmi` → `তুমি`), automatic nasal assimilation, and smart prefix completions.
+- **Lekhani প্রবাহ (Flow)**: Two-thumb ergonomic layout pairing vowels on the left thumb and consonants on the right. See [docs/LAYOUT_PROBAHO.md](docs/LAYOUT_PROBAHO.md).
+- **Avro Phonetic**: Classic Avro transliteration rules.
+- **জাতীয় (National)**: Official BBS fixed layout with Shift/AltGr layers.
+- **প্রভাত (Probhat)**: Classic fixed Bengali layout with dead-key support.
+- **Gboard Style**: Familiar fixed Bengali key mapping.
+- **English (QWERTY)**: Bilingual alphanumeric typing with automatic password-field switching.
 
-- **Theme Studio & Dynamic Chroma**: 33 curated presets across 5 aesthetic categories, 11 real-time 120 FPS chromatic wave themes, custom wallpaper backgrounds, and full user theme creation.
-- **Tool Vault**: Quick-access popup sheet for keyboard height resizing, one-handed mode, floating window, split keyboard, and toolbar icon customization.
-- **Clipboard Vault**: Local, ephemeral clipboard manager with pin support and configurable auto-clear retention.
-- **Text Editor / D-Pad**: Dedicated cursor control panel with character/word navigation, text selection toggle, and clipboard actions.
+## App & Privacy Controls
 
----
+- **Personal Dictionary & Typing Memory**: Separate views for `Observing`, `Learned`, `Overrides`, `Fixes`, and local-only `Pairs`, with category filters, inline search, promotion progress bars, and tap-to-explain rows.
+- **Opt-In Improvements**: Review sanitized suggestions by category, inspect the exact syntax-highlighted JSON payload, and optionally send them to help improve the dictionary. Word pairs are excluded from `All` by default and never sent unless individually selected.
+- **Clipboard Vault & Tool Vault**: Local pinned clipboard history with retention limits, plus quick toggles for resize, one-handed mode, floating keyboard, split layout, and D-pad cursor control.
 
-## Settings & Privacy
-
-<p align="center">
-  <img src="docs/screenshots/settings_layouts.png" width="48%" alt="Layout Settings" />
-  &nbsp;
-  <img src="docs/screenshots/settings_about.png" width="48%" alt="About & Privacy" />
-</p>
-
----
-
-## Technical Architecture
-
-```
-┌────────────────────────────────────────────────────────┐
-│     Android Native Layer (Kotlin 2.0)                  │
-│  - LekhaniInputMethodService (IME Lifecycle)           │
-│  - KeyboardCanvasView (Hardware Canvas Drawing)        │
-│  - CandidateStripView (Jetpack Compose)                │
-│  - Settings & Theme Studio                             │
-└──────────────────────────▲─────────────────────────────┘
-                           │ UniFFI Auto-Generated Bindings
-┌──────────────────────────▼─────────────────────────────┐
-│     Native FFI Bridge (Rust / cargo-ndk)               │
-│  - crates/lekhani-android (C-ABI / JNI Bridge)         │
-│  - AndroidLekhaniSession                               │
-└──────────────────────────▲─────────────────────────────┘
-                           │ Rust Dependencies
-┌──────────────────────────▼─────────────────────────────┐
-│     Upstream Engine Crates (Pure Rust)                 │
-│  - lekhani-core: Headless IME state machine            │
-│  - lekhani-parser: Avro Trie grammar engine            │
-│  - lekhani-ai: Local N-gram scorer & ranker            │
-└────────────────────────────────────────────────────────┘
-```
-
-For detailed component documentation, memory budgets, and threading architecture, see [ARCHITECTURE.md](ARCHITECTURE.md).
-
----
-
-## Building from Source
+## Building from source
 
 ### Prerequisites
-- **JDK**: OpenJDK 17 or 21
-- **Android SDK & NDK**: API 34+ and NDK r25+ (`$ANDROID_NDK_HOME`)
-- **Rust**: 1.78+ with `cargo-ndk` (`cargo install cargo-ndk`)
+- JDK 17 or 21
+- Android SDK (API 34+) and NDK r25+
+- Rust 1.78+ with `cargo-ndk` (`cargo install cargo-ndk`)
 
-### 1. Build Rust Native Libraries
+### Build
+Gradle runs `cargoBuild` automatically for native Rust libraries (with up-to-date caching so Kotlin-only edits skip Cargo).
+
 ```bash
-# Cross-compiles crates/lekhani-android for arm64-v8a, armeabi-v7a, and x86_64
-./scripts/build_rust.sh
+cd android
+./gradlew :app:assembleDebug
 ```
 
-### 2. Build Android Debug APK
+Debug APK output: `android/app/build/outputs/apk/debug/app-universal-debug.apk`
+
+Run tests:
+
 ```bash
-./gradlew assembleDebug
+# Rust
+cargo test -p lekhani-android --lib
+
+# Android unit tests
+cd android && ./gradlew :app:testDebugUnitTest
 ```
 
-The APK will be generated at:
-`android/app/build/outputs/apk/debug/app-debug.apk`
+## Repository structure
 
----
+- `android/` — Kotlin IME service, Compose Settings, Theme Studio, Dictionary UI
+- `crates/lekhani-android/` — Rust UniFFI/JNI bridge
+- `cloudflare/` — Zero-telemetry opt-in suggestion Worker & D1 schema
+- `data/` — Bundled app icons & UI SVGs
+- `docs/` — [Architecture](docs/ARCHITECTURE.md), [Specification](docs/SPECIFICATION.md), [Features](docs/FEATURES.md), [Roadmap](docs/ROADMAP.md), [Probaho Layout](docs/LAYOUT_PROBAHO.md), [Model Format](docs/MODEL_FORMAT.md)
+- `scripts/` — Perf audits, dataset validation, signing & testbench utilities
 
 ## Contributing
 
-Contributions, bug reports, and suggestions are welcome. Please check [CONTRIBUTING.md](CONTRIBUTING.md) for code style, branch workflows, and PR guidelines.
-
----
-
-## Author
-
-- **Sintaul Mahdi Siam** ([@sintaulsiam](https://github.com/sintaulsiam))
-- Email: [sintaulsiam@gmail.com](mailto:sintaulsiam@gmail.com)
-
----
+See [CONTRIBUTING.md](CONTRIBUTING.md) for engineering standards, memory/latency budgets, and commit conventions.
 
 ## License
 
-Licensed under GPL-3.0-or-later. © 2026 Sintaul Mahdi Siam.
+GPL-3.0-or-later. © 2026 Sintaul Mahdi Siam ([@sintaulsiam](https://github.com/sintaulsiam)).
