@@ -382,10 +382,13 @@ fn build_lps_chips_from_parsed(
     ranked: &[String],
     cands: &[lekhani_parser::lps::LpsCandidate],
 ) -> Vec<LpsLetterChipItem> {
+    if ranked.first().is_some_and(|s| !s.is_empty() && s.is_ascii()) {
+        return Vec::new();
+    }
     let top_text = ranked
         .first()
         .map(String::as_str)
-        .filter(|s| !s.is_empty() && !s.is_ascii())
+        .filter(|s| !s.is_empty())
         .unwrap_or("");
     let db = get_core_database();
     let selected = cands
@@ -529,6 +532,8 @@ fn build_lps_chips_from_parsed(
             }
             // Drop any sibling that NFC-normalizes to the exact same text as `active`
             // (prevents dead no-op ghost chips like precomposed 'য়' -> decomposed 'য়').
+            // Also block standalone য->জ swaps inside a ্+য conjunct (য-ফলা) regardless of source.
+            let is_yaphola_ya = idx > 0 && base_chars[idx - 1] == '্' && base_chars[idx] == 'য';
             let active_nfc = nfc_normalize(&active);
             let mut dedup_nfc = std::collections::HashSet::with_capacity(siblings.len());
             dedup_nfc.insert(active_nfc.clone());
@@ -536,6 +541,9 @@ fn build_lps_chips_from_parsed(
             filtered_sibs.push(active.clone());
             for s in siblings {
                 if s == active {
+                    continue;
+                }
+                if is_yaphola_ya && s == "জ" {
                     continue;
                 }
                 let s_nfc = nfc_normalize(&s);
