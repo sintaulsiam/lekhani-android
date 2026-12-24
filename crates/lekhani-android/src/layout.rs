@@ -1132,6 +1132,40 @@ pub(crate) fn resolve_lps_candidates_detailed(
             let insert_idx = candidates.len().min(1);
             candidates.insert(insert_idx, input.to_string());
         }
+        // In Smart mode, keep Slot 0 strictly locked to the deterministic parse while still
+        // surfacing helpful dictionary prefix completions (e.g. কাণ -> কাণ্ড) in trailing slots.
+        if !is_classic && !state.is_private_field {
+            if let Some(primary) = candidates.first().cloned() {
+                if !primary.is_empty() && !primary.is_ascii() {
+                    let mut completions: Vec<(String, u32)> = Vec::with_capacity(8);
+                    for (word, freq) in db.trie.find_prefix_entries(&primary, 4) {
+                        let norm = crate::probaho::nfc_normalize(word);
+                        if !norm.is_empty()
+                            && !candidates.iter().any(|c| c == &norm)
+                            && !completions.iter().any(|(w, _)| w == &norm)
+                        {
+                            completions.push((norm, freq));
+                        }
+                    }
+                    if primary.chars().last().is_some_and(is_bengali_consonant) {
+                        let conj_prefix = format!("{primary}্");
+                        for (word, freq) in db.trie.find_prefix_entries(&conj_prefix, 4) {
+                            let norm = crate::probaho::nfc_normalize(word);
+                            if !norm.is_empty()
+                                && !candidates.iter().any(|c| c == &norm)
+                                && !completions.iter().any(|(w, _)| w == &norm)
+                            {
+                                completions.push((norm, freq));
+                            }
+                        }
+                    }
+                    completions.sort_by_key(|a| std::cmp::Reverse(a.1));
+                    for (word, _) in completions.into_iter().take(4) {
+                        candidates.push(word);
+                    }
+                }
+            }
+        }
         return (candidates, lps_cands);
     }
 
