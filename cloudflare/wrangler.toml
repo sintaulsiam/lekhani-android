@@ -1,6 +1,7 @@
 name = "lekhani-contribute-worker"
 main = "worker.js"
 compatibility_date = "2026-01-01"
+preview_urls = false
 
 [[d1_databases]]
 binding = "DB"

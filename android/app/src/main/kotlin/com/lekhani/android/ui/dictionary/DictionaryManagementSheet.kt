@@ -989,13 +989,18 @@ fun DictionaryManagementSheet(
     // ── Opt-In Community Contribution Review Dialog (Cloudflare Worker + GitHub/Copy) ──
     if (showContributeDialog) {
         val coroutineScope = rememberCoroutineScope()
+        val contribPrefs = remember(context) {
+            com.lekhani.android.data.settings.KeyboardPreferences.get(context)
+        }
+        var sentHashes by remember { mutableStateOf(contribPrefs.contributedItemHashes) }
         var includeWordBigrams by remember { mutableStateOf(false) }
         var isSubmitting by remember { mutableStateOf(false) }
-        val candidates = remember(learnerSnapshot, autocorrectRules, includeWordBigrams) {
+        val candidates = remember(learnerSnapshot, autocorrectRules, includeWordBigrams, sentHashes) {
             ContributionHelper.buildContributionCandidates(
                 snapshot = learnerSnapshot,
                 shortcuts = autocorrectRules,
                 includeWordBigrams = includeWordBigrams,
+                alreadySentHashes = sentHashes,
             )
         }
         // Strictest opt-in: every checkbox starts UNCHECKED until the user explicitly selects it.
@@ -1146,6 +1151,9 @@ fun DictionaryManagementSheet(
                                 }
                                 isSubmitting = false
                                 res.onSuccess { count ->
+                                    val newHashes = selectedItems.map { it.shortHash() }
+                                    contribPrefs.recordContributedItemHashes(newHashes)
+                                    sentHashes = contribPrefs.contributedItemHashes
                                     Toast.makeText(
                                         context,
                                         if (isEnglish) "Sent $count items. Thank you!" else "$count টি আইটেম পাঠানো হয়েছে। ধন্যবাদ!",

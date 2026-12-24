@@ -48,7 +48,21 @@ object ContributionHelper {
             ContributionKind.WORD_BIGRAM -> "$sourceKey + $targetBn"
             else -> "$sourceKey → $targetBn"
         }
+
+        /** Compact 8-hex-char SHA-256 hash (~8 bytes) for bounded local dedup without storing raw words. */
+        fun shortHash(): String {
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(id.toByteArray(Charsets.UTF_8))
+            val sb = StringBuilder(8)
+            for (i in 0 until 4) {
+                val b = digest[i].toInt() and 0xFF
+                sb.append(HEX_CHARS[b ushr 4]).append(HEX_CHARS[b and 0x0F])
+            }
+            return sb.toString()
+        }
     }
+
+    private const val HEX_CHARS = "0123456789abcdef"
 
     fun parseLearnerSnapshot(exportJson: String): LearnerSnapshot {
         if (exportJson.isBlank()) return LearnerSnapshot()
@@ -141,6 +155,7 @@ object ContributionHelper {
         snapshot: LearnerSnapshot,
         shortcuts: Map<String, String>,
         includeWordBigrams: Boolean = false,
+        alreadySentHashes: Set<String> = emptySet(),
     ): List<ContributionItem> {
         val out = mutableListOf<ContributionItem>()
         val seen = mutableSetOf<String>()
@@ -156,7 +171,10 @@ object ContributionHelper {
             }
             val id = "${kind.key}:$cleanKey:$cleanBn"
             if (seen.add(id)) {
-                out.add(ContributionItem(id = id, kind = kind, sourceKey = cleanKey, targetBn = cleanBn))
+                val item = ContributionItem(id = id, kind = kind, sourceKey = cleanKey, targetBn = cleanBn)
+                if (alreadySentHashes.isEmpty() || item.shortHash() !in alreadySentHashes) {
+                    out.add(item)
+                }
             }
         }
 

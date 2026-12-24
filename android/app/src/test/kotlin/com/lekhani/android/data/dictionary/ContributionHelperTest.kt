@@ -78,5 +78,16 @@ class ContributionHelperTest {
         )
         assertTrue(withBigrams.any { it.id == "word_bigram:এতো:টাকা" })
         assertFalse(withBigrams.any { it.sourceKey == "bad" })
+
+        // Already-submitted short hashes are excluded to prevent duplicate vote inflation.
+        val sentHash = withBigrams.first { it.id == "override:kand:কাণ্ড" }.shortHash()
+        assertEquals(8, sentHash.length)
+        val filtered = ContributionHelper.buildContributionCandidates(
+            snapWithBigrams,
+            shortcuts,
+            includeWordBigrams = true,
+            alreadySentHashes = setOf(sentHash),
+        )
+        assertFalse(filtered.any { it.id == "override:kand:কাণ্ড" })
     }
 }
