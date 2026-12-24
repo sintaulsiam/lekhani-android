@@ -120,7 +120,7 @@ class CandidateStripCanvasView(context: Context) : View(context) {
     }
     private val activeLetterUnderlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 2.2f * density
+        strokeWidth = 1.5f * density
         strokeCap = Paint.Cap.ROUND
     }
     private var activeHighlightOffset = -1f
@@ -174,7 +174,7 @@ class CandidateStripCanvasView(context: Context) : View(context) {
         chevronPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.labelColor, 0xDF)
         lpsChipPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.accentColor, 0x29)
         lpsBadgeBorderPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.accentColor, 0x7A)
-        activeLetterUnderlinePaint.color = theme.accentColor
+        activeLetterUnderlinePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.accentColor, 0xB8)
         lpsChipTextPaint.color = theme.accentColor
         dotPaint.color = theme.accentColor
         invalidate()
@@ -309,11 +309,37 @@ class CandidateStripCanvasView(context: Context) : View(context) {
                 if (cpIdx in 0 until cpCount) {
                     val startUtf16 = word.offsetByCodePoints(0, cpIdx)
                     val endUtf16 = word.offsetByCodePoints(startUtf16, 1)
-                    val prefixW = if (startUtf16 > 0) primaryTextPaint.measureText(word, 0, startUtf16) else 0f
-                    val charW = primaryTextPaint.measureText(word, startUtf16, endUtf16)
-                    if (charW > 0f) {
-                        activeHighlightOffset = prefixW
-                        activeHighlightWidth = charW.coerceAtLeast(6f * density)
+                    val cp = word.codePointAt(startUtf16)
+                    val isPreBaseKar = (cp == 0x09BF || cp == 0x09C7 || cp == 0x09C8) // ি, ে, ৈ
+                    val isMark = isPreBaseKar || (cp in 0x09BE..0x09CC) || cp == 0x09CD || cp == 0x0981
+                    // Expand pre-base/combining marks to include their base consonant so Bengali
+                    // visual reordering (e.g. কি) stays cleanly centered instead of overhanging right.
+                    val spanStart = if (isMark && startUtf16 > 0) {
+                        word.offsetByCodePoints(startUtf16, -1)
+                    } else {
+                        startUtf16
+                    }
+                    // Also include any immediately following pre-base kar attached to a base consonant.
+                    val spanEnd = if (!isMark && endUtf16 < word.length) {
+                        val nextCp = word.codePointAt(endUtf16)
+                        if (nextCp == 0x09BF || nextCp == 0x09C7 || nextCp == 0x09C8) {
+                            word.offsetByCodePoints(endUtf16, 1)
+                        } else {
+                            endUtf16
+                        }
+                    } else {
+                        endUtf16
+                    }
+                    val totalW = primaryTextPaint.measureText(word)
+                    val prefixW = if (spanStart > 0) primaryTextPaint.measureText(word, 0, spanStart) else 0f
+                    val spanW = primaryTextPaint.measureText(word, spanStart, spanEnd)
+                    val clampedStart = prefixW.coerceIn(0f, totalW)
+                    val clampedW = spanW.coerceIn(4f * density, (totalW - clampedStart).coerceAtLeast(0f))
+                    // Slight inset inside wide spans for a crisp pill-harmonized look.
+                    val inset = if (clampedW > 12f * density) 1.5f * density else 0f
+                    if (clampedW > inset * 2f) {
+                        activeHighlightOffset = clampedStart + inset
+                        activeHighlightWidth = clampedW - inset * 2f
                     }
                 }
             }
@@ -464,7 +490,7 @@ class CandidateStripCanvasView(context: Context) : View(context) {
                     canvas.drawText(item.text, mainCx, primaryBaselineY, primaryTextPaint)
                     if (activeHighlightOffset >= 0f && activeHighlightWidth > 0f) {
                         val ux = (mainCx - mainW * 0.5f) + activeHighlightOffset
-                        val uy = primaryBaselineY + 4.5f * density
+                        val uy = primaryBaselineY + 3.2f * density
                         canvas.drawLine(ux, uy, ux + activeHighlightWidth, uy, activeLetterUnderlinePaint)
                     }
                 } else {
@@ -478,7 +504,7 @@ class CandidateStripCanvasView(context: Context) : View(context) {
                     canvas.drawText(item.text, cx, primaryBaselineY, primaryTextPaint)
                     if (activeHighlightOffset >= 0f && activeHighlightWidth > 0f) {
                         val ux = (cx - slotTextWidths[i] * 0.5f) + activeHighlightOffset
-                        val uy = primaryBaselineY + 4.5f * density
+                        val uy = primaryBaselineY + 3.2f * density
                         canvas.drawLine(ux, uy, ux + activeHighlightWidth, uy, activeLetterUnderlinePaint)
                     }
                 } else {
