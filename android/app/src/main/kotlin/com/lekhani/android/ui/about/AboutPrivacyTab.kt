@@ -51,6 +51,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -242,6 +243,80 @@ fun AboutPrivacyTab(
                     desc = if (isEnglish) "Learned words and clipboard items are saved only on your device."
                            else "ব্যক্তিগত শব্দ ও ক্লিপবোর্ড শুধু আপনার ডিভাইসেই সংরক্ষিত থাকে।"
                 )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                // ── Opt-In Community Improvements (moved from Dictionary -> Learned) ──
+                val contribCtx = androidx.compose.ui.platform.LocalContext.current
+                val contribPrefs = remember(contribCtx) {
+                    com.lekhani.android.data.settings.KeyboardPreferences.get(contribCtx)
+                }
+                var showContribDialog by remember { mutableStateOf(false) }
+                var contribSnap by remember {
+                    mutableStateOf(com.lekhani.android.data.dictionary.ContributionHelper.LearnerSnapshot())
+                }
+                var contribRules by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+                var contribRefresh by remember { mutableIntStateOf(0) }
+                LaunchedEffect(contribRefresh) {
+                    val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val mgr = com.lekhani.android.data.dictionary.LekhaniDictionaryManager()
+                        val lf = com.lekhani.android.data.dictionary.LekhaniDictionaryManager.getUserLearnedFile(contribCtx)
+                        val af = com.lekhani.android.data.dictionary.LekhaniDictionaryManager.getUserAutocorrectFile(contribCtx)
+                        if (lf.exists()) mgr.loadLearned(lf.absolutePath)
+                        if (af.exists()) mgr.loadAutocorrect(af.absolutePath)
+                        com.lekhani.android.data.dictionary.ContributionHelper.parseLearnerSnapshot(mgr.exportJson()) to
+                            mgr.getAutocorrectRules()
+                    }
+                    contribSnap = loaded.first
+                    contribRules = loaded.second
+                }
+                val pendingContribCount = remember(contribSnap, contribRules, contribRefresh) {
+                    com.lekhani.android.data.dictionary.ContributionHelper.buildContributionCandidates(
+                        snapshot = contribSnap,
+                        shortcuts = contribRules,
+                        alreadySentHashes = contribPrefs.contributedItemHashes,
+                    ).size
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { showContribDialog = true }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(
+                            text = if (isEnglish) "Help Improve Lekhani (Opt-In)" else "লেখনী উন্নত করতে সহায়তা করুন",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        )
+                        Text(
+                            text = if (pendingContribCount > 0) {
+                                if (isEnglish) "$pendingContribCount sanitized items ready to review"
+                                else "$pendingContribCount টি আইটেম পর্যালোচনার জন্য প্রস্তুত"
+                            } else {
+                                if (isEnglish) "Nothing pending to share yet"
+                                else "এই মুহূর্তে শেয়ার করার মতো কিছু নেই"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    FilledTonalButton(
+                        onClick = { showContribDialog = true },
+                        shape = RoundedCornerShape(10.dp),
+                    ) {
+                        Text(if (isEnglish) "Review" else "দেখুন", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                if (showContribDialog) {
+                    com.lekhani.android.ui.dictionary.ContributeImprovementsDialog(
+                        learnerSnapshot = contribSnap,
+                        shortcuts = contribRules,
+                        isEnglish = isEnglish,
+                        onDismiss = { showContribDialog = false },
+                        onSubmitted = { contribRefresh++ },
+                    )
+                }
             }
         }
 
