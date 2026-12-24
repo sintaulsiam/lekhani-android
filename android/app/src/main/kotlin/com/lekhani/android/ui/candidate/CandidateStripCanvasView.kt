@@ -334,7 +334,12 @@ class CandidateStripCanvasView(context: Context) : View(context) {
                     val prefixW = if (spanStart > 0) primaryTextPaint.measureText(word, 0, spanStart) else 0f
                     val spanW = primaryTextPaint.measureText(word, spanStart, spanEnd)
                     val clampedStart = prefixW.coerceIn(0f, totalW)
-                    val clampedW = spanW.coerceIn(4f * density, (totalW - clampedStart).coerceAtLeast(0f))
+                    val maxW = (totalW - clampedStart).coerceAtLeast(0f)
+                    val clampedW = if (maxW > 0f) {
+                        spanW.coerceIn(minOf(4f * density, maxW), maxW)
+                    } else {
+                        0f
+                    }
                     // Slight inset inside wide spans for a crisp pill-harmonized look.
                     val inset = if (clampedW > 12f * density) 1.5f * density else 0f
                     if (clampedW > inset * 2f) {
