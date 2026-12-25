@@ -25,10 +25,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -93,14 +92,14 @@ internal fun EmojiSearchStrip(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(124.dp)
-            .background(Color(theme.backgroundColor))
+            .height(88.dp)
+            .background(barBg)
     ) {
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 2.dp)
+                .padding(horizontal = 6.dp, vertical = 4.dp)
         ) {
             if (emojis.isEmpty() && query.isNotBlank()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -112,30 +111,29 @@ internal fun EmojiSearchStrip(
                     )
                 }
             } else {
-                val gridState = rememberLazyGridState()
+                val listState = rememberLazyListState()
                 LaunchedEffect(query) {
-                    gridState.scrollToItem(0)
+                    listState.scrollToItem(0)
                 }
-                LazyHorizontalGrid(
-                    rows = GridCells.Fixed(2),
-                    state = gridState,
+                LazyRow(
+                    state = listState,
                     modifier = Modifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                    contentPadding = PaddingValues(horizontal = 4.dp)
                 ) {
                     items(emojis) { emoji ->
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(keyBg.copy(alpha = 0.35f))
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(keyBg.copy(alpha = 0.55f))
                                 .clickable { onEmojiClick(emoji) },
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = emoji,
-                                fontSize = 21.sp,
+                                fontSize = 22.sp,
                                 textAlign = TextAlign.Center,
                             )
                         }
@@ -233,14 +231,6 @@ internal fun EmojiSearchStrip(
                     }
                 }
                 if (query.isNotEmpty()) {
-                    if (emojis.isNotEmpty()) {
-                        Text(
-                            text = "${emojis.size}",
-                            fontSize = 11.sp,
-                            color = accentColor.copy(alpha = 0.85f),
-                            modifier = Modifier.padding(end = 4.dp)
-                        )
-                    }
                     Box(
                         modifier = Modifier
                             .size(24.dp)
@@ -255,12 +245,6 @@ internal fun EmojiSearchStrip(
                             modifier = Modifier.size(16.dp)
                         )
                     }
-                } else if (emojis.isNotEmpty()) {
-                    Text(
-                        text = "${emojis.size}",
-                        fontSize = 11.sp,
-                        color = labelDimColor.copy(alpha = 0.7f)
-                    )
                 }
             }
 
