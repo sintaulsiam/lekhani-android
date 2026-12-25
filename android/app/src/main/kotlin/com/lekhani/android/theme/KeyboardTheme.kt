@@ -93,7 +93,13 @@ enum class PressEffect(val titleBengali: String, val titleEnglish: String, val b
     DRIFT_PARTICLES("ভাসমান কণা", "Drift Particles", 1 shl 10),
     SHAKE_JIGGLE("ঝাঁকুনি জিগল", "Shake Jiggle", 1 shl 11),
     FOCUS_LAMP("ফোকাস ল্যাম্প", "Focus Lamp", 1 shl 12),
-    RAIN_ON_GLASS("কাচে বৃষ্টি", "Rain on Glass", 1 shl 13);
+    RAIN_ON_GLASS("কাচে বৃষ্টি", "Rain on Glass", 1 shl 13),
+    FERRO_PULL("ফেরো পুল", "Ferrofluid Pull", 1 shl 14),
+    BUBBLE_DIMPLE("বাবল ডিম্পল", "Bubble Dimple", 1 shl 15),
+    INK_BLOOM("কালির আঁচড়", "Ink Bleed", 1 shl 16),
+    STARFIELD_LINES("নক্ষত্ররেখা", "Starfield Trace", 1 shl 17),
+    HOURGLASS_SAND("বালুঘড়ি", "Hourglass Sand", 1 shl 18),
+    FLORAL_CORNERS("রিকশা ফুল", "Floral Corners", 1 shl 19);
 
     companion object {
         /** Mutually exclusive press transform bits (pick at most one). */
@@ -102,7 +108,8 @@ enum class PressEffect(val titleBengali: String, val titleEnglish: String, val b
         /** Effects that wake up [com.lekhani.android.canvas.DeviceTiltTracker]. */
         val SENSOR_MASK: Int =
             LIQUID_FLUID.bit or GLASS_GLINT.bit or DEPTH_PARALLAX.bit or PRISM_FOIL.bit or
-                DRIFT_PARTICLES.bit or SHAKE_JIGGLE.bit or RAIN_ON_GLASS.bit
+                DRIFT_PARTICLES.bit or SHAKE_JIGGLE.bit or RAIN_ON_GLASS.bit or
+                FERRO_PULL.bit or HOURGLASS_SAND.bit
 
         /** Toggles an effect on/off while keeping motion transforms mutually exclusive. */
         fun toggleInMask(currentMask: Int, effect: PressEffect): Int {
@@ -3594,6 +3601,7 @@ object ThemeRegistry {
         glideGlowColor = 0x44FBBF24.toInt(),
         isDark = true,
         surfaceStyle = KeySurfaceStyle.ART_DECO,
+        pressEffectsMask = PressEffect.FLORAL_CORNERS.bit,
         cornerRadiusScale = 1.05f,
         borderWidthDp = 1.1f,
         category = ThemeCategory.BENGALI_HERITAGE,
@@ -3697,7 +3705,7 @@ object ThemeRegistry {
         glideGlowColor = 0x33E4E4E7.toInt(),
         isDark = true,
         surfaceStyle = KeySurfaceStyle.LIQUID_CHROME,
-        pressEffectsMask = PressEffect.DEPTH_PARALLAX.bit or PressEffect.GLASS_GLINT.bit or PressEffect.JELLY_SQUASH.bit,
+        pressEffectsMask = PressEffect.FERRO_PULL.bit or PressEffect.DEPTH_PARALLAX.bit or PressEffect.GLASS_GLINT.bit or PressEffect.JELLY_SQUASH.bit,
         cornerRadiusScale = 1.18f,
         borderWidthDp = 0.8f,
         category = ThemeCategory.MATERIALS,
@@ -3725,7 +3733,7 @@ object ThemeRegistry {
         glideGlowColor = 0x33F59E0B.toInt(),
         isDark = true,
         surfaceStyle = KeySurfaceStyle.STANDARD,
-        pressEffectsMask = PressEffect.DRIFT_PARTICLES.bit or PressEffect.SHAKE_JIGGLE.bit or PressEffect.DEPTH_PARALLAX.bit,
+        pressEffectsMask = PressEffect.HOURGLASS_SAND.bit or PressEffect.DRIFT_PARTICLES.bit or PressEffect.SHAKE_JIGGLE.bit or PressEffect.DEPTH_PARALLAX.bit,
         cornerRadiusScale = 1.05f,
         borderWidthDp = 0.75f,
         category = ThemeCategory.MATERIALS,
@@ -3753,7 +3761,7 @@ object ThemeRegistry {
         glideGlowColor = 0x2A0369A1.toInt(),
         isDark = false,
         surfaceStyle = KeySurfaceStyle.CLAYMORPHIC,
-        pressEffectsMask = PressEffect.JELLY_SQUASH.bit,
+        pressEffectsMask = PressEffect.BUBBLE_DIMPLE.bit or PressEffect.JELLY_SQUASH.bit,
         cornerRadiusScale = 1.45f,
         borderWidthDp = 0.6f,
         hapticDurationMs = 10,
@@ -3804,7 +3812,7 @@ object ThemeRegistry {
         glideGlowColor = 0x281E293B.toInt(),
         isDark = false,
         surfaceStyle = KeySurfaceStyle.E_INK_PAPER,
-        pressEffectsMask = PressEffect.KEY_TRAIL.bit,
+        pressEffectsMask = PressEffect.INK_BLOOM.bit or PressEffect.KEY_TRAIL.bit,
         cornerRadiusScale = 0.85f,
         borderWidthDp = 0.8f,
         category = ThemeCategory.AESTHETIC,
@@ -3856,7 +3864,7 @@ object ThemeRegistry {
         glideGlowColor = 0x3A93C5FD.toInt(),
         isDark = true,
         surfaceStyle = KeySurfaceStyle.CONSTELLATION_DRIFT,
-        pressEffectsMask = PressEffect.KEY_TRAIL.bit or PressEffect.DRIFT_PARTICLES.bit,
+        pressEffectsMask = PressEffect.STARFIELD_LINES.bit or PressEffect.KEY_TRAIL.bit or PressEffect.DRIFT_PARTICLES.bit,
         cornerRadiusScale = 1.05f,
         borderWidthDp = 0.7f,
         category = ThemeCategory.NEON,

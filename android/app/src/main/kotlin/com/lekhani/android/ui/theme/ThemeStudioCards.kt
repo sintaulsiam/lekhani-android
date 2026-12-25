@@ -1761,6 +1761,12 @@ internal fun pressEffectHint(effect: com.lekhani.android.theme.PressEffect, isEn
         com.lekhani.android.theme.PressEffect.SHAKE_JIGGLE -> if (isEnglish) "Keys wobble playfully when you shake" else "ঝাঁকালে কীগুলো মজারভাবে দোলে"
         com.lekhani.android.theme.PressEffect.FOCUS_LAMP -> if (isEnglish) "Warm spotlight glides to your last key" else "শেষ চাপা কী-তে উষ্ণ আলো ভেসে যায়"
         com.lekhani.android.theme.PressEffect.RAIN_ON_GLASS -> if (isEnglish) "Droplets slide down glass with gravity" else "মাধ্যাকর্ষণে কাচে বৃষ্টির ফোঁটা গড়িয়ে পড়ে"
+        com.lekhani.android.theme.PressEffect.FERRO_PULL -> if (isEnglish) "Nearby keys pull magnetically toward taps" else "ট্যাপ করলে পাশের কী চুম্বকের মতো টানে"
+        com.lekhani.android.theme.PressEffect.BUBBLE_DIMPLE -> if (isEnglish) "Tapped keys dimple and slowly reinflate" else "চাপা কী ভেতরে বসে ধীরে ধীরে ফুলে ওঠে"
+        com.lekhani.android.theme.PressEffect.INK_BLOOM -> if (isEnglish) "Expanding feathered ink rings on recent taps" else "সদ্য চাপা কী-তে কালির আঁচড় ছড়িয়ে পড়ে"
+        com.lekhani.android.theme.PressEffect.STARFIELD_LINES -> if (isEnglish) "Glowing constellation lines link recent keys" else "শেষ চাপা কীগুলোর মাঝে নক্ষত্ররেখা জ্বলে"
+        com.lekhani.android.theme.PressEffect.HOURGLASS_SAND -> if (isEnglish) "Golden sand drifts and tumbles with tilt" else "কাত বা ঝাঁকালে সোনালি বালি ঝরে পড়ে"
+        com.lekhani.android.theme.PressEffect.FLORAL_CORNERS -> if (isEnglish) "Rickshaw-art floral rosettes on corners" else "কোণায় রঙিন রিকশা আর্ট ফুলের নকশা"
     }
 
 /**

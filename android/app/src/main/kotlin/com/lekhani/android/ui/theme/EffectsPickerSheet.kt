@@ -92,12 +92,18 @@ internal fun EffectsPickerSheet(
             EffectOption(PressEffect.HEATMAP, Icons.Filled.LocalFireDepartment),
             EffectOption(PressEffect.GOLD_SEAM_FLASH, Icons.Filled.AutoAwesome),
             EffectOption(PressEffect.FOCUS_LAMP, Icons.Filled.WbIncandescent),
+            EffectOption(PressEffect.BUBBLE_DIMPLE, Icons.Filled.BubbleChart),
+            EffectOption(PressEffect.INK_BLOOM, Icons.Filled.WaterDrop),
+            EffectOption(PressEffect.STARFIELD_LINES, Icons.Filled.AutoAwesome),
+            EffectOption(PressEffect.FLORAL_CORNERS, Icons.Filled.BlurOn),
         )
     }
 
     val motionEffects = remember {
         listOf(
             EffectOption(PressEffect.LIQUID_FLUID, Icons.Filled.WaterDrop),
+            EffectOption(PressEffect.FERRO_PULL, Icons.Filled.Vibration),
+            EffectOption(PressEffect.HOURGLASS_SAND, Icons.Filled.Grain),
             EffectOption(PressEffect.GLASS_GLINT, Icons.Filled.WbSunny),
             EffectOption(PressEffect.DEPTH_PARALLAX, Icons.Filled.Layers),
             EffectOption(PressEffect.PRISM_FOIL, Icons.Filled.Waves),

@@ -573,6 +573,7 @@ class KeycapPaintPipeline(
     private var bakedBgIsDark: Boolean = true
     private var bakedBgAccent: Int = 0
     private var bakedBgLabel: Int = 0
+    private var bakedBgFloral: Boolean = false
     private val bakedBgPaint = Paint(Paint.DITHER_FLAG)
     private var shockwaveX = -1f
     private var shockwaveY = -1f
@@ -1222,35 +1223,7 @@ class KeycapPaintPipeline(
                         c.drawPath(origamiBgPath, origamiBgPaint)
                     }
                 }
-                KeySurfaceStyle.ART_DECO -> {
-                    if (activeTheme.id == ThemeRegistry.ID_RICKSHAW_ART) {
-                        drawBakedStaticBackground(canvas, activeTheme, host.width, host.height, density) { c, w, h ->
-                            val r = minOf(w, h) * 0.20f
-                            val corners = floatArrayOf(0f, 0f, w, 0f, 0f, h, w, h)
-                            var k = 0
-                            while (k < 8) {
-                                val cx = corners[k]
-                                val cy = corners[k + 1]
-                                kintsugiPaint.style = Paint.Style.FILL
-                                kintsugiPaint.color = 0x38DC2626 // vermilion outer petals
-                                for (p in 0 until 6) {
-                                    val ang = p * (Math.PI / 3.0)
-                                    val px = cx + (kotlin.math.cos(ang) * r * 0.62f).toFloat()
-                                    val py = cy + (kotlin.math.sin(ang) * r * 0.62f).toFloat()
-                                    c.drawCircle(px, py, r * 0.30f, kintsugiPaint)
-                                }
-                                kintsugiPaint.color = 0x48FBBF24 // marigold center rosette
-                                c.drawCircle(cx, cy, r * 0.32f, kintsugiPaint)
-                                kintsugiPaint.style = Paint.Style.STROKE
-                                kintsugiPaint.color = 0x44047857
-                                kintsugiPaint.strokeWidth = 1.5f * density
-                                c.drawCircle(cx, cy, r * 0.42f, kintsugiPaint)
-                                k += 2
-                            }
-                            kintsugiPaint.style = Paint.Style.STROKE
-                        }
-                    }
-                }
+                KeySurfaceStyle.ART_DECO -> Unit
                 KeySurfaceStyle.SYNTHWAVE_GRID -> {
                     drawBakedStaticBackground(canvas, activeTheme, host.width, host.height, density) { c, w, h ->
                         synthGridPaint.strokeWidth = 1.0f * density
@@ -1646,8 +1619,38 @@ class KeycapPaintPipeline(
             jellyKeyIndex = -1
             jellyLastPressedIndex = -1
         }
+        // Optional Floral Corners overlay (composable onto any theme via PressEffect.FLORAL_CORNERS)
+        if (host.wallpaperBitmap == null && host.width > 0f && host.height > 0f &&
+            activeTheme.hasPressEffect(PressEffect.FLORAL_CORNERS)
+        ) {
+            drawBakedStaticBackground(canvas, activeTheme, host.width, host.height, density) { c, w, h ->
+                val r = minOf(w, h) * 0.20f
+                val corners = floatArrayOf(0f, 0f, w, 0f, 0f, h, w, h)
+                var k = 0
+                while (k < 8) {
+                    val cx = corners[k]
+                    val cy = corners[k + 1]
+                    kintsugiPaint.style = Paint.Style.FILL
+                    kintsugiPaint.color = 0x38DC2626
+                    for (p in 0 until 6) {
+                        val ang = p * (Math.PI / 3.0)
+                        val px = cx + (kotlin.math.cos(ang) * r * 0.62f).toFloat()
+                        val py = cy + (kotlin.math.sin(ang) * r * 0.62f).toFloat()
+                        c.drawCircle(px, py, r * 0.30f, kintsugiPaint)
+                    }
+                    kintsugiPaint.color = 0x48FBBF24
+                    c.drawCircle(cx, cy, r * 0.32f, kintsugiPaint)
+                    kintsugiPaint.style = Paint.Style.STROKE
+                    kintsugiPaint.color = 0x44047857
+                    kintsugiPaint.strokeWidth = 1.5f * density
+                    c.drawCircle(cx, cy, r * 0.42f, kintsugiPaint)
+                    k += 2
+                }
+                kintsugiPaint.style = Paint.Style.STROKE
+            }
+        }
         // Track Bubble Pop dimple-and-reinflate (6-slot ring buffer, skipped in password fields)
-        if (activeTheme.id == ThemeRegistry.ID_BUBBLE_POP && !host.isPasswordField && animatorsEnabled) {
+        if (activeTheme.hasPressEffect(PressEffect.BUBBLE_DIMPLE) && !host.isPasswordField && animatorsEnabled) {
             if (host.pressedKeyIndex in host.resolvedKeys.indices && host.pressedKeyIndex != bubbleLastPressed) {
                 bubbleKeyIndices[bubbleCursor] = host.pressedKeyIndex
                 bubbleStartMs[bubbleCursor] = SystemClock.uptimeMillis()
@@ -1657,8 +1660,11 @@ class KeycapPaintPipeline(
         } else {
             bubbleLastPressed = -1
         }
-        // Track Chalk Trail (last 3 pressed keys, in-memory only, skipped in password fields)
-        if (activeTheme.hasPressEffect(PressEffect.KEY_TRAIL) && !host.isPasswordField) {
+        // Track Chalk Trail / Ink Bleed / Starfield Trace (last 4 pressed keys, in-memory only)
+        if ((activeTheme.hasPressEffect(PressEffect.KEY_TRAIL) ||
+                activeTheme.hasPressEffect(PressEffect.INK_BLOOM) ||
+                activeTheme.hasPressEffect(PressEffect.STARFIELD_LINES)) && !host.isPasswordField
+        ) {
             if (host.pressedKeyIndex in host.resolvedKeys.indices && host.pressedKeyIndex != trailLastPressed) {
                 trailKeyIndices[trailCursor] = host.pressedKeyIndex
                 trailTimeMs[trailCursor] = SystemClock.uptimeMillis()
@@ -2229,7 +2235,7 @@ class KeycapPaintPipeline(
                 if (i == demoEffectKeyIndex) needsMotionFrame = true
             }
             // Bubble Pop slow dimple-and-reinflate after tap (~1.4s cushiony rebound)
-            if (!jellySaved && activeTheme.id == ThemeRegistry.ID_BUBBLE_POP &&
+            if (!jellySaved && activeTheme.hasPressEffect(PressEffect.BUBBLE_DIMPLE) &&
                 !host.isPasswordField && animatorsEnabled
             ) {
                 var maxDimple = 0f
@@ -2256,7 +2262,7 @@ class KeycapPaintPipeline(
             var ferroPullStrength = 0f
             var ferroDirX = 0f
             var ferroDirY = 0f
-            if (!jellySaved && activeTheme.id == ThemeRegistry.ID_FERROFLUID &&
+            if (!jellySaved && activeTheme.hasPressEffect(PressEffect.FERRO_PULL) &&
                 tiltTracker != null && !host.isPasswordField && animatorsEnabled
             ) {
                 val fElapsed = now - tiltTracker.splashStartMs
@@ -3384,7 +3390,7 @@ class KeycapPaintPipeline(
             }
         }
         // Ink Bleed expanding feathered ink-blot rings on last 4 tapped keys (1.4s fade)
-        if (activeTheme.id == ThemeRegistry.ID_INK_BLEED && !host.isPasswordField && animatorsEnabled) {
+        if (activeTheme.hasPressEffect(PressEffect.INK_BLOOM) && !host.isPasswordField && animatorsEnabled) {
             for (t in 0 until 4) {
                 val ki = trailKeyIndices[t]
                 if (ki !in host.resolvedKeys.indices) continue
@@ -3406,7 +3412,7 @@ class KeycapPaintPipeline(
             }
         }
         // Starfield Trace: connect the last 4 tapped keys in tap order with glowing starlight lines
-        if (activeTheme.id == ThemeRegistry.ID_STARFIELD_TRACE && !host.isPasswordField && animatorsEnabled) {
+        if (activeTheme.hasPressEffect(PressEffect.STARFIELD_LINES) && !host.isPasswordField && animatorsEnabled) {
             var prevX = -1f
             var prevY = -1f
             var prevAge = 999999L
@@ -3436,7 +3442,7 @@ class KeycapPaintPipeline(
             }
         }
         // Hourglass Dust: golden sand grains drifting along 360-deg gravity (reuses rainDrops buffer)
-        if (activeTheme.id == ThemeRegistry.ID_HOURGLASS_DUST && !host.isPasswordField &&
+        if (activeTheme.hasPressEffect(PressEffect.HOURGLASS_SAND) && !host.isPasswordField &&
             tiltTracker != null && host.width > 0f && host.height > 0f
         ) {
             val dtS = if (lastRainStepMs == 0L) 0.016f
@@ -3793,6 +3799,7 @@ class KeycapPaintPipeline(
     ) {
         val iw = width.toInt().coerceAtLeast(1)
         val ih = height.toInt().coerceAtLeast(1)
+        val hasFloral = theme.hasPressEffect(PressEffect.FLORAL_CORNERS)
         val needsRebuild = bakedBgBitmap == null ||
             bakedBgBitmap!!.isRecycled ||
             bakedBgW != iw ||
@@ -3802,7 +3809,8 @@ class KeycapPaintPipeline(
             bakedBgArtOpacity != theme.artworkOpacity ||
             bakedBgIsDark != theme.isDark ||
             bakedBgAccent != theme.accentColor ||
-            bakedBgLabel != theme.labelColor
+            bakedBgLabel != theme.labelColor ||
+            bakedBgFloral != hasFloral
         if (needsRebuild) {
             bakedBgBitmap?.recycle()
             val bmp = Bitmap.createBitmap(iw, ih, Bitmap.Config.ARGB_8888)
@@ -3818,6 +3826,7 @@ class KeycapPaintPipeline(
             bakedBgIsDark = theme.isDark
             bakedBgAccent = theme.accentColor
             bakedBgLabel = theme.labelColor
+            bakedBgFloral = hasFloral
         }
         bakedBgBitmap?.let { bmp ->
             if (!bmp.isRecycled) {

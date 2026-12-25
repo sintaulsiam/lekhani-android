@@ -303,6 +303,12 @@ fun ThemeStudioSheet(
                 if (t.hasPressEffect(com.lekhani.android.theme.PressEffect.SHAKE_JIGGLE)) append(" shake jiggle wobble jelly ঝাঁকুনি জিগল")
                 if (t.hasPressEffect(com.lekhani.android.theme.PressEffect.FOCUS_LAMP)) append(" focus lamp spotlight night warm ল্যাম্প আলো")
                 if (t.hasPressEffect(com.lekhani.android.theme.PressEffect.RAIN_ON_GLASS)) append(" rain drop window glass বৃষ্টি জানালা")
+                if (t.hasPressEffect(com.lekhani.android.theme.PressEffect.FERRO_PULL)) append(" ferro ferrofluid magnet magnetic ফেরো ম্যাগনেট")
+                if (t.hasPressEffect(com.lekhani.android.theme.PressEffect.BUBBLE_DIMPLE)) append(" bubble dimple pop বাবল পপ")
+                if (t.hasPressEffect(com.lekhani.android.theme.PressEffect.INK_BLOOM)) append(" ink bleed blot calligraphy কালি")
+                if (t.hasPressEffect(com.lekhani.android.theme.PressEffect.STARFIELD_LINES)) append(" starfield star constellation trace নক্ষত্র")
+                if (t.hasPressEffect(com.lekhani.android.theme.PressEffect.HOURGLASS_SAND)) append(" hourglass sand dust gold বালুঘড়ি বালি")
+                if (t.hasPressEffect(com.lekhani.android.theme.PressEffect.FLORAL_CORNERS)) append(" floral rickshaw flower petal ফুল রিকশা")
             }
             val haystack = buildString {
                 append(t.nameEnglish.lowercase())
