@@ -54,6 +54,14 @@ class DeviceTiltTracker(context: Context) : SensorEventListener {
     var sloshDirX: Float = 1f
         private set
 
+    // Hooke's-law damped spring state for real liquid momentum & overshoot
+    var springTiltX: Float = 0f
+        private set
+    var springTiltY: Float = 0.25f
+        private set
+    private var springVelX: Float = 0f
+    private var springVelY: Float = 0f
+
     // Screen orientation (Surface.ROTATION_0 / 90 / 180 / 270) for accurate landscape gravity
     var screenRotation: Int = android.view.Surface.ROTATION_0
 
@@ -133,6 +141,16 @@ class DeviceTiltTracker(context: Context) : SensorEventListener {
         velX *= velDecay
         velY *= velDecay
 
+        // Hooke's-law damped spring so liquid overshoots and settles with real weight
+        val stiffness = 38f
+        val damping = 5.4f
+        val ax = (tiltX - springTiltX) * stiffness - springVelX * damping
+        val ay = (tiltY - springTiltY) * stiffness - springVelY * damping
+        springVelX += ax * dtSec
+        springVelY += ay * dtSec
+        springTiltX = (springTiltX + springVelX * dtSec).coerceIn(-1.25f, 1.25f)
+        springTiltY = (springTiltY + springVelY * dtSec).coerceIn(-1.25f, 1.25f)
+
         if (sloshAmp > 0.008f) {
             sloshPhase += dtSec * 7.2f
             sloshAmp *= (1f - dtSec * 2.4f).coerceIn(0f, 1f)
@@ -140,7 +158,8 @@ class DeviceTiltTracker(context: Context) : SensorEventListener {
             sloshAmp = 0f
         }
 
-        return registered || sloshAmp > 0.008f
+        val springMoving = abs(springVelX) + abs(springVelY) > 0.01f
+        return registered || sloshAmp > 0.008f || springMoving
     }
 
     override fun onSensorChanged(event: SensorEvent?) {

@@ -2169,12 +2169,20 @@ class KeycapPaintPipeline(
                         if (animatorsEnabled) needsMotionFrame = true
                     }
                 }
-                val baseFill = (0.30f + (tiltTracker.tiltY + ambientSwayY) * 0.11f +
+                val effTiltX = tiltTracker.springTiltX
+                val effTiltY = tiltTracker.springTiltY
+                val isUpsideDown = effTiltY < -0.45f
+                val baseFill = (0.30f + (kotlin.math.abs(effTiltY) + ambientSwayY) * 0.11f +
                     kotlin.math.sin(travelPhase) * 0.018f + splashPush)
-                    .coerceIn(0.16f, 0.50f)
-                val levelY = drawBounds.bottom - kh * baseFill
-                val tiltSlope = (((tiltTracker.tiltX + ambientSwayX) * 0.36f) + splashSlope)
-                    .coerceIn(-0.48f, 0.48f)
+                    .coerceIn(0.18f, 0.52f)
+                val levelY = if (isUpsideDown) {
+                    drawBounds.top + kh * baseFill
+                } else {
+                    drawBounds.bottom - kh * baseFill
+                }
+                // Allow steep side-wall pooling when held sideways even with rotation lock ON
+                val tiltSlope = (((effTiltX + ambientSwayX) * 0.52f) + splashSlope)
+                    .coerceIn(-0.74f, 0.74f)
                 val waveAmp = kh * (0.026f + tiltTracker.sloshAmp * 0.105f)
                 val sloshWave = kotlin.math.sin(tiltTracker.sloshPhase + normX * 7.5f * tiltTracker.sloshDirX) *
                     tiltTracker.sloshAmp * kh * 0.095f
@@ -2228,29 +2236,61 @@ class KeycapPaintPipeline(
 
                 motionFluidPath.reset()
                 motionFluidPath.set(motionWavePath)
-                motionFluidPath.lineTo(drawBounds.right + 2f, drawBounds.bottom + 2f)
-                motionFluidPath.lineTo(drawBounds.left - 2f, drawBounds.bottom + 2f)
+                if (isUpsideDown) {
+                    motionFluidPath.lineTo(drawBounds.right + 2f, drawBounds.top - 2f)
+                    motionFluidPath.lineTo(drawBounds.left - 2f, drawBounds.top - 2f)
+                } else {
+                    motionFluidPath.lineTo(drawBounds.right + 2f, drawBounds.bottom + 2f)
+                    motionFluidPath.lineTo(drawBounds.left - 2f, drawBounds.bottom + 2f)
+                }
                 motionFluidPath.close()
 
                 motionFluidMatrix.setTranslate(0f, minOf(leftY, rightY) - waveAmp)
                 motionFluidShader?.setLocalMatrix(motionFluidMatrix)
                 canvas.drawPath(motionFluidPath, motionFluidPaint)
 
-                // Optical bottom caustic light pool focused through the water volume
+                // Optical caustic light pool focused against whichever edge gravity pulls toward
                 motionCausticPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
                     androidx.core.graphics.ColorUtils.blendARGB(activeTheme.accentColor, 0xFFFFFFFF.toInt(), 0.80f),
                     if (activeTheme.isDark) 0x22 else 0x48,
                 )
+                val causticTop = if (isUpsideDown) drawBounds.top + kh * 0.02f else drawBounds.bottom - kh * 0.18f
+                val causticBottom = if (isUpsideDown) drawBounds.top + kh * 0.18f else drawBounds.bottom - kh * 0.02f
                 canvas.drawOval(
                     drawBounds.left + kw * 0.14f,
-                    drawBounds.bottom - kh * 0.18f,
+                    causticTop,
                     drawBounds.right - kw * 0.14f,
-                    drawBounds.bottom - kh * 0.02f,
+                    causticBottom,
                     motionCausticPaint,
                 )
 
+                // Subtle rising micro-bubbles inside the fluid right after shake or tap splash
+                val bubbleEnergy = maxOf(
+                    (tiltTracker.sloshAmp - 0.12f).coerceIn(0f, 1f),
+                    if (tiltTracker.splashStartMs > 0L && splashElapsed in 0L..1100L) {
+                        (1f - splashElapsed / 1100f) * 0.55f
+                    } else 0f,
+                )
+                if (bubbleEnergy > 0.06f) {
+                    motionParticlePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                        0xFFFFFFFF.toInt(),
+                        (bubbleEnergy * (if (activeTheme.isDark) 0x62 else 0x8C)).toInt().coerceIn(0, 0x99),
+                    )
+                    for (bIdx in 0..1) {
+                        val bPhase = (tSec * (1.2f + bIdx * 0.45f) + i * 0.41f + bIdx * 0.63f) % 1f
+                        val bx = drawBounds.left + kw * (0.24f + ((i * 19 + bIdx * 31) % 52) / 100f)
+                        val by = if (isUpsideDown) {
+                            drawBounds.top + kh * (0.04f + bPhase * (baseFill - 0.04f).coerceAtLeast(0.05f))
+                        } else {
+                            drawBounds.bottom - kh * (0.04f + bPhase * (baseFill - 0.04f).coerceAtLeast(0.05f))
+                        }
+                        val br = (1.1f + bIdx * 0.55f) * density
+                        canvas.drawCircle(bx, by, br, motionParticlePaint)
+                    }
+                }
+
                 // Surface-tension double meniscus: offset wave path directly (no extra save/restore)
-                val refractionShift = 1.25f * density
+                val refractionShift = if (isUpsideDown) -1.25f * density else 1.25f * density
                 motionWavePath.offset(0f, refractionShift)
                 motionMeniscusShadowPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
                     androidx.core.graphics.ColorUtils.blendARGB(activeTheme.accentColor, 0xFF000000.toInt(), 0.58f),
