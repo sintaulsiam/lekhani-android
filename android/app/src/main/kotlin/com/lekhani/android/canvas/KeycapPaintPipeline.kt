@@ -2062,7 +2062,7 @@ class KeycapPaintPipeline(
             }
             // Depth Parallax subtle floating key shadow
             if (tiltTracker != null && activeTheme.hasPressEffect(PressEffect.DEPTH_PARALLAX)) {
-                motionShadowPaint.color = if (activeTheme.isDark) 0x45000000 else 0x22000000
+                motionShadowPaint.color = if (activeTheme.isDark) 0x45000000 else 0x12000000
                 motionShadowRect.set(drawBounds)
                 motionShadowRect.offset(
                     tiltTracker.tiltX * 3.2f * density,
@@ -2163,7 +2163,7 @@ class KeycapPaintPipeline(
                     host.postInvalidateOnAnimation()
                 }
             }
-            // Glass Glint (diagonal moving specular sheen reacting to phone tilt + subtle ambient drift)
+            // Glass Glint (diagonal moving specular sheen + crisp optical top rim)
             if (tiltTracker != null && activeTheme.hasPressEffect(PressEffect.GLASS_GLINT)) {
                 val gTime = frameNowMs / 1000f
                 val driftX = kotlin.math.sin(gTime * 0.65f) * 0.22f
@@ -2174,6 +2174,19 @@ class KeycapPaintPipeline(
                 motionGlintShader.setLocalMatrix(motionGlintMatrix)
                 motionGlintPaint.alpha = if (activeTheme.isDark) 0xB8 else 0x8A
                 canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, motionGlintPaint)
+                // Crisp optical top-edge bevel highlight (pure cut glass look)
+                if (activeTheme.surfaceStyle == KeySurfaceStyle.FROSTED_GLASS) {
+                    motionMeniscusPaint.color = if (activeTheme.isDark) 0x2EFFFFFF else 0x7AFFFFFF
+                    motionMeniscusPaint.strokeWidth = 0.85f * density
+                    val inset = (keyCorner * 0.65f).coerceAtMost(drawBounds.width() * 0.25f)
+                    canvas.drawLine(
+                        drawBounds.left + inset,
+                        drawBounds.top + 0.8f * density,
+                        drawBounds.right - inset,
+                        drawBounds.top + 0.8f * density,
+                        motionMeniscusPaint,
+                    )
+                }
                 if (animatorsEnabled) host.postInvalidateOnAnimation()
             }
             // Prism Foil (iridescent holographic border shifting with tilt angle)

@@ -367,6 +367,8 @@ object ThemeRegistry {
     const val ID_SUNLIT_PRISM = "sunlit_prism"
     const val ID_SAKURA_SNOWGLOBE = "sakura_snowglobe"
     const val ID_EMBER_FORGE = "ember_forge"
+    const val ID_CLEAR_GLASS = "clear_glass"
+    const val ID_SMOKED_GLASS = "smoked_glass"
 
     // Balanced Light & Solid Classics
     const val ID_PURE_CHALK = "pure_chalk"
@@ -3380,6 +3382,62 @@ object ThemeRegistry {
         keyShadowDp = 1.8f,
     )
 
+    val THEME_CLEAR_GLASS = KeyboardTheme(
+        id = ID_CLEAR_GLASS,
+        nameBengali = "ক্লিয়ার গ্লাস",
+        nameEnglish = "Clear Glass",
+        backgroundColor = 0xFFE8EEF5.toInt(),
+        bgGradStart = 0xFFF4F7FB.toInt(),
+        bgGradEnd = 0xFFDCE5F0.toInt(),
+        bgGradAngle = 145f,
+        keyNormalColor = 0xAAFFFFFF.toInt(),
+        keyShiftColor = 0xB8E8EEF5.toInt(),
+        keySpaceColor = 0xBAFFFFFF.toInt(),
+        keyHasantaColor = 0xB8D8E2EE.toInt(),
+        keyBorderColor = 0x52FFFFFF.toInt(),
+        labelColor = 0xFF0F172A.toInt(),
+        labelDimColor = 0xFF475569.toInt(),
+        accentColor = 0xFF0F172A.toInt(),
+        rippleColor = 0x220F172A.toInt(),
+        glideStrokeColor = 0xFF334155.toInt(),
+        glideGlowColor = 0x280F172A.toInt(),
+        isDark = false,
+        surfaceStyle = KeySurfaceStyle.FROSTED_GLASS,
+        pressEffectsMask = PressEffect.GLASS_GLINT.bit or PressEffect.DEPTH_PARALLAX.bit,
+        cornerRadiusScale = 1.12f,
+        borderWidthDp = 0.75f,
+        category = ThemeCategory.GLASS_GRADIENT,
+        keyShadowDp = 1.0f,
+    )
+
+    val THEME_SMOKED_GLASS = KeyboardTheme(
+        id = ID_SMOKED_GLASS,
+        nameBengali = "স্মোকড গ্লাস",
+        nameEnglish = "Smoked Glass",
+        backgroundColor = 0xFF0B0D12.toInt(),
+        bgGradStart = 0xFF0F131A.toInt(),
+        bgGradEnd = 0xFF06070A.toInt(),
+        bgGradAngle = 155f,
+        keyNormalColor = 0x5E1F242D.toInt(),
+        keyShiftColor = 0x752B313C.toInt(),
+        keySpaceColor = 0x66222832.toInt(),
+        keyHasantaColor = 0x80323946.toInt(),
+        keyBorderColor = 0x36FFFFFF.toInt(),
+        labelColor = 0xFFF8FAFC.toInt(),
+        labelDimColor = 0xFFCBD5E1.toInt(),
+        accentColor = 0xFFE2E8F0.toInt(),
+        rippleColor = 0x2AFFFFFF.toInt(),
+        glideStrokeColor = 0xFFE2E8F0.toInt(),
+        glideGlowColor = 0x33FFFFFF.toInt(),
+        isDark = true,
+        surfaceStyle = KeySurfaceStyle.FROSTED_GLASS,
+        pressEffectsMask = PressEffect.GLASS_GLINT.bit or PressEffect.DEPTH_PARALLAX.bit,
+        cornerRadiusScale = 1.12f,
+        borderWidthDp = 0.75f,
+        category = ThemeCategory.GLASS_GRADIENT,
+        keyShadowDp = 1.2f,
+    )
+
     val PRESET_THEMES: List<KeyboardTheme> = listOf(
         // Classic & Modern  (flagship dark, OLED black, classic blue, light, hardware & blueprint)
         THEME_FLOW_TEAL,
@@ -3494,6 +3552,8 @@ object ThemeRegistry {
         THEME_SUNLIT_PRISM,
         THEME_SAKURA_SNOWGLOBE,
         THEME_EMBER_FORGE,
+        THEME_CLEAR_GLASS,
+        THEME_SMOKED_GLASS,
 
         // Balanced Light & Solid Classics
         THEME_PURE_CHALK,
@@ -3524,6 +3584,8 @@ object ThemeRegistry {
      * Shown in the "Featured" shelf at the top of Theme Studio.
      */
     val FEATURED_THEME_IDS: List<String> = listOf(
+        ID_CLEAR_GLASS,
+        ID_SMOKED_GLASS,
         ID_TIDE_GLASS,
         ID_HOLO_OBSIDIAN,
         ID_SUNLIT_PRISM,
