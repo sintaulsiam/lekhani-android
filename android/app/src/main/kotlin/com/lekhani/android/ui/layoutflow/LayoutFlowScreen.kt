@@ -389,6 +389,14 @@ fun LayoutFlowScreen(
 
                 Spacer(Modifier.height(20.dp))
 
+                // ── Optional Pro Bengali Language Pack ────────────────────────
+                com.lekhani.android.ui.dictionary.ProLanguagePackCard(
+                    isEnglish = isEnglish,
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                )
+
+                Spacer(Modifier.height(20.dp))
+
                 // ── "Try it here" Sandbox Card ────────────────────────────────
                 var sandboxText by remember { mutableStateOf("") }
                 Card(

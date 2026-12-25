@@ -433,6 +433,33 @@ pub fn get_phonetic_suggestion() -> &'static Mutex<lekhani_core::phonetic::Phone
     })
 }
 
+/// Loads the optional Pro Language Pack Transformer (`LKTR` v1) from an explicit
+/// verified file path in Device Protected Storage. Returns `true` on success;
+/// on failure the engine safely retains the bundled 302 KB Seq2Seq model.
+#[uniffi::export]
+pub fn set_pro_pack_path(path: String) -> bool {
+    let p = std::path::Path::new(&path);
+    if !p.is_file() {
+        return false;
+    }
+    let sugg_mutex = get_phonetic_suggestion();
+    match sugg_mutex.lock() {
+        Ok(mut sugg) => sugg.load_pro_transformer_from_path(p).is_ok(),
+        Err(_) => false,
+    }
+}
+
+/// Unloads the optional Pro Language Pack Transformer and reverts to the bundled
+/// Seq2Seq model. Safe to call on low-memory trim or user removal.
+#[uniffi::export]
+pub fn clear_pro_pack() {
+    if let Some(sugg_mutex) = PHONETIC_SUGGESTION.get() {
+        if let Ok(mut sugg) = sugg_mutex.lock() {
+            sugg.unload_pro_transformer();
+        }
+    }
+}
+
 /// Drops ephemeral neural/auxiliary caches under Android memory pressure.
 /// Safe to call from `onTrimMemory(TRIM_MEMORY_UI_HIDDEN)` — caches reload lazily.
 #[uniffi::export]
