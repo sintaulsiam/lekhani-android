@@ -173,27 +173,27 @@ class DeviceTiltTracker(context: Context) : SensorEventListener {
         springTiltX = (springTiltX + springVelX * dtSec).coerceIn(-1.25f, 1.25f)
         springTiltY = (springTiltY + springVelY * dtSec).coerceIn(-1.25f, 1.25f)
 
-        // Hooke's-law damped spring for vertical top-bottom bounce & compression
-        val bStiffness = 78f
-        val bDamping = 6.2f
+        // Hooke's-law damped spring for snappy vertical top-bottom water jump & rebound
+        val bStiffness = 96f
+        val bDamping = 4.6f
         val abY = -bounceY * bStiffness - bounceVelY * bDamping
         bounceVelY += abY * dtSec
-        bounceY = (bounceY + bounceVelY * dtSec).coerceIn(-0.26f, 0.26f)
+        bounceY = (bounceY + bounceVelY * dtSec).coerceIn(-0.42f, 0.48f)
         if (abs(bounceY) < 0.002f && abs(bounceVelY) < 0.01f) {
             bounceY = 0f
             bounceVelY = 0f
         }
 
         if (sloshAmp > 0.008f || vertSloshAmp > 0.008f) {
-            sloshPhase += dtSec * 7.2f
+            sloshPhase += dtSec * 9.8f
         }
         if (sloshAmp > 0.008f) {
-            sloshAmp *= (1f - dtSec * 2.4f).coerceIn(0f, 1f)
+            sloshAmp *= (1f - dtSec * 1.9f).coerceIn(0f, 1f)
         } else {
             sloshAmp = 0f
         }
         if (vertSloshAmp > 0.008f) {
-            vertSloshAmp *= (1f - dtSec * 2.8f).coerceIn(0f, 1f)
+            vertSloshAmp *= (1f - dtSec * 2.1f).coerceIn(0f, 1f)
         } else {
             vertSloshAmp = 0f
         }
@@ -229,18 +229,18 @@ class DeviceTiltTracker(context: Context) : SensorEventListener {
                 }
             }
             val lMag = kotlin.math.sqrt(lx * lx + ly * ly)
-            if (lMag > 1.4f) {
-                if (abs(lx) > 0.7f) {
-                    val hBoost = ((abs(lx) - 0.7f) / 14f).coerceIn(0f, 0.75f)
+            if (lMag > 1.0f) {
+                if (abs(lx) > 0.55f) {
+                    val hBoost = ((abs(lx) - 0.55f) / 7.5f).coerceIn(0f, 0.85f)
                     sloshAmp = (sloshAmp + hBoost).coerceAtMost(1.0f)
                     sloshDirX = if (lx > 0f) -1f else 1f
-                    // Inertia kicks the water plane opposite the sideways jerk
-                    springVelX = (springVelX + (-lx * 0.24f)).coerceIn(-4.2f, 4.2f)
+                    // Strong inertia kick so water slaps the wall opposite the sideways jerk
+                    springVelX = (springVelX + (-lx * 0.48f)).coerceIn(-5.8f, 5.8f)
                 }
-                if (abs(ly) > 0.7f) {
-                    // Jerk up (+ly) compresses water down (-bounceVelY); jerk down (-ly) lifts it up (+bounceVelY)
-                    bounceVelY = (bounceVelY + (-ly * 0.16f)).coerceIn(-2.8f, 2.8f)
-                    val vBoost = ((abs(ly) - 0.7f) / 12f).coerceIn(0f, 0.75f)
+                if (abs(ly) > 0.55f) {
+                    // Punchy vertical jump: jerk down (-ly) launches water upward; jerk up (+ly) slams flat then rebounds
+                    bounceVelY = (bounceVelY + (-ly * 0.48f)).coerceIn(-4.8f, 4.8f)
+                    val vBoost = ((abs(ly) - 0.55f) / 6.5f).coerceIn(0f, 0.90f)
                     vertSloshAmp = (vertSloshAmp + vBoost).coerceAtMost(1.0f)
                 }
             }
