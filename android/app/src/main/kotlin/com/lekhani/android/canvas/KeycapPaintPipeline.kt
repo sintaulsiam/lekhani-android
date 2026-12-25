@@ -2672,8 +2672,10 @@ class KeycapPaintPipeline(
 
         val dragDeltaX = host.spaceLayoutDragOffsetPx
         val commitThreshold = TouchGestureDispatcher.SPACE_CAROUSEL_FLICK_COMMIT_DP * density
-        val willCommitNext = dragDeltaX >= commitThreshold
-        val willCommitPrev = dragDeltaX <= -commitThreshold
+        // Natural carousel physics: dragging LEFT (dx < 0) slides slot +1 (next) into center;
+        // dragging RIGHT (dx > 0) slides slot -1 (prev) into center.
+        val willCommitNext = dragDeltaX <= -commitThreshold
+        val willCommitPrev = dragDeltaX >= commitThreshold
         val willCommit = willCommitNext || willCommitPrev
 
         // 1dp border: accent on commit, subtle translucent divider otherwise
@@ -2695,7 +2697,7 @@ class KeycapPaintPipeline(
         carouselChevronPaint.strokeWidth = 1.6f * density
 
         val leftChevX = carouselRect.left + 12f * density
-        carouselChevronPaint.color = if (willCommitPrev) accent else dimChevron
+        carouselChevronPaint.color = if (willCommitNext) accent else dimChevron
         carouselChevronPath.reset()
         carouselChevronPath.moveTo(leftChevX + chevW, chevCy - chevH)
         carouselChevronPath.lineTo(leftChevX, chevCy)
@@ -2703,7 +2705,7 @@ class KeycapPaintPipeline(
         canvas.drawPath(carouselChevronPath, carouselChevronPaint)
 
         val rightChevX = carouselRect.right - 12f * density
-        carouselChevronPaint.color = if (willCommitNext) accent else dimChevron
+        carouselChevronPaint.color = if (willCommitPrev) accent else dimChevron
         carouselChevronPath.reset()
         carouselChevronPath.moveTo(rightChevX - chevW, chevCy - chevH)
         carouselChevronPath.lineTo(rightChevX, chevCy)

@@ -661,10 +661,11 @@ class TouchGestureDispatcher(
                                 return true
                             }
                             spaceLayoutDragOffsetPx = dx
-                            // Keep carousel strictly ±1 layout per swipe to match the 3-slot preview pill.
+                            // Natural carousel physics: drag LEFT -> +1 (next), drag RIGHT -> -1 (prev),
+                            // matching the 3-slot pill where slot +1 slides in from the right on left drag.
                             val newStep = when {
-                                dx >= SPACE_CAROUSEL_FLICK_COMMIT_DP * host.density -> 1
-                                dx <= -SPACE_CAROUSEL_FLICK_COMMIT_DP * host.density -> -1
+                                dx <= -SPACE_CAROUSEL_FLICK_COMMIT_DP * host.density -> 1
+                                dx >= SPACE_CAROUSEL_FLICK_COMMIT_DP * host.density -> -1
                                 else -> 0
                             }
                             if (newStep != spaceLayoutStepIndex) {
@@ -826,8 +827,8 @@ class TouchGestureDispatcher(
                     val flickCommitPx = SPACE_CAROUSEL_FLICK_COMMIT_DP * host.density
                     val commitStep = when {
                         !wasCarousel -> 0
-                        dxFinal >= flickCommitPx -> 1
-                        dxFinal <= -flickCommitPx -> -1
+                        dxFinal <= -flickCommitPx -> 1
+                        dxFinal >= flickCommitPx -> -1
                         else -> 0
                     }
                     isSpaceSwiping = false
