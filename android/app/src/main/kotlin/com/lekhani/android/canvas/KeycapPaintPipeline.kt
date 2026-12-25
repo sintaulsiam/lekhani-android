@@ -2074,19 +2074,25 @@ class KeycapPaintPipeline(
             if (useGlassAlpha) {
                 bgPaint.alpha = prevBgAlpha
             }
-            // Liquid Glass Fluid meniscus (curved undulating wave + depth gradient inside each keycap)
+            // Liquid Glass Fluid meniscus (traveling wave + ambient sway + depth gradient inside each keycap)
             if (tiltTracker != null && activeTheme.hasPressEffect(PressEffect.LIQUID_FLUID)) {
                 val kw = drawBounds.width()
                 val kh = drawBounds.height()
-                val ambientPhase = (frameNowMs / 950f) + i * 0.62f
-                val keyLevelJitter = ((i * 37) % 11 - 5) * 0.009f
-                val baseFill = (0.30f + tiltTracker.tiltY * 0.11f + keyLevelJitter).coerceIn(0.16f, 0.50f)
+                val normX = if (host.width > 0f) drawBounds.centerX() / host.width else 0.5f
+                val normY = if (host.height > 0f) drawBounds.centerY() / host.height else 0.5f
+                val tSec = frameNowMs / 1000f
+                // Seamless traveling wave across the keyboard + subtle ambient sway when resting
+                val travelPhase = tSec * 2.1f - normX * 5.6f + normY * 1.4f
+                val ambientSwayX = kotlin.math.sin(tSec * 0.75f + normY * 0.8f) * 0.10f
+                val ambientSwayY = kotlin.math.cos(tSec * 0.55f + normX * 0.9f) * 0.035f
+                val baseFill = (0.30f + (tiltTracker.tiltY + ambientSwayY) * 0.11f + kotlin.math.sin(travelPhase) * 0.035f)
+                    .coerceIn(0.16f, 0.50f)
                 val levelY = drawBounds.bottom - kh * baseFill
-                val tiltSlope = (tiltTracker.tiltX * 0.34f).coerceIn(-0.42f, 0.42f)
-                val waveAmp = kh * (0.042f + tiltTracker.sloshAmp * 0.10f)
-                val sloshWave = kotlin.math.sin(tiltTracker.sloshPhase + i * 0.73f) *
-                    tiltTracker.sloshAmp * kh * 0.09f
-                val crestShift = kotlin.math.sin(ambientPhase) * waveAmp
+                val tiltSlope = ((tiltTracker.tiltX + ambientSwayX) * 0.36f).coerceIn(-0.44f, 0.44f)
+                val waveAmp = kh * (0.048f + tiltTracker.sloshAmp * 0.11f)
+                val sloshWave = kotlin.math.sin(tiltTracker.sloshPhase + normX * 7.5f) *
+                    tiltTracker.sloshAmp * kh * 0.095f
+                val crestShift = kotlin.math.sin(travelPhase * 1.35f) * waveAmp
                 val leftY = levelY - tiltSlope * kw * 0.5f + sloshWave
                 val rightY = levelY + tiltSlope * kw * 0.5f - sloshWave
                 val midX = drawBounds.centerX()
@@ -2157,14 +2163,18 @@ class KeycapPaintPipeline(
                     host.postInvalidateOnAnimation()
                 }
             }
-            // Glass Glint (diagonal moving specular sheen reacting to phone tilt)
+            // Glass Glint (diagonal moving specular sheen reacting to phone tilt + subtle ambient drift)
             if (tiltTracker != null && activeTheme.hasPressEffect(PressEffect.GLASS_GLINT)) {
-                val gxOff = drawBounds.centerX() + tiltTracker.tiltX * 95f * density
-                val gyOff = drawBounds.centerY() + tiltTracker.tiltY * 60f * density
+                val gTime = frameNowMs / 1000f
+                val driftX = kotlin.math.sin(gTime * 0.65f) * 0.22f
+                val driftY = kotlin.math.cos(gTime * 0.48f) * 0.12f
+                val gxOff = drawBounds.centerX() + (tiltTracker.tiltX + driftX) * 95f * density
+                val gyOff = drawBounds.centerY() + (tiltTracker.tiltY + driftY) * 60f * density
                 motionGlintMatrix.setTranslate(gxOff, gyOff)
                 motionGlintShader.setLocalMatrix(motionGlintMatrix)
                 motionGlintPaint.alpha = if (activeTheme.isDark) 0xB8 else 0x8A
                 canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, motionGlintPaint)
+                if (animatorsEnabled) host.postInvalidateOnAnimation()
             }
             // Prism Foil (iridescent holographic border shifting with tilt angle)
             if (tiltTracker != null && activeTheme.hasPressEffect(PressEffect.PRISM_FOIL)) {
