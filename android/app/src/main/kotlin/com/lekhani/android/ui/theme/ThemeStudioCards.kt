@@ -1288,7 +1288,12 @@ internal fun ThemePreviewBottomBar(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        RippleStyle.values().forEach { style ->
+                        listOf(
+                            RippleStyle.RING,
+                            RippleStyle.KEY_FADE,
+                            RippleStyle.BLOOM,
+                            RippleStyle.BEHIND_KEY_WAVE,
+                        ).forEach { style ->
                             val active = selectedRippleStyle == style
                             Surface(
                                 shape = RoundedCornerShape(8.dp),

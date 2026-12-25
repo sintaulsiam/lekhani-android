@@ -1121,7 +1121,12 @@ fun ThemeEditorScreen(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     verticalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
-                                    RippleStyle.values().forEach { style ->
+                                    listOf(
+                                        RippleStyle.RING,
+                                        RippleStyle.KEY_FADE,
+                                        RippleStyle.BLOOM,
+                                        RippleStyle.BEHIND_KEY_WAVE,
+                                    ).forEach { style ->
                                         val selected = rippleStyle == style
                                         Surface(
                                             shape = CircleShape,
