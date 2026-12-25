@@ -160,6 +160,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
 
     private var wallpaperBitmap: Bitmap? = null
     private var themeBackdropBitmap: Bitmap? = null
+    private var themeBackdropLoadGen: Long = 0L
     private var loadedThemeBackdropId: String = ""
     private var notoBengaliTypeface: Typeface? = null
     private var cachedFontStyleId: String = ""
@@ -731,14 +732,28 @@ class KeyboardCanvasView @JvmOverloads constructor(
                 else -> "pearl_dragon"
             }
             if (loadedThemeBackdropId != targetKey || themeBackdropBitmap?.isRecycled != false) {
-                themeBackdropBitmap?.recycle()
                 val resId = when {
                     theme.id == ThemeRegistry.ID_BLACK_DRAGON -> com.lekhani.android.R.drawable.bg_black_dragon
                     theme.isDark -> com.lekhani.android.R.drawable.bg_fire_dragon
                     else -> com.lekhani.android.R.drawable.bg_pearl_dragon
                 }
-                themeBackdropBitmap = android.graphics.BitmapFactory.decodeResource(resources, resId)
+                val gen = ++themeBackdropLoadGen
                 loadedThemeBackdropId = targetKey
+                val res = resources
+                Thread {
+                    val decoded = runCatching {
+                        android.graphics.BitmapFactory.decodeResource(res, resId)
+                    }.getOrNull()
+                    post {
+                        if (gen == themeBackdropLoadGen && loadedThemeBackdropId == targetKey) {
+                            themeBackdropBitmap?.recycle()
+                            themeBackdropBitmap = decoded
+                            invalidate()
+                        } else {
+                            decoded?.recycle()
+                        }
+                    }
+                }.start()
             }
         } else if (themeBackdropBitmap != null) {
             themeBackdropBitmap?.recycle()

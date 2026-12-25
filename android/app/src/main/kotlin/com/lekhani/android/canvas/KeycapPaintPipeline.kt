@@ -3255,7 +3255,21 @@ class KeycapPaintPipeline(
             if (animatorsEnabled) needsMotionFrame = true
         }
         if (needsMotionFrame) {
-            host.postInvalidateOnAnimation()
+            // Adaptive frame pacing: full 120 FPS while interacting/tilting/shaking;
+            // calm ~30 FPS during resting ambient shimmer to save battery (~75% less idle GPU work).
+            val isActivelyMoving = (tiltTracker != null && (
+                tiltTracker.sloshAmp > 0.02f ||
+                    kotlin.math.abs(tiltTracker.velX) + kotlin.math.abs(tiltTracker.velY) > 0.08f ||
+                    (tiltTracker.splashStartMs > 0L && (now - tiltTracker.splashStartMs) in 0L..1200L)
+                )) ||
+                (jellyKeyIndex >= 0) ||
+                (demoEffectStartMs > 0L && (now - demoEffectStartMs) in 0L..1600L) ||
+                (host.pressedKeyIndex >= 0)
+            if (isActivelyMoving) {
+                host.postInvalidateOnAnimation()
+            } else {
+                host.postInvalidateDelayed(33L)
+            }
         }
         if (host.glideTypingEnabled && host.isGliding && host.glidePointCount > 0) {
             glidePath.rewind()
