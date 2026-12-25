@@ -56,6 +56,23 @@ object LekhaniAssetInstaller {
      * Synchronously installs dictionaries and layouts to context.filesDir (and DPS) if not already present.
      */
     fun installAssetsIfNeeded(context: Context) {
+        // Fast-path stamp check: skip opening 22 APK asset streams on every cold boot
+        // when the app binary hasn't changed since the last verified unpack.
+        val currentStamp = computeInstallStamp(context)
+        val markerFile = File(context.filesDir, "dictionaries/dictionary.bin")
+        val stampPrefs = try {
+            context.getSharedPreferences("lekhani_asset_stamp", Context.MODE_PRIVATE)
+        } catch (_: Exception) {
+            null
+        }
+        if (currentStamp.isNotEmpty() &&
+            stampPrefs?.getString("stamp", "") == currentStamp &&
+            markerFile.exists() &&
+            markerFile.length() > 0L
+        ) {
+            return
+        }
+
         val targetRoots = mutableListOf<File>()
         targetRoots.add(context.filesDir)
         try {
@@ -121,6 +138,16 @@ object LekhaniAssetInstaller {
                 }
             }
         }
+        if (currentStamp.isNotEmpty() && markerFile.exists() && markerFile.length() > 0L) {
+            stampPrefs?.edit()?.putString("stamp", currentStamp)?.apply()
+        }
+    }
+
+    private fun computeInstallStamp(context: Context): String = try {
+        val pkgInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+        "${pkgInfo.lastUpdateTime}:${pkgInfo.versionName}:${BUNDLED_DICTIONARIES.size}"
+    } catch (_: Exception) {
+        ""
     }
 
     /**
