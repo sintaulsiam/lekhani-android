@@ -1445,7 +1445,7 @@ object EmojiData {
         val allSearchTokens = (listOf(q) + expandedSynonyms).distinct()
 
         return searchableEmojis
-            .mapNotNull { se ->
+            .mapIndexedNotNull { idx, se ->
                 var score = 0
                 val nameLower = se.nameLower
                 val kwLowers = se.kwLowers
@@ -1455,25 +1455,31 @@ object EmojiData {
                     val weightMultiplier = if (isPrimaryToken) 2 else 1
 
                     if (nameLower == token) {
-                        score += 100 * weightMultiplier
+                        score += 120 * weightMultiplier
                     } else if (nameLower.startsWith(token)) {
-                        score += 70 * weightMultiplier
+                        score += 85 * weightMultiplier
                     } else if (nameLower.contains(token)) {
-                        score += 30 * weightMultiplier
+                        score += 20 * weightMultiplier
                     }
 
-                    for (kw in kwLowers) {
+                    for ((kwIdx, kw) in kwLowers.withIndex()) {
+                        // Primary keywords (first 2) rank higher than trailing synonyms.
+                        val primaryBoost = if (kwIdx < 2) 20 else 0
                         if (kw == token) {
-                            score += 120 * weightMultiplier
+                            score += (140 + primaryBoost) * weightMultiplier
                         } else if (kw.startsWith(token)) {
-                            score += 80 * weightMultiplier
+                            score += (100 + primaryBoost) * weightMultiplier
                         } else if (kw.contains(token)) {
-                            score += 40 * weightMultiplier
+                            score += 25 * weightMultiplier
                         }
                     }
                 }
 
-                if (score > 0) se.item to score else null
+                if (score > 0) {
+                    // Subtle tie-break toward earlier (more common) catalog entries.
+                    val popularityBoost = (1000 - idx).coerceAtLeast(0) / 100
+                    se.item to (score + popularityBoost)
+                } else null
             }
             .sortedByDescending { it.second }
             .map { it.first }

@@ -99,7 +99,6 @@ internal fun EmojiSearchStrip(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 4.dp)
         ) {
             if (emojis.isEmpty() && query.isNotBlank()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -120,7 +119,7 @@ internal fun EmojiSearchStrip(
                     modifier = Modifier.fillMaxSize(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    contentPadding = PaddingValues(horizontal = 4.dp)
+                    contentPadding = PaddingValues(horizontal = 10.dp)
                 ) {
                     items(emojis) { emoji ->
                         Box(
@@ -139,6 +138,29 @@ internal fun EmojiSearchStrip(
                         }
                     }
                 }
+                // Subtle horizontal edge fades so off-screen emojis don't clip harshly.
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .fillMaxHeight()
+                        .width(14.dp)
+                        .background(
+                            androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                colors = listOf(barBg, barBg.copy(alpha = 0f))
+                            )
+                        )
+                )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight()
+                        .width(18.dp)
+                        .background(
+                            androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                colors = listOf(barBg.copy(alpha = 0f), barBg)
+                            )
+                        )
+                )
             }
         }
 
