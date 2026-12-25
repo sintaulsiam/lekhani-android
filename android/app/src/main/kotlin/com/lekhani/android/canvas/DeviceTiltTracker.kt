@@ -28,6 +28,9 @@ class DeviceTiltTracker(context: Context) : SensorEventListener {
         .getSystemService(Context.SENSOR_SERVICE) as? SensorManager
     private val gravitySensor: Sensor? = sensorManager?.getDefaultSensor(Sensor.TYPE_GRAVITY)
         ?: sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+    // Optional linear acceleration sensor solely for crisp real-phone shake response
+    // (TYPE_GRAVITY is heavily low-pass filtered by Android and dampens fast shakes).
+    private val linearAccelSensor: Sensor? = sensorManager?.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
 
     private var registered = false
     private var hasSensorSample = false
@@ -62,6 +65,10 @@ class DeviceTiltTracker(context: Context) : SensorEventListener {
     private var springVelX: Float = 0f
     private var springVelY: Float = 0f
 
+    // Flatness from Z-axis gravity: 0f = upright, 1f = resting flat on a desk
+    var flatness: Float = 0f
+        private set
+
     // Screen orientation (Surface.ROTATION_0 / 90 / 180 / 270) for accurate landscape gravity
     var screenRotation: Int = android.view.Surface.ROTATION_0
 
@@ -88,6 +95,7 @@ class DeviceTiltTracker(context: Context) : SensorEventListener {
         val sensor = gravitySensor ?: return
         if (active) {
             registered = sm.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME)
+            linearAccelSensor?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
             lastStepMs = SystemClock.uptimeMillis()
         } else {
             sm.unregisterListener(this)
@@ -164,7 +172,23 @@ class DeviceTiltTracker(context: Context) : SensorEventListener {
 
     override fun onSensorChanged(event: SensorEvent?) {
         event ?: return
+        if (event.sensor.type == Sensor.TYPE_LINEAR_ACCELERATION) {
+            // Crisp shake impulse unaffected by TYPE_GRAVITY's low-pass filter
+            val lx = event.values[0]
+            val ly = event.values[1]
+            val lMag = kotlin.math.sqrt(lx * lx + ly * ly)
+            if (lMag > 1.6f) {
+                val boost = ((lMag - 1.6f) / 14f).coerceIn(0f, 0.75f)
+                sloshAmp = (sloshAmp + boost).coerceAtMost(1.0f)
+                if (abs(lx) > 0.8f) {
+                    sloshDirX = if (lx > 0f) -1f else 1f
+                }
+            }
+            return
+        }
         val g = 9.80665f
+        val az = if (event.values.size > 2) event.values[2] else 0f
+        flatness = (abs(az) / g).coerceIn(0f, 1f)
         // Remap gravity vector for current display rotation (portrait & landscape accurate)
         val ax: Float
         val ay: Float

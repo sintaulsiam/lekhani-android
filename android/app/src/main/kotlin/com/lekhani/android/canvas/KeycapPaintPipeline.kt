@@ -2249,8 +2249,9 @@ class KeycapPaintPipeline(
                 } else {
                     0f
                 }
-                val baseFill = (0.34f + kotlin.math.sin(travelPhase) * 0.018f + splashPush)
-                    .coerceIn(0.20f, 0.52f)
+                val baseFill = (0.34f + tiltTracker.flatness * 0.08f +
+                    kotlin.math.sin(travelPhase) * 0.018f + splashPush)
+                    .coerceIn(0.20f, 0.56f)
                 // Effective depth along rotated gravity axis smoothly adapts from wide keycap (portrait)
                 // to tall keycap (sideways) so fluid volume feels consistent on all 4 walls.
                 val radG = Math.toRadians(gravityAngleDeg.toDouble())
@@ -2377,6 +2378,23 @@ class KeycapPaintPipeline(
                 )
                 motionMeniscusPaint.strokeWidth = 1.1f * density
                 canvas.drawPath(motionWavePath, motionMeniscusPaint)
+
+                // Hard-shake splash spray flecks momentarily airborne above the wave crest
+                if (tiltTracker.sloshAmp > 0.48f) {
+                    val sprayAlpha = (((tiltTracker.sloshAmp - 0.48f) / 0.52f).coerceIn(0f, 1f) *
+                        (if (activeTheme.isDark) 0x90 else 0xB8)).toInt().coerceIn(0, 0xC0)
+                    motionParticlePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                        if (activeTheme.isDark) 0xFFE0F2FE.toInt() else 0xFFFFFFFF.toInt(),
+                        sprayAlpha,
+                    )
+                    for (sp in 0..2) {
+                        val spPhase = (tSec * (2.6f + sp * 0.7f) + i * 0.83f + sp * 1.9f) % 1f
+                        val spArc = 4f * spPhase * (1f - spPhase) // parabolic jump above crest
+                        val spX = (-0.28f + ((i * 23 + sp * 41) % 56) / 100f) * kw
+                        val spY = levelY - waveAmp - spArc * kh * (0.14f + sp * 0.04f)
+                        canvas.drawCircle(spX, spY, (0.9f + sp * 0.35f) * density, motionParticlePaint)
+                    }
+                }
 
                 canvas.restoreToCount(saveLiquid)
 
