@@ -1771,28 +1771,29 @@ class KeycapPaintPipeline(
 
                         val strength = when (style) {
                             RippleStyle.RING -> {
-                                // Smooth liquid expanding shockwave ring across the board
-                                val band = 32f * density
+                                // Crisp liquid shockwave ring with tighter wavefront and clean tail falloff
+                                val band = 22f * density
                                 val waveR = eased * maxR
                                 val u = (dist - waveR) / band
-                                val gauss = kotlin.math.exp(-u * u * 2.4f)
-                                val core = if (dist < 26f * density && t < 0.32f) (1f - t / 0.32f) * smoothIn * 0.85f else 0f
-                                maxOf(gauss * smoothTail, core)
+                                val gauss = kotlin.math.exp(-u * u * 2.8f)
+                                val core = if (dist < 22f * density && t < 0.28f) (1f - t / 0.28f) * smoothIn * 0.80f else 0f
+                                maxOf(gauss * smoothTail * smoothTail, core)
                             }
                             RippleStyle.KEY_FADE -> {
-                                // Strictly the originating key: smooth mechanical afterglow, zero spill
+                                // Strictly the originating key: snappy attack with mechanical LED exponential decay
                                 val hitW = if (reactiveIsSpace[s]) 72f * density else 20f * density
                                 val hitH = 22f * density
                                 if (kotlin.math.abs(dx) < hitW && kotlin.math.abs(dy) < hitH) {
-                                    smoothTail
+                                    (smoothIn * kotlin.math.exp(-t * 3.2f)).coerceIn(0f, 1f)
                                 } else 0f
                             }
                             RippleStyle.BLOOM -> {
-                                // Soft cozy 1-ring halo around the pressed key & direct neighbors
-                                val radius = 64f * reactiveRadScale * density
+                                // Soft cozy neighbor halo tuned slightly gentler on light themes to keep labels crisp
+                                val radius = 62f * reactiveRadScale * density
                                 val u = dist / radius
+                                val themeScale = if (activeTheme.isDark) 1.0f else 0.78f
                                 if (u < 1.3f) {
-                                    kotlin.math.exp(-u * u * 2.2f) * smoothTail
+                                    kotlin.math.exp(-u * u * 2.4f) * smoothTail * themeScale
                                 } else 0f
                             }
                             RippleStyle.CROSS -> {
