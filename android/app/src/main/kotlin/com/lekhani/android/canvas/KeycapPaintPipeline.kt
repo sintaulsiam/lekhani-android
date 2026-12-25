@@ -2239,30 +2239,34 @@ class KeycapPaintPipeline(
                 }
                 val effTiltX = tiltTracker.springTiltX
                 val effTiltY = tiltTracker.springTiltY
-                val isUpsideDown = effTiltY < -0.45f
-                val baseFill = (0.30f + (kotlin.math.abs(effTiltY) + ambientSwayY) * 0.11f +
-                    kotlin.math.sin(travelPhase) * 0.018f + splashPush)
-                    .coerceIn(0.18f, 0.52f)
-                val levelY = if (isUpsideDown) {
-                    drawBounds.top + kh * baseFill
+                // Continuous 360-degree gravity vector -> ZERO teleporting when flipping upside down
+                // or rotating onto left/right side walls (even with rotation lock ON).
+                val gx = effTiltX + ambientSwayX
+                val gy = effTiltY + ambientSwayY
+                val gMag = kotlin.math.sqrt(gx * gx + gy * gy)
+                val gravityAngleDeg = if (gMag > 0.04f) {
+                    (Math.toDegrees(kotlin.math.atan2(gy.toDouble(), gx.toDouble())).toFloat() - 90f)
                 } else {
-                    drawBounds.bottom - kh * baseFill
+                    0f
                 }
-                // Allow steep side-wall pooling when held sideways even with rotation lock ON
-                val tiltSlope = (((effTiltX + ambientSwayX) * 0.52f) + splashSlope)
-                    .coerceIn(-0.74f, 0.74f)
+                val baseFill = (0.34f + kotlin.math.sin(travelPhase) * 0.018f + splashPush)
+                    .coerceIn(0.20f, 0.52f)
+                // Effective depth along rotated gravity axis smoothly adapts from wide keycap (portrait)
+                // to tall keycap (sideways) so fluid volume feels consistent on all 4 walls.
+                val radG = Math.toRadians(gravityAngleDeg.toDouble())
+                val absCos = kotlin.math.abs(kotlin.math.cos(radG)).toFloat()
+                val absSin = kotlin.math.abs(kotlin.math.sin(radG)).toFloat()
+                val effHalfDepth = (kw * absSin + kh * absCos) * 0.5f
+                val span = kotlin.math.sqrt(kw * kw + kh * kh) * 0.58f
+                val levelY = effHalfDepth * (1f - baseFill * 2f)
                 val waveAmp = kh * (0.026f + tiltTracker.sloshAmp * 0.105f)
                 val sloshWave = kotlin.math.sin(tiltTracker.sloshPhase + normX * 7.5f * tiltTracker.sloshDirX) *
-                    tiltTracker.sloshAmp * kh * 0.095f
+                    tiltTracker.sloshAmp * kh * 0.095f + splashSlope * kw * 0.24f
                 val crestShift = kotlin.math.sin(travelPhase * 1.35f) * waveAmp
-                val leftY = levelY - tiltSlope * kw * 0.5f + sloshWave
-                val rightY = levelY + tiltSlope * kw * 0.5f - sloshWave
-                val midX = drawBounds.centerX()
-                val midY = (leftY + rightY) * 0.5f
-                val ctrl1X = drawBounds.left + kw * 0.25f
-                val ctrl2X = drawBounds.left + kw * 0.75f
-                val ctrl1Y = (leftY + midY) * 0.5f - crestShift
-                val ctrl2Y = (midY + rightY) * 0.5f + crestShift
+                val leftY = levelY + sloshWave
+                val rightY = levelY - sloshWave
+                val ctrl1Y = levelY + sloshWave * 0.45f - crestShift
+                val ctrl2Y = levelY - sloshWave * 0.45f + crestShift
 
                 // Cache vertical depth gradient once per accent/theme change (zero alloc per frame)
                 if (motionFluidShader == null ||
@@ -2297,42 +2301,45 @@ class KeycapPaintPipeline(
                 motionClipPath.addRoundRect(drawBounds, keyCorner, keyCorner, Path.Direction.CW)
                 canvas.clipPath(motionClipPath)
 
+                // Draw inner glass wall rim in unrotated keycap coordinates
+                motionInnerRimPaint.color = if (activeTheme.isDark) 0x20FFFFFF else 0x1A0F172A
+                motionInnerRimPaint.strokeWidth = 0.9f * density
+                val kCx = drawBounds.centerX()
+                val kCy = drawBounds.centerY()
+
+                // Transform into continuous 360-degree gravity space (+Y is always down)
+                canvas.translate(kCx, kCy)
+                canvas.rotate(gravityAngleDeg)
+
                 motionWavePath.reset()
-                motionWavePath.moveTo(drawBounds.left - 2f, leftY)
-                motionWavePath.quadTo(ctrl1X, ctrl1Y, midX, midY)
-                motionWavePath.quadTo(ctrl2X, ctrl2Y, drawBounds.right + 2f, rightY)
+                motionWavePath.moveTo(-span, leftY)
+                motionWavePath.quadTo(-span * 0.45f, ctrl1Y, 0f, levelY)
+                motionWavePath.quadTo(span * 0.45f, ctrl2Y, span, rightY)
 
                 motionFluidPath.reset()
                 motionFluidPath.set(motionWavePath)
-                if (isUpsideDown) {
-                    motionFluidPath.lineTo(drawBounds.right + 2f, drawBounds.top - 2f)
-                    motionFluidPath.lineTo(drawBounds.left - 2f, drawBounds.top - 2f)
-                } else {
-                    motionFluidPath.lineTo(drawBounds.right + 2f, drawBounds.bottom + 2f)
-                    motionFluidPath.lineTo(drawBounds.left - 2f, drawBounds.bottom + 2f)
-                }
+                motionFluidPath.lineTo(span, span)
+                motionFluidPath.lineTo(-span, span)
                 motionFluidPath.close()
 
                 motionFluidMatrix.setTranslate(0f, minOf(leftY, rightY) - waveAmp)
                 motionFluidShader?.setLocalMatrix(motionFluidMatrix)
                 canvas.drawPath(motionFluidPath, motionFluidPaint)
 
-                // Optical caustic light pool focused against whichever edge gravity pulls toward
+                // Optical caustic light pool focused along whichever wall gravity pulls toward
                 motionCausticPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
                     androidx.core.graphics.ColorUtils.blendARGB(activeTheme.accentColor, 0xFFFFFFFF.toInt(), 0.80f),
                     if (activeTheme.isDark) 0x22 else 0x48,
                 )
-                val causticTop = if (isUpsideDown) drawBounds.top + kh * 0.02f else drawBounds.bottom - kh * 0.18f
-                val causticBottom = if (isUpsideDown) drawBounds.top + kh * 0.18f else drawBounds.bottom - kh * 0.02f
                 canvas.drawOval(
-                    drawBounds.left + kw * 0.14f,
-                    causticTop,
-                    drawBounds.right - kw * 0.14f,
-                    causticBottom,
+                    -kw * 0.36f,
+                    effHalfDepth - kh * 0.18f,
+                    kw * 0.36f,
+                    effHalfDepth - kh * 0.02f,
                     motionCausticPaint,
                 )
 
-                // Subtle rising micro-bubbles inside the fluid right after shake or tap splash
+                // Subtle rising micro-bubbles floating opposite gravity (-Y in gravity space)
                 val bubbleEnergy = maxOf(
                     (tiltTracker.sloshAmp - 0.12f).coerceIn(0f, 1f),
                     if (tiltTracker.splashStartMs > 0L && splashElapsed in 0L..1100L) {
@@ -2346,19 +2353,15 @@ class KeycapPaintPipeline(
                     )
                     for (bIdx in 0..1) {
                         val bPhase = (tSec * (1.2f + bIdx * 0.45f) + i * 0.41f + bIdx * 0.63f) % 1f
-                        val bx = drawBounds.left + kw * (0.24f + ((i * 19 + bIdx * 31) % 52) / 100f)
-                        val by = if (isUpsideDown) {
-                            drawBounds.top + kh * (0.04f + bPhase * (baseFill - 0.04f).coerceAtLeast(0.05f))
-                        } else {
-                            drawBounds.bottom - kh * (0.04f + bPhase * (baseFill - 0.04f).coerceAtLeast(0.05f))
-                        }
+                        val bx = (-0.26f + ((i * 19 + bIdx * 31) % 52) / 100f) * kw
+                        val by = effHalfDepth - bPhase * (effHalfDepth - levelY).coerceAtLeast(kh * 0.06f)
                         val br = (1.1f + bIdx * 0.55f) * density
                         canvas.drawCircle(bx, by, br, motionParticlePaint)
                     }
                 }
 
-                // Surface-tension double meniscus: offset wave path directly (no extra save/restore)
-                val refractionShift = if (isUpsideDown) -1.25f * density else 1.25f * density
+                // Surface-tension double meniscus: offset wave path directly (+Y is down)
+                val refractionShift = 1.25f * density
                 motionWavePath.offset(0f, refractionShift)
                 motionMeniscusShadowPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
                     androidx.core.graphics.ColorUtils.blendARGB(activeTheme.accentColor, 0xFF000000.toInt(), 0.58f),
@@ -2375,9 +2378,9 @@ class KeycapPaintPipeline(
                 motionMeniscusPaint.strokeWidth = 1.1f * density
                 canvas.drawPath(motionWavePath, motionMeniscusPaint)
 
-                // Subtle bottom inner rim for glass wall thickness
-                motionInnerRimPaint.color = if (activeTheme.isDark) 0x20FFFFFF else 0x1A0F172A
-                motionInnerRimPaint.strokeWidth = 0.9f * density
+                canvas.restoreToCount(saveLiquid)
+
+                // Crisp inner bevel rim in unrotated keycap coordinates
                 canvas.drawRoundRect(
                     drawBounds.left + 0.8f * density,
                     drawBounds.top + 0.8f * density,
@@ -2387,7 +2390,6 @@ class KeycapPaintPipeline(
                     keyCorner,
                     motionInnerRimPaint,
                 )
-                canvas.restoreToCount(saveLiquid)
 
                 if (animatorsEnabled) {
                     needsMotionFrame = true
