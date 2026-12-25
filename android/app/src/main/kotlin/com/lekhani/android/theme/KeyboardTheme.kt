@@ -3619,22 +3619,11 @@ object ThemeRegistry {
         ID_SMOKED_GLASS,
         ID_TIDE_GLASS,
         ID_HOLO_OBSIDIAN,
-        ID_SUNLIT_PRISM,
         ID_TAP_WAVE_DARK,
         ID_JELLY_KEYS,
-        ID_RIPPLE_POND,
-        ID_LENGTH_METER,
-        ID_TAP_WAVE_AURORA,
-        ID_RGB_WAVE_AMOLED,
         ID_CRYSTAL_DAYBREAK,
-        ID_CYBER_SYNTHWAVE_GLASS,
-        ID_FIRE_DRAGON,
-        ID_ALPONA_NAKSHA,
-        ID_CONSTELLATION_DRIFT,
-        ID_ASTRAL_MIRAGE,
-        ID_CUPERTINO_SLATE,
         ID_FLOW_TEAL,
-        ID_NEUMORPHIC_DARK,
+        ID_FIRE_DRAGON,
     )
 
     /**

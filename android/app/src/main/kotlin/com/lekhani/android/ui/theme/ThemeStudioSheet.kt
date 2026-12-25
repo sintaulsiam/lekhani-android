@@ -293,6 +293,11 @@ fun ThemeStudioSheet(
                 if (t.hasPressEffect(com.lekhani.android.theme.PressEffect.KEY_TRAIL)) append(" trail chalk ট্রেইল")
                 if (t.hasPressEffect(com.lekhani.android.theme.PressEffect.HEATMAP)) append(" heat heatmap হিট")
                 if (t.hasPressEffect(com.lekhani.android.theme.PressEffect.GOLD_SEAM_FLASH)) append(" gold kintsugi গোল্ড")
+                if (t.hasPressEffect(com.lekhani.android.theme.PressEffect.LIQUID_FLUID)) append(" liquid water fluid wave তরল পানি")
+                if (t.hasPressEffect(com.lekhani.android.theme.PressEffect.GLASS_GLINT)) append(" glint glass shine reflection গ্লিন্ট গ্লাস")
+                if (t.hasPressEffect(com.lekhani.android.theme.PressEffect.DEPTH_PARALLAX)) append(" parallax depth 3d প্যারালাক্স")
+                if (t.hasPressEffect(com.lekhani.android.theme.PressEffect.PRISM_FOIL)) append(" prism foil holo rainbow প্রিজম")
+                if (t.hasPressEffect(com.lekhani.android.theme.PressEffect.DRIFT_PARTICLES)) append(" drift particles snow ember petal কণা")
             }
             val haystack = buildString {
                 append(t.nameEnglish.lowercase())
@@ -379,9 +384,9 @@ fun ThemeStudioSheet(
             val sectionOrder = listOf(
                 ThemeCategory.CUSTOM,
                 ThemeCategory.GLASS_GRADIENT,
+                ThemeCategory.RGB_CHROMA,
                 ThemeCategory.CLASSIC,
                 ThemeCategory.MATERIALS,
-                ThemeCategory.RGB_CHROMA,
                 ThemeCategory.NEON,
                 ThemeCategory.AESTHETIC,
                 ThemeCategory.CONTRAST_NATURE,
@@ -924,20 +929,11 @@ fun ThemeStudioSheet(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Star,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(14.dp),
-                                        tint = MaterialTheme.colorScheme.primary,
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = if (isEnglish) "Our Best" else "সেরা থিম",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
+                                Text(
+                                    text = if (isEnglish) "Featured" else "সেরা থিম",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
                                 Text(
                                     text = "${featuredThemes.size}",
                                     style = MaterialTheme.typography.labelSmall,
@@ -1010,24 +1006,15 @@ fun ThemeStudioSheet(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(top = 6.dp, bottom = 2.dp),
+                                        .padding(top = 8.dp, bottom = 2.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            imageVector = sectionCat.getIcon(),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(14.dp),
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = if (isEnglish) sectionCat.titleEnglish else sectionCat.titleBengali,
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
+                                    Text(
+                                        text = if (isEnglish) sectionCat.titleEnglish else sectionCat.titleBengali,
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
                                     Text(
                                         text = "$count",
                                         style = MaterialTheme.typography.labelSmall,
@@ -1228,7 +1215,10 @@ fun ThemeStudioSheet(
                             showEditorDialog = true
                         },
                         onShare = {
-                            themeToShare = theme.copy(rippleStyle = effectiveRipple)
+                            themeToShare = theme.copy(
+                                rippleStyle = effectiveRipple,
+                                pressEffectsMask = effectiveEffectsMask,
+                            )
                         },
                         onDismiss = {
                             isTestingLive = false

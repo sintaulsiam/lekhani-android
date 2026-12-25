@@ -665,7 +665,9 @@ class KeyboardCanvasView @JvmOverloads constructor(
         val theme = com.lekhani.android.ime.ThemeSyncController.resolveActiveTheme(context, prefs)
         applyTheme(theme)
 
-        loadWallpaper(prefs.customWallpaperUri, prefs.wallpaperOpacity, prefs.wallpaperDim)
+        if (theme.wallpaperUri.isBlank()) {
+            loadWallpaper(prefs.customWallpaperUri, prefs.wallpaperOpacity, prefs.wallpaperDim)
+        }
 
         if (width > 0 && height > 0) {
             computeKeyBounds()
@@ -756,7 +758,9 @@ class KeyboardCanvasView @JvmOverloads constructor(
                 ignoreGlobalToggle = true,
             )
         } else {
+            val wpPrefs = com.lekhani.android.data.settings.KeyboardPreferences.get(context)
             wallpaperZoomOverride = -1f
+            loadWallpaper(wpPrefs.customWallpaperUri, wpPrefs.wallpaperOpacity, wpPrefs.wallpaperDim)
         }
         updateSensorState()
         invalidate()

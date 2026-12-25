@@ -1439,13 +1439,14 @@ class KeycapPaintPipeline(
         val hasSensorEffect = (activeTheme.pressEffectsMask and PressEffect.SENSOR_MASK) != 0 && !host.isPasswordField
         val tiltTracker = if (hasSensorEffect) host.tiltTracker else null
         val frameNowMs = SystemClock.uptimeMillis()
+        var needsMotionFrame = false
         if (tiltTracker != null) {
             if (host.pressedKeyIndex in host.resolvedKeys.indices && host.pressedKeyIndex != motionLastPressedKey) {
                 tiltTracker.impulse(0.32f)
             }
             motionLastPressedKey = host.pressedKeyIndex
             if (tiltTracker.step(frameNowMs, animatorsEnabled)) {
-                host.postInvalidateOnAnimation()
+                needsMotionFrame = true
             }
             if (activeTheme.hasPressEffect(PressEffect.DRIFT_PARTICLES) && host.width > 0f && host.height > 0f) {
                 val dtSec = if (lastParticleStepMs == 0L) 0.016f
@@ -2201,17 +2202,16 @@ class KeycapPaintPipeline(
                     motionCausticPaint,
                 )
 
-                // Surface-tension double meniscus: dark refractive edge beneath bright specular crest
+                // Surface-tension double meniscus: offset wave path directly (no extra save/restore)
                 val refractionShift = 1.25f * density
-                canvas.save()
-                canvas.translate(0f, refractionShift)
+                motionWavePath.offset(0f, refractionShift)
                 motionMeniscusShadowPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
                     androidx.core.graphics.ColorUtils.blendARGB(activeTheme.accentColor, 0xFF000000.toInt(), 0.58f),
                     if (activeTheme.isDark) 0x62 else 0x44,
                 )
                 motionMeniscusShadowPaint.strokeWidth = 1.4f * density
                 canvas.drawPath(motionWavePath, motionMeniscusShadowPaint)
-                canvas.restore()
+                motionWavePath.offset(0f, -refractionShift)
 
                 motionMeniscusPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
                     0xFFFFFFFF.toInt(),
@@ -2235,7 +2235,7 @@ class KeycapPaintPipeline(
                 canvas.restoreToCount(saveLiquid)
 
                 if (animatorsEnabled) {
-                    host.postInvalidateOnAnimation()
+                    needsMotionFrame = true
                 }
             }
             // Glass Glint (diagonal moving specular sheen + crisp optical top rim)
@@ -2272,7 +2272,7 @@ class KeycapPaintPipeline(
                         motionMeniscusShadowPaint,
                     )
                 }
-                if (animatorsEnabled) host.postInvalidateOnAnimation()
+                if (animatorsEnabled) needsMotionFrame = true
             }
             // Prism Foil (iridescent holographic border shifting with tilt angle)
             if (tiltTracker != null && activeTheme.hasPressEffect(PressEffect.PRISM_FOIL)) {
@@ -2972,6 +2972,9 @@ class KeycapPaintPipeline(
         }
 
         // ── Glide / Gesture typing trail (zero allocation, 120 FPS Bezier smoothing) ──
+        if (needsMotionFrame) {
+            host.postInvalidateOnAnimation()
+        }
         if (host.glideTypingEnabled && host.isGliding && host.glidePointCount > 0) {
             glidePath.rewind()
             glidePath.moveTo(host.glidePointsX[0], host.glidePointsY[0])
