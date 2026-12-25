@@ -1118,13 +1118,14 @@ pub(crate) fn resolve_lps_candidates_detailed(
         }
     }
 
-    // Honor explicit LPS operators ('-', '`', '\'', '+', '^', '\\') or Classic Shift shortcuts:
-    // lock Slot 0 to the deterministic parse so dictionary/fuzzy stages never override it.
-    if has_explicit_operator || (is_classic && has_shift_shortcut) {
+    // Honor explicit LPS operators ('-', '`', '\'', '+', '^', '\\'), active chip-built buffers
+    // (`lps_buffer_from_chip`), or Classic Shift shortcuts: lock Slot 0 to the deterministic parse
+    // so AI/dictionary/fuzzy stages never revert a letter the user explicitly picked via chip.
+    if has_explicit_operator || state.lps_buffer_from_chip || (is_classic && has_shift_shortcut) {
         if candidates.len() > 6 {
             candidates.truncate(6);
         }
-        let hide_synthetic_exact = state.lps_buffer_from_chip && has_explicit_operator;
+        let hide_synthetic_exact = state.lps_buffer_from_chip;
         if !hide_synthetic_exact
             && !state.is_private_field
             && !candidates.iter().any(|c| c == input)

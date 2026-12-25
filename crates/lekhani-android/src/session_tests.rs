@@ -3145,3 +3145,44 @@ fn test_lps_dicchi_smart_and_classic() {
         gajol_res.candidates
     );
 }
+
+#[test]
+fn test_lps_unmarked_chip_stays_locked_on_subsequent_typing() {
+    let session = AndroidLekhaniSession::new();
+    session.set_layout(LekhaniLayoutType::LpsPhonetic);
+    session.set_phonetic_mode(PhoneticEngineMode::Smart);
+
+    // Type "ami" -> user selects chip replacing index 2 with unmarked 'ি' or similar,
+    // OR type "sat" / "ban" / "kan" and replace a consonant with an unmarked consonant whose
+    // lps::exact() has NO explicit operator.
+    session.reset();
+    for ch in "kan".chars() {
+        let _ = session.process_key(ch.to_string()).unwrap();
+    }
+    // Replace index 2 with unmarked 'ন' so lps::exact("কান") == "kan" (no operator!).
+    let after_chip = session.apply_lps_letter_chip(2, "ন".into()).unwrap();
+    assert!(
+        after_chip.preedit.contains('ন'),
+        "Expected unmarked chip 'ন' in preedit, got '{}'",
+        after_chip.preedit
+    );
+    let buf = session.get_composing_buffer();
+    assert!(
+        !buf.contains(['-', '`', '\'', '+', '^', '\\']),
+        "Expected test precondition: buffer '{buf}' has no explicit operator"
+    );
+
+    // Continue typing 'a' -> Slot 0 must remain deterministically locked to the user's 'ন'
+    // (must NOT be overridden by AI/dictionary back to 'ণ') and must NOT leak raw Latin 'kana'.
+    let next_res = session.process_key("a".into()).unwrap();
+    assert_eq!(
+        next_res.preedit, "কানা",
+        "Expected Slot 0 to stay locked to 'কানা' after unmarked chip, got {:?}",
+        next_res.candidates
+    );
+    assert!(
+        !next_res.candidates.iter().any(|c| c == "kana"),
+        "Expected synthetic chip buffer 'kana' to stay hidden from strip: {:?}",
+        next_res.candidates
+    );
+}
