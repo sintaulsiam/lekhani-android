@@ -879,6 +879,11 @@ class KeycapPaintPipeline(
     private val trailTimeMs = LongArray(4)
     private var trailCursor: Int = 0
     private var trailLastPressed: Int = -1
+    // Bubble Pop dimple-and-reinflate state (6-slot ring buffer, zero alloc)
+    private val bubbleKeyIndices = IntArray(6) { -1 }
+    private val bubbleStartMs = LongArray(6)
+    private var bubbleCursor: Int = 0
+    private var bubbleLastPressed: Int = -1
     private val trailStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         color = 0xFFF4D35E.toInt()
@@ -1215,6 +1220,35 @@ class KeycapPaintPipeline(
                         origamiBgPath.lineTo(w * 0.30f, h)
                         origamiBgPath.close()
                         c.drawPath(origamiBgPath, origamiBgPaint)
+                    }
+                }
+                KeySurfaceStyle.ART_DECO -> {
+                    if (activeTheme.id == ThemeRegistry.ID_RICKSHAW_ART) {
+                        drawBakedStaticBackground(canvas, activeTheme, host.width, host.height, density) { c, w, h ->
+                            val r = minOf(w, h) * 0.20f
+                            val corners = floatArrayOf(0f, 0f, w, 0f, 0f, h, w, h)
+                            var k = 0
+                            while (k < 8) {
+                                val cx = corners[k]
+                                val cy = corners[k + 1]
+                                kintsugiPaint.style = Paint.Style.FILL
+                                kintsugiPaint.color = 0x38DC2626 // vermilion outer petals
+                                for (p in 0 until 6) {
+                                    val ang = p * (Math.PI / 3.0)
+                                    val px = cx + (kotlin.math.cos(ang) * r * 0.62f).toFloat()
+                                    val py = cy + (kotlin.math.sin(ang) * r * 0.62f).toFloat()
+                                    c.drawCircle(px, py, r * 0.30f, kintsugiPaint)
+                                }
+                                kintsugiPaint.color = 0x48FBBF24 // marigold center rosette
+                                c.drawCircle(cx, cy, r * 0.32f, kintsugiPaint)
+                                kintsugiPaint.style = Paint.Style.STROKE
+                                kintsugiPaint.color = 0x44047857
+                                kintsugiPaint.strokeWidth = 1.5f * density
+                                c.drawCircle(cx, cy, r * 0.42f, kintsugiPaint)
+                                k += 2
+                            }
+                            kintsugiPaint.style = Paint.Style.STROKE
+                        }
                     }
                 }
                 KeySurfaceStyle.SYNTHWAVE_GRID -> {
@@ -1611,6 +1645,17 @@ class KeycapPaintPipeline(
         } else {
             jellyKeyIndex = -1
             jellyLastPressedIndex = -1
+        }
+        // Track Bubble Pop dimple-and-reinflate (6-slot ring buffer, skipped in password fields)
+        if (activeTheme.id == ThemeRegistry.ID_BUBBLE_POP && !host.isPasswordField && animatorsEnabled) {
+            if (host.pressedKeyIndex in host.resolvedKeys.indices && host.pressedKeyIndex != bubbleLastPressed) {
+                bubbleKeyIndices[bubbleCursor] = host.pressedKeyIndex
+                bubbleStartMs[bubbleCursor] = SystemClock.uptimeMillis()
+                bubbleCursor = (bubbleCursor + 1) % bubbleKeyIndices.size
+            }
+            bubbleLastPressed = host.pressedKeyIndex
+        } else {
+            bubbleLastPressed = -1
         }
         // Track Chalk Trail (last 3 pressed keys, in-memory only, skipped in password fields)
         if (activeTheme.hasPressEffect(PressEffect.KEY_TRAIL) && !host.isPasswordField) {
@@ -2182,6 +2227,29 @@ class KeycapPaintPipeline(
                 canvas.scale(0.97f, 0.92f, pivotX, pivotY)
                 jellySaved = true
                 if (i == demoEffectKeyIndex) needsMotionFrame = true
+            }
+            // Bubble Pop slow dimple-and-reinflate after tap (~1.4s cushiony rebound)
+            if (!jellySaved && activeTheme.id == ThemeRegistry.ID_BUBBLE_POP &&
+                !host.isPasswordField && animatorsEnabled
+            ) {
+                var maxDimple = 0f
+                for (bs in bubbleKeyIndices.indices) {
+                    if (bubbleKeyIndices[bs] == i) {
+                        val bEl = now - bubbleStartMs[bs]
+                        if (bEl in 0L..1400L) {
+                            val d = (1f - bEl / 1400f)
+                            val curved = d * d
+                            if (curved > maxDimple) maxDimple = curved
+                        }
+                    }
+                }
+                if (maxDimple > 0.01f) {
+                    val s = 1f - maxDimple * 0.095f
+                    canvas.save()
+                    canvas.scale(s, s, drawBounds.centerX(), drawBounds.centerY())
+                    jellySaved = true
+                    needsMotionFrame = true
+                }
             }
             // Magnetic Ferrofluid pull: nearby keys lean & stretch toward the tap point like
             // iron filings around a magnet, then snap back with an underdamped liquid spring.
@@ -3315,6 +3383,58 @@ class KeycapPaintPipeline(
             lampPaint.alpha = (idleFade * (if (activeTheme.isDark) 0xE8 else 0x80)).toInt().coerceIn(0, 0xFF)
             canvas.drawRect(0f, 0f, host.width, host.height, lampPaint)
             if (animatorsEnabled && (kotlin.math.abs(dxL) + kotlin.math.abs(dyL) > 0.004f || idleMs in 0L..3200L)) {
+                needsMotionFrame = true
+            }
+        }
+        // Ink Bleed expanding feathered ink-blot rings on last 4 tapped keys (1.4s fade)
+        if (activeTheme.id == ThemeRegistry.ID_INK_BLEED && !host.isPasswordField && animatorsEnabled) {
+            for (t in 0 until 4) {
+                val ki = trailKeyIndices[t]
+                if (ki !in host.resolvedKeys.indices) continue
+                val age = now - trailTimeMs[t]
+                if (age in 0L..1400L) {
+                    val p = age / 1400f
+                    val fade = 1f - p
+                    val b = host.resolvedKeys[ki].bounds
+                    val cx = b.centerX()
+                    val cy = b.centerY()
+                    val rad = (10f + p * 34f) * density
+                    motionParticlePaint.color = ((fade * 0x42).toInt().coerceIn(0, 0x48) shl 24) or 0x001E293B
+                    canvas.drawCircle(cx, cy, rad, motionParticlePaint)
+                    trailStrokePaint.strokeWidth = (1.6f * fade + 0.5f) * density
+                    trailStrokePaint.color = ((fade * 0x58).toInt().coerceIn(0, 0x60) shl 24) or 0x000F172A
+                    canvas.drawCircle(cx, cy, rad * 0.72f, trailStrokePaint)
+                    needsMotionFrame = true
+                }
+            }
+        }
+        // Starfield Trace: connect the last 4 tapped keys in tap order with glowing starlight lines
+        if (activeTheme.id == ThemeRegistry.ID_STARFIELD_TRACE && !host.isPasswordField && animatorsEnabled) {
+            var prevX = -1f
+            var prevY = -1f
+            var prevAge = 999999L
+            for (step in 0 until 4) {
+                val slot = (trailCursor + step) % 4
+                val ki = trailKeyIndices[slot]
+                if (ki !in host.resolvedKeys.indices) continue
+                val age = now - trailTimeMs[slot]
+                if (age !in 0L..1600L) continue
+                val b = host.resolvedKeys[ki].bounds
+                val cx = b.centerX()
+                val cy = b.centerY()
+                val fade = 1f - age / 1600f
+                if (prevX >= 0f && prevAge <= 1600L) {
+                    val lineAlpha = (fade * 0xB8).toInt().coerceIn(0, 0xC8)
+                    trailStrokePaint.strokeWidth = (1.8f * fade + 0.6f) * density
+                    trailStrokePaint.color = (lineAlpha shl 24) or 0x0093C5FD
+                    canvas.drawLine(prevX, prevY, cx, cy, trailStrokePaint)
+                }
+                val dotAlpha = (fade * 0xD8).toInt().coerceIn(0, 0xE8)
+                motionParticlePaint.color = (dotAlpha shl 24) or 0x00E0F2FE
+                canvas.drawCircle(cx, cy, (2.2f + fade * 2.2f) * density, motionParticlePaint)
+                prevX = cx
+                prevY = cy
+                prevAge = age
                 needsMotionFrame = true
             }
         }

@@ -3926,7 +3926,6 @@ object ThemeRegistry {
 
         // Aesthetic & Pastel  (distinct dark & light moods)
         THEME_TERRACOTTA,
-        THEME_JAMDANI_MUSLIN,
         THEME_NORDIC_LINEN,
         THEME_ESPRESSO,
         THEME_TWILIGHT_INDIGO,
@@ -4000,14 +3999,12 @@ object ThemeRegistry {
         // Contrast & Nature
         THEME_HIGH_CONTRAST,
         THEME_FOREST_EMERALD,
-        THEME_MATCHA_SLATE,
 
         // Glass & Gradient (Light & Dark translucent keys over static gradients)
         THEME_CRYSTAL_DAYBREAK,
         THEME_ROSE_QUARTZ_MIST,
         THEME_MORNING_DEWDROP,
         THEME_SUNLIT_HALO,
-        THEME_AURORA_GLASS,
         THEME_CYBER_SYNTHWAVE_GLASS,
         THEME_SUNSET_PRISM,
         THEME_NEBULA_CORE,
@@ -4074,7 +4071,6 @@ object ThemeRegistry {
         THEME_INK_BLEED,
         THEME_RHYTHM_GLOW,
         THEME_STARFIELD_TRACE,
-        THEME_E_INK_SUNLIGHT,
         THEME_AMOLED_EMBER,
     )
 
@@ -4141,6 +4137,10 @@ object ThemeRegistry {
             ID_SOLAR_FLARE -> THEME_CRIMSON_VOID
             ID_MIDNIGHT_BOTANICAL -> THEME_FOREST_EMERALD
             ID_DUSK_ROSE, ID_PEACH_SORBET -> THEME_SAKURA_BLOSSOM
+            ID_E_INK_SUNLIGHT -> THEME_E_INK_PAPER
+            ID_JAMDANI_MUSLIN -> THEME_JAMDANI_INDIGO_WEAVE
+            ID_MATCHA_SLATE -> THEME_MATCHA_MINT
+            ID_AURORA_GLASS -> THEME_FROSTED_GLASS
             else -> null
         }
         if (retiredFallback != null) return retiredFallback
