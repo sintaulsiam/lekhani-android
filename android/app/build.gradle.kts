@@ -336,6 +336,7 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.kotlinx.coroutines.android)
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("sh.calvin.reorderable:reorderable:2.4.0")
     implementation("com.google.zxing:core:3.5.3")
 
