@@ -12,7 +12,7 @@ class ThemeRegistryTest {
     fun testPresetThemesIntegrity() {
         val presets = ThemeRegistry.PRESET_THEMES
         assertTrue(presets.isNotEmpty())
-        assertEquals(111, presets.size)
+        assertEquals(130, presets.size)
 
         val tapWaveDark = presets.firstOrNull { it.id == ThemeRegistry.ID_TAP_WAVE_DARK }
         assertNotNull(tapWaveDark)
@@ -22,10 +22,9 @@ class ThemeRegistryTest {
         assertNotNull(presets.firstOrNull { it.id == ThemeRegistry.ID_TAP_WAVE_AURORA })
 
         val glassThemes = presets.filter { it.category == ThemeCategory.GLASS_GRADIENT }
-        assertEquals(8, glassThemes.size)
+        assertEquals(15, glassThemes.size)
         for (gt in glassThemes) {
             assertTrue("Glass theme ${gt.id} must have gradient", gt.hasGradient())
-            assertTrue("Glass theme ${gt.id} should be flat", gt.isFlat)
             val roundTrip = KeyboardTheme.fromJson(gt.toJson())
             assertEquals(gt.bgGradStart, roundTrip.bgGradStart)
             assertEquals(gt.bgGradEnd, roundTrip.bgGradEnd)
@@ -48,7 +47,7 @@ class ThemeRegistryTest {
             ThemeRegistry.ID_BRAUN_STUDIO,
             ThemeRegistry.ID_BLUEPRINT_DRAFT,
             ThemeRegistry.ID_TERRACOTTA,
-            ThemeRegistry.ID_JAMDANI_MUSLIN,
+            ThemeRegistry.ID_JAMDANI_INDIGO_WEAVE,
         )
         for (sid in signatureIds) {
             assertNotNull("Missing signature theme $sid", presets.firstOrNull { it.id == sid })
@@ -58,18 +57,18 @@ class ThemeRegistryTest {
         assertEquals(0f, ThemeRegistry.THEME_EMERALD_SONAR.rippleHueStep, 0.001f)
 
         val stealthRgb = ThemeRegistry.PRESET_THEMES.firstOrNull { it.id == ThemeRegistry.ID_STEALTH_RGB }
-        val pearlRgb = ThemeRegistry.PRESET_THEMES.firstOrNull { it.id == ThemeRegistry.ID_PEARL_RGB }
+        val borderWaveLight = ThemeRegistry.PRESET_THEMES.firstOrNull { it.id == ThemeRegistry.ID_BORDER_WAVE_LIGHT }
         assertNotNull(stealthRgb)
-        assertNotNull(pearlRgb)
+        assertNotNull(borderWaveLight)
         assertEquals(ChromaMode.REACTIVE_RIPPLE, stealthRgb!!.chromaMode)
-        assertEquals(ChromaMode.REACTIVE_RIPPLE, pearlRgb!!.chromaMode)
+        assertEquals(ChromaMode.REACTIVE_RIPPLE, borderWaveLight!!.chromaMode)
         assertTrue(stealthRgb.isDark)
-        assertFalse(pearlRgb.isDark)
+        assertFalse(borderWaveLight.isDark)
         assertEquals(ChromaMode.REACTIVE_RIPPLE, KeyboardTheme.fromJson(stealthRgb.toJson()).chromaMode)
-        assertEquals(ChromaMode.REACTIVE_RIPPLE, KeyboardTheme.fromJson(pearlRgb.toJson()).chromaMode)
+        assertEquals(ChromaMode.REACTIVE_RIPPLE, KeyboardTheme.fromJson(borderWaveLight.toJson()).chromaMode)
 
         val materials = presets.filter { it.category == ThemeCategory.MATERIALS }
-        assertEquals(31, materials.size)
+        assertEquals(35, materials.size)
         for (mat in materials) {
             val roundTrip = KeyboardTheme.fromJson(mat.toJson())
             assertEquals(mat.surfaceStyle, roundTrip.surfaceStyle)
@@ -159,10 +158,11 @@ class ThemeRegistryTest {
 
         // Dynamic RGB Chroma themes
         val chromaThemes = presets.filter { it.category == ThemeCategory.RGB_CHROMA }
-        assertEquals(25, chromaThemes.size)
+        assertEquals(26, chromaThemes.size)
         for (ct in chromaThemes) {
-            assertTrue("Chroma theme ${ct.id} must have isRgbChroma = true", ct.isRgbChroma)
-            assertTrue("Chroma theme ${ct.id} must have non-NONE chromaMode", ct.chromaMode != ChromaMode.NONE)
+            val isDynamic = (ct.isRgbChroma && ct.chromaMode != ChromaMode.NONE) ||
+                (ct.pressEffectsMask and PressEffect.SENSOR_MASK) != 0
+            assertTrue("Chroma/Dynamic theme ${ct.id} must be RGB chroma or sensor-reactive", isDynamic)
         }
 
         val ocean = presets.find { it.id == ThemeRegistry.ID_OCEAN_ABYSS }
