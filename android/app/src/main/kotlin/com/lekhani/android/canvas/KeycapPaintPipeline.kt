@@ -778,9 +778,7 @@ class KeycapPaintPipeline(
     /** Triggers a gentle one-shot demo ripple/shockwave/jelly pulse for Theme Studio previews. */
     fun triggerDemoPulse(keyIndex: Int, cx: Float, cy: Float) {
         val now = android.os.SystemClock.uptimeMillis()
-        if (keyIndex in reactiveStartMs.indices) {
-            reactiveStartMs[keyIndex] = now
-        }
+        pendingDemoRipple = true
         shockwaveTime = now
         shockwaveX = cx
         shockwaveY = cy
