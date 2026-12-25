@@ -71,7 +71,7 @@ internal fun LiveKeyboardMiniPreview(
             .clip(RoundedCornerShape(14.dp)),
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = Color(theme.backgroundColor)),
-        border = BorderStroke(1.dp, Color(theme.keyBorderColor).copy(alpha = 0.4f)),
+        border = BorderStroke(0.5.dp, Color(theme.keyBorderColor).copy(alpha = 0.25f)),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             // Compact live test input bar above the real Canvas keyboard
@@ -124,7 +124,8 @@ internal fun LiveKeyboardMiniPreview(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(200.dp)
-                    .clip(RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp)),
+                    .padding(horizontal = 4.dp, vertical = 4.dp)
+                    .clip(RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp)),
                 factory = { ctx ->
                     KeyboardCanvasView(ctx).apply {
                         setNavBarBottomInsetPx(0)
