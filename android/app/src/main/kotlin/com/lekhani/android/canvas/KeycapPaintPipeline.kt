@@ -2625,16 +2625,17 @@ class KeycapPaintPipeline(
         val spaceW = spaceBounds?.width() ?: (host.width * 0.55f)
         val spaceCx = spaceBounds?.centerX() ?: (host.width * 0.5f)
         val spaceTop = spaceBounds?.top ?: (host.height * 0.78f)
+        val kbScale = ((spaceBounds?.height() ?: (48f * density)) / (48f * density)).coerceIn(0.85f, 1.2f)
 
-        val pillW = minOf(maxOf(spaceW, 180f * density), host.width - 16f * density)
+        val pillW = minOf(maxOf(spaceW, 180f * density * kbScale), host.width - 16f * density)
             .coerceAtLeast(120f * density)
-        val pillH = (46f * density).coerceIn(42f * density, 52f * density)
+        val pillH = (46f * density * kbScale).coerceIn(42f * density, 52f * density)
         val edgeMargin = 6f * density
         val pillMinCx = pillW * 0.5f + edgeMargin
         val pillMaxCx = host.width - pillW * 0.5f - edgeMargin
         val pillCx = if (pillMaxCx >= pillMinCx) spaceCx.coerceIn(pillMinCx, pillMaxCx) else host.width * 0.5f
 
-        val gap = (12f * density).coerceIn(8f * density, 16f * density)
+        val gap = (12f * density * kbScale).coerceIn(8f * density, 16f * density)
         val pillBottom = (spaceTop - gap).coerceAtLeast(pillH + edgeMargin)
         carouselRect.set(pillCx - pillW * 0.5f, pillBottom - pillH, pillCx + pillW * 0.5f, pillBottom)
         val corner = pillH * 0.5f
@@ -2727,7 +2728,7 @@ class KeycapPaintPipeline(
             else -> baseIdx
         }
 
-        carouselTextPaint.textSize = (15.5f * density).coerceIn(14f * density, 18f * density)
+        carouselTextPaint.textSize = (15.5f * density * kbScale).coerceIn(14f * density, 18f * density)
         carouselTextPaint.typeface = labelPaintSmall.typeface
         val baselineY = chevCy - (carouselTextPaint.ascent() + carouselTextPaint.descent()) * 0.5f
         val clipLeft = carouselRect.left + 22f * density
