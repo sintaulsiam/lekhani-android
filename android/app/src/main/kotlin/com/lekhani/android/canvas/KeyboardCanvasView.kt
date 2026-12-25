@@ -276,6 +276,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
         override val themeBackdropBitmap: Bitmap? get() = this@KeyboardCanvasView.themeBackdropBitmap
         override val wallpaperOpacity: Float get() = this@KeyboardCanvasView.wallpaperOpacity
         override val wallpaperDim: Float get() = this@KeyboardCanvasView.wallpaperDim
+        override val wallpaperZoom: Float get() = com.lekhani.android.data.settings.KeyboardPreferences.get(context).wallpaperZoom
 
         override val pressedKeyIndex: Int get() = this@KeyboardCanvasView.pressedKeyIndex
         override val pressStartTime: Long get() = this@KeyboardCanvasView.pressStartTime
@@ -756,15 +757,17 @@ class KeyboardCanvasView @JvmOverloads constructor(
     private var wallpaperLoadGen: Long = 0L
 
     fun loadWallpaper(uriString: String, opacity: Float, dim: Float = 0.25f) {
+        val wpPrefs = com.lekhani.android.data.settings.KeyboardPreferences.get(context)
         wallpaperOpacity = opacity.coerceIn(0f, 1f)
         wallpaperDim = dim.coerceIn(0f, 0.85f)
-        if (uriString.isBlank()) {
+        if (!wpPrefs.wallpaperEnabled || uriString.isBlank()) {
             wallpaperLoadGen++
             loadedWallpaperUri = ""
             wallpaperBitmap = null
+            invalidate()
             return
         }
-        val blurAmount = com.lekhani.android.data.settings.KeyboardPreferences.get(context).wallpaperBlur
+        val blurAmount = wpPrefs.wallpaperBlur
         val cacheKey = "$uriString|$blurAmount"
         if (cacheKey == loadedWallpaperUri && wallpaperBitmap?.isRecycled == false) {
             invalidate()

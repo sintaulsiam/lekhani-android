@@ -7,23 +7,29 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -48,8 +54,9 @@ import com.lekhani.android.data.settings.WallpaperImageHelper
 import com.lekhani.android.theme.KeyboardTheme
 
 /**
- * Dedicated Material 3 bottom sheet for editing the custom keyboard wallpaper
- * with a live hardware-accelerated [LiveKeyboardMiniPreview] right above the controls.
+ * Full-height Material 3 Expressive Wallpaper Studio sheet with live
+ * [LiveKeyboardMiniPreview], enable/disable toggle (preserves saved config),
+ * compact photo action pills, and one grouped adjustment card.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,41 +73,52 @@ internal fun WallpaperStudioSheet(
 ) {
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var enabled by remember { mutableStateOf(prefs.wallpaperEnabled) }
     var opacity by remember(wallpaperUri) { mutableFloatStateOf(prefs.wallpaperOpacity) }
     var dim by remember(wallpaperUri) { mutableFloatStateOf(prefs.wallpaperDim) }
     var blur by remember(wallpaperUri) { mutableFloatStateOf(prefs.wallpaperBlur) }
+    var zoom by remember(wallpaperUri) { mutableFloatStateOf(prefs.wallpaperZoom) }
     var matchColors by remember { mutableStateOf(prefs.wallpaperMatchColors) }
     var wallpaperVersion by remember { mutableIntStateOf(0) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = MaterialTheme.colorScheme.surface,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .fillMaxHeight(0.92f)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Header
+            // Top bar: Close · Title · Save pill
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = if (isEnglish) "Close" else "বন্ধ করুন",
+                    )
+                }
                 Text(
-                    text = if (isEnglish) "Custom Wallpaper" else "কাস্টম ওয়ালপেপার",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    text = if (isEnglish) "Wallpaper" else "ওয়ালপেপার",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
                 )
                 Button(onClick = onDismiss) {
-                    Text(if (isEnglish) "Done" else "সম্পন্ন")
+                    Text(if (isEnglish) "Save" else "সংরক্ষণ")
                 }
             }
 
-            // Live real KeyboardCanvasView preview updating instantaneously with every slider drag
+            // Live hardware-accelerated KeyboardCanvasView preview
             LiveKeyboardMiniPreview(
                 theme = theme,
                 isEnglish = isEnglish,
@@ -108,11 +126,11 @@ internal fun WallpaperStudioSheet(
                 wallpaperVersion = wallpaperVersion,
             )
 
-            // Photo picker / thumbnail / remove row
+            // Compact photo actions row (replaces dated full-width Replace button)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (wallpaperThumb != null) {
                     Image(
@@ -120,38 +138,49 @@ internal fun WallpaperStudioSheet(
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(40.dp)
                             .clip(RoundedCornerShape(10.dp)),
                     )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Wallpaper,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
                 }
-                OutlinedButton(
+                FilledTonalButton(
                     onClick = onPickImage,
                     modifier = Modifier.weight(1f),
                 ) {
+                    Icon(
+                        imageVector = Icons.Filled.Wallpaper,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
                     Text(
                         if (wallpaperUri.isNotBlank()) {
-                            if (isEnglish) "Replace Photo" else "ছবি বদলান"
+                            if (isEnglish) "Replace" else "বদলান"
                         } else {
-                            if (isEnglish) "Choose Photo" else "ছবি নির্বাচন করুন"
+                            if (isEnglish) "Choose Photo" else "ছবি নির্বাচন"
                         }
                     )
                 }
                 if (wallpaperUri.isNotBlank()) {
+                    FilledTonalButton(
+                        onClick = {
+                            opacity = 0.35f
+                            dim = 0.25f
+                            blur = 0f
+                            zoom = 1.0f
+                            prefs.wallpaperOpacity = opacity
+                            prefs.wallpaperDim = dim
+                            prefs.wallpaperBlur = blur
+                            prefs.wallpaperZoom = zoom
+                            wallpaperVersion++
+                            onChanged()
+                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.RestartAlt,
+                            contentDescription = if (isEnglish) "Reset adjustments" else "রিসেট",
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                     IconButton(
                         onClick = {
                             prefs.customWallpaperUri = ""
@@ -162,7 +191,7 @@ internal fun WallpaperStudioSheet(
                         },
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Delete,
+                            imageVector = Icons.Filled.DeleteOutline,
                             contentDescription = if (isEnglish) "Remove wallpaper" else "ওয়ালপেপার মুছুন",
                             tint = MaterialTheme.colorScheme.error,
                         )
@@ -171,60 +200,158 @@ internal fun WallpaperStudioSheet(
             }
 
             if (wallpaperUri.isNotBlank()) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    WallpaperSliderRow(
-                        label = if (isEnglish) "Opacity" else "স্বচ্ছতা",
-                        value = opacity,
-                        range = 0.1f..0.95f,
-                        onValueChange = {
-                            opacity = it
-                            prefs.wallpaperOpacity = it
-                            wallpaperVersion++
-                            onChanged()
-                        },
-                    )
-                    WallpaperSliderRow(
-                        label = if (isEnglish) "Dim" else "অন্ধকার",
-                        value = dim,
-                        range = 0f..0.75f,
-                        onValueChange = {
-                            dim = it
-                            prefs.wallpaperDim = it
-                            wallpaperVersion++
-                            onChanged()
-                        },
-                    )
-                    WallpaperSliderRow(
-                        label = if (isEnglish) "Blur" else "ব্লার",
-                        value = blur,
-                        range = 0f..1f,
-                        onValueChange = {
-                            blur = it
-                            prefs.wallpaperBlur = it
-                            wallpaperVersion++
-                            onChanged()
-                        },
-                    )
-                    Row(
+                // Single grouped Material 3 Expressive surface card for all wallpaper tweaks
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Text(
-                            text = if (isEnglish) "Match wallpaper colors" else "ওয়ালপেপারের রঙ মেলান",
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Switch(
-                            checked = matchColors,
-                            onCheckedChange = {
-                                matchColors = it
-                                prefs.wallpaperMatchColors = it
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (isEnglish) "Show wallpaper" else "ওয়ালপেপার দেখান",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = if (isEnglish) "Keeps your saved photo & tweaks when off" else "বন্ধ করলেও আপনার ছবি ও সেটিংস সংরক্ষিত থাকে",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Switch(
+                                checked = enabled,
+                                onCheckedChange = {
+                                    enabled = it
+                                    prefs.wallpaperEnabled = it
+                                    wallpaperVersion++
+                                    onChanged()
+                                },
+                            )
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+
+                        WallpaperSliderRow(
+                            label = if (isEnglish) "Opacity" else "স্বচ্ছতা",
+                            valueText = "${(opacity * 100).toInt()}%",
+                            value = opacity,
+                            range = 0.1f..0.95f,
+                            enabled = enabled,
+                            onValueChange = {
+                                opacity = it
+                                prefs.wallpaperOpacity = it
                                 wallpaperVersion++
                                 onChanged()
                             },
+                        )
+                        WallpaperSliderRow(
+                            label = if (isEnglish) "Dim" else "অন্ধকার",
+                            valueText = "${(dim * 100).toInt()}%",
+                            value = dim,
+                            range = 0f..0.75f,
+                            enabled = enabled,
+                            onValueChange = {
+                                dim = it
+                                prefs.wallpaperDim = it
+                                wallpaperVersion++
+                                onChanged()
+                            },
+                        )
+                        WallpaperSliderRow(
+                            label = if (isEnglish) "Blur" else "ব্লার",
+                            valueText = "${(blur * 100).toInt()}%",
+                            value = blur,
+                            range = 0f..1f,
+                            enabled = enabled,
+                            onValueChange = {
+                                blur = it
+                                prefs.wallpaperBlur = it
+                                wallpaperVersion++
+                                onChanged()
+                            },
+                        )
+                        WallpaperSliderRow(
+                            label = if (isEnglish) "Zoom" else "জুম",
+                            valueText = String.format("%.1f×", zoom),
+                            value = zoom,
+                            range = 1.0f..2.5f,
+                            enabled = enabled,
+                            onValueChange = {
+                                zoom = it
+                                prefs.wallpaperZoom = it
+                                wallpaperVersion++
+                                onChanged()
+                            },
+                        )
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = if (isEnglish) "Match wallpaper colors" else "ওয়ালপেপারের রঙ মেলান",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Switch(
+                                checked = matchColors,
+                                enabled = enabled,
+                                onCheckedChange = {
+                                    matchColors = it
+                                    prefs.wallpaperMatchColors = it
+                                    wallpaperVersion++
+                                    onChanged()
+                                },
+                            )
+                        }
+                    }
+                }
+            } else {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Wallpaper,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(32.dp),
+                        )
+                        Text(
+                            text = if (isEnglish) "No wallpaper selected" else "কোনো ওয়ালপেপার নির্বাচন করা হয়নি",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = if (isEnglish) "Pick a photo to customize opacity, dim, blur & zoom." else "স্বচ্ছতা, অন্ধকার, ব্লার ও জুম ঠিক করতে একটি ছবি বেছে নিন।",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -236,8 +363,10 @@ internal fun WallpaperStudioSheet(
 @Composable
 private fun WallpaperSliderRow(
     label: String,
+    valueText: String,
     value: Float,
     range: ClosedFloatingPointRange<Float>,
+    enabled: Boolean,
     onValueChange: (Float) -> Unit,
 ) {
     Row(
@@ -247,21 +376,22 @@ private fun WallpaperSliderRow(
         Text(
             text = label,
             fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
             modifier = Modifier.width(56.dp),
         )
         Slider(
             value = value,
+            enabled = enabled,
             onValueChange = onValueChange,
             valueRange = range,
             modifier = Modifier.weight(1f),
         )
         Spacer(Modifier.width(4.dp))
         Text(
-            text = "${(value * 100).toInt()}%",
+            text = valueText,
             fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(34.dp),
+            color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+            modifier = Modifier.width(38.dp),
         )
     }
 }

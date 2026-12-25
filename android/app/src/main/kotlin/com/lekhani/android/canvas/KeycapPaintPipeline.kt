@@ -77,6 +77,7 @@ class KeycapPaintPipeline(
         val themeBackdropBitmap: Bitmap?
         val wallpaperOpacity: Float
         val wallpaperDim: Float
+        val wallpaperZoom: Float get() = 1.0f
 
         val pressedKeyIndex: Int
         val pressStartTime: Long
@@ -971,7 +972,14 @@ class KeycapPaintPipeline(
             canvas.drawColor(activeTheme.backgroundColor)
         }
         host.wallpaperBitmap?.let { bmp ->
+            val z = host.wallpaperZoom.coerceIn(1.0f, 2.5f)
+            val savedZoom = if (z > 1.01f) {
+                val s = canvas.save()
+                canvas.scale(z, z, host.width * 0.5f, host.height * 0.5f)
+                s
+            } else -1
             drawCoverBitmap(canvas, bmp, (host.wallpaperOpacity * 255).toInt().coerceIn(0, 255), host)
+            if (savedZoom != -1) canvas.restoreToCount(savedZoom)
             if (!bmp.isRecycled && host.wallpaperDim > 0.01f) {
                 wallpaperDimPaint.alpha = (host.wallpaperDim * 255).toInt().coerceIn(0, 220)
                 canvas.drawRect(wallpaperDstRect, wallpaperDimPaint)

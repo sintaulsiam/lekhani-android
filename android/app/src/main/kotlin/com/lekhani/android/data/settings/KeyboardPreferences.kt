@@ -283,6 +283,16 @@ class KeyboardPreferences private constructor(context: Context) {
         get() = prefs.getFloat(KEY_WALLPAPER_BLUR, 0f)
         set(value) = prefs.edit().putFloat(KEY_WALLPAPER_BLUR, value.coerceIn(0f, 1f)).apply()
 
+    /** Master enable toggle so users can turn wallpaper off without losing photo & tweaks. */
+    var wallpaperEnabled: Boolean
+        get() = prefs.getBoolean(KEY_WALLPAPER_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_WALLPAPER_ENABLED, value).apply()
+
+    /** Zoom scale (1.0f = fit/cover, 2.5f = zoomed in). */
+    var wallpaperZoom: Float
+        get() = prefs.getFloat(KEY_WALLPAPER_ZOOM, 1.0f)
+        set(value) = prefs.edit().putFloat(KEY_WALLPAPER_ZOOM, value.coerceIn(1.0f, 2.5f)).apply()
+
     /** Auto-adapt accent & contrast from custom wallpaper colors (good by default). */
     var wallpaperMatchColors: Boolean
         get() = prefs.getBoolean(KEY_WALLPAPER_MATCH_COLORS, true)
@@ -1018,6 +1028,8 @@ class KeyboardPreferences private constructor(context: Context) {
         const val KEY_WALLPAPER_OPACITY = "custom_wallpaper_opacity"
         const val KEY_WALLPAPER_DIM = "custom_wallpaper_dim"
         const val KEY_WALLPAPER_BLUR = "custom_wallpaper_blur"
+        const val KEY_WALLPAPER_ENABLED = "custom_wallpaper_enabled"
+        const val KEY_WALLPAPER_ZOOM = "custom_wallpaper_zoom"
         const val KEY_WALLPAPER_MATCH_COLORS = "custom_wallpaper_match_colors"
 
         const val KEY_HEIGHT_SCALE = "keyboard_height_scale"
