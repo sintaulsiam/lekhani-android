@@ -3239,7 +3239,7 @@ object ThemeRegistry {
         glideStrokeColor = 0xFF22D3EE.toInt(),
         glideGlowColor = 0x5506B6D4.toInt(),
         isDark = true,
-        surfaceStyle = KeySurfaceStyle.LIQUID_CRYSTAL,
+        surfaceStyle = KeySurfaceStyle.FROSTED_GLASS,
         pressEffectsMask = PressEffect.LIQUID_FLUID.bit or PressEffect.GLASS_GLINT.bit,
         cornerRadiusScale = 1.15f,
         borderWidthDp = 0.8f,

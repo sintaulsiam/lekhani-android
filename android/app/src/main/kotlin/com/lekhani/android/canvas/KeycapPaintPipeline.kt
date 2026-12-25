@@ -159,6 +159,11 @@ class KeycapPaintPipeline(
     // Pre-allocated state for zero-alloc motion-reactive effects (PressEffect.SENSOR_MASK)
     private val motionClipPath = Path()
     private val motionFluidPath = Path()
+    private val motionWavePath = Path()
+    private val motionFluidMatrix = Matrix()
+    private var motionFluidAccentCached = 0
+    private var motionFluidDarkCached = false
+    private var motionFluidShader: LinearGradient? = null
     private val motionFluidPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
@@ -2069,42 +2074,88 @@ class KeycapPaintPipeline(
             if (useGlassAlpha) {
                 bgPaint.alpha = prevBgAlpha
             }
-            // Liquid Glass Fluid meniscus (gravity-level translucent fill inside each keycap)
+            // Liquid Glass Fluid meniscus (curved undulating wave + depth gradient inside each keycap)
             if (tiltTracker != null && activeTheme.hasPressEffect(PressEffect.LIQUID_FLUID)) {
                 val kw = drawBounds.width()
                 val kh = drawBounds.height()
-                val baseFill = (0.34f + tiltTracker.tiltY * 0.12f).coerceIn(0.18f, 0.56f)
+                val ambientPhase = (frameNowMs / 950f) + i * 0.62f
+                val keyLevelJitter = ((i * 37) % 11 - 5) * 0.009f
+                val baseFill = (0.30f + tiltTracker.tiltY * 0.11f + keyLevelJitter).coerceIn(0.16f, 0.50f)
                 val levelY = drawBounds.bottom - kh * baseFill
                 val tiltSlope = (tiltTracker.tiltX * 0.34f).coerceIn(-0.42f, 0.42f)
-                val slosh = kotlin.math.sin(tiltTracker.sloshPhase + i * 0.73f) *
-                    tiltTracker.sloshAmp * kh * 0.14f
-                val leftY = levelY - tiltSlope * kw * 0.5f + slosh
-                val rightY = levelY + tiltSlope * kw * 0.5f - slosh
+                val waveAmp = kh * (0.042f + tiltTracker.sloshAmp * 0.10f)
+                val sloshWave = kotlin.math.sin(tiltTracker.sloshPhase + i * 0.73f) *
+                    tiltTracker.sloshAmp * kh * 0.09f
+                val crestShift = kotlin.math.sin(ambientPhase) * waveAmp
+                val leftY = levelY - tiltSlope * kw * 0.5f + sloshWave
+                val rightY = levelY + tiltSlope * kw * 0.5f - sloshWave
+                val midX = drawBounds.centerX()
+                val midY = (leftY + rightY) * 0.5f
+                val ctrl1X = drawBounds.left + kw * 0.25f
+                val ctrl2X = drawBounds.left + kw * 0.75f
+                val ctrl1Y = (leftY + midY) * 0.5f - crestShift
+                val ctrl2Y = (midY + rightY) * 0.5f + crestShift
+
+                // Cache vertical depth gradient once per accent/theme change (zero alloc per frame)
+                if (motionFluidShader == null ||
+                    motionFluidAccentCached != activeTheme.accentColor ||
+                    motionFluidDarkCached != activeTheme.isDark
+                ) {
+                    val topColor = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                        androidx.core.graphics.ColorUtils.blendARGB(activeTheme.accentColor, 0xFFFFFFFF.toInt(), 0.22f),
+                        if (activeTheme.isDark) 0x7A else 0x52,
+                    )
+                    val midColor = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                        activeTheme.accentColor,
+                        if (activeTheme.isDark) 0x5C else 0x3C,
+                    )
+                    val deepColor = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                        androidx.core.graphics.ColorUtils.blendARGB(activeTheme.accentColor, 0xFF000000.toInt(), 0.45f),
+                        if (activeTheme.isDark) 0x72 else 0x42,
+                    )
+                    motionFluidShader = LinearGradient(
+                        0f, 0f, 0f, 44f * density,
+                        intArrayOf(topColor, midColor, deepColor),
+                        floatArrayOf(0f, 0.42f, 1f),
+                        Shader.TileMode.CLAMP,
+                    )
+                    motionFluidPaint.shader = motionFluidShader
+                    motionFluidAccentCached = activeTheme.accentColor
+                    motionFluidDarkCached = activeTheme.isDark
+                }
 
                 val saveLiquid = canvas.save()
                 motionClipPath.reset()
                 motionClipPath.addRoundRect(drawBounds, keyCorner, keyCorner, Path.Direction.CW)
                 canvas.clipPath(motionClipPath)
 
+                motionWavePath.reset()
+                motionWavePath.moveTo(drawBounds.left - 2f, leftY)
+                motionWavePath.quadTo(ctrl1X, ctrl1Y, midX, midY)
+                motionWavePath.quadTo(ctrl2X, ctrl2Y, drawBounds.right + 2f, rightY)
+
                 motionFluidPath.reset()
-                motionFluidPath.moveTo(drawBounds.left - 2f, leftY)
-                motionFluidPath.lineTo(drawBounds.right + 2f, rightY)
+                motionFluidPath.set(motionWavePath)
                 motionFluidPath.lineTo(drawBounds.right + 2f, drawBounds.bottom + 2f)
                 motionFluidPath.lineTo(drawBounds.left - 2f, drawBounds.bottom + 2f)
                 motionFluidPath.close()
 
-                val fluidAlpha = if (activeTheme.isDark) 0x52 else 0x38
-                motionFluidPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
-                    activeTheme.accentColor,
-                    fluidAlpha,
-                )
+                motionFluidMatrix.setTranslate(0f, minOf(leftY, rightY) - waveAmp)
+                motionFluidShader?.setLocalMatrix(motionFluidMatrix)
                 canvas.drawPath(motionFluidPath, motionFluidPaint)
 
-                // Soft specular meniscus surface highlight (keeps key labels crisp)
-                motionMeniscusPaint.color = if (activeTheme.isDark) 0x3AFFFFFF else 0x4CFFFFFF
-                motionMeniscusPaint.strokeWidth = 1.0f * density
-                canvas.drawLine(drawBounds.left, leftY, drawBounds.right, rightY, motionMeniscusPaint)
+                // Soft luminous meniscus rim following the wave curve
+                motionMeniscusPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                    androidx.core.graphics.ColorUtils.blendARGB(activeTheme.accentColor, 0xFFFFFFFF.toInt(), 0.65f),
+                    if (activeTheme.isDark) 0x62 else 0x70,
+                )
+                motionMeniscusPaint.strokeWidth = 1.15f * density
+                canvas.drawPath(motionWavePath, motionMeniscusPaint)
                 canvas.restoreToCount(saveLiquid)
+
+                if (animatorsEnabled) {
+                    host.postInvalidateOnAnimation()
+                }
             }
             // Glass Glint (diagonal moving specular sheen reacting to phone tilt)
             if (tiltTracker != null && activeTheme.hasPressEffect(PressEffect.GLASS_GLINT)) {
