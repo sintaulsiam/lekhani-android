@@ -179,6 +179,25 @@ class DeviceTiltTracker(context: Context) : SensorEventListener {
         springTiltX = (springTiltX + springVelX * dtSec).coerceIn(-1.25f, 1.25f)
         springTiltY = (springTiltY + springVelY * dtSec).coerceIn(-1.25f, 1.25f)
 
+        // Couple smooth tilt-spring velocity into trailing wave curvature so slow tilts
+        // roll like liquid instead of rotating as a stiff flat plane (capped below spray).
+        val mode = liquidMotionMode
+        val absSvx = abs(springVelX)
+        val absSvy = abs(springVelY)
+        if (absSvx > 0.06f) {
+            val tiltSlosh = (absSvx * mode.tiltWaveGain).coerceAtMost(mode.tiltWaveCap)
+            if (tiltSlosh > sloshAmp) {
+                sloshAmp = sloshAmp + (tiltSlosh - sloshAmp) * (dtSec * 8f).coerceIn(0f, 1f)
+                sloshDirX = if (springVelX >= 0f) -1f else 1f
+            }
+        }
+        if (absSvy > 0.06f) {
+            val tiltVert = (absSvy * mode.tiltWaveGain * 0.85f).coerceAtMost(mode.tiltWaveCap)
+            if (tiltVert > vertSloshAmp) {
+                vertSloshAmp = vertSloshAmp + (tiltVert - vertSloshAmp) * (dtSec * 8f).coerceIn(0f, 1f)
+            }
+        }
+
         // Hooke's-law damped spring for snappy vertical top-bottom water jump & rebound
         val bStiffness = 96f
         val bDamping = 4.6f

@@ -2352,10 +2352,11 @@ class KeycapPaintPipeline(
                 val normX = if (host.width > 0f) drawBounds.centerX() / host.width else 0.5f
                 val normY = if (host.height > 0f) drawBounds.centerY() / host.height else 0.5f
                 val tSec = frameNowMs / 1000f
-                // Subtle natural micro-ripple when resting; real gravity & tap slosh own the motion
-                val travelPhase = tSec * 1.35f - normX * 5.2f + normY * 1.2f
-                val ambientSwayX = kotlin.math.sin(tSec * 0.65f + normY * 0.8f) * 0.025f
-                val ambientSwayY = kotlin.math.cos(tSec * 0.45f + normX * 0.9f) * 0.012f
+                // Dual-harmonic living surface ripple scaled by Calm / Balanced / Playful preset
+                val travelPhase = tSec * lm.travelSpeed - normX * 5.2f + normY * 1.2f
+                val secondaryPhase = tSec * (lm.travelSpeed * 0.72f) + normX * 6.8f + normY * 2.1f
+                val ambientSwayX = kotlin.math.sin(tSec * 0.85f + normY * 0.9f) * 0.032f
+                val ambientSwayY = kotlin.math.cos(tSec * 0.62f + normX * 1.0f) * 0.016f
                 // Click-origin directional outward splash wave (distance & time damped)
                 var splashPush = 0f
                 var splashSlope = 0f
@@ -2403,14 +2404,18 @@ class KeycapPaintPipeline(
                 val span = kotlin.math.sqrt(kw * kw + kh * kh) * 0.58f
                 val levelY = effHalfDepth * (1f - baseFill * 2f)
                 val waveAmp = kh * (lm.waveBase + tiltTracker.sloshAmp * lm.waveSlosh + tiltTracker.vertSloshAmp * lm.waveVert)
-                val sloshWave = kotlin.math.sin(tiltTracker.sloshPhase + normX * 7.5f * tiltTracker.sloshDirX) *
-                    tiltTracker.sloshAmp * kh * lm.sloshWaveMul + splashSlope * kw * lm.splashWaveMul
+                val sloshWave = kotlin.math.sin(
+                    tiltTracker.sloshPhase + normX * 7.5f * tiltTracker.sloshDirX + normY * 1.4f,
+                ) * tiltTracker.sloshAmp * kh * lm.sloshWaveMul + splashSlope * kw * lm.splashWaveMul
                 // Vertical jump crest scaled by user's Calm / Balanced / Playful liquid preset
                 val centerDome = kotlin.math.sin(tiltTracker.sloshPhase * 1.35f + normY * 2.8f) *
                     tiltTracker.vertSloshAmp * kh * lm.centerDomeVert + tiltTracker.bounceY * kh * lm.centerDomeBounce
-                val crestShift = kotlin.math.sin(travelPhase * 1.35f) * waveAmp
-                val leftY = levelY + sloshWave
-                val rightY = levelY - sloshWave
+                val crestShift = (kotlin.math.sin(travelPhase * 1.25f) * 0.72f +
+                    kotlin.math.sin(secondaryPhase) * 0.28f) * waveAmp
+                val edgeSwell = (kotlin.math.sin(travelPhase) * 0.55f +
+                    kotlin.math.cos(secondaryPhase * 1.15f) * 0.45f) * waveAmp * 0.62f
+                val leftY = levelY + sloshWave + edgeSwell
+                val rightY = levelY - sloshWave - edgeSwell * 0.85f
                 val ctrl1Y = levelY + sloshWave * 0.45f - crestShift - centerDome
                 val ctrl2Y = levelY - sloshWave * 0.45f + crestShift - centerDome
 
@@ -2477,15 +2482,18 @@ class KeycapPaintPipeline(
                 motionFluidShader?.setLocalMatrix(motionFluidMatrix)
                 canvas.drawPath(motionFluidPath, motionFluidPaint)
 
-                // Optical caustic light pool focused along whichever wall gravity pulls toward
+                // Optical caustic light pool focused along whichever wall gravity pulls toward;
+                // gently widens and brightens when the phone rests flat for a 3D glass-refraction cue.
+                val flatCue = tiltTracker.flatness
                 motionCausticPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
                     androidx.core.graphics.ColorUtils.blendARGB(activeTheme.accentColor, 0xFFFFFFFF.toInt(), 0.80f),
-                    if (activeTheme.isDark) 0x22 else 0x48,
+                    ((if (activeTheme.isDark) 0x22 else 0x48) + (flatCue * 0x18).toInt()).coerceIn(0, 0x70),
                 )
+                val causticHalfW = kw * (0.36f + flatCue * 0.12f)
                 canvas.drawOval(
-                    -kw * 0.36f,
-                    effHalfDepth - kh * 0.18f,
-                    kw * 0.36f,
+                    -causticHalfW,
+                    effHalfDepth - kh * (0.18f + flatCue * 0.05f),
+                    causticHalfW,
                     effHalfDepth - kh * 0.02f,
                     motionCausticPaint,
                 )
@@ -2499,6 +2507,7 @@ class KeycapPaintPipeline(
                     } else 0f,
                 )
                 if (bubbleEnergy > 0.06f) {
+                    val bubbleScale = ((bubbleEnergy - 0.06f) / 0.34f).coerceIn(0.25f, 1f)
                     motionParticlePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
                         0xFFFFFFFF.toInt(),
                         (bubbleEnergy * (if (activeTheme.isDark) 0x62 else 0x8C)).toInt().coerceIn(0, 0x99),
@@ -2507,7 +2516,7 @@ class KeycapPaintPipeline(
                         val bPhase = (tSec * (1.2f + bIdx * 0.45f) + i * 0.41f + bIdx * 0.63f) % 1f
                         val bx = (-0.26f + ((i * 19 + bIdx * 31) % 52) / 100f) * kw
                         val by = effHalfDepth - bPhase * (effHalfDepth - levelY).coerceAtLeast(kh * 0.06f)
-                        val br = (1.1f + bIdx * 0.55f) * density
+                        val br = (1.1f + bIdx * 0.55f) * density * bubbleScale
                         canvas.drawCircle(bx, by, br, motionParticlePaint)
                     }
                 }
@@ -2537,8 +2546,9 @@ class KeycapPaintPipeline(
                 val sprayEnergy = maxOf(tiltTracker.sloshAmp, tiltTracker.vertSloshAmp)
                 if (sprayEnergy > lm.sprayThreshold) {
                     val sprayDenom = (1f - lm.sprayThreshold).coerceAtLeast(0.05f)
-                    val sprayAlpha = (((sprayEnergy - lm.sprayThreshold) / sprayDenom).coerceIn(0f, 1f) *
-                        (if (activeTheme.isDark) 0xA8 else 0xCC)).toInt().coerceIn(0, 0xD8)
+                    val sprayNorm = ((sprayEnergy - lm.sprayThreshold) / sprayDenom).coerceIn(0f, 1f)
+                    val sprayAlpha = (sprayNorm * (if (activeTheme.isDark) 0xA8 else 0xCC)).toInt().coerceIn(0, 0xD8)
+                    val sprayScale = 0.35f + 0.65f * sprayNorm
                     motionParticlePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
                         if (activeTheme.isDark) 0xFFE0F2FE.toInt() else 0xFFFFFFFF.toInt(),
                         sprayAlpha,
@@ -2548,7 +2558,7 @@ class KeycapPaintPipeline(
                         val spArc = 4f * spPhase * (1f - spPhase) // parabolic jump above crest
                         val spX = (-0.28f + ((i * 23 + sp * 41) % 56) / 100f) * kw
                         val spY = levelY - waveAmp - spArc * kh * (0.28f + sp * 0.08f)
-                        canvas.drawCircle(spX, spY, (1.1f + sp * 0.45f) * density, motionParticlePaint)
+                        canvas.drawCircle(spX, spY, (1.1f + sp * 0.45f) * density * sprayScale, motionParticlePaint)
                     }
                 }
 
