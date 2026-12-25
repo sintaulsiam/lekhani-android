@@ -35,6 +35,28 @@ object WallpaperImageHelper {
         }
     }
 
+    /**
+     * Persists a wallpaper into an isolated per-theme directory (`wallpapers/wp_<id>_<ts>.jpg`)
+     * so deleting or replacing the global wallpaper never breaks saved custom photo themes.
+     */
+    fun savePickedWallpaperForTheme(context: Context, sourceUri: Uri, themeKey: String): String? {
+        val appContext = context.applicationContext
+        val decoded = decodeDownsampledFromUri(appContext, sourceUri, DEFAULT_MAX_DIM) ?: return null
+        return try {
+            val dir = File(appContext.filesDir, "wallpapers").apply { mkdirs() }
+            val safe = themeKey.replace(Regex("[^a-zA-Z0-9_-]"), "_").take(32).ifBlank { "custom" }
+            val outFile = File(dir, "wp_${safe}_${System.currentTimeMillis()}$WALLPAPER_EXT")
+            FileOutputStream(outFile).use { out ->
+                decoded.compress(Bitmap.CompressFormat.JPEG, 88, out)
+            }
+            decoded.recycle()
+            Uri.fromFile(outFile).toString()
+        } catch (_: Exception) {
+            decoded.recycle()
+            null
+        }
+    }
+
     fun deleteStoredWallpaper(context: Context) {
         val appContext = context.applicationContext
         runCatching {

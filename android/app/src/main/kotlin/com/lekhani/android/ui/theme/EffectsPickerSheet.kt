@@ -25,9 +25,11 @@ import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LinearScale
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Umbrella
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.filled.Waves
+import androidx.compose.material.icons.filled.WbIncandescent
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -89,6 +91,7 @@ internal fun EffectsPickerSheet(
             EffectOption(PressEffect.KEY_TRAIL, Icons.Filled.BlurOn),
             EffectOption(PressEffect.HEATMAP, Icons.Filled.LocalFireDepartment),
             EffectOption(PressEffect.GOLD_SEAM_FLASH, Icons.Filled.AutoAwesome),
+            EffectOption(PressEffect.FOCUS_LAMP, Icons.Filled.WbIncandescent),
         )
     }
 
@@ -100,6 +103,7 @@ internal fun EffectsPickerSheet(
             EffectOption(PressEffect.PRISM_FOIL, Icons.Filled.Waves),
             EffectOption(PressEffect.DRIFT_PARTICLES, Icons.Filled.Grain),
             EffectOption(PressEffect.SHAKE_JIGGLE, Icons.Filled.Vibration),
+            EffectOption(PressEffect.RAIN_ON_GLASS, Icons.Filled.Umbrella),
         )
     }
 

@@ -221,6 +221,40 @@ class KeycapPaintPipeline(
     }
     private var lastParticleStepMs = 0L
     private var motionLastPressedKey = -1
+    // Pre-allocated state for FOCUS_LAMP (spring-gliding warm spotlight)
+    private var lampCurX = 0.5f
+    private var lampCurY = 0.5f
+    private var lampTargetX = 0.5f
+    private var lampTargetY = 0.5f
+    private var lampLastTapMs = 0L
+    private var lampLastStepMs = 0L
+    private val lampMatrix = Matrix()
+    private val lampShader = android.graphics.RadialGradient(
+        0f, 0f, 160f,
+        intArrayOf(0x30FFE7B8, 0x10FFE7B8, 0x00000000),
+        floatArrayOf(0f, 0.55f, 1f),
+        Shader.TileMode.CLAMP,
+    )
+    private val lampPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        shader = lampShader
+    }
+    // Pre-allocated raindrop state reusing 16 slots of driftParticles semantics
+    private var lastRainStepMs = 0L
+    private val rainDropCount = 16
+    private val rainDrops = FloatArray(16 * 4).apply {
+        var s = 0x2F6E2B1
+        for (r in 0 until 16) {
+            s = s * 1664525 + 1013904223
+            this[r * 4] = ((s ushr 8) and 0xFFFF) / 65535f // xNorm
+            s = s * 1664525 + 1013904223
+            this[r * 4 + 1] = ((s ushr 8) and 0xFFFF) / 65535f // yNorm
+            s = s * 1664525 + 1013904223
+            this[r * 4 + 2] = 0.14f + (((s ushr 8) and 0xFF) / 255f) * 0.28f // base speed
+            s = s * 1664525 + 1013904223
+            this[r * 4 + 3] = 1.4f + (((s ushr 8) and 0xFF) / 255f) * 1.4f // drop radius dp
+        }
+    }
     private val liquidCrystalPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
         style = Paint.Style.FILL
         shader = liquidCrystalShader
@@ -818,8 +852,8 @@ class KeycapPaintPipeline(
     }
     private val meterClipPath = Path()
     // ── Pre-allocated Milestone 3 effect buffers (zero-alloc, in-memory only) ──
-    private val trailKeyIndices = IntArray(3) { -1 }
-    private val trailTimeMs = LongArray(3)
+    private val trailKeyIndices = IntArray(4) { -1 }
+    private val trailTimeMs = LongArray(4)
     private var trailCursor: Int = 0
     private var trailLastPressed: Int = -1
     private val trailStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1054,10 +1088,13 @@ class KeycapPaintPipeline(
         host.wallpaperBitmap?.let { bmp ->
             val parallaxOn = activeTheme.hasPressEffect(PressEffect.DEPTH_PARALLAX) && !host.isPasswordField
             val tracker = if (parallaxOn) host.tiltTracker else null
-            val px = if (tracker != null) -tracker.tiltX * 10f * density else 0f
-            val py = if (tracker != null) -tracker.tiltY * 7f * density else 0f
+            val px = if (tracker != null) -tracker.springTiltX * 10f * density else 0f
+            val py = if (tracker != null) -tracker.springTiltY * 7f * density else 0f
             val baseZ = host.wallpaperZoom.coerceIn(1.0f, 2.5f)
-            val z = if (parallaxOn) maxOf(baseZ, 1.08f) else baseZ
+            val safeOverscan = if (parallaxOn && host.width > 0f && host.height > 0f) {
+                1.0f + maxOf(kotlin.math.abs(px) / host.width, kotlin.math.abs(py) / host.height) * 2.4f
+            } else 1.0f
+            val z = if (parallaxOn) maxOf(baseZ, safeOverscan, 1.06f) else baseZ
             val savedZoom = if (z > 1.01f || px != 0f || py != 0f) {
                 val s = canvas.save()
                 canvas.translate(px, py)
@@ -1461,27 +1498,44 @@ class KeycapPaintPipeline(
                 val dtSec = if (lastParticleStepMs == 0L) 0.016f
                 else ((frameNowMs - lastParticleStepMs).coerceIn(1L, 50L)) / 1000f
                 lastParticleStepMs = frameNowMs
-                val gx = tiltTracker.tiltX
-                val gy = tiltTracker.tiltY.coerceAtLeast(0.18f)
+                val gx = tiltTracker.springTiltX
+                val gy = tiltTracker.springTiltY
                 val pColor = androidx.core.graphics.ColorUtils.setAlphaComponent(
                     activeTheme.accentColor,
                     if (activeTheme.isDark) 0x55 else 0x3D,
                 )
-                motionParticlePaint.color = pColor
+                val splashActive = tiltTracker.splashStartMs > 0L && (frameNowMs - tiltTracker.splashStartMs) in 0L..260L
+                val scatterScale = if (splashActive) {
+                    (1f - (frameNowMs - tiltTracker.splashStartMs) / 260f) * 0.45f * dtSec
+                } else 0f
                 for (p in 0 until driftParticleCount) {
                     val b = p * 4
                     var nx = driftParticles[b]
                     var ny = driftParticles[b + 1]
                     val spd = driftParticles[b + 2]
                     val rad = driftParticles[b + 3] * density
+                    val vx = (gx * spd * 1.15f + tiltTracker.velX * 0.06f)
+                    val vy = (gy * spd * 1.30f + tiltTracker.velY * 0.06f)
                     if (animatorsEnabled) {
-                        nx += (gx * spd * 1.1f + tiltTracker.velX * 0.05f) * dtSec
-                        ny += (gy * spd * 1.25f + tiltTracker.velY * 0.05f) * dtSec
+                        nx += vx * dtSec
+                        ny += vy * dtSec
+                        // Subtle radial puff away from recent tap
+                        if (scatterScale > 0f) {
+                            val sx = nx - tiltTracker.splashX
+                            val sy = ny - tiltTracker.splashY
+                            val d2 = sx * sx + sy * sy
+                            if (d2 in 0.0004f..0.09f) {
+                                val invD = 1f / kotlin.math.sqrt(d2)
+                                nx += sx * invD * scatterScale
+                                ny += sy * invD * scatterScale
+                            }
+                        }
                         if (ny > 1.04f) {
                             ny = -0.04f
                             nx = (nx + 0.37f) % 1f
                         } else if (ny < -0.04f) {
                             ny = 1.04f
+                            nx = (nx + 0.61f) % 1f
                         }
                         if (nx > 1.04f) nx -= 1.08f
                         else if (nx < -0.04f) nx += 1.08f
@@ -1490,7 +1544,22 @@ class KeycapPaintPipeline(
                     }
                     val pxDraw = nx * host.width
                     val pyDraw = ny * host.height
-                    // Soft bokeh outer halo + crisp core
+                    // Soft bokeh outer halo + crisp core (plus subtle motion streak when fast)
+                    val speedMag = kotlin.math.abs(vx) + kotlin.math.abs(vy)
+                    if (speedMag > 0.14f) {
+                        motionMeniscusPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                            activeTheme.accentColor,
+                            if (activeTheme.isDark) 0x38 else 0x26,
+                        )
+                        motionMeniscusPaint.strokeWidth = rad * 0.85f
+                        canvas.drawLine(
+                            pxDraw,
+                            pyDraw,
+                            pxDraw - vx * 14f * density,
+                            pyDraw - vy * 14f * density,
+                            motionMeniscusPaint,
+                        )
+                    }
                     motionParticlePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
                         activeTheme.accentColor,
                         if (activeTheme.isDark) 0x26 else 0x1A,
@@ -1520,7 +1589,7 @@ class KeycapPaintPipeline(
             if (host.pressedKeyIndex in host.resolvedKeys.indices && host.pressedKeyIndex != trailLastPressed) {
                 trailKeyIndices[trailCursor] = host.pressedKeyIndex
                 trailTimeMs[trailCursor] = SystemClock.uptimeMillis()
-                trailCursor = (trailCursor + 1) % 3
+                trailCursor = (trailCursor + 1) % 4
             }
             trailLastPressed = host.pressedKeyIndex
         } else {
@@ -2059,30 +2128,16 @@ class KeycapPaintPipeline(
             var jellySaved = false
             if (jellyActive) {
                 val el = now - jellyStartMs
-                if (el in 0L until 260L) {
-                    val sx: Float
-                    val sy: Float
-                    when {
-                        el < 80L -> {
-                            val p = el / 80f
-                            sx = 1.0f + 0.15f * p
-                            sy = 1.0f - 0.15f * p
-                        }
-                        el < 160L -> {
-                            val p = (el - 80L) / 80f
-                            sx = 1.15f - 0.23f * p
-                            sy = 0.85f + 0.23f * p
-                        }
-                        else -> {
-                            val p = (el - 160L) / 100f
-                            sx = 0.92f + 0.08f * p
-                            sy = 1.08f - 0.08f * p
-                        }
-                    }
+                if (el in 0L until 320L) {
+                    // Underdamped silicone spring with volume conservation (sx * sy ≈ 1.0)
+                    val t = el / 1000f
+                    val spring = kotlin.math.exp(-t * 9.5f) * kotlin.math.cos(t * 24f)
+                    val sy = (1.0f - 0.16f * spring).coerceIn(0.82f, 1.14f)
+                    val sx = (1.0f / sy).coerceIn(0.88f, 1.22f)
                     canvas.save()
                     canvas.scale(sx, sy, drawBounds.centerX(), drawBounds.centerY())
                     jellySaved = true
-                    host.postInvalidateOnAnimation()
+                    needsMotionFrame = true
                 } else {
                     jellyKeyIndex = -1
                 }
@@ -2090,22 +2145,30 @@ class KeycapPaintPipeline(
                 (i == host.pressedKeyIndex || (i == demoEffectKeyIndex && (now - demoEffectStartMs) in 0L..260L)) &&
                 !host.isPasswordField && animatorsEnabled
             ) {
+                // Pivot opposite finger side (or deterministic corner during demo)
+                val pivotY = if (i % 2 == 0) drawBounds.bottom else drawBounds.top
+                val pivotX = if (i % 3 == 0) drawBounds.left + drawBounds.width() * 0.2f
+                else if (i % 3 == 1) drawBounds.right - drawBounds.width() * 0.2f
+                else drawBounds.centerX()
                 canvas.save()
-                canvas.scale(1.0f, 0.94f, drawBounds.centerX(), drawBounds.bottom)
+                canvas.scale(0.97f, 0.92f, pivotX, pivotY)
                 jellySaved = true
                 if (i == demoEffectKeyIndex) needsMotionFrame = true
             }
-            // Shake Jiggle (playful spring-damped wobble & micro-bounce on phone shake / tap burst)
+            // Shake Jiggle (directional kick, row stagger, micro socket rattle)
             if (!jellySaved && tiltTracker != null &&
                 activeTheme.hasPressEffect(PressEffect.SHAKE_JIGGLE) &&
                 tiltTracker.sloshAmp > 0.015f &&
                 animatorsEnabled
             ) {
                 val amp = tiltTracker.sloshAmp
-                val phase = tiltTracker.sloshPhase * 1.85f + i * 1.37f
+                val rowNorm = if (host.height > 0f) drawBounds.centerY() / host.height else 0.5f
+                val phase = tiltTracker.sloshPhase * 1.95f * tiltTracker.sloshDirX + i * 1.17f - rowNorm * 1.8f
                 val deg = kotlin.math.sin(phase) * amp * 4.2f
+                val rattleX = kotlin.math.sin(phase * 1.3f) * amp * 1.7f * density * tiltTracker.sloshDirX
                 val sc = 1.0f + kotlin.math.cos(phase * 1.2f) * amp * 0.032f
                 canvas.save()
+                canvas.translate(rattleX, 0f)
                 canvas.rotate(deg, drawBounds.centerX(), drawBounds.centerY())
                 canvas.scale(sc, sc, drawBounds.centerX(), drawBounds.centerY())
                 jellySaved = true
@@ -2124,13 +2187,18 @@ class KeycapPaintPipeline(
                 }
                 bgPaint.alpha = targetAlpha.coerceIn(36, 255)
             }
-            // Depth Parallax subtle floating key shadow
+            // Depth Parallax subtle floating key shadow (driven by spring inertia)
             if (tiltTracker != null && activeTheme.hasPressEffect(PressEffect.DEPTH_PARALLAX)) {
-                motionShadowPaint.color = if (activeTheme.isDark) 0x45000000 else 0x12000000
+                val tiltMag = (kotlin.math.abs(tiltTracker.springTiltX) + kotlin.math.abs(tiltTracker.springTiltY)).coerceAtMost(1.4f)
+                val baseAlpha = if (activeTheme.isDark) 0x45 else 0x10
+                motionShadowPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                    0xFF000000.toInt(),
+                    (baseAlpha + tiltMag * (if (activeTheme.isDark) 18 else 6)).toInt().coerceIn(0, 0x66),
+                )
                 motionShadowRect.set(drawBounds)
                 motionShadowRect.offset(
-                    tiltTracker.tiltX * 3.2f * density,
-                    (tiltTracker.tiltY * 2.5f + 1.4f) * density,
+                    tiltTracker.springTiltX * 3.4f * density,
+                    (tiltTracker.springTiltY * 2.6f + 1.4f) * density,
                 )
                 canvas.drawRoundRect(motionShadowRect, keyCorner, keyCorner, motionShadowPaint)
             }
@@ -2325,16 +2393,22 @@ class KeycapPaintPipeline(
                     needsMotionFrame = true
                 }
             }
-            // Glass Glint (diagonal moving specular sheen + crisp optical top rim)
+            // Glass Glint (spring-driven diagonal reflection + Fresnel viewing-angle brightness)
             if (tiltTracker != null && activeTheme.hasPressEffect(PressEffect.GLASS_GLINT)) {
                 val gTime = frameNowMs / 1000f
                 val driftX = kotlin.math.sin(gTime * 0.55f) * 0.08f
                 val driftY = kotlin.math.cos(gTime * 0.42f) * 0.05f
-                val gxOff = drawBounds.centerX() + (tiltTracker.tiltX + driftX) * 95f * density
-                val gyOff = drawBounds.centerY() + (tiltTracker.tiltY + driftY) * 60f * density
+                val gxTilt = tiltTracker.springTiltX + driftX
+                val gyTilt = tiltTracker.springTiltY + driftY
+                val normKeyX = if (host.width > 0f) drawBounds.centerX() / host.width else 0.5f
+                val normKeyY = if (host.height > 0f) drawBounds.centerY() / host.height else 0.5f
+                val fresnel = (0.82f + (kotlin.math.abs(gxTilt) + kotlin.math.abs(gyTilt)) * 0.28f -
+                    (normKeyX + normKeyY) * 0.10f).coerceIn(0.65f, 1.25f)
+                val gxOff = drawBounds.centerX() + gxTilt * 98f * density
+                val gyOff = drawBounds.centerY() + gyTilt * 62f * density
                 motionGlintMatrix.setTranslate(gxOff, gyOff)
                 motionGlintShader.setLocalMatrix(motionGlintMatrix)
-                motionGlintPaint.alpha = if (activeTheme.isDark) 0xB8 else 0x8A
+                motionGlintPaint.alpha = ((if (activeTheme.isDark) 0xB8 else 0x8A) * fresnel).toInt().coerceIn(0, 0xE6)
                 canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, motionGlintPaint)
                 // Crisp optical top-edge bevel highlight + curved top-left glass reflection
                 if (activeTheme.surfaceStyle == KeySurfaceStyle.FROSTED_GLASS) {
@@ -2361,21 +2435,27 @@ class KeycapPaintPipeline(
                 }
                 if (animatorsEnabled) needsMotionFrame = true
             }
-            // Prism Foil (iridescent holographic border shifting with tilt angle)
+            // Prism Foil (diagonal diffraction grating + viewing-angle sweet-spot sheen)
             if (tiltTracker != null && activeTheme.hasPressEffect(PressEffect.PRISM_FOIL)) {
-                val hue = ((tiltTracker.tiltX * 140f + tiltTracker.tiltY * 90f + i * 11f) % 360f + 360f) % 360f
+                val normKeyX = if (host.width > 0f) drawBounds.centerX() / host.width else 0.5f
+                val normKeyY = if (host.height > 0f) drawBounds.centerY() / host.height else 0.5f
+                val gratingPhase = normKeyX * 0.8f + normKeyY * 0.6f +
+                    tiltTracker.springTiltX * 1.4f - tiltTracker.springTiltY * 0.9f
+                val hue = ((gratingPhase * 210f) % 360f + 360f) % 360f
+                val angleBoost = (0.55f + (kotlin.math.abs(tiltTracker.springTiltX) + kotlin.math.abs(tiltTracker.springTiltY)) * 0.48f)
+                    .coerceIn(0.45f, 1.0f)
                 motionHsv[0] = hue
-                motionHsv[1] = if (activeTheme.isDark) 0.72f else 0.58f
-                motionHsv[2] = if (activeTheme.isDark) 0.96f else 0.76f
+                motionHsv[1] = (if (activeTheme.isDark) 0.72f else 0.56f) * angleBoost
+                motionHsv[2] = if (activeTheme.isDark) 0.96f else 0.78f
                 motionPrismPaint.color = android.graphics.Color.HSVToColor(
-                    if (activeTheme.isDark) 0xB8 else 0x90,
+                    ((if (activeTheme.isDark) 0xB8 else 0x90) * angleBoost).toInt().coerceIn(0, 0xCC),
                     motionHsv,
                 )
                 motionPrismPaint.strokeWidth = 1.25f * density
                 canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, motionPrismPaint)
                 // Delicate iridescent inner foil sheen
                 motionCausticPaint.color = android.graphics.Color.HSVToColor(
-                    if (activeTheme.isDark) 0x18 else 0x12,
+                    ((if (activeTheme.isDark) 0x1C else 0x14) * angleBoost).toInt().coerceIn(0, 0x2A),
                     motionHsv,
                 )
                 canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, motionCausticPaint)
@@ -2386,7 +2466,9 @@ class KeycapPaintPipeline(
                 val count = activeHeatmap[i]
                 val maxForLayout = heatmapMaxByLayout[heatmapLayoutOrd]
                 if (count > 0 && maxForLayout > 0) {
-                    val heat = (count.toFloat() / maxForLayout.toFloat()).coerceIn(0f, 1f)
+                    // Log-scaled normalization so Space/Backspace don't wash out real letter keys
+                    val heat = (kotlin.math.ln(1f + count.toFloat()) /
+                        kotlin.math.ln(1f + maxForLayout.toFloat())).coerceIn(0f, 1f)
                     val isDedicatedHeatmap =
                         activeTheme.id == com.lekhani.android.theme.ThemeRegistry.ID_TYPING_HEATMAP ||
                             activeTheme.id == com.lekhani.android.theme.ThemeRegistry.ID_TYPING_HEATMAP_DARK
@@ -2432,13 +2514,13 @@ class KeycapPaintPipeline(
                     canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, heatmapFillPaint)
                 }
             }
-            // Chalk Trail fading outline on last 3 pressed keys (accent-harmonized with light-theme contrast boost)
+            // Chalk Trail fading outline on last 4 pressed keys (exponential decay)
             if (activeTheme.hasPressEffect(PressEffect.KEY_TRAIL) && !host.isPasswordField) {
-                for (ti in 0 until 3) {
+                for (ti in 0 until 4) {
                     if (trailKeyIndices[ti] == i) {
                         val elapsed = now - trailTimeMs[ti]
-                        if (elapsed in 0L until 1200L) {
-                            val fade = 1f - elapsed / 1200f
+                        if (elapsed in 0L until 1400L) {
+                            val fade = kotlin.math.exp(-elapsed / 380f)
                             val trailBase = if (activeTheme.isDark) {
                                 activeTheme.accentColor
                             } else {
@@ -2456,22 +2538,36 @@ class KeycapPaintPipeline(
                     }
                 }
             }
-            // Kintsugi gold seam flash on press (also animates during demo burst)
-            val isGoldDemo = i == demoEffectKeyIndex && (now - demoEffectStartMs) in 0L..420L
+            // Kintsugi organic branching gold crack with cooling molten fade
+            val goldElapsed = now - demoEffectStartMs
+            val isGoldDemo = i == demoEffectKeyIndex && goldElapsed in 0L..560L
             if (activeTheme.hasPressEffect(PressEffect.GOLD_SEAM_FLASH) &&
                 (i == host.pressedKeyIndex || isGoldDemo) &&
                 !host.isPasswordField
             ) {
-                kintsugiPaint.color = 0xDDE5BE56.toInt()
-                kintsugiPaint.strokeWidth = 1.6f * density
-                canvas.drawLine(
-                    drawBounds.left + drawBounds.width() * 0.15f,
-                    drawBounds.bottom - drawBounds.height() * 0.22f,
-                    drawBounds.right - drawBounds.width() * 0.18f,
-                    drawBounds.top + drawBounds.height() * 0.24f,
-                    kintsugiPaint,
+                val goldFade = if (i == host.pressedKeyIndex) 1.0f
+                else (1f - goldElapsed / 560f).coerceIn(0f, 1f)
+                val kw = drawBounds.width()
+                val kh = drawBounds.height()
+                val j1 = (((i * 29) % 11) - 5) / 40f
+                val j2 = (((i * 17) % 9) - 4) / 36f
+                kintsugiPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                    0xFFE5BE56.toInt(),
+                    (goldFade * 0xE6).toInt().coerceIn(0, 0xE6),
                 )
-                if (isGoldDemo && animatorsEnabled) host.postInvalidateOnAnimation()
+                kintsugiPaint.strokeWidth = (1.1f + 0.8f * goldFade) * density
+                val x0 = drawBounds.left + kw * (0.14f + j1 * 0.4f)
+                val y0 = drawBounds.bottom - kh * (0.20f + j2 * 0.4f)
+                val xm = drawBounds.centerX() + kw * j2 * 0.6f
+                val ym = drawBounds.centerY() - kh * j1 * 0.5f
+                val x1 = drawBounds.right - kw * (0.16f - j2 * 0.3f)
+                val y1 = drawBounds.top + kh * (0.20f + j1 * 0.3f)
+                canvas.drawLine(x0, y0, xm, ym, kintsugiPaint)
+                canvas.drawLine(xm, ym, x1, y1, kintsugiPaint)
+                // Delicate secondary fracture branch
+                kintsugiPaint.strokeWidth = 0.85f * density
+                canvas.drawLine(xm, ym, xm + kw * (0.18f + j1 * 0.3f), ym + kh * 0.24f, kintsugiPaint)
+                if (isGoldDemo && animatorsEnabled) needsMotionFrame = true
             }
 
             // Subtle translucent RGB surface shockwave on reactive ripple themes (keeps labels crisp; skipped on BORDER_WAVE & BEHIND_KEY_WAVE)
@@ -2908,8 +3004,17 @@ class KeycapPaintPipeline(
                         }
                         val over = len > limit
                         val frac = (len.toFloat() / limit.toFloat()).coerceIn(0f, 1f)
-                        if (isMeterDemo && animatorsEnabled) host.postInvalidateOnAnimation()
-                        meterFillPaint.color = if (over) 0xFFC0392B.toInt() else 0xFFF2B84B.toInt()
+                        if (isMeterDemo && animatorsEnabled) needsMotionFrame = true
+                        // Smooth progressive warning ramp: amber -> warm orange (85%) -> red (100%+)
+                        meterFillPaint.color = when {
+                            over -> 0xFFC0392B.toInt()
+                            frac >= 0.85f -> androidx.core.graphics.ColorUtils.blendARGB(
+                                0xFFF2B84B.toInt(),
+                                0xFFD9532F.toInt(),
+                                ((frac - 0.85f) / 0.15f).coerceIn(0f, 1f),
+                            )
+                            else -> 0xFFF2B84B.toInt()
+                        }
                         val saveCount = canvas.save()
                         meterClipPath.reset()
                         meterClipPath.addRoundRect(drawBounds, keyCorner, keyCorner, Path.Direction.CW)
@@ -3059,6 +3164,96 @@ class KeycapPaintPipeline(
         }
 
         // ── Glide / Gesture typing trail (zero allocation, 120 FPS Bezier smoothing) ──
+        if (activeTheme.hasPressEffect(PressEffect.FOCUS_LAMP) && !host.isPasswordField && host.width > 0f && host.height > 0f) {
+            val lpIdx = if (host.pressedKeyIndex in host.resolvedKeys.indices) host.pressedKeyIndex
+            else if (demoEffectKeyIndex in host.resolvedKeys.indices && (now - demoEffectStartMs) in 0L..1200L) demoEffectKeyIndex
+            else -1
+            if (lpIdx >= 0) {
+                val lk = host.resolvedKeys[lpIdx]
+                lampTargetX = (lk.bounds.centerX() / host.width).coerceIn(0f, 1f)
+                lampTargetY = (lk.bounds.centerY() / host.height).coerceIn(0f, 1f)
+                lampLastTapMs = now
+            }
+            val dtL = if (lampLastStepMs == 0L) 0.016f
+            else ((now - lampLastStepMs).coerceIn(1L, 50L)) / 1000f
+            lampLastStepMs = now
+            val ease = (1f - kotlin.math.exp(-dtL * 10.5f)).coerceIn(0.05f, 1f)
+            val dxL = lampTargetX - lampCurX
+            val dyL = lampTargetY - lampCurY
+            lampCurX += dxL * ease
+            lampCurY += dyL * ease
+            val idleMs = if (lampLastTapMs == 0L) 10_000L else (now - lampLastTapMs)
+            val idleFade = when {
+                lampLastTapMs == 0L -> 0.45f
+                idleMs < 1800L -> 1.0f
+                idleMs < 3200L -> 1.0f - (idleMs - 1800L) / 1400f * 0.55f
+                else -> 0.45f
+            }
+            val radiusScale = (maxOf(host.width, host.height) * 0.44f) / 160f
+            lampMatrix.setScale(radiusScale, radiusScale)
+            lampMatrix.postTranslate(lampCurX * host.width, lampCurY * host.height)
+            lampShader.setLocalMatrix(lampMatrix)
+            lampPaint.alpha = (idleFade * (if (activeTheme.isDark) 0xE8 else 0x80)).toInt().coerceIn(0, 0xFF)
+            canvas.drawRect(0f, 0f, host.width, host.height, lampPaint)
+            if (animatorsEnabled && (kotlin.math.abs(dxL) + kotlin.math.abs(dyL) > 0.004f || idleMs in 0L..3200L)) {
+                needsMotionFrame = true
+            }
+        }
+        if (activeTheme.hasPressEffect(PressEffect.RAIN_ON_GLASS) && !host.isPasswordField &&
+            tiltTracker != null && host.width > 0f && host.height > 0f
+        ) {
+            val dtR = if (lastRainStepMs == 0L) 0.016f
+            else ((now - lastRainStepMs).coerceIn(1L, 50L)) / 1000f
+            lastRainStepMs = now
+            val gxR = tiltTracker.springTiltX
+            val gyR = tiltTracker.springTiltY
+            val tapShock = tiltTracker.splashStartMs > 0L && (now - tiltTracker.splashStartMs) in 0L..320L
+            for (r in 0 until rainDropCount) {
+                val b = r * 4
+                var rx = rainDrops[b]
+                var ry = rainDrops[b + 1]
+                val baseSpd = rainDrops[b + 2]
+                val rad = rainDrops[b + 3] * density
+                // Stick-slip surface tension: brief pauses followed by sliding along 360 deg gravity
+                val stickWave = kotlin.math.sin(now / 700f + r * 2.1f)
+                val slip = if (tapShock || stickWave > -0.25f) 1.0f else 0.12f
+                val vx = gxR * baseSpd * slip * 0.9f
+                val vy = gyR * baseSpd * slip * 1.45f
+                if (animatorsEnabled) {
+                    rx += vx * dtR
+                    ry += vy * dtR
+                    if (ry > 1.06f) {
+                        ry = -0.05f
+                        rx = (rx + 0.37f) % 1f
+                    } else if (ry < -0.06f) {
+                        ry = 1.05f
+                        rx = (rx + 0.53f) % 1f
+                    }
+                    if (rx > 1.06f) rx -= 1.12f
+                    else if (rx < -0.06f) rx += 1.12f
+                    rainDrops[b] = rx
+                    rainDrops[b + 1] = ry
+                }
+                val xPx = rx * host.width
+                val yPx = ry * host.height
+                // Tapered translucent water streak behind droplet
+                motionMeniscusPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                    if (activeTheme.isDark) 0xFFCBE5FF.toInt() else 0xFF0EA5E9.toInt(),
+                    if (activeTheme.isDark) 0x3A else 0x2C,
+                )
+                motionMeniscusPaint.strokeWidth = rad * 0.85f
+                canvas.drawLine(xPx, yPx, xPx - vx * 34f * density, yPx - vy * 34f * density, motionMeniscusPaint)
+                // Crisp droplet head with tiny specular glint dot
+                motionParticlePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                    if (activeTheme.isDark) 0xFFBAE6FD.toInt() else 0xFF0284C7.toInt(),
+                    if (activeTheme.isDark) 0x6E else 0x48,
+                )
+                canvas.drawCircle(xPx, yPx, rad, motionParticlePaint)
+                motionParticlePaint.color = if (activeTheme.isDark) 0xAAFFFFFF.toInt() else 0xB8FFFFFF.toInt()
+                canvas.drawCircle(xPx - rad * 0.28f, yPx - rad * 0.28f, rad * 0.35f, motionParticlePaint)
+            }
+            if (animatorsEnabled) needsMotionFrame = true
+        }
         if (needsMotionFrame) {
             host.postInvalidateOnAnimation()
         }

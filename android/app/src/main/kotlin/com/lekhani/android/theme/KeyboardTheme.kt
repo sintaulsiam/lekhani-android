@@ -90,7 +90,9 @@ enum class PressEffect(val titleBengali: String, val titleEnglish: String, val b
     DEPTH_PARALLAX("ডেপথ প্যারালাক্স", "Depth Parallax", 1 shl 8),
     PRISM_FOIL("প্রিজম ফয়েল", "Prism Foil", 1 shl 9),
     DRIFT_PARTICLES("ভাসমান কণা", "Drift Particles", 1 shl 10),
-    SHAKE_JIGGLE("ঝাঁকুনি জিগল", "Shake Jiggle", 1 shl 11);
+    SHAKE_JIGGLE("ঝাঁকুনি জিগল", "Shake Jiggle", 1 shl 11),
+    FOCUS_LAMP("ফোকাস ল্যাম্প", "Focus Lamp", 1 shl 12),
+    RAIN_ON_GLASS("কাচে বৃষ্টি", "Rain on Glass", 1 shl 13);
 
     companion object {
         /** Mutually exclusive press transform bits (pick at most one). */
@@ -99,7 +101,7 @@ enum class PressEffect(val titleBengali: String, val titleEnglish: String, val b
         /** Effects that wake up [com.lekhani.android.canvas.DeviceTiltTracker]. */
         val SENSOR_MASK: Int =
             LIQUID_FLUID.bit or GLASS_GLINT.bit or DEPTH_PARALLAX.bit or PRISM_FOIL.bit or
-                DRIFT_PARTICLES.bit or SHAKE_JIGGLE.bit
+                DRIFT_PARTICLES.bit or SHAKE_JIGGLE.bit or RAIN_ON_GLASS.bit
 
         /** Toggles an effect on/off while keeping motion transforms mutually exclusive. */
         fun toggleInMask(currentMask: Int, effect: PressEffect): Int {
@@ -373,6 +375,8 @@ object ThemeRegistry {
     const val ID_SMOKED_GLASS = "smoked_glass"
     const val ID_WATER_GLASS = "water_glass"
     const val ID_SHAKE_JELLY = "shake_jelly"
+    const val ID_NIGHT_LAMP = "night_lamp"
+    const val ID_RAINY_WINDOW = "rainy_window"
 
     // Balanced Light & Solid Classics
     const val ID_PURE_CHALK = "pure_chalk"
@@ -3497,6 +3501,58 @@ object ThemeRegistry {
         keyShadowDp = 1.6f,
     )
 
+    val THEME_NIGHT_LAMP = KeyboardTheme(
+        id = ID_NIGHT_LAMP,
+        nameBengali = "নাইট ল্যাম্প",
+        nameEnglish = "Night Lamp",
+        backgroundColor = 0xFF0E0D0B.toInt(),
+        keyNormalColor = 0xFF191714.toInt(),
+        keyShiftColor = 0xFF211E1A.toInt(),
+        keySpaceColor = 0xFF1B1815.toInt(),
+        keyHasantaColor = 0xFF2A241B.toInt(),
+        keyBorderColor = 0x22FFE7B8.toInt(),
+        labelColor = 0xFFFDF8EE.toInt(),
+        labelDimColor = 0xFFC8BCA6.toInt(),
+        accentColor = 0xFFE5B567.toInt(),
+        rippleColor = 0x33FFE7B8.toInt(),
+        glideStrokeColor = 0xFFE5B567.toInt(),
+        glideGlowColor = 0x44E5B567.toInt(),
+        isDark = true,
+        isFlat = true,
+        pressEffectsMask = PressEffect.FOCUS_LAMP.bit,
+        hapticDurationMs = 7,
+        category = ThemeCategory.AESTHETIC,
+    )
+
+    val THEME_RAINY_WINDOW = KeyboardTheme(
+        id = ID_RAINY_WINDOW,
+        nameBengali = "বৃষ্টির জানালা",
+        nameEnglish = "Rainy Window",
+        backgroundColor = 0xFF111820.toInt(),
+        bgGradStart = 0xFF0E141C.toInt(),
+        bgGradEnd = 0xFF1B2836.toInt(),
+        bgGradAngle = 155f,
+        keyNormalColor = 0x6E1F2A36.toInt(),
+        keyShiftColor = 0x82283544.toInt(),
+        keySpaceColor = 0x76212C38.toInt(),
+        keyHasantaColor = 0x8A2F3F52.toInt(),
+        keyBorderColor = 0x36CBE5FF.toInt(),
+        labelColor = 0xFFF1F5F9.toInt(),
+        labelDimColor = 0xFFCBD5E1.toInt(),
+        accentColor = 0xFF7DD3FC.toInt(),
+        rippleColor = 0x387DD3FC.toInt(),
+        glideStrokeColor = 0xFF7DD3FC.toInt(),
+        glideGlowColor = 0x4438BDF8.toInt(),
+        isDark = true,
+        surfaceStyle = KeySurfaceStyle.FROSTED_GLASS,
+        pressEffectsMask = PressEffect.RAIN_ON_GLASS.bit or PressEffect.GLASS_GLINT.bit or PressEffect.DEPTH_PARALLAX.bit,
+        cornerRadiusScale = 1.12f,
+        borderWidthDp = 0.75f,
+        hapticDurationMs = 8,
+        category = ThemeCategory.GLASS_GRADIENT,
+        keyShadowDp = 1.2f,
+    )
+
     val PRESET_THEMES: List<KeyboardTheme> = listOf(
         // Classic & Modern  (flagship dark, OLED black, classic blue, light, hardware & blueprint)
         THEME_FLOW_TEAL,
@@ -3615,6 +3671,8 @@ object ThemeRegistry {
         THEME_SMOKED_GLASS,
         THEME_WATER_GLASS,
         THEME_SHAKE_JELLY,
+        THEME_NIGHT_LAMP,
+        THEME_RAINY_WINDOW,
 
         // Balanced Light & Solid Classics
         THEME_PURE_CHALK,

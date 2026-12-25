@@ -1311,9 +1311,10 @@ fun ThemeEditorScreen(
                             contract = androidx.activity.result.contract.ActivityResultContracts.GetContent(),
                         ) { pickedUri ->
                             if (pickedUri != null) {
-                                val copied = com.lekhani.android.data.settings.WallpaperImageHelper.savePickedWallpaper(
+                                val copied = com.lekhani.android.data.settings.WallpaperImageHelper.savePickedWallpaperForTheme(
                                     editorEffectsCtx,
                                     pickedUri,
+                                    initialTheme.id.ifBlank { "editor" },
                                 )
                                 if (!copied.isNullOrBlank()) {
                                     editorEffectsPrefs.customWallpaperUri = copied
