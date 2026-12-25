@@ -575,13 +575,28 @@ fn build_lps_chips_from_parsed(
             && (matches!(next_ch, Some('া' | 'ে'))
                 || next_ch.is_none()
                 || (next_ch == Some('ো') && idx + 2 == base_chars.len()));
+        // Extra disambiguation chips surfaced by real-world rare/proper-noun audits:
+        // - `ই` <-> `য়` (rescues `alamai`, `kalamai`, `nabilai` -> `আলামাই`, `কালামাই`, `নাবিলাই`)
+        // - `ঢ়` -> `রহ` (rescues `farhanur` / `farhana` -> `ফারহানুর` / `ফারহানা`)
+        let extra_alt: Option<&str> = match ch {
+            'ই' => Some("য়"),
+            'য়' => Some("ই"),
+            'ঢ়' => Some("রহ"),
+            _ => None,
+        };
 
-        if ortho.is_empty() && !can_add_okar && !can_add_yaphola {
+        if ortho.is_empty() && !can_add_okar && !can_add_yaphola && extra_alt.is_none() {
             continue;
         }
         if let Some((_, _, existing_sibs)) = raw_positions.iter_mut().find(|(i, _, _)| *i == idx) {
             for &alt in ortho {
                 let s = alt.to_string();
+                if !existing_sibs.contains(&s) {
+                    existing_sibs.push(s);
+                }
+            }
+            if let Some(ext) = extra_alt {
+                let s = ext.to_string();
                 if !existing_sibs.contains(&s) {
                     existing_sibs.push(s);
                 }
@@ -599,10 +614,16 @@ fn build_lps_chips_from_parsed(
                 }
             }
         } else {
-            let mut sibs = Vec::with_capacity(ortho.len() + 3);
+            let mut sibs = Vec::with_capacity(ortho.len() + 4);
             sibs.push(ch.to_string());
             for &alt in ortho {
                 sibs.push(alt.to_string());
+            }
+            if let Some(ext) = extra_alt {
+                let s = ext.to_string();
+                if !sibs.contains(&s) {
+                    sibs.push(s);
+                }
             }
             if can_add_okar {
                 let okar_form = format!("{ch}ো");
