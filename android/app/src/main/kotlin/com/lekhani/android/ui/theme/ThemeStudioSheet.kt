@@ -212,15 +212,17 @@ fun ThemeStudioSheet(
     var wallpaperUri by remember { mutableStateOf(prefs.customWallpaperUri) }
     var wallpaperOpacity by remember { mutableFloatStateOf(prefs.wallpaperOpacity) }
     var wallpaperDim by remember { mutableFloatStateOf(prefs.wallpaperDim) }
+    var wallpaperBlur by remember { mutableFloatStateOf(prefs.wallpaperBlur) }
+    var wallpaperMatchColors by remember { mutableStateOf(prefs.wallpaperMatchColors) }
     var showWallpaperPanel by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
     var showSearchBar by remember { mutableStateOf(false) }
     val searchFocusRequester = remember { FocusRequester() }
     val coroutineScope = rememberCoroutineScope()
 
-    val wallpaperThumb = remember(wallpaperUri) {
+    val wallpaperThumb = remember(wallpaperUri, wallpaperBlur) {
         if (wallpaperUri.isNotBlank()) {
-            WallpaperImageHelper.loadWallpaperBitmap(context, wallpaperUri, maxDim = 256)?.asImageBitmap()
+            WallpaperImageHelper.loadWallpaperBitmap(context, wallpaperUri, maxDim = 256, blurAmount = wallpaperBlur)?.asImageBitmap()
         } else null
     }
 
@@ -676,6 +678,52 @@ fun ThemeStudioSheet(
                                         fontSize = 11.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.width(34.dp)
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = if (isEnglish) "Blur" else "ব্লার",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.width(52.dp)
+                                    )
+                                    Slider(
+                                        value = wallpaperBlur,
+                                        onValueChange = {
+                                            wallpaperBlur = it
+                                            prefs.wallpaperBlur = it
+                                        },
+                                        valueRange = 0f..1f,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = "${(wallpaperBlur * 100).toInt()}%",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.width(34.dp)
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = if (isEnglish) "Match wallpaper colors" else "ওয়ালপেপারের রঙ মেলান",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    androidx.compose.material3.Switch(
+                                        checked = wallpaperMatchColors,
+                                        onCheckedChange = {
+                                            wallpaperMatchColors = it
+                                            prefs.wallpaperMatchColors = it
+                                        },
                                     )
                                 }
                             }

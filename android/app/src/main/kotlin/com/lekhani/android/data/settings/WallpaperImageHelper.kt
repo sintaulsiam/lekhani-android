@@ -50,16 +50,33 @@ object WallpaperImageHelper {
         context: Context,
         uriString: String,
         maxDim: Int = DEFAULT_MAX_DIM,
+        blurAmount: Float = 0f,
     ): Bitmap? {
         if (uriString.isBlank()) return null
-        return if (uriString.startsWith("file:") || uriString.startsWith("/")) {
+        val raw = if (uriString.startsWith("file:") || uriString.startsWith("/")) {
             val path = if (uriString.startsWith("/")) uriString else Uri.parse(uriString).path ?: return null
             decodeDownsampledFromFile(path, maxDim)
         } else {
             runCatching {
                 decodeDownsampledFromUri(context.applicationContext, Uri.parse(uriString), maxDim)
             }.getOrNull()
-        }
+        } ?: return null
+        return if (blurAmount > 0.02f) applyFrostedBlur(raw, blurAmount) else raw
+    }
+
+    /**
+     * Zero-dependency frosted blur baked once on decode (works on all Android API levels,
+     * zero per-frame cost inside `onDraw()`).
+     */
+    private fun applyFrostedBlur(source: Bitmap, amount: Float): Bitmap {
+        val clamped = amount.coerceIn(0f, 1f)
+        val scale = (1f - clamped * 0.88f).coerceIn(0.08f, 1f)
+        val smallW = (source.width * scale).toInt().coerceAtLeast(12)
+        val smallH = (source.height * scale).toInt().coerceAtLeast(12)
+        val small = Bitmap.createScaledBitmap(source, smallW, smallH, true)
+        val blurred = Bitmap.createScaledBitmap(small, source.width, source.height, true)
+        if (small !== source && small !== blurred) small.recycle()
+        return blurred
     }
 
     private fun decodeDownsampledFromFile(path: String, maxDim: Int): Bitmap? {

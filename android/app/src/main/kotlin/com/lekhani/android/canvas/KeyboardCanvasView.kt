@@ -767,20 +767,23 @@ class KeyboardCanvasView @JvmOverloads constructor(
         if (uriString == loadedWallpaperUri && wallpaperBitmap?.isRecycled == false) {
             return
         }
+        val blurAmount = com.lekhani.android.data.settings.KeyboardPreferences.get(context).wallpaperBlur
         val gen = ++wallpaperLoadGen
-        loadedWallpaperUri = uriString
+        val cacheKey = "$uriString|$blurAmount"
+        loadedWallpaperUri = cacheKey
         val appCtx = context.applicationContext
         Thread {
             val decoded = try {
                 com.lekhani.android.data.settings.WallpaperImageHelper.loadWallpaperBitmap(
                     context = appCtx,
                     uriString = uriString,
+                    blurAmount = blurAmount,
                 )
             } catch (_: Exception) {
                 null
             }
             post {
-                if (gen == wallpaperLoadGen && loadedWallpaperUri == uriString) {
+                if (gen == wallpaperLoadGen && loadedWallpaperUri == cacheKey) {
                     wallpaperBitmap = decoded
                     invalidate()
                 }

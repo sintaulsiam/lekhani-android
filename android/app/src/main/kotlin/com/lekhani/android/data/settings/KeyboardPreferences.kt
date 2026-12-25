@@ -278,6 +278,16 @@ class KeyboardPreferences private constructor(context: Context) {
         get() = prefs.getFloat(KEY_WALLPAPER_DIM, 0.25f)
         set(value) = prefs.edit().putFloat(KEY_WALLPAPER_DIM, value).apply()
 
+    /** Frosted blur amount (0f = sharp, 1f = soft frosted glass). Baked once on decode. */
+    var wallpaperBlur: Float
+        get() = prefs.getFloat(KEY_WALLPAPER_BLUR, 0f)
+        set(value) = prefs.edit().putFloat(KEY_WALLPAPER_BLUR, value.coerceIn(0f, 1f)).apply()
+
+    /** Auto-adapt accent & contrast from custom wallpaper colors (good by default). */
+    var wallpaperMatchColors: Boolean
+        get() = prefs.getBoolean(KEY_WALLPAPER_MATCH_COLORS, true)
+        set(value) = prefs.edit().putBoolean(KEY_WALLPAPER_MATCH_COLORS, value).apply()
+
     var heightScale: Float
         get() = prefs.getFloat(KEY_HEIGHT_SCALE, 1.0f)
         set(value) = prefs.edit().putFloat(KEY_HEIGHT_SCALE, value).apply()
@@ -1007,6 +1017,8 @@ class KeyboardPreferences private constructor(context: Context) {
         const val KEY_CUSTOM_WALLPAPER_URI = "custom_wallpaper_uri"
         const val KEY_WALLPAPER_OPACITY = "custom_wallpaper_opacity"
         const val KEY_WALLPAPER_DIM = "custom_wallpaper_dim"
+        const val KEY_WALLPAPER_BLUR = "custom_wallpaper_blur"
+        const val KEY_WALLPAPER_MATCH_COLORS = "custom_wallpaper_match_colors"
 
         const val KEY_HEIGHT_SCALE = "keyboard_height_scale"
         const val KEY_HEIGHT_SCALE_LANDSCAPE = "keyboard_height_scale_landscape"

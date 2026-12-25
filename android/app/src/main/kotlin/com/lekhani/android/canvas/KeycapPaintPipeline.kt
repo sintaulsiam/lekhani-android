@@ -1390,7 +1390,10 @@ class KeycapPaintPipeline(
 
         val now = SystemClock.uptimeMillis()
         val chromaNow = (now * activeTheme.chromaSpeedScale.coerceIn(0.4f, 2.2f)).toLong()
-        val glowScale = activeTheme.glowIntensity.coerceIn(0.3f, 1.6f)
+        // Good-by-default adaptive glow: richer on dark/neon themes, softer on light/pastel
+        // themes so key labels always stay razor-sharp without extra user tuning.
+        val themeGlowAdapt = if (activeTheme.isDark) 1.0f else 0.72f
+        val glowScale = activeTheme.glowIntensity.coerceIn(0.3f, 1.6f) * themeGlowAdapt
         if (isReactiveRipple) {
             if (pendingDemoRipple && host.width > 0 && host.height > 0) {
                 pendingDemoRipple = false
