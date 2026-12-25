@@ -37,7 +37,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -74,6 +77,7 @@ internal fun EffectsPickerSheet(
     val previewTheme = remember(theme, selectedEffectsMask) {
         theme.copy(pressEffectsMask = selectedEffectsMask)
     }
+    var demoTrigger by remember { mutableIntStateOf(0) }
 
     val tapEffects = remember {
         listOf(
@@ -164,6 +168,7 @@ internal fun EffectsPickerSheet(
                         theme = previewTheme,
                         isEnglish = isEnglish,
                         prefs = prefs,
+                        demoTrigger = demoTrigger,
                     )
                 }
 
@@ -183,9 +188,9 @@ internal fun EffectsPickerSheet(
                             checked = (selectedEffectsMask and option.effect.bit) != 0,
                             isEnglish = isEnglish,
                             onToggle = {
-                                onEffectsMaskChanged(
-                                    PressEffect.toggleInMask(selectedEffectsMask, option.effect)
-                                )
+                                val nextMask = PressEffect.toggleInMask(selectedEffectsMask, option.effect)
+                                onEffectsMaskChanged(nextMask)
+                                if ((nextMask and option.effect.bit) != 0) demoTrigger++
                             },
                         )
                         HorizontalDivider(
@@ -201,9 +206,9 @@ internal fun EffectsPickerSheet(
                             checked = (selectedEffectsMask and option.effect.bit) != 0,
                             isEnglish = isEnglish,
                             onToggle = {
-                                onEffectsMaskChanged(
-                                    PressEffect.toggleInMask(selectedEffectsMask, option.effect)
-                                )
+                                val nextMask = PressEffect.toggleInMask(selectedEffectsMask, option.effect)
+                                onEffectsMaskChanged(nextMask)
+                                if ((nextMask and option.effect.bit) != 0) demoTrigger++
                             },
                         )
                         if (index < motionEffects.lastIndex) {

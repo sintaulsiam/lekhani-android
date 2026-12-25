@@ -53,6 +53,7 @@ internal fun LiveKeyboardMiniPreview(
     prefs: KeyboardPreferences,
     showKeyBordersOverride: Boolean = prefs.showKeyBorders,
     wallpaperVersion: Int = 0,
+    demoTrigger: Int = 0,
 ) {
     var testInput by remember { mutableStateOf("") }
     var previewEnglish by remember(isEnglish) { mutableStateOf(isEnglish) }
@@ -75,6 +76,18 @@ internal fun LiveKeyboardMiniPreview(
                 kotlinx.coroutines.delay(105L)
             }
             kotlinx.coroutines.delay(1_800L)
+        }
+    }
+
+    // Immediate one-shot demo burst when an effect toggle is switched ON
+    LaunchedEffect(demoTrigger) {
+        if (demoTrigger <= 0) return@LaunchedEffect
+        val v = previewViewRef ?: return@LaunchedEffect
+        val burst = listOf("d", "f", "g", "h")
+        kotlinx.coroutines.delay(60L)
+        for (label in burst) {
+            v.triggerPreviewDemoPulse(label)
+            kotlinx.coroutines.delay(115L)
         }
     }
 
