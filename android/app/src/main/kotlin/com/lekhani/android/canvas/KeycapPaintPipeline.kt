@@ -776,14 +776,21 @@ class KeycapPaintPipeline(
     }
 
     /** Triggers a zero-alloc one-shot demo pulse (ripple, shockwave, jelly, trail) at a specific key. */
-    fun triggerDemoPulse(keyIndex: Int, cx: Float, cy: Float) {
+    fun triggerDemoPulse(keyIndex: Int, cx: Float, cy: Float, activeTheme: KeyboardTheme) {
         val now = android.os.SystemClock.uptimeMillis()
-        pendingDemoRipple = true
-        // Directly seed reactive slot at exact key center so multi-key sweeps travel cleanly.
+        // Directly seed reactive slot at exact key center with theme-consistent hue stepping.
         if (reactiveStartMs.isNotEmpty() && cx >= 0f && cy >= 0f) {
             reactiveX[reactiveCursor] = cx
             reactiveY[reactiveCursor] = cy
             reactiveStartMs[reactiveCursor] = now
+            val hueInc = activeTheme.rippleHueStep.coerceIn(0f, 180f)
+            if (hueInc <= 0.01f) {
+                Color.colorToHSV(activeTheme.accentColor, reactiveHsv)
+                reactiveHue[reactiveCursor] = reactiveHsv[0]
+            } else {
+                reactiveHue[reactiveCursor] = reactiveHueStep
+                reactiveHueStep = (reactiveHueStep + hueInc) % 360f
+            }
             reactiveIsSpace[reactiveCursor] = false
             reactiveCursor = (reactiveCursor + 1) % reactiveStartMs.size
             pendingDemoRipple = false

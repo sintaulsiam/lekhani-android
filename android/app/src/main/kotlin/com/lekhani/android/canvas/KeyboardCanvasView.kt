@@ -1078,7 +1078,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
         } ?: resolvedKeys.getOrNull(resolvedKeys.size / 2) ?: return
         val idx = resolvedKeys.indexOf(target)
         if (idx >= 0) {
-            keycapPaintPipeline.triggerDemoPulse(idx, target.bounds.centerX(), target.bounds.centerY())
+            keycapPaintPipeline.triggerDemoPulse(idx, target.bounds.centerX(), target.bounds.centerY(), activeTheme)
             postInvalidateOnAnimation()
         }
     }

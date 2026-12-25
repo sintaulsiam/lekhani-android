@@ -57,15 +57,23 @@ internal fun LiveKeyboardMiniPreview(
     var previewEnglish by remember(isEnglish) { mutableStateOf(isEnglish) }
     var previewShifted by remember { mutableStateOf(false) }
     var previewViewRef by remember { mutableStateOf<KeyboardCanvasView?>(null) }
+    var userInteracted by remember(theme.id) { mutableStateOf(false) }
 
-    // Staggered one-shot demo choreography whenever a theme is selected in Theme Studio.
-    // Shows ripple/wave sweep, jelly bounce, and glowing trail across the home row.
-    LaunchedEffect(theme.id, previewViewRef) {
+    // Satisfying ambient demo sweep whenever a theme is selected in Theme Studio.
+    // Cycles gently across a natural typing arc with smooth hue stepping, and stops
+    // permanently as soon as the user taps any key in the preview.
+    LaunchedEffect(theme.id, previewViewRef, userInteracted) {
+        if (userInteracted) return@LaunchedEffect
         val v = previewViewRef ?: return@LaunchedEffect
-        val keys = listOf("d", "f", "g", "h", "j")
-        keys.forEachIndexed { idx, label ->
-            kotlinx.coroutines.delay(if (idx == 0) 160L else 120L)
-            v.triggerPreviewDemoPulse(label)
+        val path = listOf("s", "d", "f", "g", "h", "j", "k")
+        kotlinx.coroutines.delay(180L)
+        repeat(3) {
+            for (label in path) {
+                if (userInteracted) return@LaunchedEffect
+                v.triggerPreviewDemoPulse(label)
+                kotlinx.coroutines.delay(105L)
+            }
+            kotlinx.coroutines.delay(1_800L)
         }
     }
 
@@ -150,6 +158,7 @@ internal fun LiveKeyboardMiniPreview(
                         setLayout(previewLayout, previewLayoutType, previewShifted)
                         keyListener = object : KeyboardCanvasView.KeyListener {
                             override fun onKey(key: Key, action: KeyAction) {
+                                userInteracted = true
                                 when (action) {
                                     is KeyAction.Character -> {
                                         val ch = if (previewShifted) action.token.uppercase() else action.token
