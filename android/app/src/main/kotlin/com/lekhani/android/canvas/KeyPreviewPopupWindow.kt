@@ -197,8 +197,13 @@ internal class KeyPreviewPopupWindow(context: Context) {
             val density = resources.displayMetrics.density
             val colors = resolvePopupSurfaceColors(theme)
             bgPaint.color = colors.background
-            strokePaint.color = colors.stroke
-            strokePaint.strokeWidth = (theme.borderWidthDp.coerceIn(0.6f, 1.5f) * density)
+            // Subtle accent-tinted rim on dark/glass themes so the popup visually matches the pressed key
+            strokePaint.color = if (theme.isDark) {
+                androidx.core.graphics.ColorUtils.setAlphaComponent(theme.accentColor, 0x88)
+            } else {
+                colors.stroke
+            }
+            strokePaint.strokeWidth = (theme.borderWidthDp.coerceIn(0.75f, 1.5f) * density)
             textPaint.color = colors.label
             cornerScale = theme.cornerRadiusScale.coerceIn(0.25f, 1.45f)
             drawShadow = !theme.isFlat && theme.keyShadowDp > 0f
@@ -216,13 +221,15 @@ internal class KeyPreviewPopupWindow(context: Context) {
         override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
             super.onSizeChanged(w, h, oldw, oldh)
             val density = resources.displayMetrics.density
-            textPaint.textSize = h * 0.42f
-            bgRect.set(0f, 0f, w.toFloat(), h.toFloat())
-            shadowRect.set(0f, 3f * density, w.toFloat(), h + 3f * density)
+            val inset = (strokePaint.strokeWidth * 0.5f).coerceAtLeast(1f)
+            val shadowPad = if (drawShadow) 3f * density else inset
+            textPaint.textSize = (h - shadowPad) * 0.42f
+            bgRect.set(inset, inset, w - inset, h - shadowPad)
+            shadowRect.set(inset, inset + 2f * density, w - inset, h - inset)
         }
 
         override fun onDraw(canvas: Canvas) {
-            val r = (height * 0.20f * cornerScale).coerceIn(2f, height * 0.42f)
+            val r = (bgRect.height() * 0.22f * cornerScale).coerceIn(2f, bgRect.height() * 0.42f)
             if (drawShadow) {
                 canvas.drawRoundRect(shadowRect, r, r, shadowPaint)
             }
