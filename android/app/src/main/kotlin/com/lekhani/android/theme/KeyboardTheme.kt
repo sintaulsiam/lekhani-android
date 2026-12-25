@@ -197,6 +197,12 @@ data class KeyboardTheme(
     val soundPack: String = "",
     val hapticDurationMs: Int = -1,
     val extensionsJson: String = "",
+    // Optional per-theme wallpaper configuration (lets custom themes carry saved photo configs).
+    val wallpaperUri: String = "",
+    val wallpaperOpacity: Float = 0.35f,
+    val wallpaperDim: Float = 0.25f,
+    val wallpaperBlur: Float = 0f,
+    val wallpaperZoom: Float = 1.0f,
 ) {
     /** True when the theme has [effect] active (zero-alloc bitwise check). */
     fun hasPressEffect(effect: PressEffect): Boolean =

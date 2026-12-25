@@ -144,6 +144,13 @@ object ThemeSchema {
             put("chromaSpeedScale", theme.chromaSpeedScale.toDouble())
             put("glowIntensity", theme.glowIntensity.toDouble())
             put("artworkOpacity", theme.artworkOpacity.toDouble())
+            if (theme.wallpaperUri.isNotBlank()) {
+                put("wallpaperUri", theme.wallpaperUri)
+                put("wallpaperOpacity", theme.wallpaperOpacity.toDouble())
+                put("wallpaperDim", theme.wallpaperDim.toDouble())
+                put("wallpaperBlur", theme.wallpaperBlur.toDouble())
+                put("wallpaperZoom", theme.wallpaperZoom.toDouble())
+            }
             put("glassOpacity", theme.glassOpacity.toDouble())
             if (theme.pressEffect != PressEffect.NONE) {
                 put("pressEffect", theme.pressEffect.name)
@@ -635,6 +642,15 @@ object ThemeSchema {
         val artworkOpacity = (styleObj?.optDouble("artworkOpacity", obj.optDouble("artworkOpacity", 1.0)) ?: 1.0)
             .toFloat()
             .let { if (it.isFinite()) it.coerceIn(0.2f, 1.4f) else 1.0f }
+        val wallpaperUri = (styleObj?.optString("wallpaperUri", "") ?: "").ifBlank { obj.optString("wallpaperUri", "") }
+        val wallpaperOpacity = (styleObj?.optDouble("wallpaperOpacity", obj.optDouble("wallpaperOpacity", 0.35)) ?: 0.35)
+            .toFloat().let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0.35f }
+        val wallpaperDim = (styleObj?.optDouble("wallpaperDim", obj.optDouble("wallpaperDim", 0.25)) ?: 0.25)
+            .toFloat().let { if (it.isFinite()) it.coerceIn(0f, 0.85f) else 0.25f }
+        val wallpaperBlur = (styleObj?.optDouble("wallpaperBlur", obj.optDouble("wallpaperBlur", 0.0)) ?: 0.0)
+            .toFloat().let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0f }
+        val wallpaperZoom = (styleObj?.optDouble("wallpaperZoom", obj.optDouble("wallpaperZoom", 1.0)) ?: 1.0)
+            .toFloat().let { if (it.isFinite()) it.coerceIn(1f, 2.5f) else 1.0f }
         val glassOpacity = (styleObj?.optDouble("glassOpacity", obj.optDouble("glassOpacity", 1.0)) ?: 1.0)
             .toFloat()
             .let { if (it.isFinite()) it.coerceIn(0.4f, 1.4f) else 1.0f }
@@ -710,6 +726,11 @@ object ThemeSchema {
             chromaSpeedScale = chromaSpeedScale,
             glowIntensity = glowIntensity,
             artworkOpacity = artworkOpacity,
+            wallpaperUri = wallpaperUri,
+            wallpaperOpacity = wallpaperOpacity,
+            wallpaperDim = wallpaperDim,
+            wallpaperBlur = wallpaperBlur,
+            wallpaperZoom = wallpaperZoom,
             glassOpacity = glassOpacity,
             pressEffect = pressEffect,
             pressEffectsMask = pressEffectsMask,
