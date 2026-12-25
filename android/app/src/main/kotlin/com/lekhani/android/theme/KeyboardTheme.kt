@@ -16,6 +16,7 @@ enum class ThemeCategory(val titleBengali: String, val titleEnglish: String) {
     NEON("নিওন ও সাইবার", "Neon & Cyber"),
     RGB_CHROMA("আরজিবি ডাইনামিক", "RGB & Dynamic"),
     MATERIALS("ম্যাটেরিয়াল ও টেক্সচার", "Materials"),
+    BENGALI_HERITAGE("বাংলার ঐতিহ্য", "Bengali Heritage"),
     CONTRAST_NATURE("কনট্রাস্ট ও প্রকৃতি", "Contrast & Nature"),
     CUSTOM("কাস্টম", "Custom");
 }
@@ -151,7 +152,8 @@ enum class KeySurfaceStyle(val titleBengali: String, val titleEnglish: String) {
     KINTSUGI("কিন্টসুগি", "Kintsugi"),
     TINY_CITY("টাইনি সিটি", "Tiny City"),
     GARDEN_BLOOM("গার্ডেন ব্লুম", "Garden Bloom"),
-    CLOCKWORK("ক্লকওয়ার্ক", "Clockwork");
+    CLOCKWORK("ক্লকওয়ার্ক", "Clockwork"),
+    JAMDANI_WEAVE("জামদানি বুনন", "Jamdani Weave");
 }
 
 /**
@@ -408,6 +410,21 @@ object ThemeRegistry {
     const val ID_LENGTH_METER_DARK = "length_meter_dark"
     const val ID_TYPING_HEATMAP_DARK = "typing_heatmap_dark"
     const val ID_GROW_GARDEN_NIGHT = "grow_a_garden_night"
+
+    // Bengali Heritage, Tactile Physics, Typing-Reactive & Ultra-Minimal Collection
+    const val ID_RICKSHAW_ART = "rickshaw_art"
+    const val ID_MONSOON_SHRABAN = "monsoon_shraban"
+    const val ID_KANTANAGAR_CLAY = "kantanagar_clay"
+    const val ID_JAMDANI_INDIGO_WEAVE = "jamdani_indigo_weave"
+    const val ID_FERROFLUID = "ferrofluid"
+    const val ID_HOURGLASS_DUST = "hourglass_dust"
+    const val ID_BUBBLE_POP = "bubble_pop"
+    const val ID_PENDULUM_LAMP = "pendulum_lamp"
+    const val ID_INK_BLEED = "ink_bleed"
+    const val ID_RHYTHM_GLOW = "rhythm_glow"
+    const val ID_STARFIELD_TRACE = "starfield_trace"
+    const val ID_E_INK_SUNLIGHT = "e_ink_sunlight"
+    const val ID_AMOLED_EMBER = "amoled_ember"
 
     // Legacy Aliases
     const val ID_SAKURA_DUSK = ID_SAKURA_BLOSSOM
@@ -3553,6 +3570,350 @@ object ThemeRegistry {
         keyShadowDp = 1.2f,
     )
 
+    // ── Curated Heritage, Tactile Physics, Reactive & Minimal Collection ─────
+
+    val THEME_RICKSHAW_ART = KeyboardTheme(
+        id = ID_RICKSHAW_ART,
+        nameBengali = "রিকশা আর্ট",
+        nameEnglish = "Rickshaw Art",
+        backgroundColor = 0xFF064E3B.toInt(),
+        bgGradStart = 0xFF047857.toInt(),
+        bgGradEnd = 0xFF064E3B.toInt(),
+        bgGradAngle = 135f,
+        keyNormalColor = 0xFFFFFBEB.toInt(),
+        keyShiftColor = 0xFFFDE68A.toInt(),
+        keySpaceColor = 0xFFFFFBEB.toInt(),
+        keyHasantaColor = 0xFFDC2626.toInt(),
+        keyBorderColor = 0xFFEA580C.toInt(),
+        labelColor = 0xFF1F2937.toInt(),
+        labelDimColor = 0xFF9A3412.toInt(),
+        accentColor = 0xFFFBBF24.toInt(),
+        rippleColor = 0x44DC2626.toInt(),
+        glideStrokeColor = 0xFFFBBF24.toInt(),
+        glideGlowColor = 0x44FBBF24.toInt(),
+        isDark = true,
+        surfaceStyle = KeySurfaceStyle.ART_DECO,
+        cornerRadiusScale = 1.05f,
+        borderWidthDp = 1.1f,
+        category = ThemeCategory.BENGALI_HERITAGE,
+        keyShadowDp = 1.6f,
+    )
+
+    val THEME_MONSOON_SHRABAN = KeyboardTheme(
+        id = ID_MONSOON_SHRABAN,
+        nameBengali = "বর্ষা শ্রাবণ",
+        nameEnglish = "Monsoon Shraban",
+        backgroundColor = 0xFF0F172A.toInt(),
+        bgGradStart = 0xFF0C1A2E.toInt(),
+        bgGradEnd = 0xFF1E3A5F.toInt(),
+        bgGradAngle = 160f,
+        keyNormalColor = 0xB81E293B.toInt(),
+        keyShiftColor = 0xC4164E63.toInt(),
+        keySpaceColor = 0xC21E293B.toInt(),
+        keyHasantaColor = 0xCC0E7490.toInt(),
+        keyBorderColor = 0x3838BDF8.toInt(),
+        labelColor = 0xFFE2E8F0.toInt(),
+        labelDimColor = 0xFF94A3B8.toInt(),
+        accentColor = 0xFF38BDF8.toInt(),
+        rippleColor = 0x3838BDF8.toInt(),
+        glideStrokeColor = 0xFF38BDF8.toInt(),
+        glideGlowColor = 0x3A38BDF8.toInt(),
+        isDark = true,
+        surfaceStyle = KeySurfaceStyle.FROSTED_GLASS,
+        pressEffectsMask = PressEffect.RAIN_ON_GLASS.bit or PressEffect.GLASS_GLINT.bit,
+        cornerRadiusScale = 1.12f,
+        borderWidthDp = 0.75f,
+        category = ThemeCategory.BENGALI_HERITAGE,
+        keyShadowDp = 1.2f,
+    )
+
+    val THEME_KANTANAGAR_CLAY = KeyboardTheme(
+        id = ID_KANTANAGAR_CLAY,
+        nameBengali = "কান্তনগর পোড়ামাটি",
+        nameEnglish = "Kantanagar Clay",
+        backgroundColor = 0xFF431407.toInt(),
+        bgGradStart = 0xFF7C2D12.toInt(),
+        bgGradEnd = 0xFF431407.toInt(),
+        bgGradAngle = 150f,
+        keyNormalColor = 0xFF9A3412.toInt(),
+        keyShiftColor = 0xFF7C2D12.toInt(),
+        keySpaceColor = 0xFF9A3412.toInt(),
+        keyHasantaColor = 0xFFB45309.toInt(),
+        keyBorderColor = 0x44FCD34D.toInt(),
+        labelColor = 0xFFFEF3C7.toInt(),
+        labelDimColor = 0xFFFDBA74.toInt(),
+        accentColor = 0xFFF59E0B.toInt(),
+        rippleColor = 0x3AF59E0B.toInt(),
+        glideStrokeColor = 0xFFF59E0B.toInt(),
+        glideGlowColor = 0x3AF59E0B.toInt(),
+        isDark = true,
+        surfaceStyle = KeySurfaceStyle.MECHANICAL_KEYCAP,
+        cornerRadiusScale = 0.92f,
+        borderWidthDp = 0.9f,
+        category = ThemeCategory.BENGALI_HERITAGE,
+        keyShadowDp = 1.8f,
+    )
+
+    val THEME_JAMDANI_INDIGO_WEAVE = KeyboardTheme(
+        id = ID_JAMDANI_INDIGO_WEAVE,
+        nameBengali = "জামদানি বুনন",
+        nameEnglish = "Jamdani Weave",
+        backgroundColor = 0xFFF8F6F0.toInt(),
+        keyNormalColor = 0xFFFFFFFF.toInt(),
+        keyShiftColor = 0xFFE8EEF7.toInt(),
+        keySpaceColor = 0xFFFFFFFF.toInt(),
+        keyHasantaColor = 0xFF1E3A8A.toInt(),
+        keyBorderColor = 0x261E3A8A.toInt(),
+        labelColor = 0xFF0F172A.toInt(),
+        labelDimColor = 0xFF475569.toInt(),
+        accentColor = 0xFF1E3A8A.toInt(),
+        rippleColor = 0x261E3A8A.toInt(),
+        glideStrokeColor = 0xFF1E3A8A.toInt(),
+        glideGlowColor = 0x281E3A8A.toInt(),
+        isDark = false,
+        surfaceStyle = KeySurfaceStyle.JAMDANI_WEAVE,
+        cornerRadiusScale = 1.0f,
+        borderWidthDp = 0.8f,
+        category = ThemeCategory.BENGALI_HERITAGE,
+        keyShadowDp = 0.9f,
+    )
+
+    val THEME_FERROFLUID = KeyboardTheme(
+        id = ID_FERROFLUID,
+        nameBengali = "ফেরোফ্লুইড",
+        nameEnglish = "Ferrofluid",
+        backgroundColor = 0xFF09090B.toInt(),
+        keyNormalColor = 0xFF18181B.toInt(),
+        keyShiftColor = 0xFF27272A.toInt(),
+        keySpaceColor = 0xFF18181B.toInt(),
+        keyHasantaColor = 0xFF3F3F46.toInt(),
+        keyBorderColor = 0x38E4E4E7.toInt(),
+        labelColor = 0xFFFAFAFA.toInt(),
+        labelDimColor = 0xFFA1A1AA.toInt(),
+        accentColor = 0xFFE4E4E7.toInt(),
+        rippleColor = 0x38E4E4E7.toInt(),
+        glideStrokeColor = 0xFFE4E4E7.toInt(),
+        glideGlowColor = 0x33E4E4E7.toInt(),
+        isDark = true,
+        surfaceStyle = KeySurfaceStyle.LIQUID_CHROME,
+        pressEffectsMask = PressEffect.DEPTH_PARALLAX.bit or PressEffect.GLASS_GLINT.bit or PressEffect.JELLY_SQUASH.bit,
+        cornerRadiusScale = 1.18f,
+        borderWidthDp = 0.8f,
+        category = ThemeCategory.MATERIALS,
+        keyShadowDp = 1.8f,
+    )
+
+    val THEME_HOURGLASS_DUST = KeyboardTheme(
+        id = ID_HOURGLASS_DUST,
+        nameBengali = "বালুঘড়ি",
+        nameEnglish = "Hourglass Dust",
+        backgroundColor = 0xFF1C1611.toInt(),
+        bgGradStart = 0xFF29211A.toInt(),
+        bgGradEnd = 0xFF1C1611.toInt(),
+        bgGradAngle = 180f,
+        keyNormalColor = 0xFF3B2F23.toInt(),
+        keyShiftColor = 0xFF2E241B.toInt(),
+        keySpaceColor = 0xFF3B2F23.toInt(),
+        keyHasantaColor = 0xFF92400E.toInt(),
+        keyBorderColor = 0x33F59E0B.toInt(),
+        labelColor = 0xFFFEF3C7.toInt(),
+        labelDimColor = 0xFFD6C2A3.toInt(),
+        accentColor = 0xFFF59E0B.toInt(),
+        rippleColor = 0x33F59E0B.toInt(),
+        glideStrokeColor = 0xFFF59E0B.toInt(),
+        glideGlowColor = 0x33F59E0B.toInt(),
+        isDark = true,
+        surfaceStyle = KeySurfaceStyle.STANDARD,
+        pressEffectsMask = PressEffect.DRIFT_PARTICLES.bit or PressEffect.SHAKE_JIGGLE.bit or PressEffect.DEPTH_PARALLAX.bit,
+        cornerRadiusScale = 1.05f,
+        borderWidthDp = 0.75f,
+        category = ThemeCategory.MATERIALS,
+        keyShadowDp = 1.4f,
+    )
+
+    val THEME_BUBBLE_POP = KeyboardTheme(
+        id = ID_BUBBLE_POP,
+        nameBengali = "বাবল পপ",
+        nameEnglish = "Bubble Pop",
+        backgroundColor = 0xFFDCE6F2.toInt(),
+        bgGradStart = 0xFFEBF1F8.toInt(),
+        bgGradEnd = 0xFFCBD5E1.toInt(),
+        bgGradAngle = 145f,
+        keyNormalColor = 0xF0FFFFFF.toInt(),
+        keyShiftColor = 0xE6E2E8F0.toInt(),
+        keySpaceColor = 0xF0FFFFFF.toInt(),
+        keyHasantaColor = 0xFFBAE6FD.toInt(),
+        keyBorderColor = 0x66FFFFFF.toInt(),
+        labelColor = 0xFF0F172A.toInt(),
+        labelDimColor = 0xFF475569.toInt(),
+        accentColor = 0xFF0284C7.toInt(),
+        rippleColor = 0x2A0284C7.toInt(),
+        glideStrokeColor = 0xFF0284C7.toInt(),
+        glideGlowColor = 0x2A0284C7.toInt(),
+        isDark = false,
+        surfaceStyle = KeySurfaceStyle.CLAYMORPHIC,
+        pressEffectsMask = PressEffect.JELLY_SQUASH.bit,
+        cornerRadiusScale = 1.45f,
+        borderWidthDp = 0.6f,
+        hapticDurationMs = 10,
+        category = ThemeCategory.MATERIALS,
+        keyShadowDp = 1.6f,
+    )
+
+    val THEME_PENDULUM_LAMP = KeyboardTheme(
+        id = ID_PENDULUM_LAMP,
+        nameBengali = "পেন্ডুলাম ল্যাম্প",
+        nameEnglish = "Pendulum Lamp",
+        backgroundColor = 0xFF141210.toInt(),
+        keyNormalColor = 0xFF231F1B.toInt(),
+        keyShiftColor = 0xFF1C1916.toInt(),
+        keySpaceColor = 0xFF231F1B.toInt(),
+        keyHasantaColor = 0xFF78350F.toInt(),
+        keyBorderColor = 0x29FCD34D.toInt(),
+        labelColor = 0xFFFEF9C3.toInt(),
+        labelDimColor = 0xFFA8A29E.toInt(),
+        accentColor = 0xFFFCD34D.toInt(),
+        rippleColor = 0x30FCD34D.toInt(),
+        glideStrokeColor = 0xFFFCD34D.toInt(),
+        glideGlowColor = 0x30FCD34D.toInt(),
+        isDark = true,
+        surfaceStyle = KeySurfaceStyle.CERAMIC,
+        pressEffectsMask = PressEffect.FOCUS_LAMP.bit or PressEffect.DEPTH_PARALLAX.bit or PressEffect.GLASS_GLINT.bit,
+        cornerRadiusScale = 1.05f,
+        borderWidthDp = 0.7f,
+        category = ThemeCategory.MATERIALS,
+        keyShadowDp = 1.5f,
+    )
+
+    val THEME_INK_BLEED = KeyboardTheme(
+        id = ID_INK_BLEED,
+        nameBengali = "কালির আঁচড়",
+        nameEnglish = "Ink Bleed",
+        backgroundColor = 0xFFF5F0E6.toInt(),
+        keyNormalColor = 0xFFFFFDF9.toInt(),
+        keyShiftColor = 0xFFEAE2D3.toInt(),
+        keySpaceColor = 0xFFFFFDF9.toInt(),
+        keyHasantaColor = 0xFF1E293B.toInt(),
+        keyBorderColor = 0x241E293B.toInt(),
+        labelColor = 0xFF0F172A.toInt(),
+        labelDimColor = 0xFF475569.toInt(),
+        accentColor = 0xFF1E293B.toInt(),
+        rippleColor = 0x281E293B.toInt(),
+        glideStrokeColor = 0xFF1E293B.toInt(),
+        glideGlowColor = 0x281E293B.toInt(),
+        isDark = false,
+        surfaceStyle = KeySurfaceStyle.E_INK_PAPER,
+        pressEffectsMask = PressEffect.KEY_TRAIL.bit,
+        cornerRadiusScale = 0.85f,
+        borderWidthDp = 0.8f,
+        category = ThemeCategory.AESTHETIC,
+        keyShadowDp = 0.6f,
+    )
+
+    val THEME_RHYTHM_GLOW = KeyboardTheme(
+        id = ID_RHYTHM_GLOW,
+        nameBengali = "রিদম গ্লো",
+        nameEnglish = "Rhythm Glow",
+        backgroundColor = 0xFF0B1120.toInt(),
+        keyNormalColor = 0xFF161E31.toInt(),
+        keyShiftColor = 0xFF111827.toInt(),
+        keySpaceColor = 0xFF161E31.toInt(),
+        keyHasantaColor = 0xFF312E81.toInt(),
+        keyBorderColor = 0x336366F1.toInt(),
+        labelColor = 0xFFF1F5F9.toInt(),
+        labelDimColor = 0xFF94A3B8.toInt(),
+        accentColor = 0xFFFB7185.toInt(),
+        rippleColor = 0x44FB7185.toInt(),
+        glideStrokeColor = 0xFFFB7185.toInt(),
+        glideGlowColor = 0x44FB7185.toInt(),
+        isDark = true,
+        isRgbChroma = true,
+        chromaMode = ChromaMode.REACTIVE_RIPPLE,
+        chromaStyle = ChromaStyle.AMBIENT_BREATHE,
+        rippleStyle = RippleStyle.BLOOM,
+        cornerRadiusScale = 1.08f,
+        borderWidthDp = 0.8f,
+        category = ThemeCategory.RGB_CHROMA,
+        keyShadowDp = 1.2f,
+    )
+
+    val THEME_STARFIELD_TRACE = KeyboardTheme(
+        id = ID_STARFIELD_TRACE,
+        nameBengali = "নক্ষত্ররেখা",
+        nameEnglish = "Starfield Trace",
+        backgroundColor = 0xFF050816.toInt(),
+        keyNormalColor = 0xFF0F172A.toInt(),
+        keyShiftColor = 0xFF0B1224.toInt(),
+        keySpaceColor = 0xFF0F172A.toInt(),
+        keyHasantaColor = 0xFF1E3A8A.toInt(),
+        keyBorderColor = 0x3393C5FD.toInt(),
+        labelColor = 0xFFF8FAFC.toInt(),
+        labelDimColor = 0xFF93C5FD.toInt(),
+        accentColor = 0xFF93C5FD.toInt(),
+        rippleColor = 0x3A93C5FD.toInt(),
+        glideStrokeColor = 0xFF93C5FD.toInt(),
+        glideGlowColor = 0x3A93C5FD.toInt(),
+        isDark = true,
+        surfaceStyle = KeySurfaceStyle.CONSTELLATION_DRIFT,
+        pressEffectsMask = PressEffect.KEY_TRAIL.bit or PressEffect.DRIFT_PARTICLES.bit,
+        cornerRadiusScale = 1.05f,
+        borderWidthDp = 0.7f,
+        category = ThemeCategory.NEON,
+        keyShadowDp = 0.8f,
+    )
+
+    val THEME_E_INK_SUNLIGHT = KeyboardTheme(
+        id = ID_E_INK_SUNLIGHT,
+        nameBengali = "ই-ইঙ্ক সানলাইট",
+        nameEnglish = "E-Ink Sunlight",
+        backgroundColor = 0xFFF7F5F0.toInt(),
+        keyNormalColor = 0xFFFFFFFF.toInt(),
+        keyShiftColor = 0xFFE5E2DC.toInt(),
+        keySpaceColor = 0xFFFFFFFF.toInt(),
+        keyHasantaColor = 0xFF111827.toInt(),
+        keyBorderColor = 0xFF111827.toInt(),
+        labelColor = 0xFF111827.toInt(),
+        labelDimColor = 0xFF374151.toInt(),
+        accentColor = 0xFF111827.toInt(),
+        rippleColor = 0x1A111827.toInt(),
+        glideStrokeColor = 0xFF111827.toInt(),
+        glideGlowColor = 0x14111827.toInt(),
+        isDark = false,
+        surfaceStyle = KeySurfaceStyle.E_INK_PAPER,
+        pressEffectsMask = 0,
+        cornerRadiusScale = 0.6f,
+        borderWidthDp = 1.0f,
+        category = ThemeCategory.CONTRAST_NATURE,
+        keyShadowDp = 0f,
+    )
+
+    val THEME_AMOLED_EMBER = KeyboardTheme(
+        id = ID_AMOLED_EMBER,
+        nameBengali = "অ্যামোলেড এম্বার",
+        nameEnglish = "AMOLED Ember",
+        backgroundColor = 0xFF000000.toInt(),
+        keyNormalColor = 0xFF0A0A0A.toInt(),
+        keyShiftColor = 0xFF141414.toInt(),
+        keySpaceColor = 0xFF0A0A0A.toInt(),
+        keyHasantaColor = 0xFF7C2D12.toInt(),
+        keyBorderColor = 0x26F97316.toInt(),
+        labelColor = 0xFFF5F5F4.toInt(),
+        labelDimColor = 0xFFA8A29E.toInt(),
+        accentColor = 0xFFF97316.toInt(),
+        rippleColor = 0x4DF97316.toInt(),
+        glideStrokeColor = 0xFFF97316.toInt(),
+        glideGlowColor = 0x4DF97316.toInt(),
+        isDark = true,
+        isRgbChroma = true,
+        chromaMode = ChromaMode.REACTIVE_RIPPLE,
+        chromaStyle = ChromaStyle.CLEAN_MINIMAL,
+        rippleStyle = RippleStyle.KEY_FADE,
+        cornerRadiusScale = 0.95f,
+        borderWidthDp = 0.65f,
+        category = ThemeCategory.CONTRAST_NATURE,
+        keyShadowDp = 0f,
+    )
+
     val PRESET_THEMES: List<KeyboardTheme> = listOf(
         // Classic & Modern  (flagship dark, OLED black, classic blue, light, hardware & blueprint)
         THEME_FLOW_TEAL,
@@ -3696,6 +4057,25 @@ object ThemeRegistry {
         THEME_LENGTH_METER_DARK,
         THEME_TYPING_HEATMAP_DARK,
         THEME_GROW_GARDEN_NIGHT,
+
+        // Bengali Heritage
+        THEME_RICKSHAW_ART,
+        THEME_MONSOON_SHRABAN,
+        THEME_KANTANAGAR_CLAY,
+        THEME_JAMDANI_INDIGO_WEAVE,
+
+        // Tactile & Physics Materials
+        THEME_FERROFLUID,
+        THEME_HOURGLASS_DUST,
+        THEME_BUBBLE_POP,
+        THEME_PENDULUM_LAMP,
+
+        // Calligraphic, Typing-Reactive & Ultra-Minimal
+        THEME_INK_BLEED,
+        THEME_RHYTHM_GLOW,
+        THEME_STARFIELD_TRACE,
+        THEME_E_INK_SUNLIGHT,
+        THEME_AMOLED_EMBER,
     )
 
     /**
@@ -3705,6 +4085,10 @@ object ThemeRegistry {
     val FEATURED_THEME_IDS: List<String> = listOf(
         ID_CLEAR_GLASS,
         ID_WATER_GLASS,
+        ID_RICKSHAW_ART,
+        ID_JAMDANI_INDIGO_WEAVE,
+        ID_FERROFLUID,
+        ID_AMOLED_EMBER,
         ID_SMOKED_GLASS,
         ID_TIDE_GLASS,
         ID_HOLO_OBSIDIAN,

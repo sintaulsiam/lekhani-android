@@ -321,6 +321,26 @@ internal fun ThemeBackdropPreviewLayer(
                 }
             }
         }
+        KeySurfaceStyle.JAMDANI_WEAVE -> {
+            androidx.compose.foundation.Canvas(modifier = modifier.clip(RoundedCornerShape(cornerRadius))) {
+                val weave = Color(theme.accentColor).copy(alpha = 0.14f)
+                val step = 12.dp.toPx()
+                val stroke = 0.7.dp.toPx()
+                var y = 0f
+                while (y < size.height + step) {
+                    var x = 0f
+                    while (x < size.width + step) {
+                        val half = step * 0.5f
+                        drawLine(weave, androidx.compose.ui.geometry.Offset(x + half, y), androidx.compose.ui.geometry.Offset(x + step, y + half), strokeWidth = stroke)
+                        drawLine(weave, androidx.compose.ui.geometry.Offset(x + step, y + half), androidx.compose.ui.geometry.Offset(x + half, y + step), strokeWidth = stroke)
+                        drawLine(weave, androidx.compose.ui.geometry.Offset(x + half, y + step), androidx.compose.ui.geometry.Offset(x, y + half), strokeWidth = stroke)
+                        drawLine(weave, androidx.compose.ui.geometry.Offset(x, y + half), androidx.compose.ui.geometry.Offset(x + half, y), strokeWidth = stroke)
+                        x += step
+                    }
+                    y += step
+                }
+            }
+        }
         KeySurfaceStyle.TYPEWRITER -> {
             Box(
                 modifier = modifier

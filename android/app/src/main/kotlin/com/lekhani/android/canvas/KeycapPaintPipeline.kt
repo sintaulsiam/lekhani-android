@@ -357,6 +357,24 @@ class KeycapPaintPipeline(
         style = Paint.Style.FILL
         shader = BitmapShader(brushedMetalBitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
     }
+    private val jamdaniBitmap: Bitmap = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888).apply {
+        val weaveCol = Color.argb(18, 30, 58, 138)
+        for (i in 0 until 16) {
+            setPixel(16 - i, i, weaveCol)
+            setPixel(16 + i, i, weaveCol)
+            setPixel(i, 16 + i, weaveCol)
+            setPixel(31 - i, 16 + i, weaveCol)
+        }
+        // Subtle center floral knot inside each diamond
+        setPixel(16, 15, weaveCol)
+        setPixel(15, 16, weaveCol)
+        setPixel(17, 16, weaveCol)
+        setPixel(16, 17, weaveCol)
+    }
+    private val jamdaniPaint = Paint(Paint.DITHER_FLAG).apply {
+        style = Paint.Style.FILL
+        shader = BitmapShader(jamdaniBitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+    }
     private val keyWellPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
         color = 0xFF0A0C0F.toInt()
@@ -2249,10 +2267,12 @@ class KeycapPaintPipeline(
                 } else {
                     0f
                 }
+                // Subtle per-row vertical phase lag so the keyboard behaves like one connected tank
+                val rowLag = (normY - 0.5f) * tiltTracker.bounceVelY * 0.032f
                 val baseFill = (0.34f + tiltTracker.flatness * 0.08f +
-                    tiltTracker.bounceY +
+                    tiltTracker.bounceY + rowLag +
                     kotlin.math.sin(travelPhase) * 0.018f + splashPush)
-                    .coerceIn(0.16f, 0.72f)
+                    .coerceIn(0.08f, 0.88f)
                 // Effective depth along rotated gravity axis smoothly adapts from wide keycap (portrait)
                 // to tall keycap (sideways) so fluid volume feels consistent on all 4 walls.
                 val radG = Math.toRadians(gravityAngleDeg.toDouble())
@@ -2261,12 +2281,12 @@ class KeycapPaintPipeline(
                 val effHalfDepth = (kw * absSin + kh * absCos) * 0.5f
                 val span = kotlin.math.sqrt(kw * kw + kh * kh) * 0.58f
                 val levelY = effHalfDepth * (1f - baseFill * 2f)
-                val waveAmp = kh * (0.026f + tiltTracker.sloshAmp * 0.105f)
+                val waveAmp = kh * (0.028f + tiltTracker.sloshAmp * 0.16f + tiltTracker.vertSloshAmp * 0.08f)
                 val sloshWave = kotlin.math.sin(tiltTracker.sloshPhase + normX * 7.5f * tiltTracker.sloshDirX) *
-                    tiltTracker.sloshAmp * kh * 0.095f + splashSlope * kw * 0.24f
-                // Vertical bounce produces a symmetric central dome/trough rather than only left-right tilt
-                val centerDome = kotlin.math.sin(tiltTracker.sloshPhase * 1.45f + normY * 3.1f) *
-                    tiltTracker.vertSloshAmp * kh * 0.085f + tiltTracker.bounceY * kh * 0.18f
+                    tiltTracker.sloshAmp * kh * 0.24f + splashSlope * kw * 0.30f
+                // Vertical jump produces a dramatic central splash dome / rebound trough
+                val centerDome = kotlin.math.sin(tiltTracker.sloshPhase * 1.35f + normY * 2.8f) *
+                    tiltTracker.vertSloshAmp * kh * 0.22f + tiltTracker.bounceY * kh * 0.34f
                 val crestShift = kotlin.math.sin(travelPhase * 1.35f) * waveAmp
                 val leftY = levelY + sloshWave
                 val rightY = levelY - sloshWave
@@ -2351,7 +2371,8 @@ class KeycapPaintPipeline(
 
                 // Subtle rising micro-bubbles floating opposite gravity (-Y in gravity space)
                 val bubbleEnergy = maxOf(
-                    (tiltTracker.sloshAmp - 0.12f).coerceIn(0f, 1f),
+                    (tiltTracker.sloshAmp - 0.10f).coerceIn(0f, 1f),
+                    (tiltTracker.vertSloshAmp - 0.10f).coerceIn(0f, 1f),
                     if (tiltTracker.splashStartMs > 0L && splashElapsed in 0L..1100L) {
                         (1f - splashElapsed / 1100f) * 0.55f
                     } else 0f,
@@ -2381,18 +2402,20 @@ class KeycapPaintPipeline(
                 canvas.drawPath(motionWavePath, motionMeniscusShadowPaint)
                 motionWavePath.offset(0f, -refractionShift)
 
+                // Whitecap / foam meniscus intensifies dynamically during hard shakes & vertical jumps
+                val foamBoost = maxOf(tiltTracker.sloshAmp, tiltTracker.vertSloshAmp).coerceIn(0f, 1f)
                 motionMeniscusPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
                     0xFFFFFFFF.toInt(),
-                    if (activeTheme.isDark) 0x7A else 0xA8,
+                    ((if (activeTheme.isDark) 0x7A else 0xA8) + (foamBoost * 0x50).toInt()).coerceIn(0, 0xF5),
                 )
-                motionMeniscusPaint.strokeWidth = 1.1f * density
+                motionMeniscusPaint.strokeWidth = (1.1f + foamBoost * 1.35f) * density
                 canvas.drawPath(motionWavePath, motionMeniscusPaint)
 
                 // Hard-shake splash spray flecks momentarily airborne above the wave crest
                 val sprayEnergy = maxOf(tiltTracker.sloshAmp, tiltTracker.vertSloshAmp)
-                if (sprayEnergy > 0.48f) {
-                    val sprayAlpha = (((sprayEnergy - 0.48f) / 0.52f).coerceIn(0f, 1f) *
-                        (if (activeTheme.isDark) 0x90 else 0xB8)).toInt().coerceIn(0, 0xC0)
+                if (sprayEnergy > 0.34f) {
+                    val sprayAlpha = (((sprayEnergy - 0.34f) / 0.66f).coerceIn(0f, 1f) *
+                        (if (activeTheme.isDark) 0xB0 else 0xD8)).toInt().coerceIn(0, 0xE0)
                     motionParticlePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
                         if (activeTheme.isDark) 0xFFE0F2FE.toInt() else 0xFFFFFFFF.toInt(),
                         sprayAlpha,
@@ -2401,8 +2424,8 @@ class KeycapPaintPipeline(
                         val spPhase = (tSec * (2.6f + sp * 0.7f) + i * 0.83f + sp * 1.9f) % 1f
                         val spArc = 4f * spPhase * (1f - spPhase) // parabolic jump above crest
                         val spX = (-0.28f + ((i * 23 + sp * 41) % 56) / 100f) * kw
-                        val spY = levelY - waveAmp - spArc * kh * (0.14f + sp * 0.04f)
-                        canvas.drawCircle(spX, spY, (0.9f + sp * 0.35f) * density, motionParticlePaint)
+                        val spY = levelY - waveAmp - spArc * kh * (0.28f + sp * 0.08f)
+                        canvas.drawCircle(spX, spY, (1.1f + sp * 0.45f) * density, motionParticlePaint)
                     }
                 }
 
@@ -2653,6 +2676,9 @@ class KeycapPaintPipeline(
                 KeySurfaceStyle.E_INK_PAPER -> {
                     surfaceGrainPaint.alpha = 135
                     canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, surfaceGrainPaint)
+                }
+                KeySurfaceStyle.JAMDANI_WEAVE -> {
+                    canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, jamdaniPaint)
                 }
                 KeySurfaceStyle.BRUTALIST -> Unit
                 KeySurfaceStyle.CLAYMORPHIC -> {

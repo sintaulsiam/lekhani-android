@@ -59,6 +59,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardReturn
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Animation
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -132,6 +133,7 @@ fun ThemeCategory.getIcon(): ImageVector = when (this) {
     ThemeCategory.GLASS_GRADIENT -> Icons.Filled.Gradient
     ThemeCategory.RGB_CHROMA -> Icons.Filled.Bolt
     ThemeCategory.MATERIALS -> Icons.Filled.Layers
+    ThemeCategory.BENGALI_HERITAGE -> Icons.Filled.AutoAwesome
     ThemeCategory.NEON -> Icons.Filled.Animation
     ThemeCategory.AESTHETIC -> Icons.Filled.Palette
     ThemeCategory.CLASSIC -> Icons.Filled.Star
@@ -390,6 +392,7 @@ fun ThemeStudioSheet(
                 ThemeCategory.RGB_CHROMA,
                 ThemeCategory.CLASSIC,
                 ThemeCategory.MATERIALS,
+                ThemeCategory.BENGALI_HERITAGE,
                 ThemeCategory.NEON,
                 ThemeCategory.AESTHETIC,
                 ThemeCategory.CONTRAST_NATURE,
@@ -683,6 +686,7 @@ fun ThemeStudioSheet(
                     ThemeCategory.GLASS_GRADIENT,
                     ThemeCategory.RGB_CHROMA,
                     ThemeCategory.MATERIALS,
+                    ThemeCategory.BENGALI_HERITAGE,
                     ThemeCategory.NEON,
                     ThemeCategory.AESTHETIC,
                     ThemeCategory.CLASSIC,
@@ -696,6 +700,7 @@ fun ThemeStudioSheet(
                         ThemeCategory.GLASS_GRADIENT -> if (isEnglish) "Glass" else "গ্লাস"
                         ThemeCategory.RGB_CHROMA -> if (isEnglish) "Chroma" else "ক্রোমা"
                         ThemeCategory.MATERIALS -> if (isEnglish) "Materials" else "ম্যাটেরিয়াল"
+                        ThemeCategory.BENGALI_HERITAGE -> if (isEnglish) "Heritage" else "ঐতিহ্য"
                         ThemeCategory.NEON -> if (isEnglish) "Neon" else "নিওন"
                         ThemeCategory.AESTHETIC -> if (isEnglish) "Aesthetic" else "এসথেটিক"
                         ThemeCategory.CLASSIC -> if (isEnglish) "Classic" else "ক্লাসিক"
