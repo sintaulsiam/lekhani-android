@@ -19,6 +19,8 @@ class EmojiRecentsManager(context: Context) {
     private val favoritesSet: MutableSet<String> = mutableSetOf()
     private val _recentsFlow = MutableStateFlow<List<String>>(emptyList())
     val recentsFlow: StateFlow<List<String>> = _recentsFlow.asStateFlow()
+    private val _favoritesFlow = MutableStateFlow<List<String>>(emptyList())
+    val favoritesFlow: StateFlow<List<String>> = _favoritesFlow.asStateFlow()
 
     init {
         val savedRecents = prefs.getString(KEY_RECENTS, "") ?: ""
@@ -31,6 +33,7 @@ class EmojiRecentsManager(context: Context) {
 
         val savedFavs = prefs.getStringSet(KEY_FAVORITES, emptySet()) ?: emptySet()
         favoritesSet.addAll(savedFavs)
+        _favoritesFlow.value = favoritesSet.toList()
     }
 
     fun addRecent(emoji: String) {
@@ -45,6 +48,21 @@ class EmojiRecentsManager(context: Context) {
         prefs.edit { putString(KEY_RECENTS, recentsList.joinToString(",")) }
     }
 
+    fun removeRecent(emoji: String) {
+        if (recentsList.remove(emoji.trim())) {
+            _recentsFlow.value = recentsList.toList()
+            prefs.edit { putString(KEY_RECENTS, recentsList.joinToString(",")) }
+        }
+    }
+
+    fun clearRecents() {
+        if (recentsList.isNotEmpty()) {
+            recentsList.clear()
+            _recentsFlow.value = emptyList()
+            prefs.edit { remove(KEY_RECENTS) }
+        }
+    }
+
     fun getRecents(): List<String> = recentsList.toList()
 
     fun toggleFavorite(emoji: String): Boolean {
@@ -55,7 +73,8 @@ class EmojiRecentsManager(context: Context) {
             favoritesSet.add(emoji)
             true
         }
-        prefs.edit { putStringSet(KEY_FAVORITES, favoritesSet) }
+        _favoritesFlow.value = favoritesSet.toList()
+        prefs.edit { putStringSet(KEY_FAVORITES, HashSet(favoritesSet)) }
         return isFav
     }
 

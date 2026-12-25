@@ -122,7 +122,15 @@ fun EmojiPickerView(
     val totalPages = 3 + categoryCount
 
     val recents by recentsManager.recentsFlow.collectAsState()
-    val initialPage = remember { if (recents.isNotEmpty()) 0 else 1 }
+    val favorites by recentsManager.favoritesFlow.collectAsState()
+    val catalogVersion by EmojiData.catalogVersion.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            EmojiData.ensureCatalogLoaded(context)
+        }
+    }
+    val initialPage = remember { if (recents.isNotEmpty() || favorites.isNotEmpty()) 0 else 1 }
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { totalPages })
 
     var skinTonePopup by remember { mutableStateOf<SkinTonePopupState?>(null) }
@@ -145,7 +153,7 @@ fun EmojiPickerView(
     val tabPositionsPx = remember { mutableStateMapOf<Int, Pair<Int, Int>>() } // pageIdx -> (x, width)
 
     // Pre-build sections for each emoji category page
-    val emojiCategoryPages = remember(isEnglish, defaultSkinToneIndex) {
+    val emojiCategoryPages = remember(isEnglish, defaultSkinToneIndex, catalogVersion) {
         EmojiData.categories.map { cat ->
             val title = if (isEnglish) {
                 cat.title.substringAfter("(").removeSuffix(")")
@@ -174,7 +182,26 @@ fun EmojiPickerView(
         }
     }
 
-    val recentsSections = remember(recents, isEnglish) {
+    val recentsSections = remember(recents, favorites, isEnglish, catalogVersion) {
+        val list = mutableListOf<EmojiGridSection>()
+        if (favorites.isNotEmpty()) {
+            val favItems = favorites.map { glyph ->
+                val meta = EmojiData.findItemForEmoji(glyph)
+                EmojiGridCell(
+                    text = glyph,
+                    baseEmoji = meta?.emoji ?: glyph,
+                    hasSkinTones = meta?.skinTones?.isNotEmpty() == true,
+                    accessibilityLabel = meta?.name ?: glyph,
+                )
+            }
+            list.add(
+                EmojiGridSection(
+                    id = "favorites",
+                    title = if (isEnglish) "Favorites" else "পছন্দের",
+                    items = favItems,
+                )
+            )
+        }
         val recentItems = recents
             .filter { it.isNotBlank() }
             .map { glyph ->
@@ -186,7 +213,6 @@ fun EmojiPickerView(
                     accessibilityLabel = meta?.name ?: glyph,
                 )
             }
-        val list = mutableListOf<EmojiGridSection>()
         if (recentItems.isNotEmpty()) {
             list.add(
                 EmojiGridSection(

@@ -1,5 +1,11 @@
 package com.lekhani.android.data.emoji
 
+import android.content.Context
+import com.lekhani.android.R
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
 /**
  * A single emoji entry with bilingual keywords and optional skin-tone variations.
  */
@@ -26,7 +32,8 @@ data class EmojiCategory(
  */
 object EmojiData {
 
-    val categories: List<EmojiCategory> = listOf(
+    @Volatile
+    var categories: List<EmojiCategory> = listOf(
         // ── 1. Smileys & Emotion ─────────────────────────────────────────────
         EmojiCategory(
             id = "smileys",
@@ -1088,9 +1095,139 @@ object EmojiData {
         )
     )
 
+    private val _catalogVersion = MutableStateFlow(0)
+    val catalogVersion: StateFlow<Int> = _catalogVersion.asStateFlow()
+
+    @Volatile
+    private var catalogLoaded = false
+
     /** Flat list of all emojis for search indexing */
-    val allEmojis: List<EmojiItem> by lazy {
-        categories.flatMap { it.items }
+    @Volatile
+    var allEmojis: List<EmojiItem> = categories.flatMap { it.items }
+        private set
+
+    /**
+     * Loads the full Unicode 16.0 catalog (`res/raw/emoji_catalog.tsv`, 1,906 base emojis +
+     * 306 with 5-tone RGI skin-tone variants), preserving all existing Bengali/English keywords.
+     * Safe to call from a background thread; idempotent.
+     */
+    fun ensureCatalogLoaded(context: Context) {
+        if (catalogLoaded) return
+        synchronized(this) {
+            if (catalogLoaded) return
+            try {
+                val tonesByBase = HashMap<String, List<String>>(512)
+                val extrasByCat = HashMap<String, MutableList<EmojiItem>>(10)
+                val existingBases = HashSet<String>(allEmojis.size * 2)
+                for (it in allEmojis) existingBases.add(it.emoji)
+
+                context.resources.openRawResource(R.raw.emoji_catalog).bufferedReader(Charsets.UTF_8).use { br ->
+                    var line = br.readLine()
+                    while (line != null) {
+                        if (line.isNotEmpty() && !line.startsWith('#')) {
+                            val parts = line.split('\t')
+                            if (parts.size >= 3) {
+                                val catId = parts[0]
+                                val emoji = parts[1]
+                                val name = parts[2]
+                                val tones = if (parts.size >= 4 && parts[3].isNotEmpty()) {
+                                    parts[3].split(',').filter { it.isNotEmpty() }
+                                } else {
+                                    emptyList()
+                                }
+                                if (tones.isNotEmpty()) {
+                                    tonesByBase[emoji] = tones
+                                }
+                                if (emoji !in existingBases) {
+                                    val kws = name.lowercase().split(' ', '-', '_').filter { it.length >= 2 }
+                                    extrasByCat.getOrPut(catId) { ArrayList() }.add(
+                                        EmojiItem(
+                                            emoji = emoji,
+                                            name = name,
+                                            keywords = kws,
+                                            skinTones = tones,
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                        line = br.readLine()
+                    }
+                }
+
+                val merged = categories.map { cat ->
+                    val updatedExisting = cat.items.map { item ->
+                        if (item.skinTones.isEmpty()) {
+                            val tones = tonesByBase[item.emoji]
+                            if (!tones.isNullOrEmpty()) item.copy(skinTones = tones) else item
+                        } else {
+                            item
+                        }
+                    }
+                    val extras = extrasByCat[cat.id]
+                    if (extras.isNullOrEmpty()) {
+                        cat.copy(items = updatedExisting)
+                    } else {
+                        cat.copy(items = updatedExisting + extras)
+                    }
+                }
+                categories = merged
+                allEmojis = merged.flatMap { it.items }
+                rebuildIndexes()
+                catalogLoaded = true
+                _catalogVersion.value += 1
+            } catch (_: Exception) {
+                // Keep static bundled list if raw catalog cannot be read.
+                catalogLoaded = true
+            }
+        }
+    }
+
+    private fun rebuildIndexes() {
+        val charSet = HashSet<String>(allEmojis.size * 2)
+        val itemMap = HashMap<String, EmojiItem>(allEmojis.size * 2)
+        val inv = HashMap<String, MutableList<String>>(allEmojis.size * 2)
+        val searchList = ArrayList<SearchableEmoji>(allEmojis.size)
+        for (item in allEmojis) {
+            val glyph = item.emoji
+            charSet.add(glyph)
+            itemMap[glyph] = item
+            for (tone in item.skinTones) {
+                itemMap[tone] = item
+            }
+            val nameLower = item.name.lowercase()
+            val kwLowers = item.keywords.map { it.lowercase() }
+            searchList.add(SearchableEmoji(item, nameLower, kwLowers))
+            for (kw in kwLowers) {
+                val token = kw.trim()
+                if (token.isNotEmpty()) {
+                    val list = inv.getOrPut(token) { ArrayList(2) }
+                    if (!list.contains(glyph)) list.add(glyph)
+                }
+            }
+            for (nt in nameLower.split(" ", "_", "-")) {
+                if (nt.length >= 3) {
+                    val list = inv.getOrPut(nt) { ArrayList(2) }
+                    if (!list.contains(glyph)) list.add(glyph)
+                }
+            }
+        }
+        for ((phonetic, synonyms) in PHONETIC_SYNONYMS) {
+            val pToken = phonetic.trim().lowercase()
+            val list = inv.getOrPut(pToken) { ArrayList(2) }
+            for (syn in synonyms) {
+                val matched = inv[syn.trim().lowercase()]
+                if (matched != null) {
+                    for (em in matched) {
+                        if (!list.contains(em)) list.add(em)
+                    }
+                }
+            }
+        }
+        allEmojiCharSet = charSet
+        emojiToItemMap = itemMap
+        invertedIndex = inv
+        searchableEmojis = searchList
     }
 
     /**
@@ -1181,12 +1318,12 @@ object EmojiData {
         "football" to listOf("ফুটবল", "football", "soccer"),
     )
 
-    private val allEmojiCharSet: Set<String> by lazy {
-        allEmojis.map { it.emoji }.toHashSet()
-    }
+    @Volatile
+    private var allEmojiCharSet: Set<String> = allEmojis.map { it.emoji }.toHashSet()
 
     /** Precomputed inverted index mapping search keywords directly to emoji glyphs */
-    private val invertedIndex: Map<String, List<String>> by lazy {
+    @Volatile
+    private var invertedIndex: Map<String, List<String>> = run {
         val map = HashMap<String, MutableList<String>>()
         for (item in allEmojis) {
             val glyph = item.emoji
@@ -1220,7 +1357,8 @@ object EmojiData {
         map
     }
 
-    private val emojiToItemMap: Map<String, EmojiItem> by lazy {
+    @Volatile
+    private var emojiToItemMap: Map<String, EmojiItem> = run {
         val map = HashMap<String, EmojiItem>(allEmojis.size * 2)
         for (item in allEmojis) {
             map[item.emoji] = item
@@ -1285,14 +1423,13 @@ object EmojiData {
         val kwLowers: List<String>
     )
 
-    private val searchableEmojis: List<SearchableEmoji> by lazy {
-        allEmojis.map {
-            SearchableEmoji(
-                item = it,
-                nameLower = it.name.lowercase(),
-                kwLowers = it.keywords.map { kw -> kw.lowercase() }
-            )
-        }
+    @Volatile
+    private var searchableEmojis: List<SearchableEmoji> = allEmojis.map {
+        SearchableEmoji(
+            item = it,
+            nameLower = it.name.lowercase(),
+            kwLowers = it.keywords.map { kw -> kw.lowercase() }
+        )
     }
 
     /**

@@ -356,6 +356,15 @@ class EmojiGridCanvasView @JvmOverloads constructor(
         invalidate()
     }
 
+    fun setEmojiTypeface(typeface: Typeface?) {
+        val next = typeface ?: Typeface.DEFAULT
+        if (cellTextPaint.typeface === next) return
+        cellTextPaint.typeface = next
+        updatePaintMetrics()
+        rebuildRows()
+        invalidate()
+    }
+
     fun setData(
         sections: List<EmojiGridSection>,
         style: CellStyle,
@@ -365,7 +374,15 @@ class EmojiGridCanvasView @JvmOverloads constructor(
             return
         }
         val styleChanged = this.cellStyle != style
-        this.sections = sections
+        // Filter unsupported emoji glyphs once on data load (never in onDraw) to prevent tofu boxes.
+        this.sections = if (style == CellStyle.EMOJI && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            sections.map { sec ->
+                val supported = sec.items.filter { cell -> cellTextPaint.hasGlyph(cell.text) }
+                if (supported.size == sec.items.size) sec else sec.copy(items = supported)
+            }.filter { it.items.isNotEmpty() }
+        } else {
+            sections
+        }
         this.cellStyle = style
         this.showHeaders = showHeaders
         if (styleChanged) {
