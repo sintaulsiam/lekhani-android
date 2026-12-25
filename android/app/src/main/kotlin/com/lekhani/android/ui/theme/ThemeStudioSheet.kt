@@ -475,7 +475,7 @@ fun ThemeStudioSheet(
                             imageVector = if (showSearchBar) Icons.Filled.Close else Icons.Filled.Search,
                             contentDescription = if (isEnglish) "Search" else "খুঁজুন",
                             modifier = Modifier.size(20.dp),
-                            tint = if (showSearchBar || searchQuery.isNotEmpty())
+                            tint = if (!showSearchBar && searchQuery.isNotEmpty())
                                 MaterialTheme.colorScheme.primary
                             else
                                 MaterialTheme.colorScheme.onSurfaceVariant

@@ -333,20 +333,14 @@ class KeycapPaintPipeline(
         style = Paint.Style.FILL
         color = 0x10FFFFFF
     }
-    private val dotMatrixBitmap: Bitmap = Bitmap.createBitmap(18, 18, Bitmap.Config.ARGB_8888).apply {
-        // Crisp 2x2 dot core with subtle anti-aliased halo so Nothing Dot reads clearly on dark OLED
-        val core = 0x52FFFFFF
-        val halo = 0x22FFFFFF
-        setPixel(8, 8, core)
-        setPixel(9, 8, core)
-        setPixel(8, 9, core)
-        setPixel(9, 9, core)
-        setPixel(7, 8, halo)
-        setPixel(10, 8, halo)
-        setPixel(8, 7, halo)
-        setPixel(9, 7, halo)
-        setPixel(8, 10, halo)
-        setPixel(9, 10, halo)
+    private val dotMatrixBitmap: Bitmap = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888).apply {
+        // True anti-aliased circular dot (no jagged setPixel squares/crosses)
+        val c = Canvas(this)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = 0x30FFFFFF
+        }
+        c.drawCircle(16f, 16f, 2.1f, p)
     }
     private val dotMatrixPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
@@ -367,19 +361,20 @@ class KeycapPaintPipeline(
         style = Paint.Style.FILL
         shader = BitmapShader(brushedMetalBitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
     }
-    private val jamdaniBitmap: Bitmap = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888).apply {
-        val weaveCol = Color.argb(18, 30, 58, 138)
-        for (i in 0 until 16) {
-            setPixel(16 - i, i, weaveCol)
-            setPixel(16 + i, i, weaveCol)
-            setPixel(i, 16 + i, weaveCol)
-            setPixel(31 - i, 16 + i, weaveCol)
+    private val jamdaniBitmap: Bitmap = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888).apply {
+        val c = Canvas(this)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.25f
+            color = Color.argb(28, 30, 58, 138)
         }
-        // Subtle center floral knot inside each diamond
-        setPixel(16, 15, weaveCol)
-        setPixel(15, 16, weaveCol)
-        setPixel(17, 16, weaveCol)
-        setPixel(16, 17, weaveCol)
+        c.drawLine(24f, 0f, 48f, 24f, p)
+        c.drawLine(48f, 24f, 24f, 48f, p)
+        c.drawLine(24f, 48f, 0f, 24f, p)
+        c.drawLine(0f, 24f, 24f, 0f, p)
+        // Subtle woven center knot inside each diamond
+        p.style = Paint.Style.FILL
+        c.drawCircle(24f, 24f, 2.1f, p)
     }
     private val jamdaniPaint = Paint(Paint.DITHER_FLAG).apply {
         style = Paint.Style.FILL
