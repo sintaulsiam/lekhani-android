@@ -39,6 +39,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -183,9 +184,10 @@ internal fun EffectsPickerSheet(
                 ) {
                     EffectsSectionHeader(if (isEnglish) "On Tap" else "ট্যাপে")
                     for (option in tapEffects) {
+                        val isChecked = (selectedEffectsMask and option.effect.bit) != 0
                         EffectToggleRow(
                             option = option,
-                            checked = (selectedEffectsMask and option.effect.bit) != 0,
+                            checked = isChecked,
                             isEnglish = isEnglish,
                             onToggle = {
                                 val nextMask = PressEffect.toggleInMask(selectedEffectsMask, option.effect)
@@ -193,6 +195,41 @@ internal fun EffectsPickerSheet(
                                 if ((nextMask and option.effect.bit) != 0) demoTrigger++
                             },
                         )
+                        // Inline Heatmap persistence & clear controls right where users expect them
+                        if (option.effect == PressEffect.HEATMAP && isChecked) {
+                            var heatPersist by remember { mutableStateOf(prefs.heatmapPersistEnabled) }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 52.dp, end = 16.dp, bottom = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = if (isEnglish) "Save heatmap counts" else "হিটম্যাপ হিসাব সংরক্ষণ",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(
+                                    onClick = { prefs.clearHeatmapData() },
+                                ) {
+                                    Text(
+                                        text = if (isEnglish) "Clear" else "মুছুন",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                                Switch(
+                                    checked = heatPersist,
+                                    onCheckedChange = {
+                                        heatPersist = it
+                                        prefs.heatmapPersistEnabled = it
+                                        if (!it) prefs.clearHeatmapData()
+                                    },
+                                )
+                            }
+                        }
                         HorizontalDivider(
                             color = dividerColor,
                             modifier = Modifier.padding(start = 52.dp),

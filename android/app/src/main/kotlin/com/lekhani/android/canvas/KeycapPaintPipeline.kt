@@ -809,6 +809,8 @@ class KeycapPaintPipeline(
     private var jellyKeyIndex: Int = -1
     private var jellyStartMs: Long = 0L
     private var jellyLastPressedIndex: Int = -1
+    private var demoEffectKeyIndex: Int = -1
+    private var demoEffectStartMs: Long = 0L
     private val meterFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
         color = 0xFFF2B84B.toInt()
@@ -869,9 +871,21 @@ class KeycapPaintPipeline(
             jellyKeyIndex = keyIndex
             jellyStartMs = now
             jellyLastPressedIndex = -1
+            demoEffectKeyIndex = keyIndex
+            demoEffectStartMs = now
             trailKeyIndices[trailCursor] = keyIndex
             trailTimeMs[trailCursor] = now
             trailCursor = (trailCursor + 1) % trailKeyIndices.size
+            // Seed warm demo heat counts so Typing Heatmap preview lights up immediately
+            if (activeTheme.hasPressEffect(PressEffect.HEATMAP)) {
+                val ord = heatmapLastLayoutOrdinal.coerceIn(0, heatmapLayoutCount - 1)
+                val map = heatmapByLayout[ord]
+                if (keyIndex in map.indices) {
+                    val bump = map[keyIndex] + 2
+                    map[keyIndex] = bump
+                    if (bump > heatmapMaxByLayout[ord]) heatmapMaxByLayout[ord] = bump
+                }
+            }
         }
     }
 
@@ -2061,10 +2075,14 @@ class KeycapPaintPipeline(
                 } else {
                     jellyKeyIndex = -1
                 }
-            } else if (activeTheme.hasPressEffect(PressEffect.KEY_TILT) && i == host.pressedKeyIndex && !host.isPasswordField && animatorsEnabled) {
+            } else if (activeTheme.hasPressEffect(PressEffect.KEY_TILT) &&
+                (i == host.pressedKeyIndex || (i == demoEffectKeyIndex && (now - demoEffectStartMs) in 0L..260L)) &&
+                !host.isPasswordField && animatorsEnabled
+            ) {
                 canvas.save()
                 canvas.scale(1.0f, 0.94f, drawBounds.centerX(), drawBounds.bottom)
                 jellySaved = true
+                if (i == demoEffectKeyIndex) host.postInvalidateOnAnimation()
             }
             val glassScale = activeTheme.glassOpacity.coerceIn(0.4f, 1.4f)
             val isGlassSurface = activeTheme.surfaceStyle == KeySurfaceStyle.FROSTED_GLASS || activeTheme.hasGradient()
@@ -2350,8 +2368,12 @@ class KeycapPaintPipeline(
                     }
                 }
             }
-            // Kintsugi gold seam flash on press
-            if (activeTheme.hasPressEffect(PressEffect.GOLD_SEAM_FLASH) && i == host.pressedKeyIndex && !host.isPasswordField) {
+            // Kintsugi gold seam flash on press (also animates during demo burst)
+            val isGoldDemo = i == demoEffectKeyIndex && (now - demoEffectStartMs) in 0L..420L
+            if (activeTheme.hasPressEffect(PressEffect.GOLD_SEAM_FLASH) &&
+                (i == host.pressedKeyIndex || isGoldDemo) &&
+                !host.isPasswordField
+            ) {
                 kintsugiPaint.color = 0xDDE5BE56.toInt()
                 kintsugiPaint.strokeWidth = 1.6f * density
                 canvas.drawLine(
@@ -2361,6 +2383,7 @@ class KeycapPaintPipeline(
                     drawBounds.top + drawBounds.height() * 0.24f,
                     kintsugiPaint,
                 )
+                if (isGoldDemo && animatorsEnabled) host.postInvalidateOnAnimation()
             }
 
             // Subtle translucent RGB surface shockwave on reactive ripple themes (keeps labels crisp; skipped on BORDER_WAVE & BEHIND_KEY_WAVE)
@@ -2787,9 +2810,16 @@ class KeycapPaintPipeline(
                         !host.isPasswordField &&
                         host.textLengthBeforeCursor >= 0
                     if (showLengthMeter) {
-                        val len = host.textLengthBeforeCursor
+                        val isMeterDemo = host.textLengthBeforeCursor == 0 && demoEffectStartMs > 0L &&
+                            (now - demoEffectStartMs) in 0L..1200L
+                        val len = if (isMeterDemo) {
+                            (((now - demoEffectStartMs).toFloat() / 1200f) * 96f).toInt().coerceIn(8, 96)
+                        } else {
+                            host.textLengthBeforeCursor
+                        }
                         val over = len > 160
                         val frac = (len.toFloat() / 160f).coerceIn(0f, 1f)
+                        if (isMeterDemo && animatorsEnabled) host.postInvalidateOnAnimation()
                         meterFillPaint.color = if (over) 0xFFC0392B.toInt() else 0xFFF2B84B.toInt()
                         val saveCount = canvas.save()
                         meterClipPath.reset()
