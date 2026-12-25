@@ -377,6 +377,10 @@ class KeyboardPreferences private constructor(context: Context) {
         get() = prefs.getBoolean(KEY_HEATMAP_PERSIST_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_HEATMAP_PERSIST_ENABLED, value).apply()
 
+    var lengthMeterLimit: Int
+        get() = prefs.getInt(KEY_LENGTH_METER_LIMIT, 160).coerceIn(40, 10_000)
+        set(value) = prefs.edit().putInt(KEY_LENGTH_METER_LIMIT, value.coerceIn(40, 10_000)).apply()
+
     var heatmapCountsRaw: String
         get() = prefs.getString(KEY_HEATMAP_COUNTS_RAW, "") ?: ""
         set(value) = prefs.edit().putString(KEY_HEATMAP_COUNTS_RAW, value).apply()
@@ -1144,6 +1148,7 @@ class KeyboardPreferences private constructor(context: Context) {
         const val KEY_TOOLBAR_TOOLS = "toolbar_tools"
         const val KEY_VAULT_TOOLS = "vault_tools"
         const val KEY_HEATMAP_PERSIST_ENABLED = "pref_heatmap_persist_enabled"
+        const val KEY_LENGTH_METER_LIMIT = "pref_length_meter_limit"
         const val KEY_HEATMAP_COUNTS_RAW = "pref_heatmap_counts_raw"
         const val KEY_HEATMAP_RESET_TOKEN = "pref_heatmap_reset_token"
         const val KEY_VOICE_RECOGNITION_MODE = "pref_voice_recognition_mode"

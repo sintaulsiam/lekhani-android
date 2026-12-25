@@ -195,6 +195,46 @@ internal fun EffectsPickerSheet(
                                 if ((nextMask and option.effect.bit) != 0) demoTrigger++
                             },
                         )
+                        // Inline Length Meter limit presets when Length Meter is ON
+                        if (option.effect == PressEffect.LENGTH_METER && isChecked) {
+                            var meterLimit by remember { mutableIntStateOf(prefs.lengthMeterLimit) }
+                            val limits = remember { listOf(160, 280, 500, 1000) }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 52.dp, end = 16.dp, bottom = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = if (isEnglish) "Limit" else "সীমা",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(end = 4.dp),
+                                )
+                                for (preset in limits) {
+                                    val selected = meterLimit == preset
+                                    Surface(
+                                        onClick = {
+                                            meterLimit = preset
+                                            prefs.lengthMeterLimit = preset
+                                            demoTrigger++
+                                        },
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                                        else MaterialTheme.colorScheme.surfaceContainerLow,
+                                    ) {
+                                        Text(
+                                            text = "$preset",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         // Inline Heatmap persistence & clear controls right where users expect them
                         if (option.effect == PressEffect.HEATMAP && isChecked) {
                             var heatPersist by remember { mutableStateOf(prefs.heatmapPersistEnabled) }

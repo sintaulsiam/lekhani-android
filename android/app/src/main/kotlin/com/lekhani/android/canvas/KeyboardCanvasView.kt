@@ -303,6 +303,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
         override val motionMode: KeyboardPreferences.MotionMode get() = this@KeyboardCanvasView.motionMode
         override val isPasswordField: Boolean get() = this@KeyboardCanvasView.isPasswordField
         override val textLengthBeforeCursor: Int get() = this@KeyboardCanvasView.cachedTextLength
+        override val lengthMeterLimit: Int get() = com.lekhani.android.data.settings.KeyboardPreferences.get(context).lengthMeterLimit
         override val isSpaceLayoutCarouselActive: Boolean get() = touchGestureDispatcher.isSpaceLayoutCarouselActive
         override val spaceLayoutDragOffsetPx: Float get() = touchGestureDispatcher.spaceLayoutDragOffsetPx
         override val spaceLayoutStepIndex: Int get() = touchGestureDispatcher.spaceLayoutStepIndex

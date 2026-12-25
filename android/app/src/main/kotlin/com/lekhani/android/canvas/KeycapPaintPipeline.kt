@@ -104,6 +104,7 @@ class KeycapPaintPipeline(
         val motionMode: com.lekhani.android.data.settings.KeyboardPreferences.MotionMode
         val isPasswordField: Boolean
         val textLengthBeforeCursor: Int
+        val lengthMeterLimit: Int get() = 160
         val isSpaceLayoutCarouselActive: Boolean
         val spaceLayoutDragOffsetPx: Float
         val spaceLayoutStepIndex: Int
@@ -2806,19 +2807,20 @@ class KeycapPaintPipeline(
                     val isLabelWave = isContinuousChroma && activeTheme.chromaStyle == ChromaStyle.LABEL_WAVE
                     val prevSmall = if (isLabelWave) labelPaintSmall.color else 0
                     if (isLabelWave) labelPaintSmall.color = labelWaveColor
+                    val isMeterDemo = host.textLengthBeforeCursor <= 0 && demoEffectStartMs > 0L &&
+                        (now - demoEffectStartMs) in 0L..1600L
                     val showLengthMeter = activeTheme.hasPressEffect(PressEffect.LENGTH_METER) &&
                         !host.isPasswordField &&
-                        host.textLengthBeforeCursor >= 0
+                        (host.textLengthBeforeCursor >= 0 || isMeterDemo)
                     if (showLengthMeter) {
-                        val isMeterDemo = host.textLengthBeforeCursor == 0 && demoEffectStartMs > 0L &&
-                            (now - demoEffectStartMs) in 0L..1200L
+                        val limit = host.lengthMeterLimit.coerceIn(40, 10_000)
                         val len = if (isMeterDemo) {
-                            (((now - demoEffectStartMs).toFloat() / 1200f) * 96f).toInt().coerceIn(8, 96)
+                            (((now - demoEffectStartMs).toFloat() / 1600f) * limit * 0.62f).toInt().coerceAtLeast(1)
                         } else {
                             host.textLengthBeforeCursor
                         }
-                        val over = len > 160
-                        val frac = (len.toFloat() / 160f).coerceIn(0f, 1f)
+                        val over = len > limit
+                        val frac = (len.toFloat() / limit.toFloat()).coerceIn(0f, 1f)
                         if (isMeterDemo && animatorsEnabled) host.postInvalidateOnAnimation()
                         meterFillPaint.color = if (over) 0xFFC0392B.toInt() else 0xFFF2B84B.toInt()
                         val saveCount = canvas.save()
@@ -2835,7 +2837,7 @@ class KeycapPaintPipeline(
                         canvas.restoreToCount(saveCount)
                         val prevMeterText = labelPaintSmall.color
                         labelPaintSmall.color = if (over) Color.WHITE else activeTheme.labelColor
-                        canvas.drawText("$len / 160", cx, cySmall, labelPaintSmall)
+                        canvas.drawText("$len / $limit", cx, cySmall, labelPaintSmall)
                         labelPaintSmall.color = prevMeterText
                     } else if (!host.isNumpad && host.spacebarSwipeMode == KeyboardPreferences.SpacebarSwipeMode.LAYOUT_SWITCH && host.enabledLayoutsCount > 1 && !host.isSpaceCursorMoving) {
                         canvas.drawText("‹   $labelText   ›", cx, cySmall, labelPaintSmall)
