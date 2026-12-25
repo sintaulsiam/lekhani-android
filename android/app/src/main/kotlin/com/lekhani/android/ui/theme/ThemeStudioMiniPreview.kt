@@ -92,7 +92,10 @@ internal fun LiveKeyboardMiniPreview(
             .clip(RoundedCornerShape(14.dp)),
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = Color(theme.backgroundColor)),
-        border = BorderStroke(0.5.dp, Color(theme.keyBorderColor).copy(alpha = 0.25f)),
+        border = BorderStroke(
+            0.5.dp,
+            Color(theme.keyBorderColor).copy(alpha = if (theme.isDark) 0.25f else 0.14f),
+        ),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             // Compact live test input bar above the real Canvas keyboard

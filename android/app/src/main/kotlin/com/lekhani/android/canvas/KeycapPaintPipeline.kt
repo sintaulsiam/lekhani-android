@@ -2549,7 +2549,7 @@ class KeycapPaintPipeline(
                                     activeTheme.surfaceStyle == KeySurfaceStyle.DOT_MATRIX ||
                                     activeTheme.surfaceStyle == KeySurfaceStyle.CLAYMORPHIC
                                 val hintX = if (isCapsuleKey) cx else drawBounds.right - 5f * density
-                                val hintY = if (isCapsuleKey) drawBounds.top + 11.5f * density else drawBounds.top + 13f * density
+                                val hintY = if (isCapsuleKey) drawBounds.top + 13.5f * density else drawBounds.top + 13f * density
                                 val isShiftedSpecialHint =
                                     (host.isShifted && key.shiftedHintLabel != null) || hint == "`"
                                 val drawY = if (hint == "`") drawBounds.top + 15.5f * density else hintY
