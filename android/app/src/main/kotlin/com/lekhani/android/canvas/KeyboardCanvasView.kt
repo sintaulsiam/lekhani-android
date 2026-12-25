@@ -1071,6 +1071,18 @@ class KeyboardCanvasView @JvmOverloads constructor(
         alternatePopup.dismiss()
     }
 
+    /** Triggers a gentle one-shot demo effect near the center row (for Theme Studio previews). */
+    fun triggerPreviewDemoPulse() {
+        val center = resolvedKeys.firstOrNull {
+            it.key.label.equals("g", ignoreCase = true) || it.key.label.equals("h", ignoreCase = true)
+        } ?: resolvedKeys.getOrNull(resolvedKeys.size / 2) ?: return
+        val idx = resolvedKeys.indexOf(center)
+        if (idx >= 0) {
+            keycapPaintPipeline.triggerDemoPulse(idx, center.bounds.centerX(), center.bounds.centerY())
+            postInvalidateOnAnimation()
+        }
+    }
+
     /** Immediately halts all in-flight canvas ripples, shockwaves, jelly squash, and key trails. */
     fun clearTransientEffects() {
         keycapPaintPipeline.clearTransientEffects()

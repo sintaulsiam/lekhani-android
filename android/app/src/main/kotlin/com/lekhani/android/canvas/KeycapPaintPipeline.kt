@@ -775,6 +775,23 @@ class KeycapPaintPipeline(
         heatmapDirty = false
     }
 
+    /** Triggers a gentle one-shot demo ripple/shockwave/jelly pulse for Theme Studio previews. */
+    fun triggerDemoPulse(keyIndex: Int, cx: Float, cy: Float) {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (keyIndex in reactiveStartMs.indices) {
+            reactiveStartMs[keyIndex] = now
+        }
+        shockwaveTime = now
+        shockwaveX = cx
+        shockwaveY = cy
+        lastShockwavePressedIndex = -1
+        if (keyIndex >= 0) {
+            jellyKeyIndex = keyIndex
+            jellyStartMs = now
+            jellyLastPressedIndex = -1
+        }
+    }
+
     /** Clears all in-flight transient animations (ripples, shockwaves, jelly, key trails). */
     fun clearTransientEffects() {
         reactiveStartMs.fill(0L)

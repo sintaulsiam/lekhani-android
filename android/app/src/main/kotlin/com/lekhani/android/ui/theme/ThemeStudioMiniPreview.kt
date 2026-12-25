@@ -15,6 +15,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +56,14 @@ internal fun LiveKeyboardMiniPreview(
     var testInput by remember { mutableStateOf("") }
     var previewEnglish by remember(isEnglish) { mutableStateOf(isEnglish) }
     var previewShifted by remember { mutableStateOf(false) }
+    var previewViewRef by remember { mutableStateOf<KeyboardCanvasView?>(null) }
+
+    // One-shot ambient demo pulse whenever the user selects a new theme in Theme Studio.
+    // Real user taps take over immediately without interfering.
+    LaunchedEffect(theme.id, previewViewRef) {
+        val v = previewViewRef ?: return@LaunchedEffect
+        v.postDelayed({ v.triggerPreviewDemoPulse() }, 180L)
+    }
 
     val previewLayoutType = if (previewEnglish) {
         LekhaniLayoutType.ENGLISH
@@ -128,6 +137,7 @@ internal fun LiveKeyboardMiniPreview(
                     .clip(RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp)),
                 factory = { ctx ->
                     KeyboardCanvasView(ctx).apply {
+                        previewViewRef = this
                         setNavBarBottomInsetPx(0)
                         setLiveBottomChin(0f)
                         setLiveHeightScale(0.86f)
