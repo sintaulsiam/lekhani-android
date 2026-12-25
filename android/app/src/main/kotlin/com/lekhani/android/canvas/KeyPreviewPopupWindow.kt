@@ -6,22 +6,23 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
-import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
-import android.widget.PopupWindow
+import android.widget.FrameLayout
 import com.lekhani.android.theme.KeyboardTheme
 
 /**
  * KeyPreviewPopupWindow
- * A lightweight [PopupWindow] that renders the key-press preview bubble
- * (the "keycap" that floats above the pressed key).
  *
- * Rendering happens in its own window layer — completely outside the
- * [KeyboardCanvasView] bounds — so the bubble is always visible on every row,
- * including row 1, without colliding with the CandidateStripView above.
+ * Gboard-style **in-window** key preview renderer.
+ * Draws directly inside a lightweight, zero-touch overlay [View] attached to the IME's own
+ * root [FrameLayout] — **no `PopupWindow` is ever created**.
  *
- * Performance: zero allocations in [PreviewView.onDraw]. All Paint and RectF
- * objects are pre-allocated at construction.
+ * Benefits:
+ *   - 100% impossible to block Messenger/WhatsApp's Send button or trigger Android 12+
+ *     cross-app untrusted-touch blocking (even for 1 ms).
+ *   - Zero `SurfaceFlinger` / `BufferQueue` churn, zero flying/sliding animations, zero stale flash.
+ *   - Strictly zero runtime allocations inside `onDraw()` / `show()`.
  */
 internal data class PopupSurfaceColors(
     val background: Int,
@@ -60,61 +61,40 @@ internal fun resolvePopupSurfaceColors(theme: KeyboardTheme): PopupSurfaceColors
 
 internal class KeyPreviewPopupWindow(context: Context) {
 
-    // ── Content view ──────────────────────────────────────────────────────────
-
+    // ── In-window overlay view (never a PopupWindow) ──────────────────────────
     private val previewView = PreviewView(context)
+    private val anchorLoc = IntArray(2)
+    private val overlayLoc = IntArray(2)
+    private var attachedParent: FrameLayout? = null
 
-    // Pre-allocated coordinate buffer (zero allocation per tap)
-    private val viewLocation = IntArray(2)
-    private var lastOverlayX = Int.MIN_VALUE
-    private var lastOverlayY = Int.MIN_VALUE
-    private var lastOverlayW = -1
-    private var lastOverlayH = -1
+    val isShowing: Boolean get() = previewView.isBubbleVisible
 
-    // Auto-detach the overlay window 180 ms after the user stops touching keys so it never
-    // sits above Messenger/WhatsApp's Send button (or triggers Android 12+ untrusted-touch
-    // blocking), while staying alive across rapid consecutive keystrokes (zero BufferQueue churn).
-    private val hideOverlayRunnable = Runnable {
-        if (!previewView.isBubbleVisible && popup.isShowing) {
-            popup.dismiss()
-            lastOverlayX = Int.MIN_VALUE
-            lastOverlayY = Int.MIN_VALUE
-            lastOverlayW = -1
-            lastOverlayH = -1
-        }
+    /**
+     * Attaches the zero-touch preview overlay [View] directly inside the IME root [FrameLayout]
+     * so previews render over the candidate strip & keys while remaining 100% inside the IME window.
+     */
+    fun attachToRoot(root: FrameLayout) {
+        if (attachedParent === root && previewView.parent === root) return
+        (previewView.parent as? FrameLayout)?.removeView(previewView)
+        attachedParent = root
+        root.addView(
+            previewView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            ),
+        )
     }
 
-    // ── PopupWindow ───────────────────────────────────────────────────────────
-    // Single stationary overlay window spanning the keyboard plus a top headroom margin
-    // for row-1 popups. Individual key previews are positioned purely on Canvas inside
-    // PreviewView.onDraw() so taps never trigger WindowManager move transactions (no "flying"
-    // bubble across keys, no stale position flash, and zero BufferQueue teardown churn).
-    private val popup = PopupWindow(
-        previewView,
-        1,
-        1,
-        false,
-    ).apply {
-        isClippingEnabled = false       // Allow drawing above the IME strip
-        isTouchable = false             // Pass all touches through
-        isFocusable = false             // Never steal input focus
-        isOutsideTouchable = false
-        inputMethodMode = PopupWindow.INPUT_METHOD_NOT_NEEDED
-        animationStyle = 0              // Zero fade/window-transition delay on rapid typing
-        setBackgroundDrawable(null)     // Prevent default rectangular window frame/shadow
-        elevation = 0f                  // Shadow is drawn cleanly inside PreviewView itself
-    }
-
-    val isShowing: Boolean get() = popup.isShowing && previewView.isBubbleVisible
-
-    // ── Public API ────────────────────────────────────────────────────────────
+    /** Returns the underlying overlay view (used by service layer if re-ordering children). */
+    fun getOverlayView(): View = previewView
 
     fun applyTheme(theme: KeyboardTheme) {
         previewView.applyTheme(theme)
     }
 
     /**
-     * Show or reposition the key preview bubble instantly on Canvas.
+     * Show or reposition the key preview bubble instantly inside the IME's own window.
      */
     fun show(
         anchor: View,
@@ -125,81 +105,49 @@ internal class KeyPreviewPopupWindow(context: Context) {
         keyBottom: Float,
         density: Float,
     ) {
-        previewView.removeCallbacks(hideOverlayRunnable)
-        val anchorW = anchor.width
-        val anchorH = anchor.height
-        if (anchorW <= 0 || anchorH <= 0) return
+        val parent = attachedParent ?: return
+        if (previewView.parent !== parent) return
+        val overlayW = previewView.width
+        val overlayH = previewView.height
+        if (overlayW <= 0 || overlayH <= 0) return
 
         val keyW = keyRight - keyLeft
         val keyH = keyBottom - keyTop
-        val popupW = (keyW * 1.35f).coerceAtLeast(48f * density)
-        val popupH = (keyH * 1.25f).coerceAtLeast(50f * density)
-        val topHeadroom = (popupH + 16f * density).toInt()
+        val popupW = (keyW * 1.32f).coerceAtLeast(44f * density)
+        val popupH = (keyH * 1.15f).coerceAtLeast(44f * density)
 
-        anchor.getLocationInWindow(viewLocation)
-        val overlayX = viewLocation[0]
-        val overlayY = viewLocation[1] - topHeadroom
-        val overlayW = anchorW
-        val overlayH = anchorH + topHeadroom
+        anchor.getLocationInWindow(anchorLoc)
+        previewView.getLocationInWindow(overlayLoc)
+        val offsetX = (anchorLoc[0] - overlayLoc[0]).toFloat()
+        val offsetY = (anchorLoc[1] - overlayLoc[1]).toFloat()
 
-        if (!popup.isShowing) {
-            popup.width = overlayW
-            popup.height = overlayH
-            popup.showAtLocation(anchor, Gravity.NO_GRAVITY, overlayX, overlayY)
-            lastOverlayX = overlayX
-            lastOverlayY = overlayY
-            lastOverlayW = overlayW
-            lastOverlayH = overlayH
-        } else if (overlayX != lastOverlayX || overlayY != lastOverlayY ||
-            overlayW != lastOverlayW || overlayH != lastOverlayH
-        ) {
-            popup.update(overlayX, overlayY, overlayW, overlayH)
-            lastOverlayX = overlayX
-            lastOverlayY = overlayY
-            lastOverlayW = overlayW
-            lastOverlayH = overlayH
-        }
-
-        // Compute bubble bounds in overlay-local Canvas coordinates (instant, zero WM animation)
-        val keyCenterX = keyLeft + keyW * 0.5f
+        val keyCenterX = offsetX + keyLeft + keyW * 0.5f
         val bubbleLeft = (keyCenterX - popupW * 0.5f)
-            .coerceIn(4f * density, (overlayW - popupW - 4f * density).coerceAtLeast(4f * density))
-        val bubbleTop = topHeadroom + keyTop - popupH - 6f * density
+            .coerceIn(3f * density, (overlayW - popupW - 3f * density).coerceAtLeast(3f * density))
+        // Clamp cleanly inside the IME window (rises into the candidate strip for Row 1, never outside).
+        val rawTop = offsetY + keyTop - popupH - 4f * density
+        val bubbleTop = rawTop.coerceAtLeast(2f * density)
+        val bubbleBottom = (bubbleTop + popupH).coerceAtMost(overlayH - 2f * density)
+
+        previewView.bringToFront()
         previewView.showBubble(
             newLabel = label,
             left = bubbleLeft,
             top = bubbleTop,
             right = bubbleLeft + popupW,
-            bottom = bubbleTop + popupH,
+            bottom = bubbleBottom,
             density = density,
         )
     }
 
-    /**
-     * Hide the preview bubble immediately on Canvas and schedule overlay detachment 180 ms later
-     * so rapid typing keeps zero BufferQueue churn while Messenger/WhatsApp buttons above the
-     * keyboard are never covered when idle.
-     */
     fun dismiss() {
         previewView.hideBubble()
-        previewView.removeCallbacks(hideOverlayRunnable)
-        if (popup.isShowing) {
-            previewView.postDelayed(hideOverlayRunnable, 180L)
-        }
     }
 
-    /**
-     * Permanently dismiss the underlying PopupWindow when the keyboard detaches from the window
-     * so no WindowLeaked exception occurs.
-     */
     fun dismissPermanently() {
-        previewView.removeCallbacks(hideOverlayRunnable)
         previewView.hideBubble()
-        lastOverlayX = Int.MIN_VALUE
-        lastOverlayY = Int.MIN_VALUE
-        lastOverlayW = -1
-        lastOverlayH = -1
-        if (popup.isShowing) popup.dismiss()
+        (previewView.parent as? FrameLayout)?.removeView(previewView)
+        attachedParent = null
     }
 
     // ── Content view implementation ───────────────────────────────────────────
@@ -211,6 +159,16 @@ internal class KeyPreviewPopupWindow(context: Context) {
         private var drawShadow: Boolean = true
         var isBubbleVisible: Boolean = false
             private set
+
+        init {
+            isClickable = false
+            isFocusable = false
+            isFocusableInTouchMode = false
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+
+        // Always pass every touch straight through to underlying IME views.
+        override fun onTouchEvent(event: MotionEvent): Boolean = false
 
         // Pre-allocated paints (zero allocation in onDraw)
         private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -239,7 +197,6 @@ internal class KeyPreviewPopupWindow(context: Context) {
             val density = resources.displayMetrics.density
             val colors = resolvePopupSurfaceColors(theme)
             bgPaint.color = colors.background
-            // Subtle accent-tinted rim on dark/glass themes so the popup visually matches the pressed key
             strokePaint.color = if (theme.isDark) {
                 androidx.core.graphics.ColorUtils.setAlphaComponent(theme.accentColor, 0x88)
             } else {
@@ -264,7 +221,7 @@ internal class KeyPreviewPopupWindow(context: Context) {
             val inset = (strokePaint.strokeWidth * 0.5f).coerceAtLeast(1f)
             val shadowPad = if (drawShadow) 3f * density else inset
             val bubbleH = (bottom - top - shadowPad).coerceAtLeast(1f)
-            textPaint.textSize = bubbleH * 0.42f
+            textPaint.textSize = bubbleH * 0.44f
             bgRect.set(left + inset, top + inset, right - inset, bottom - shadowPad)
             shadowRect.set(left + inset, top + inset + 2f * density, right - inset, bottom - inset)
             isBubbleVisible = true

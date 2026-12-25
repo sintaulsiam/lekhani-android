@@ -1640,6 +1640,8 @@ class LekhaniInputMethodService : InputMethodService() {
             )
         )
 
+        // Attach Gboard-style in-window key preview overlay inside rootLayout (zero PopupWindow).
+        canvasView.attachKeyPreviewOverlay(rootLayout)
         applyFloatingCardLayout(keyboardPrefs.formFactor)
         return rootLayout
     }

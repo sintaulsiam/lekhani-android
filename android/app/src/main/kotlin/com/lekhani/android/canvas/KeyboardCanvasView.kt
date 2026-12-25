@@ -787,6 +787,11 @@ class KeyboardCanvasView @JvmOverloads constructor(
         invalidate()
     }
 
+    /** Attaches the Gboard-style in-window key preview overlay directly inside the IME root. */
+    fun attachKeyPreviewOverlay(root: android.widget.FrameLayout) {
+        keyPreviewPopup.attachToRoot(root)
+    }
+
     /**
      * Loads a background wallpaper image with memory-safe downsampling.
      */
