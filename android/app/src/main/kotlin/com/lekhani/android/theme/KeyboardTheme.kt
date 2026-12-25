@@ -369,6 +369,7 @@ object ThemeRegistry {
     const val ID_EMBER_FORGE = "ember_forge"
     const val ID_CLEAR_GLASS = "clear_glass"
     const val ID_SMOKED_GLASS = "smoked_glass"
+    const val ID_WATER_GLASS = "water_glass"
 
     // Balanced Light & Solid Classics
     const val ID_PURE_CHALK = "pure_chalk"
@@ -3438,6 +3439,34 @@ object ThemeRegistry {
         keyShadowDp = 1.2f,
     )
 
+    val THEME_WATER_GLASS = KeyboardTheme(
+        id = ID_WATER_GLASS,
+        nameBengali = "ওয়াটার গ্লাস",
+        nameEnglish = "Water Glass",
+        backgroundColor = 0xFFE6F0F8.toInt(),
+        bgGradStart = 0xFFF5F9FD.toInt(),
+        bgGradEnd = 0xFFD6E6F4.toInt(),
+        bgGradAngle = 150f,
+        keyNormalColor = 0xA8FFFFFF.toInt(),
+        keyShiftColor = 0xB8E2ECF5.toInt(),
+        keySpaceColor = 0xBAFFFFFF.toInt(),
+        keyHasantaColor = 0xB8D4E4F2.toInt(),
+        keyBorderColor = 0x62FFFFFF.toInt(),
+        labelColor = 0xFF0F172A.toInt(),
+        labelDimColor = 0xFF475569.toInt(),
+        accentColor = 0xFF38BDF8.toInt(),
+        rippleColor = 0x2A38BDF8.toInt(),
+        glideStrokeColor = 0xFF0EA5E9.toInt(),
+        glideGlowColor = 0x3338BDF8.toInt(),
+        isDark = false,
+        surfaceStyle = KeySurfaceStyle.FROSTED_GLASS,
+        pressEffectsMask = PressEffect.LIQUID_FLUID.bit or PressEffect.GLASS_GLINT.bit or PressEffect.DEPTH_PARALLAX.bit,
+        cornerRadiusScale = 1.15f,
+        borderWidthDp = 0.75f,
+        category = ThemeCategory.GLASS_GRADIENT,
+        keyShadowDp = 1.0f,
+    )
+
     val PRESET_THEMES: List<KeyboardTheme> = listOf(
         // Classic & Modern  (flagship dark, OLED black, classic blue, light, hardware & blueprint)
         THEME_FLOW_TEAL,
@@ -3554,6 +3583,7 @@ object ThemeRegistry {
         THEME_EMBER_FORGE,
         THEME_CLEAR_GLASS,
         THEME_SMOKED_GLASS,
+        THEME_WATER_GLASS,
 
         // Balanced Light & Solid Classics
         THEME_PURE_CHALK,
@@ -3585,6 +3615,7 @@ object ThemeRegistry {
      */
     val FEATURED_THEME_IDS: List<String> = listOf(
         ID_CLEAR_GLASS,
+        ID_WATER_GLASS,
         ID_SMOKED_GLASS,
         ID_TIDE_GLASS,
         ID_HOLO_OBSIDIAN,
