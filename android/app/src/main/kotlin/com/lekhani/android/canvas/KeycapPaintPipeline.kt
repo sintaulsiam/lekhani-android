@@ -2367,9 +2367,9 @@ class KeycapPaintPipeline(
                     if (band < 0.28f) {
                         val env = (1f - sSec / 0.90f) * (1f - band / 0.28f) * tiltTracker.splashStrength
                         val osc = kotlin.math.sin((dist - waveFront) * 26f)
-                        splashPush = osc * env * 0.14f
+                        splashPush = osc * env * 0.08f
                         val dirSign = if (dxTap >= 0f) 1f else -1f
-                        splashSlope = dirSign * env * 0.22f
+                        splashSlope = dirSign * env * 0.14f
                         if (animatorsEnabled) needsMotionFrame = true
                     }
                 }
@@ -2386,11 +2386,11 @@ class KeycapPaintPipeline(
                     0f
                 }
                 // Subtle per-row vertical phase lag so the keyboard behaves like one connected tank
-                val rowLag = (normY - 0.5f) * tiltTracker.bounceVelY * 0.032f
-                val baseFill = (0.34f + tiltTracker.flatness * 0.08f +
+                val rowLag = (normY - 0.5f) * tiltTracker.bounceVelY * 0.024f
+                val baseFill = (0.34f + tiltTracker.flatness * 0.06f +
                     tiltTracker.bounceY + rowLag +
-                    kotlin.math.sin(travelPhase) * 0.018f + splashPush)
-                    .coerceIn(0.08f, 0.88f)
+                    kotlin.math.sin(travelPhase) * 0.014f + splashPush)
+                    .coerceIn(0.16f, 0.72f)
                 // Effective depth along rotated gravity axis smoothly adapts from wide keycap (portrait)
                 // to tall keycap (sideways) so fluid volume feels consistent on all 4 walls.
                 val radG = Math.toRadians(gravityAngleDeg.toDouble())
@@ -2399,12 +2399,12 @@ class KeycapPaintPipeline(
                 val effHalfDepth = (kw * absSin + kh * absCos) * 0.5f
                 val span = kotlin.math.sqrt(kw * kw + kh * kh) * 0.58f
                 val levelY = effHalfDepth * (1f - baseFill * 2f)
-                val waveAmp = kh * (0.028f + tiltTracker.sloshAmp * 0.16f + tiltTracker.vertSloshAmp * 0.08f)
+                val waveAmp = kh * (0.022f + tiltTracker.sloshAmp * 0.10f + tiltTracker.vertSloshAmp * 0.05f)
                 val sloshWave = kotlin.math.sin(tiltTracker.sloshPhase + normX * 7.5f * tiltTracker.sloshDirX) *
-                    tiltTracker.sloshAmp * kh * 0.24f + splashSlope * kw * 0.30f
-                // Vertical jump produces a dramatic central splash dome / rebound trough
+                    tiltTracker.sloshAmp * kh * 0.14f + splashSlope * kw * 0.20f
+                // Vertical jump produces a clear central crest on shakes while staying calm when typing
                 val centerDome = kotlin.math.sin(tiltTracker.sloshPhase * 1.35f + normY * 2.8f) *
-                    tiltTracker.vertSloshAmp * kh * 0.22f + tiltTracker.bounceY * kh * 0.34f
+                    tiltTracker.vertSloshAmp * kh * 0.13f + tiltTracker.bounceY * kh * 0.22f
                 val crestShift = kotlin.math.sin(travelPhase * 1.35f) * waveAmp
                 val leftY = levelY + sloshWave
                 val rightY = levelY - sloshWave
@@ -2489,10 +2489,10 @@ class KeycapPaintPipeline(
 
                 // Subtle rising micro-bubbles floating opposite gravity (-Y in gravity space)
                 val bubbleEnergy = maxOf(
-                    (tiltTracker.sloshAmp - 0.10f).coerceIn(0f, 1f),
-                    (tiltTracker.vertSloshAmp - 0.10f).coerceIn(0f, 1f),
-                    if (tiltTracker.splashStartMs > 0L && splashElapsed in 0L..1100L) {
-                        (1f - splashElapsed / 1100f) * 0.55f
+                    (tiltTracker.sloshAmp - 0.24f).coerceIn(0f, 1f),
+                    (tiltTracker.vertSloshAmp - 0.24f).coerceIn(0f, 1f),
+                    if (tiltTracker.splashStartMs > 0L && splashElapsed in 0L..900L) {
+                        (1f - splashElapsed / 900f) * 0.32f
                     } else 0f,
                 )
                 if (bubbleEnergy > 0.06f) {
@@ -2520,20 +2520,20 @@ class KeycapPaintPipeline(
                 canvas.drawPath(motionWavePath, motionMeniscusShadowPaint)
                 motionWavePath.offset(0f, -refractionShift)
 
-                // Whitecap / foam meniscus intensifies dynamically during hard shakes & vertical jumps
-                val foamBoost = maxOf(tiltTracker.sloshAmp, tiltTracker.vertSloshAmp).coerceIn(0f, 1f)
+                // Whitecap / foam meniscus stays crisp during typing and thickens only on real shakes
+                val foamBoost = ((maxOf(tiltTracker.sloshAmp, tiltTracker.vertSloshAmp) - 0.25f) / 0.75f).coerceIn(0f, 1f)
                 motionMeniscusPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
                     0xFFFFFFFF.toInt(),
-                    ((if (activeTheme.isDark) 0x7A else 0xA8) + (foamBoost * 0x50).toInt()).coerceIn(0, 0xF5),
+                    ((if (activeTheme.isDark) 0x66 else 0x8E) + (foamBoost * 0x55).toInt()).coerceIn(0, 0xF0),
                 )
-                motionMeniscusPaint.strokeWidth = (1.1f + foamBoost * 1.35f) * density
+                motionMeniscusPaint.strokeWidth = (1.0f + foamBoost * 1.25f) * density
                 canvas.drawPath(motionWavePath, motionMeniscusPaint)
 
-                // Hard-shake splash spray flecks momentarily airborne above the wave crest
+                // Hard-shake splash spray flecks reserved strictly for real shakes/flicks
                 val sprayEnergy = maxOf(tiltTracker.sloshAmp, tiltTracker.vertSloshAmp)
-                if (sprayEnergy > 0.34f) {
-                    val sprayAlpha = (((sprayEnergy - 0.34f) / 0.66f).coerceIn(0f, 1f) *
-                        (if (activeTheme.isDark) 0xB0 else 0xD8)).toInt().coerceIn(0, 0xE0)
+                if (sprayEnergy > 0.62f) {
+                    val sprayAlpha = (((sprayEnergy - 0.62f) / 0.38f).coerceIn(0f, 1f) *
+                        (if (activeTheme.isDark) 0xA8 else 0xCC)).toInt().coerceIn(0, 0xD8)
                     motionParticlePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
                         if (activeTheme.isDark) 0xFFE0F2FE.toInt() else 0xFFFFFFFF.toInt(),
                         sprayAlpha,

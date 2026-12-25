@@ -127,7 +127,8 @@ class DeviceTiltTracker(context: Context) : SensorEventListener {
         splashY = normY.coerceIn(0f, 1f)
         splashStartMs = SystemClock.uptimeMillis()
         splashStrength = strength.coerceIn(0.1f, 1.0f)
-        sloshAmp = (sloshAmp + strength * 0.45f).coerceAtMost(1.0f)
+        // Gentle ripple on tap without bouncing the whole tank during normal typing
+        sloshAmp = (sloshAmp + strength * 0.20f).coerceAtMost(1.0f)
     }
 
     /**
@@ -229,18 +230,17 @@ class DeviceTiltTracker(context: Context) : SensorEventListener {
                 }
             }
             val lMag = kotlin.math.sqrt(lx * lx + ly * ly)
-            if (lMag > 1.0f) {
-                if (abs(lx) > 0.55f) {
-                    val hBoost = ((abs(lx) - 0.55f) / 7.5f).coerceIn(0f, 0.85f)
+            // Ignore small thumb-typing micro-jolts; trigger full wave slam/jump on real shakes
+            if (lMag > 2.6f) {
+                if (abs(lx) > 1.2f) {
+                    val hBoost = ((abs(lx) - 1.2f) / 9.5f).coerceIn(0f, 0.85f)
                     sloshAmp = (sloshAmp + hBoost).coerceAtMost(1.0f)
                     sloshDirX = if (lx > 0f) -1f else 1f
-                    // Strong inertia kick so water slaps the wall opposite the sideways jerk
-                    springVelX = (springVelX + (-lx * 0.48f)).coerceIn(-5.8f, 5.8f)
+                    springVelX = (springVelX + (-lx * 0.36f)).coerceIn(-5.2f, 5.2f)
                 }
-                if (abs(ly) > 0.55f) {
-                    // Punchy vertical jump: jerk down (-ly) launches water upward; jerk up (+ly) slams flat then rebounds
-                    bounceVelY = (bounceVelY + (-ly * 0.48f)).coerceIn(-4.8f, 4.8f)
-                    val vBoost = ((abs(ly) - 0.55f) / 6.5f).coerceIn(0f, 0.90f)
+                if (abs(ly) > 1.2f) {
+                    bounceVelY = (bounceVelY + (-ly * 0.36f)).coerceIn(-4.2f, 4.2f)
+                    val vBoost = ((abs(ly) - 1.2f) / 8.5f).coerceIn(0f, 0.85f)
                     vertSloshAmp = (vertSloshAmp + vBoost).coerceAtMost(1.0f)
                 }
             }
