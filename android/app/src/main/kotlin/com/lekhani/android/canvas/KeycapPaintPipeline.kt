@@ -2119,15 +2119,15 @@ class KeycapPaintPipeline(
                 val normX = if (host.width > 0f) drawBounds.centerX() / host.width else 0.5f
                 val normY = if (host.height > 0f) drawBounds.centerY() / host.height else 0.5f
                 val tSec = frameNowMs / 1000f
-                // Seamless traveling wave across the keyboard + subtle ambient sway when resting
-                val travelPhase = tSec * 2.1f - normX * 5.6f + normY * 1.4f
-                val ambientSwayX = kotlin.math.sin(tSec * 0.75f + normY * 0.8f) * 0.10f
-                val ambientSwayY = kotlin.math.cos(tSec * 0.55f + normX * 0.9f) * 0.035f
-                val baseFill = (0.30f + (tiltTracker.tiltY + ambientSwayY) * 0.11f + kotlin.math.sin(travelPhase) * 0.035f)
+                // Subtle natural micro-ripple when resting; real gravity & tap slosh own the motion
+                val travelPhase = tSec * 1.35f - normX * 5.2f + normY * 1.2f
+                val ambientSwayX = kotlin.math.sin(tSec * 0.65f + normY * 0.8f) * 0.025f
+                val ambientSwayY = kotlin.math.cos(tSec * 0.45f + normX * 0.9f) * 0.012f
+                val baseFill = (0.30f + (tiltTracker.tiltY + ambientSwayY) * 0.11f + kotlin.math.sin(travelPhase) * 0.018f)
                     .coerceIn(0.16f, 0.50f)
                 val levelY = drawBounds.bottom - kh * baseFill
                 val tiltSlope = ((tiltTracker.tiltX + ambientSwayX) * 0.36f).coerceIn(-0.44f, 0.44f)
-                val waveAmp = kh * (0.048f + tiltTracker.sloshAmp * 0.11f)
+                val waveAmp = kh * (0.026f + tiltTracker.sloshAmp * 0.105f)
                 val sloshWave = kotlin.math.sin(tiltTracker.sloshPhase + normX * 7.5f) *
                     tiltTracker.sloshAmp * kh * 0.095f
                 val crestShift = kotlin.math.sin(travelPhase * 1.35f) * waveAmp
@@ -2241,8 +2241,8 @@ class KeycapPaintPipeline(
             // Glass Glint (diagonal moving specular sheen + crisp optical top rim)
             if (tiltTracker != null && activeTheme.hasPressEffect(PressEffect.GLASS_GLINT)) {
                 val gTime = frameNowMs / 1000f
-                val driftX = kotlin.math.sin(gTime * 0.65f) * 0.22f
-                val driftY = kotlin.math.cos(gTime * 0.48f) * 0.12f
+                val driftX = kotlin.math.sin(gTime * 0.55f) * 0.08f
+                val driftY = kotlin.math.cos(gTime * 0.42f) * 0.05f
                 val gxOff = drawBounds.centerX() + (tiltTracker.tiltX + driftX) * 95f * density
                 val gyOff = drawBounds.centerY() + (tiltTracker.tiltY + driftY) * 60f * density
                 motionGlintMatrix.setTranslate(gxOff, gyOff)
