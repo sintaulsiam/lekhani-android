@@ -28,7 +28,8 @@ object LekhaniAssetInstaller {
         // ── Neural GRU predictor (v2 binary pair, preferred) ─────────────────
         "bengali_gru_v2.bin",   // 592 KB  – MicroGruModel weights v2
         "bengali_vocab_v2.json", //  68 KB  – BPE vocabulary paired with gru_v2
-        "seq2seq_transliterator_int8.bin", // 194 KB – INT8 Seq2Seq neural transliterator
+        "seq2seq_transliterator_int8.bin", // 194 KB – INT8 Seq2Seq neural transliterator (fallback)
+        "transformer_pro_int8.bin",        // 847 KB – INT8 char-level Transformer transliterator (primary)
         "pragyan_unit_lm.bin",             // 1.4 MB – Order-4 Joint Unit LM (Pragyan decoder)
         // NOTE: v1 pair (bengali_gru.bin + bengali_vocab.bin) and dev JSON pair
         //       (neural_weights.json + neural_vocab.json) are intentionally omitted.

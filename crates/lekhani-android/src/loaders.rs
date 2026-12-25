@@ -93,6 +93,10 @@ pub fn set_dictionary_directory(path: String) {
                     sugg.ai_context = (*arc_scorer).clone();
                     sugg.ai_predictor = (*arc_pred).clone();
                     sugg.load_seq2seq_from_dir(&dir);
+                    let bundled_tr = dir.join("transformer_pro_int8.bin");
+                    if bundled_tr.is_file() {
+                        let _ = sugg.load_pro_transformer_from_path(&bundled_tr);
+                    }
                     sugg.load_pragyan_from_dir(&dir);
                     if let Some(parent) = dir.parent() {
                         let layout_path = parent.join("layouts/avrophonetic.json");
@@ -110,6 +114,10 @@ pub fn set_dictionary_directory(path: String) {
             if let Ok(mut sugg) = sugg_mutex.lock() {
                 sugg.database = (*arc_db).clone();
                 sugg.load_seq2seq_from_dir(&dir);
+                let bundled_tr = dir.join("transformer_pro_int8.bin");
+                if bundled_tr.is_file() {
+                    let _ = sugg.load_pro_transformer_from_path(&bundled_tr);
+                }
                 sugg.load_pragyan_from_dir(&dir);
             }
         }
