@@ -1442,7 +1442,16 @@ class KeycapPaintPipeline(
         var needsMotionFrame = false
         if (tiltTracker != null) {
             if (host.pressedKeyIndex in host.resolvedKeys.indices && host.pressedKeyIndex != motionLastPressedKey) {
-                tiltTracker.impulse(0.32f)
+                val pk = host.resolvedKeys[host.pressedKeyIndex]
+                if (host.width > 0f && host.height > 0f) {
+                    tiltTracker.splashAt(
+                        pk.bounds.centerX() / host.width,
+                        pk.bounds.centerY() / host.height,
+                        0.68f,
+                    )
+                } else {
+                    tiltTracker.impulse(0.32f)
+                }
             }
             motionLastPressedKey = host.pressedKeyIndex
             if (tiltTracker.step(frameNowMs, animatorsEnabled)) {
@@ -2140,12 +2149,34 @@ class KeycapPaintPipeline(
                 val travelPhase = tSec * 1.35f - normX * 5.2f + normY * 1.2f
                 val ambientSwayX = kotlin.math.sin(tSec * 0.65f + normY * 0.8f) * 0.025f
                 val ambientSwayY = kotlin.math.cos(tSec * 0.45f + normX * 0.9f) * 0.012f
-                val baseFill = (0.30f + (tiltTracker.tiltY + ambientSwayY) * 0.11f + kotlin.math.sin(travelPhase) * 0.018f)
+                // Click-origin directional outward splash wave (distance & time damped)
+                var splashPush = 0f
+                var splashSlope = 0f
+                val splashElapsed = frameNowMs - tiltTracker.splashStartMs
+                if (tiltTracker.splashStartMs > 0L && splashElapsed in 0L..900L) {
+                    val sSec = splashElapsed / 1000f
+                    val dxTap = normX - tiltTracker.splashX
+                    val dyTap = normY - tiltTracker.splashY
+                    val dist = kotlin.math.sqrt(dxTap * dxTap + dyTap * dyTap)
+                    val waveFront = sSec * 1.15f
+                    val band = kotlin.math.abs(dist - waveFront)
+                    if (band < 0.28f) {
+                        val env = (1f - sSec / 0.90f) * (1f - band / 0.28f) * tiltTracker.splashStrength
+                        val osc = kotlin.math.sin((dist - waveFront) * 26f)
+                        splashPush = osc * env * 0.14f
+                        val dirSign = if (dxTap >= 0f) 1f else -1f
+                        splashSlope = dirSign * env * 0.22f
+                        if (animatorsEnabled) needsMotionFrame = true
+                    }
+                }
+                val baseFill = (0.30f + (tiltTracker.tiltY + ambientSwayY) * 0.11f +
+                    kotlin.math.sin(travelPhase) * 0.018f + splashPush)
                     .coerceIn(0.16f, 0.50f)
                 val levelY = drawBounds.bottom - kh * baseFill
-                val tiltSlope = ((tiltTracker.tiltX + ambientSwayX) * 0.36f).coerceIn(-0.44f, 0.44f)
+                val tiltSlope = (((tiltTracker.tiltX + ambientSwayX) * 0.36f) + splashSlope)
+                    .coerceIn(-0.48f, 0.48f)
                 val waveAmp = kh * (0.026f + tiltTracker.sloshAmp * 0.105f)
-                val sloshWave = kotlin.math.sin(tiltTracker.sloshPhase + normX * 7.5f) *
+                val sloshWave = kotlin.math.sin(tiltTracker.sloshPhase + normX * 7.5f * tiltTracker.sloshDirX) *
                     tiltTracker.sloshAmp * kh * 0.095f
                 val crestShift = kotlin.math.sin(travelPhase * 1.35f) * waveAmp
                 val leftY = levelY - tiltSlope * kw * 0.5f + sloshWave

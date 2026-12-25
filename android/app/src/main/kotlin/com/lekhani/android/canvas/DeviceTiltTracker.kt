@@ -45,10 +45,26 @@ class DeviceTiltTracker(context: Context) : SensorEventListener {
     var velY: Float = 0f
         private set
 
-    // Spring-damped slosh wave state for LIQUID_FLUID
+    // Spring-damped slosh wave state for LIQUID_FLUID & SHAKE_JIGGLE
     var sloshPhase: Float = 0f
         private set
     var sloshAmp: Float = 0f
+        private set
+    // Signed lateral shake direction so shaking left sloshes right first
+    var sloshDirX: Float = 1f
+        private set
+
+    // Screen orientation (Surface.ROTATION_0 / 90 / 180 / 270) for accurate landscape gravity
+    var screenRotation: Int = android.view.Surface.ROTATION_0
+
+    // Tap-origin splash wave (normalized [0,1] coords on keyboard canvas)
+    var splashX: Float = 0.5f
+        private set
+    var splashY: Float = 0.5f
+        private set
+    var splashStartMs: Long = 0L
+        private set
+    var splashStrength: Float = 0f
         private set
 
     private var prevRawX: Float = 0f
@@ -76,6 +92,15 @@ class DeviceTiltTracker(context: Context) : SensorEventListener {
     /** Injects a soft impulse (e.g. on key press) so liquid/particles subtly react to typing. */
     fun impulse(strength: Float = 0.28f) {
         sloshAmp = (sloshAmp + strength).coerceAtMost(1.0f)
+    }
+
+    /** Seeds a directional outward splash wave at normalized keyboard coordinates (0..1). */
+    fun splashAt(normX: Float, normY: Float, strength: Float = 0.65f) {
+        splashX = normX.coerceIn(0f, 1f)
+        splashY = normY.coerceIn(0f, 1f)
+        splashStartMs = SystemClock.uptimeMillis()
+        splashStrength = strength.coerceIn(0.1f, 1.0f)
+        sloshAmp = (sloshAmp + strength * 0.45f).coerceAtMost(1.0f)
     }
 
     /**
@@ -121,9 +146,30 @@ class DeviceTiltTracker(context: Context) : SensorEventListener {
     override fun onSensorChanged(event: SensorEvent?) {
         event ?: return
         val g = 9.80665f
+        // Remap gravity vector for current display rotation (portrait & landscape accurate)
+        val ax: Float
+        val ay: Float
+        when (screenRotation) {
+            android.view.Surface.ROTATION_90 -> {
+                ax = event.values[1]
+                ay = event.values[0]
+            }
+            android.view.Surface.ROTATION_180 -> {
+                ax = -event.values[0]
+                ay = -event.values[1]
+            }
+            android.view.Surface.ROTATION_270 -> {
+                ax = -event.values[1]
+                ay = -event.values[0]
+            }
+            else -> {
+                ax = event.values[0]
+                ay = event.values[1]
+            }
+        }
         // Convert phone roll/pitch to keyboard-friendly normalized [-1, 1]
-        val rawX = (-event.values[0] / g).coerceIn(-1f, 1f)
-        val rawY = ((event.values[1] / g) - 0.35f).coerceIn(-1f, 1f)
+        val rawX = (-ax / g).coerceIn(-1f, 1f)
+        val rawY = ((ay / g) - 0.35f).coerceIn(-1f, 1f)
 
         val now = SystemClock.uptimeMillis()
         val alpha = 0.16f
@@ -141,6 +187,7 @@ class DeviceTiltTracker(context: Context) : SensorEventListener {
         val shake = abs(dx) + abs(dy)
         if (shake > 0.06f) {
             sloshAmp = (sloshAmp + shake * 1.1f).coerceAtMost(1.0f)
+            if (abs(dx) > 0.02f) sloshDirX = if (dx > 0f) -1f else 1f
         }
 
         tiltX = newX

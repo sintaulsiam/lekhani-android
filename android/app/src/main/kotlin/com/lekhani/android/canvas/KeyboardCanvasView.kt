@@ -1112,6 +1112,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
     }
 
     private fun updateSensorState() {
+        deviceTiltTracker.screenRotation = display?.rotation ?: android.view.Surface.ROTATION_0
         val needsSensor = isAttachedToWindow &&
             windowVisibility == VISIBLE &&
             (activeTheme.pressEffectsMask and com.lekhani.android.theme.PressEffect.SENSOR_MASK) != 0 &&
@@ -1146,6 +1147,13 @@ class KeyboardCanvasView @JvmOverloads constructor(
         } ?: resolvedKeys.getOrNull(resolvedKeys.size / 2) ?: return
         val idx = resolvedKeys.indexOf(target)
         if (idx >= 0) {
+            if (width > 0 && height > 0) {
+                deviceTiltTracker.splashAt(
+                    target.bounds.centerX() / width.toFloat(),
+                    target.bounds.centerY() / height.toFloat(),
+                    0.70f,
+                )
+            }
             keycapPaintPipeline.triggerDemoPulse(idx, target.bounds.centerX(), target.bounds.centerY(), activeTheme)
             postInvalidateOnAnimation()
         }
