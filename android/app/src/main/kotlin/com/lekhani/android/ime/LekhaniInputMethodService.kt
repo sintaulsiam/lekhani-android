@@ -1274,7 +1274,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 FrameLayout.LayoutParams.WRAP_CONTENT
             )
         }
-        cardLayout.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+        cardLayout.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
             if (keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING) {
                 val displayHeight = resources.displayMetrics.heightPixels
                 val density = resources.displayMetrics.density
@@ -1286,6 +1286,8 @@ class LekhaniInputMethodService : InputMethodService() {
                         cardLayout.translationY = maxY
                     }
                 }
+                requestInsetsRecalculation()
+            } else if (top != oldTop || bottom != oldBottom) {
                 requestInsetsRecalculation()
             }
         }
@@ -4836,6 +4838,13 @@ class LekhaniInputMethodService : InputMethodService() {
             outInsets.contentTopInsets = top
             outInsets.visibleTopInsets = top
             outInsets.touchableRegion.set(0, top, decorW, bottom)
+            outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
+        } else {
+            // Before the card completes its first layout pass, never leave super's full-screen
+            // touchableRegion active over the app above the keyboard.
+            outInsets.contentTopInsets = decorH
+            outInsets.visibleTopInsets = decorH
+            outInsets.touchableRegion.setEmpty()
             outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
         }
     }
