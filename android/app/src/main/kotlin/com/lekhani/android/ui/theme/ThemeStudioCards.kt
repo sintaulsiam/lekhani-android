@@ -1443,127 +1443,55 @@ internal fun ThemePreviewBottomBar(
                 }
             }
 
-            // Composable Press Effects (compact single scrollable row aligned with SettingsSegmentedRow)
-            var lastTappedEffect by remember(theme.id) { mutableStateOf<com.lekhani.android.theme.PressEffect?>(null) }
+            // Clean single-row Effects summary → opens flat full-screen EffectsPickerSheet
+            var showEffectsSheet by remember { mutableStateOf(false) }
+            val activeEffectsSummary = remember(selectedEffectsMask, isEnglish) {
+                summarizeActiveEffects(selectedEffectsMask, isEnglish)
+            }
+            val effectsCtx = androidx.compose.ui.platform.LocalContext.current
+            val effectsPrefs = remember(effectsCtx) { com.lekhani.android.data.settings.KeyboardPreferences.get(effectsCtx) }
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { showEffectsSheet = true }
+                    .padding(horizontal = 4.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
+                Text(
+                    text = if (isEnglish) "Effects" else "ইফেক্ট",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
                 Row(
-                    modifier = Modifier.width(if (selectedEffectsMask != theme.pressEffectsMask) 66.dp else 46.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        text = if (isEnglish) "Effects" else "ইফেক্ট",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = activeEffectsSummary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (selectedEffectsMask != 0) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    if (selectedEffectsMask != theme.pressEffectsMask) {
-                        Icon(
-                            imageVector = Icons.Filled.RestartAlt,
-                            contentDescription = if (isEnglish) "Reset effects" else "ইফেক্ট রিসেট",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .size(16.dp)
-                                .clip(CircleShape)
-                                .clickable { onEffectsMaskChanged(theme.pressEffectsMask) },
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Filled.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val allEffects = remember {
-                        listOf(
-                            com.lekhani.android.theme.PressEffect.JELLY_SQUASH to ("Jelly" to "জেলি"),
-                            com.lekhani.android.theme.PressEffect.KEY_TILT to ("Tilt" to "টিল্ট"),
-                            com.lekhani.android.theme.PressEffect.LENGTH_METER to ("Meter" to "মিটার"),
-                            com.lekhani.android.theme.PressEffect.KEY_TRAIL to ("Trail" to "ট্রেইল"),
-                            com.lekhani.android.theme.PressEffect.HEATMAP to ("Heat" to "হিট"),
-                            com.lekhani.android.theme.PressEffect.GOLD_SEAM_FLASH to ("Gold" to "গোল্ড"),
-                            com.lekhani.android.theme.PressEffect.LIQUID_FLUID to ("Liquid" to "তরল"),
-                            com.lekhani.android.theme.PressEffect.GLASS_GLINT to ("Glint" to "গ্লিন্ট"),
-                            com.lekhani.android.theme.PressEffect.DEPTH_PARALLAX to ("Parallax" to "প্যারালাক্স"),
-                            com.lekhani.android.theme.PressEffect.PRISM_FOIL to ("Prism" to "প্রিজম"),
-                            com.lekhani.android.theme.PressEffect.DRIFT_PARTICLES to ("Drift" to "কণা"),
-                        )
-                    }
-                    for ((idx, pair) in allEffects.withIndex()) {
-                        val effect = pair.first
-                        val labels = pair.second
-                        if (idx == 6) {
-                            Box(
-                                modifier = Modifier
-                                    .padding(horizontal = 3.dp)
-                                    .width(1.dp)
-                                    .height(16.dp)
-                                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-                            )
-                        }
-                        val active = (selectedEffectsMask and effect.bit) != 0
-                        Surface(
-                            onClick = {
-                                lastTappedEffect = effect
-                                onEffectsMaskChanged(
-                                    com.lekhani.android.theme.PressEffect.toggleInMask(selectedEffectsMask, effect)
-                                )
-                            },
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (active) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = BorderStroke(
-                                1.dp,
-                                if (active) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                            ),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(3.dp),
-                            ) {
-                                if (active) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Check,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(11.dp),
-                                    )
-                                }
-                                Text(
-                                    text = if (isEnglish) labels.first else labels.second,
-                                    fontSize = 10.5.sp,
-                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (active) MaterialTheme.colorScheme.onPrimaryContainer
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                )
-                            }
-                        }
-                    }
-                }
-            } // end Effects Row
-            lastTappedEffect?.let { eff ->
-                val hint = pressEffectHint(eff, isEnglish)
-                val status = if ((selectedEffectsMask and eff.bit) != 0) {
-                    if (isEnglish) "On" else "চালু"
-                } else {
-                    if (isEnglish) "Off" else "বন্ধ"
-                }
-                Text(
-                    text = "${if (isEnglish) eff.titleEnglish else eff.titleBengali} ($status) — $hint",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
+            }
+            if (showEffectsSheet) {
+                EffectsPickerSheet(
+                    theme = theme,
+                    prefs = effectsPrefs,
+                    selectedEffectsMask = selectedEffectsMask,
+                    isEnglish = isEnglish,
+                    onEffectsMaskChanged = onEffectsMaskChanged,
+                    onDismiss = { showEffectsSheet = false },
                 )
             }
             // Contextual paused-by-OS notice — shown ONLY when global Motion=Auto actually pauses effects
