@@ -3153,8 +3153,7 @@ class KeycapPaintPipeline(
                         keyboardPainter.drawVectorGlobe(canvas, cx, drawBounds.centerY(), iconSize, vectorIconStrokePaint)
                         val hint = key.hintLabel?.let { com.lekhani.android.model.BengaliDiacriticsFormatter.formatForDisplay(it) }
                         if (hint != null) {
-                            val isCapsuleKey = activeTheme.surfaceStyle == KeySurfaceStyle.TYPEWRITER ||
-                                activeTheme.surfaceStyle == KeySurfaceStyle.DOT_MATRIX ||
+                            val isCapsuleKey = activeTheme.surfaceStyle == KeySurfaceStyle.DOT_MATRIX ||
                                 activeTheme.surfaceStyle == KeySurfaceStyle.CLAYMORPHIC
                             val hintX = if (isCapsuleKey) cx else drawBounds.right - 5f * density
                             val hintY = if (isCapsuleKey) drawBounds.top + 11.5f * density else drawBounds.top + 13f * density
@@ -3241,8 +3240,7 @@ class KeycapPaintPipeline(
                     if (host.showKeyHints) {
                         val hint = key.displayHint(host.isShifted)?.let { com.lekhani.android.model.BengaliDiacriticsFormatter.formatForDisplay(it) }
                         if (hint != null) {
-                            val isCapsuleKey = activeTheme.surfaceStyle == KeySurfaceStyle.TYPEWRITER ||
-                                activeTheme.surfaceStyle == KeySurfaceStyle.DOT_MATRIX ||
+                            val isCapsuleKey = activeTheme.surfaceStyle == KeySurfaceStyle.DOT_MATRIX ||
                                 activeTheme.surfaceStyle == KeySurfaceStyle.CLAYMORPHIC
                             val hintX = if (isCapsuleKey) {
                                 cx + 2f * density
@@ -3288,8 +3286,7 @@ class KeycapPaintPipeline(
                         if (host.showKeyHints) {
                             val hint = key.displayHint(host.isShifted)?.let { com.lekhani.android.model.BengaliDiacriticsFormatter.formatForDisplay(it) }
                             if (hint != null) {
-                                val isCapsuleKey = activeTheme.surfaceStyle == KeySurfaceStyle.TYPEWRITER ||
-                                    activeTheme.surfaceStyle == KeySurfaceStyle.DOT_MATRIX ||
+                                val isCapsuleKey = activeTheme.surfaceStyle == KeySurfaceStyle.DOT_MATRIX ||
                                     activeTheme.surfaceStyle == KeySurfaceStyle.CLAYMORPHIC
                                 val hintX = if (isCapsuleKey) cx else drawBounds.right - 5f * density
                                 val hintY = if (isCapsuleKey) drawBounds.top + 13.5f * density else drawBounds.top + 13f * density
