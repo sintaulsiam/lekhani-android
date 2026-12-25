@@ -337,42 +337,50 @@ pub(crate) fn get_bengali_next_words(context: &str, right_context: Option<&str>)
     // 3. Neural GRU semantic blend with context-adaptive alpha using real log-prob (B3)
     // Filter neural-only tokens to valid standalone Bengali words in the dictionary and
     // protect Slot 0 so biased GRU mode tokens (e.g. "নাগর") never displace N-gram / user matches.
-    let neural = get_neural_predictor();
-    let neural_cands: Vec<_> = neural
-        .predict_candidates(context, 4)
-        .into_iter()
-        .filter(|nc| {
-            let w = nc.word.as_str();
-            if ngram_results.iter().any(|ng| ng == w) {
-                return true;
-            }
-            w.chars().count() >= 2
-                && w.chars().all(|c| {
-                    ('\u{0980}'..='\u{09FF}').contains(&c)
-                        && !('\u{09E6}'..='\u{09EF}').contains(&c)
-                })
-                && db.trie.get_frequency(w) > 0
-        })
-        .collect();
-    let mut out = if !neural_cands.is_empty() {
-        let alpha = lekhani_neural::predictor::compute_neural_alpha(
-            ngram_top_log_prob,
-            true,  // get_bengali_next_words is always called after a word boundary
-            count, // context_word_count: number of words in context
-        );
-        let mut blended = neural
-            .blend_candidates(&ngram_results, &neural_cands, alpha)
+    let neural_opt = if is_phonetic_warming() {
+        try_get_neural_predictor()
+    } else {
+        Some(get_neural_predictor())
+    };
+    let mut out = if let Some(neural) = neural_opt {
+        let neural_cands: Vec<_> = neural
+            .predict_candidates(context, 4)
             .into_iter()
-            .take(5)
-            .collect::<Vec<_>>();
-        if let Some(primary) = ngram_results.first() {
-            if blended.first() != Some(primary) {
-                blended.retain(|w| w != primary);
-                blended.insert(0, primary.clone());
-                blended.truncate(5);
+            .filter(|nc| {
+                let w = nc.word.as_str();
+                if ngram_results.iter().any(|ng| ng == w) {
+                    return true;
+                }
+                w.chars().count() >= 2
+                    && w.chars().all(|c| {
+                        ('\u{0980}'..='\u{09FF}').contains(&c)
+                            && !('\u{09E6}'..='\u{09EF}').contains(&c)
+                    })
+                    && db.trie.get_frequency(w) > 0
+            })
+            .collect();
+        if !neural_cands.is_empty() {
+            let alpha = lekhani_neural::predictor::compute_neural_alpha(
+                ngram_top_log_prob,
+                true,  // get_bengali_next_words is always called after a word boundary
+                count, // context_word_count: number of words in context
+            );
+            let mut blended = neural
+                .blend_candidates(&ngram_results, &neural_cands, alpha)
+                .into_iter()
+                .take(5)
+                .collect::<Vec<_>>();
+            if let Some(primary) = ngram_results.first() {
+                if blended.first() != Some(primary) {
+                    blended.retain(|w| w != primary);
+                    blended.insert(0, primary.clone());
+                    blended.truncate(5);
+                }
             }
+            blended
+        } else {
+            ngram_results
         }
-        blended
     } else {
         ngram_results
     };
@@ -2356,8 +2364,17 @@ impl AndroidLekhaniSession {
     pub fn predict_next_words(&self, max_results: u32) -> Vec<String> {
         // Explicit lock-free pre-warm when called with 0 (used on cold boot off the UI thread).
         if max_results == 0 {
+            struct WarmGuard;
+            impl Drop for WarmGuard {
+                fn drop(&mut self) {
+                    set_phonetic_warming(false);
+                }
+            }
+            set_phonetic_warming(true);
+            let _guard = WarmGuard;
             let _ = get_context_scorer();
             let _ = get_next_word_predictor();
+            let _ = get_phonetic_suggestion();
             let _ = get_neural_predictor();
             return Vec::new();
         }

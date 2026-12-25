@@ -1,5 +1,16 @@
 use lekhani_core::phonetic::PhoneticDatabase;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
+
+static PHONETIC_WARMING: AtomicBool = AtomicBool::new(false);
+
+pub fn is_phonetic_warming() -> bool {
+    PHONETIC_WARMING.load(Ordering::Acquire)
+}
+
+pub fn set_phonetic_warming(warming: bool) {
+    PHONETIC_WARMING.store(warming, Ordering::Release);
+}
 
 static CORE_DB: RwLock<Option<Arc<PhoneticDatabase>>> = RwLock::new(None);
 static CUSTOM_DICT_DIR: RwLock<Option<String>> = RwLock::new(None);
@@ -291,21 +302,23 @@ pub fn get_next_word_predictor() -> Arc<lekhani_ai::NextWordPredictor> {
     arc_pred
 }
 
+/// Non-blocking lookup for the GRU neural predictor; returns `None` if it is
+/// not yet initialized or currently being swapped under the write lock.
+pub fn try_get_neural_predictor() -> Option<Arc<lekhani_neural::NeuralContextPredictor>> {
+    NEURAL_PREDICTOR.try_read().ok().and_then(|g| g.clone())
+}
+
 /// Returns the GRU neural next-word predictor singleton.
 ///
 /// Initializes a compact vocabulary seeded from the N-gram LM word list and
-/// a fresh MicroGruModel. On device the weights file (`bengali_gru.bin`) would
-/// replace the zero-initialized model; here we fall back gracefully so the
-/// predictor is always available even without a trained weights file.
+/// a fresh MicroGruModel. On device the weights file (`bengali_gru_v2.bin`)
+/// replaces the zero-initialized model. Disk I/O and deserialization always
+/// execute **off-lock** so concurrent hot-path readers are never blocked.
 pub fn get_neural_predictor() -> Arc<lekhani_neural::NeuralContextPredictor> {
     if let Ok(guard) = NEURAL_PREDICTOR.read() {
         if let Some(pred) = guard.as_ref() {
             return Arc::clone(pred);
         }
-    }
-    let mut guard = NEURAL_PREDICTOR.write().unwrap_or_else(|e| e.into_inner());
-    if let Some(pred) = guard.as_ref() {
-        return Arc::clone(pred);
     }
     use lekhani_neural::{BpeVocabulary, MicroGruModel, NeuralContextPredictor};
 
@@ -372,12 +385,24 @@ pub fn get_neural_predictor() -> Arc<lekhani_neural::NeuralContextPredictor> {
             NeuralContextPredictor::new(matched, vocab)
         }),
     );
+
+    let mut guard = NEURAL_PREDICTOR.write().unwrap_or_else(|e| e.into_inner());
+    if let Some(existing) = guard.as_ref() {
+        return Arc::clone(existing);
+    }
     *guard = Some(Arc::clone(&predictor));
     predictor
 }
 
 static PHONETIC_SUGGESTION: OnceLock<Mutex<lekhani_core::phonetic::PhoneticSuggestion>> =
     OnceLock::new();
+
+/// Non-blocking lookup for the phonetic suggestion singleton.
+pub fn try_get_phonetic_suggestion()
+    -> Option<&'static Mutex<lekhani_core::phonetic::PhoneticSuggestion>>
+{
+    PHONETIC_SUGGESTION.get()
+}
 
 pub fn get_phonetic_suggestion() -> &'static Mutex<lekhani_core::phonetic::PhoneticSuggestion> {
     PHONETIC_SUGGESTION.get_or_init(|| {
@@ -414,6 +439,10 @@ pub fn get_phonetic_suggestion() -> &'static Mutex<lekhani_core::phonetic::Phone
         if let Some(custom_dir) = get_custom_dict_dir() {
             let dict_path = std::path::Path::new(&custom_dir);
             sugg.load_seq2seq_from_dir(dict_path);
+            let bundled_tr = dict_path.join("transformer_pro_int8.bin");
+            if bundled_tr.is_file() {
+                let _ = sugg.load_pro_transformer_from_path(&bundled_tr);
+            }
             sugg.load_pragyan_from_dir(dict_path);
             let parent = dict_path.parent();
             if let Some(p) = parent {

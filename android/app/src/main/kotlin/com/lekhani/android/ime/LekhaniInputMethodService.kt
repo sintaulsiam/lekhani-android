@@ -567,6 +567,13 @@ class LekhaniInputMethodService : InputMethodService() {
             }
 
             // Phase B: deferred background restoration (never delays first keystroke)
+            // Kick off engine pre-warm (PhoneticSuggestion + GRU neural) immediately on Default
+            // so the first phonetic keystroke never initializes heavy models on the UI thread.
+            if (!isCompactRamDevice() && savedLayout != LekhaniLayoutType.ENGLISH) {
+                serviceScope.launch(Dispatchers.Default) {
+                    runCatching { session.predictNextWords(0u) }
+                }
+            }
             val tB = android.os.SystemClock.uptimeMillis()
             try {
                 ensureEnglishDictionaryLoaded()
@@ -598,11 +605,6 @@ class LekhaniInputMethodService : InputMethodService() {
             } finally {
                 val phaseBMs = android.os.SystemClock.uptimeMillis() - tB
                 Log.i(TAG, "Cold boot Phase B done in ${phaseBMs}ms")
-                if (!isCompactRamDevice() && savedLayout != LekhaniLayoutType.ENGLISH) {
-                    serviceScope.launch(Dispatchers.Default) {
-                        runCatching { session.predictNextWords(0u) }
-                    }
-                }
             }
 
             // Pre-warm Unicode 16.0 emoji catalog strictly after typing settles
@@ -829,11 +831,11 @@ class LekhaniInputMethodService : InputMethodService() {
         registerCrossWindowBlurListener()
         keyboardView?.updateTextLength(info.initialSelEnd.coerceAtLeast(0))
         val engineReady = assetsReadyLatch.count == 0L
-        // Defer clipboard Binder IPC and expiry pruning until after the first frame
+        // Defer clipboard Binder IPC and expiry pruning off the main thread after frame 1
         // so opening the keyboard never stalls on ClipboardManager or JSON serialization.
         (window?.window?.decorView ?: rootInputContainer)?.post {
-            syncSystemClipboard()
             serviceScope.launch(Dispatchers.IO) {
+                syncSystemClipboard()
                 clipboardStore.retentionMinutes = keyboardPrefs.clipboardRetentionMinutes
                 clipboardStore.pruneExpiredClips()
             }

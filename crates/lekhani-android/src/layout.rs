@@ -1288,7 +1288,12 @@ pub(crate) fn resolve_lps_candidates_detailed(
             // Pragyan Order-4 Joint Unit LM beam decoder (shared with Avro, zero duplicate RAM):
             // recovers real-world Banglish/human spellings that deterministic + ortho DFS miss.
             if !has_strong_dict_hit && (3..=16).contains(&input.len()) && input.is_ascii() {
-                if let Ok(sugg) = crate::session::get_phonetic_suggestion().try_lock() {
+                let sugg_opt = if crate::session::is_phonetic_warming() {
+                    crate::session::try_get_phonetic_suggestion()
+                } else {
+                    Some(crate::session::get_phonetic_suggestion())
+                };
+                if let Some(Ok(sugg)) = sugg_opt.map(|m| m.try_lock()) {
                     let p_cands = sugg.predict_pragyan_candidates(&lower, 6);
                     for (pw, ps) in p_cands {
                         let norm = crate::probaho::nfc_normalize(&pw);
@@ -1326,7 +1331,12 @@ pub(crate) fn resolve_lps_candidates_detailed(
                     // Reuse the already-loaded INT8 Seq2Seq transducer for OOV/colloquial fallback.
                     if (3..=10).contains(&char_len) && input.is_ascii() {
                         let ref_primary = candidates.first().cloned().unwrap_or_default();
-                        if let Ok(mut sugg) = crate::session::get_phonetic_suggestion().try_lock() {
+                        let sugg_opt = if crate::session::is_phonetic_warming() {
+                            crate::session::try_get_phonetic_suggestion()
+                        } else {
+                            Some(crate::session::get_phonetic_suggestion())
+                        };
+                        if let Some(Ok(mut sugg)) = sugg_opt.map(|m| m.try_lock()) {
                             for s2s_w in sugg.predict_seq2seq_oov(&lower, &ref_primary, 2) {
                                 if !matches!(
                                     s2s_w.chars().next(),

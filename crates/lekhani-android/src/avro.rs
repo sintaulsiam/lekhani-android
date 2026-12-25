@@ -433,8 +433,33 @@ fn stage_phonetic_engine(ctx: &AvroRequestContext<'_>) -> (String, Vec<String>) 
         candidate_memory.insert(ctx.input.to_string(), choice.clone());
     }
 
-    let sugg_mutex = crate::session::get_phonetic_suggestion();
-    let (mut raw_candidates, _selected_idx) = {
+    let def_norm_early = if ctx.def.contains('\u{09BC}') {
+        crate::probaho::nfc_normalize(ctx.def)
+    } else {
+        ctx.def.to_string()
+    };
+    let (mut raw_candidates, _selected_idx) = if crate::session::is_phonetic_warming() {
+        match crate::session::try_get_phonetic_suggestion().and_then(|m| m.try_lock().ok()) {
+            Some(mut sugg) => sugg.suggest_with_multi_context(
+                ctx.input,
+                ctx.context,
+                false,
+                true,
+                &candidate_memory,
+            ),
+            None => {
+                let mut cands = Vec::with_capacity(2);
+                if !def_norm_early.is_empty() {
+                    cands.push(def_norm_early.clone());
+                }
+                if !ctx.input.is_empty() && !cands.iter().any(|c| c == ctx.input) {
+                    cands.push(ctx.input.to_string());
+                }
+                return (def_norm_early, cands);
+            }
+        }
+    } else {
+        let sugg_mutex = crate::session::get_phonetic_suggestion();
         let mut sugg = match sugg_mutex.lock() {
             Ok(guard) => guard,
             Err(poisoned) => poisoned.into_inner(),
