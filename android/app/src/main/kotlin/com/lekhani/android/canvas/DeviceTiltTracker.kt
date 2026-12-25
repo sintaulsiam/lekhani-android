@@ -57,6 +57,17 @@ class DeviceTiltTracker(context: Context) : SensorEventListener {
     var sloshDirX: Float = 1f
         private set
 
+    // Spring-damped vertical bounce state for top-to-bottom shakes
+    // Positive = water lags upward (higher fill / taller central crest);
+    // Negative = water compresses downward against the bottom wall.
+    var bounceY: Float = 0f
+        private set
+    var bounceVelY: Float = 0f
+        private set
+    // Signed vertical shake energy for central dome crest & splash spray
+    var vertSloshAmp: Float = 0f
+        private set
+
     // Hooke's-law damped spring state for real liquid momentum & overshoot
     var springTiltX: Float = 0f
         private set
@@ -141,6 +152,9 @@ class DeviceTiltTracker(context: Context) : SensorEventListener {
             tiltY = targetY
             sloshPhase += dtSec * 4.8f
             sloshAmp = 0.22f + 0.14f * abs(sin(t * 1.1f))
+            springTiltX = targetX
+            springTiltY = targetY
+            bounceY = sin(t * 1.7f) * 0.04f
             return true
         }
 
@@ -159,29 +173,75 @@ class DeviceTiltTracker(context: Context) : SensorEventListener {
         springTiltX = (springTiltX + springVelX * dtSec).coerceIn(-1.25f, 1.25f)
         springTiltY = (springTiltY + springVelY * dtSec).coerceIn(-1.25f, 1.25f)
 
-        if (sloshAmp > 0.008f) {
+        // Hooke's-law damped spring for vertical top-bottom bounce & compression
+        val bStiffness = 78f
+        val bDamping = 6.2f
+        val abY = -bounceY * bStiffness - bounceVelY * bDamping
+        bounceVelY += abY * dtSec
+        bounceY = (bounceY + bounceVelY * dtSec).coerceIn(-0.26f, 0.26f)
+        if (abs(bounceY) < 0.002f && abs(bounceVelY) < 0.01f) {
+            bounceY = 0f
+            bounceVelY = 0f
+        }
+
+        if (sloshAmp > 0.008f || vertSloshAmp > 0.008f) {
             sloshPhase += dtSec * 7.2f
+        }
+        if (sloshAmp > 0.008f) {
             sloshAmp *= (1f - dtSec * 2.4f).coerceIn(0f, 1f)
         } else {
             sloshAmp = 0f
         }
+        if (vertSloshAmp > 0.008f) {
+            vertSloshAmp *= (1f - dtSec * 2.8f).coerceIn(0f, 1f)
+        } else {
+            vertSloshAmp = 0f
+        }
 
-        val springMoving = abs(springVelX) + abs(springVelY) > 0.01f
-        return registered || sloshAmp > 0.008f || springMoving
+        val springMoving = abs(springVelX) + abs(springVelY) > 0.01f ||
+            abs(bounceY) > 0.005f || abs(bounceVelY) > 0.02f
+        return registered || sloshAmp > 0.008f || vertSloshAmp > 0.008f || springMoving
     }
 
     override fun onSensorChanged(event: SensorEvent?) {
         event ?: return
         if (event.sensor.type == Sensor.TYPE_LINEAR_ACCELERATION) {
-            // Crisp shake impulse unaffected by TYPE_GRAVITY's low-pass filter
-            val lx = event.values[0]
-            val ly = event.values[1]
+            // Crisp shake impulse unaffected by TYPE_GRAVITY's low-pass filter,
+            // remapped for current display rotation so portrait & landscape feel identical.
+            val lx: Float
+            val ly: Float
+            when (screenRotation) {
+                android.view.Surface.ROTATION_90 -> {
+                    lx = event.values[1]
+                    ly = event.values[0]
+                }
+                android.view.Surface.ROTATION_180 -> {
+                    lx = -event.values[0]
+                    ly = -event.values[1]
+                }
+                android.view.Surface.ROTATION_270 -> {
+                    lx = -event.values[1]
+                    ly = -event.values[0]
+                }
+                else -> {
+                    lx = event.values[0]
+                    ly = event.values[1]
+                }
+            }
             val lMag = kotlin.math.sqrt(lx * lx + ly * ly)
-            if (lMag > 1.6f) {
-                val boost = ((lMag - 1.6f) / 14f).coerceIn(0f, 0.75f)
-                sloshAmp = (sloshAmp + boost).coerceAtMost(1.0f)
-                if (abs(lx) > 0.8f) {
+            if (lMag > 1.4f) {
+                if (abs(lx) > 0.7f) {
+                    val hBoost = ((abs(lx) - 0.7f) / 14f).coerceIn(0f, 0.75f)
+                    sloshAmp = (sloshAmp + hBoost).coerceAtMost(1.0f)
                     sloshDirX = if (lx > 0f) -1f else 1f
+                    // Inertia kicks the water plane opposite the sideways jerk
+                    springVelX = (springVelX + (-lx * 0.24f)).coerceIn(-4.2f, 4.2f)
+                }
+                if (abs(ly) > 0.7f) {
+                    // Jerk up (+ly) compresses water down (-bounceVelY); jerk down (-ly) lifts it up (+bounceVelY)
+                    bounceVelY = (bounceVelY + (-ly * 0.16f)).coerceIn(-2.8f, 2.8f)
+                    val vBoost = ((abs(ly) - 0.7f) / 12f).coerceIn(0f, 0.75f)
+                    vertSloshAmp = (vertSloshAmp + vBoost).coerceAtMost(1.0f)
                 }
             }
             return

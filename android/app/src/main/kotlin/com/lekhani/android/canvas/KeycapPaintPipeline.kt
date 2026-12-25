@@ -2250,8 +2250,9 @@ class KeycapPaintPipeline(
                     0f
                 }
                 val baseFill = (0.34f + tiltTracker.flatness * 0.08f +
+                    tiltTracker.bounceY +
                     kotlin.math.sin(travelPhase) * 0.018f + splashPush)
-                    .coerceIn(0.20f, 0.56f)
+                    .coerceIn(0.16f, 0.72f)
                 // Effective depth along rotated gravity axis smoothly adapts from wide keycap (portrait)
                 // to tall keycap (sideways) so fluid volume feels consistent on all 4 walls.
                 val radG = Math.toRadians(gravityAngleDeg.toDouble())
@@ -2263,11 +2264,14 @@ class KeycapPaintPipeline(
                 val waveAmp = kh * (0.026f + tiltTracker.sloshAmp * 0.105f)
                 val sloshWave = kotlin.math.sin(tiltTracker.sloshPhase + normX * 7.5f * tiltTracker.sloshDirX) *
                     tiltTracker.sloshAmp * kh * 0.095f + splashSlope * kw * 0.24f
+                // Vertical bounce produces a symmetric central dome/trough rather than only left-right tilt
+                val centerDome = kotlin.math.sin(tiltTracker.sloshPhase * 1.45f + normY * 3.1f) *
+                    tiltTracker.vertSloshAmp * kh * 0.085f + tiltTracker.bounceY * kh * 0.18f
                 val crestShift = kotlin.math.sin(travelPhase * 1.35f) * waveAmp
                 val leftY = levelY + sloshWave
                 val rightY = levelY - sloshWave
-                val ctrl1Y = levelY + sloshWave * 0.45f - crestShift
-                val ctrl2Y = levelY - sloshWave * 0.45f + crestShift
+                val ctrl1Y = levelY + sloshWave * 0.45f - crestShift - centerDome
+                val ctrl2Y = levelY - sloshWave * 0.45f + crestShift - centerDome
 
                 // Cache vertical depth gradient once per accent/theme change (zero alloc per frame)
                 if (motionFluidShader == null ||
@@ -2385,8 +2389,9 @@ class KeycapPaintPipeline(
                 canvas.drawPath(motionWavePath, motionMeniscusPaint)
 
                 // Hard-shake splash spray flecks momentarily airborne above the wave crest
-                if (tiltTracker.sloshAmp > 0.48f) {
-                    val sprayAlpha = (((tiltTracker.sloshAmp - 0.48f) / 0.52f).coerceIn(0f, 1f) *
+                val sprayEnergy = maxOf(tiltTracker.sloshAmp, tiltTracker.vertSloshAmp)
+                if (sprayEnergy > 0.48f) {
+                    val sprayAlpha = (((sprayEnergy - 0.48f) / 0.52f).coerceIn(0f, 1f) *
                         (if (activeTheme.isDark) 0x90 else 0xB8)).toInt().coerceIn(0, 0xC0)
                     motionParticlePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
                         if (activeTheme.isDark) 0xFFE0F2FE.toInt() else 0xFFFFFFFF.toInt(),
@@ -3284,6 +3289,9 @@ class KeycapPaintPipeline(
             // calm ~30 FPS during resting ambient shimmer to save battery (~75% less idle GPU work).
             val isActivelyMoving = (tiltTracker != null && (
                 tiltTracker.sloshAmp > 0.02f ||
+                    tiltTracker.vertSloshAmp > 0.02f ||
+                    kotlin.math.abs(tiltTracker.bounceY) > 0.01f ||
+                    kotlin.math.abs(tiltTracker.bounceVelY) > 0.03f ||
                     kotlin.math.abs(tiltTracker.velX) + kotlin.math.abs(tiltTracker.velY) > 0.08f ||
                     (tiltTracker.splashStartMs > 0L && (now - tiltTracker.splashStartMs) in 0L..1200L)
                 )) ||
