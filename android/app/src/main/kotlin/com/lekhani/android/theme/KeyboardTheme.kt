@@ -3707,15 +3707,15 @@ object ThemeRegistry {
         id = ID_HOURGLASS_DUST,
         nameBengali = "বালুঘড়ি",
         nameEnglish = "Hourglass Dust",
-        backgroundColor = 0xFF1C1611.toInt(),
-        bgGradStart = 0xFF29211A.toInt(),
-        bgGradEnd = 0xFF1C1611.toInt(),
+        backgroundColor = 0xFF241A10.toInt(),
+        bgGradStart = 0xFF3A2918.toInt(),
+        bgGradEnd = 0xFF1A120B.toInt(),
         bgGradAngle = 180f,
-        keyNormalColor = 0xFF3B2F23.toInt(),
-        keyShiftColor = 0xFF2E241B.toInt(),
-        keySpaceColor = 0xFF3B2F23.toInt(),
-        keyHasantaColor = 0xFF92400E.toInt(),
-        keyBorderColor = 0x33F59E0B.toInt(),
+        keyNormalColor = 0xD8473320.toInt(),
+        keyShiftColor = 0xDC382718.toInt(),
+        keySpaceColor = 0xD8473320.toInt(),
+        keyHasantaColor = 0xFFB45309.toInt(),
+        keyBorderColor = 0x4DFBBF24.toInt(),
         labelColor = 0xFFFEF3C7.toInt(),
         labelDimColor = 0xFFD6C2A3.toInt(),
         accentColor = 0xFFF59E0B.toInt(),
@@ -3928,7 +3928,6 @@ object ThemeRegistry {
         THEME_TERRACOTTA,
         THEME_NORDIC_LINEN,
         THEME_ESPRESSO,
-        THEME_TWILIGHT_INDIGO,
         THEME_SAKURA_BLOSSOM,
         THEME_LAVENDER_HAZE,
         THEME_MATCHA_MINT,
@@ -3949,7 +3948,6 @@ object ThemeRegistry {
 
         // RGB Chroma & Dynamic  (distinct animated & reactive modes)
         THEME_STEALTH_RGB,
-        THEME_PEARL_RGB,
         THEME_AMBER_PHOSPHOR,
         THEME_SUMI_VERMILION,
         THEME_EMERALD_SONAR,
@@ -4141,6 +4139,8 @@ object ThemeRegistry {
             ID_JAMDANI_MUSLIN -> THEME_JAMDANI_INDIGO_WEAVE
             ID_MATCHA_SLATE -> THEME_MATCHA_MINT
             ID_AURORA_GLASS -> THEME_FROSTED_GLASS
+            ID_PEARL_RGB -> THEME_BORDER_WAVE_LIGHT
+            ID_TWILIGHT_INDIGO -> THEME_WIND_DOWN
             else -> null
         }
         if (retiredFallback != null) return retiredFallback

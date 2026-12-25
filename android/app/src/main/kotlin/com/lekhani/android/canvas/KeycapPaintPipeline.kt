@@ -3438,6 +3438,38 @@ class KeycapPaintPipeline(
                 needsMotionFrame = true
             }
         }
+        // Hourglass Dust: golden sand grains drifting along 360-deg gravity (reuses rainDrops buffer)
+        if (activeTheme.id == ThemeRegistry.ID_HOURGLASS_DUST && !host.isPasswordField &&
+            tiltTracker != null && host.width > 0f && host.height > 0f
+        ) {
+            val dtS = if (lastRainStepMs == 0L) 0.016f
+            else ((now - lastRainStepMs).coerceIn(1L, 50L)) / 1000f
+            lastRainStepMs = now
+            val gxS = tiltTracker.springTiltX
+            val gyS = tiltTracker.springTiltY
+            val shakeBoost = 1f + maxOf(tiltTracker.sloshAmp, tiltTracker.vertSloshAmp) * 2.2f
+            for (s in 0 until rainDropCount) {
+                val b = s * 4
+                var sx = rainDrops[b]
+                var sy = rainDrops[b + 1]
+                val baseSpd = rainDrops[b + 2] * 0.65f
+                val rad = (1.1f + (s % 3) * 0.45f) * density
+                if (animatorsEnabled) {
+                    sx += gxS * baseSpd * shakeBoost * dtS
+                    sy += (0.14f + gyS * 0.85f) * baseSpd * shakeBoost * dtS
+                    if (sy > 1.04f) sy = -0.04f
+                    if (sy < -0.05f) sy = 1.03f
+                    if (sx < -0.02f) sx = 1.02f
+                    if (sx > 1.02f) sx = -0.02f
+                    rainDrops[b] = sx
+                    rainDrops[b + 1] = sy
+                }
+                val alpha = (0x88 + (s % 4) * 0x18).coerceIn(0, 0xE0)
+                motionParticlePaint.color = (alpha shl 24) or 0x00FCD34D
+                canvas.drawCircle(sx * host.width, sy * host.height, rad, motionParticlePaint)
+            }
+            if (animatorsEnabled) needsMotionFrame = true
+        }
         if (activeTheme.hasPressEffect(PressEffect.RAIN_ON_GLASS) && !host.isPasswordField &&
             tiltTracker != null && host.width > 0f && host.height > 0f
         ) {
