@@ -261,16 +261,12 @@ val copyLekhaniAssets = tasks.register<Copy>("copyLekhaniAssets") {
     description = "Stages runtime-only data files from lekhani-engine/data/ into src/main/assets."
     group = "lekhani"
 
-    // Primary source: lekhani-engine is the single source of truth for shared data files.
+    // Primary source: lekhani-engine is the single source of truth for ALL runtime data files.
     // Fallback: if lekhani-engine is not checked out alongside lekhani-android, use
-    // the local data/ directory in this repo (kept in sync manually).
+    // the local data/ directory in this repo (kept in sync via scripts/sync_models.sh).
     val engineSource = if (engineDataDir.isDirectory) engineDataDir else file("${rootDir.parentFile}/data")
 
-    // Android-specific source: files that only exist in lekhani-android (e.g., English models).
-    // The engine repo does not include these — they are Android-platform-specific assets.
-    val androidSource = file("${rootDir.parentFile}/data")
-
-    // Layer 1: shared files from lekhani-engine (or local fallback)
+    // Single layer: all shared Bengali, English, and neural runtime assets from lekhani-engine
     from(file("${engineSource}/dictionaries")) {
         include(RUNTIME_DICTIONARIES)
         into("dictionaries")
@@ -278,17 +274,6 @@ val copyLekhaniAssets = tasks.register<Copy>("copyLekhaniAssets") {
     from(file("${engineSource}/layouts")) {
         include(RUNTIME_LAYOUTS)
         into("layouts")
-    }
-    // Layer 2: Android-only files that lekhani-engine does not have.
-    // Only active when lekhani-engine is the primary source (avoids double-copying in fallback mode).
-    if (engineDataDir.isDirectory && androidSource.isDirectory) {
-        from(file("${androidSource}/dictionaries")) {
-            include(
-                "english_dict.bin",  // 996 KB – English PrefixTrie, Android-only
-                "english_lm.bin"     //  40 KB – English N-gram LM, Android-only
-            )
-            into("dictionaries")
-        }
     }
 
     // Destination is the canonical assets staging dir
