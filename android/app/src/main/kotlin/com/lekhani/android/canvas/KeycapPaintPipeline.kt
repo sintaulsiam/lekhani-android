@@ -102,6 +102,8 @@ class KeycapPaintPipeline(
         val isLowRamDevice: Boolean
         val isSystemBlurEnabled: Boolean get() = true
         val motionMode: com.lekhani.android.data.settings.KeyboardPreferences.MotionMode
+        val liquidMotionMode: com.lekhani.android.data.settings.KeyboardPreferences.LiquidMotionMode
+            get() = com.lekhani.android.data.settings.KeyboardPreferences.LiquidMotionMode.BALANCED
         val isPasswordField: Boolean
         val textLengthBeforeCursor: Int
         val lengthMeterLimit: Int get() = 160
@@ -2344,6 +2346,7 @@ class KeycapPaintPipeline(
             }
             // Liquid Glass Fluid meniscus (traveling wave + ambient sway + depth gradient inside each keycap)
             if (tiltTracker != null && activeTheme.hasPressEffect(PressEffect.LIQUID_FLUID)) {
+                val lm = host.liquidMotionMode
                 val kw = drawBounds.width()
                 val kh = drawBounds.height()
                 val normX = if (host.width > 0f) drawBounds.centerX() / host.width else 0.5f
@@ -2367,9 +2370,9 @@ class KeycapPaintPipeline(
                     if (band < 0.28f) {
                         val env = (1f - sSec / 0.90f) * (1f - band / 0.28f) * tiltTracker.splashStrength
                         val osc = kotlin.math.sin((dist - waveFront) * 26f)
-                        splashPush = osc * env * 0.08f
+                        splashPush = osc * env * lm.splashPushMul
                         val dirSign = if (dxTap >= 0f) 1f else -1f
-                        splashSlope = dirSign * env * 0.14f
+                        splashSlope = dirSign * env * lm.splashSlopeMul
                         if (animatorsEnabled) needsMotionFrame = true
                     }
                 }
@@ -2386,11 +2389,11 @@ class KeycapPaintPipeline(
                     0f
                 }
                 // Subtle per-row vertical phase lag so the keyboard behaves like one connected tank
-                val rowLag = (normY - 0.5f) * tiltTracker.bounceVelY * 0.024f
-                val baseFill = (0.34f + tiltTracker.flatness * 0.06f +
+                val rowLag = (normY - 0.5f) * tiltTracker.bounceVelY * lm.rowLagMul
+                val baseFill = (0.34f + tiltTracker.flatness * lm.flatnessMul +
                     tiltTracker.bounceY + rowLag +
-                    kotlin.math.sin(travelPhase) * 0.014f + splashPush)
-                    .coerceIn(0.16f, 0.72f)
+                    kotlin.math.sin(travelPhase) * lm.travelAmp + splashPush)
+                    .coerceIn(lm.fillMin, lm.fillMax)
                 // Effective depth along rotated gravity axis smoothly adapts from wide keycap (portrait)
                 // to tall keycap (sideways) so fluid volume feels consistent on all 4 walls.
                 val radG = Math.toRadians(gravityAngleDeg.toDouble())
@@ -2399,12 +2402,12 @@ class KeycapPaintPipeline(
                 val effHalfDepth = (kw * absSin + kh * absCos) * 0.5f
                 val span = kotlin.math.sqrt(kw * kw + kh * kh) * 0.58f
                 val levelY = effHalfDepth * (1f - baseFill * 2f)
-                val waveAmp = kh * (0.022f + tiltTracker.sloshAmp * 0.10f + tiltTracker.vertSloshAmp * 0.05f)
+                val waveAmp = kh * (lm.waveBase + tiltTracker.sloshAmp * lm.waveSlosh + tiltTracker.vertSloshAmp * lm.waveVert)
                 val sloshWave = kotlin.math.sin(tiltTracker.sloshPhase + normX * 7.5f * tiltTracker.sloshDirX) *
-                    tiltTracker.sloshAmp * kh * 0.14f + splashSlope * kw * 0.20f
-                // Vertical jump produces a clear central crest on shakes while staying calm when typing
+                    tiltTracker.sloshAmp * kh * lm.sloshWaveMul + splashSlope * kw * lm.splashWaveMul
+                // Vertical jump crest scaled by user's Calm / Balanced / Playful liquid preset
                 val centerDome = kotlin.math.sin(tiltTracker.sloshPhase * 1.35f + normY * 2.8f) *
-                    tiltTracker.vertSloshAmp * kh * 0.13f + tiltTracker.bounceY * kh * 0.22f
+                    tiltTracker.vertSloshAmp * kh * lm.centerDomeVert + tiltTracker.bounceY * kh * lm.centerDomeBounce
                 val crestShift = kotlin.math.sin(travelPhase * 1.35f) * waveAmp
                 val leftY = levelY + sloshWave
                 val rightY = levelY - sloshWave
@@ -2489,10 +2492,10 @@ class KeycapPaintPipeline(
 
                 // Subtle rising micro-bubbles floating opposite gravity (-Y in gravity space)
                 val bubbleEnergy = maxOf(
-                    (tiltTracker.sloshAmp - 0.24f).coerceIn(0f, 1f),
-                    (tiltTracker.vertSloshAmp - 0.24f).coerceIn(0f, 1f),
+                    (tiltTracker.sloshAmp - lm.bubbleThreshold).coerceIn(0f, 1f),
+                    (tiltTracker.vertSloshAmp - lm.bubbleThreshold).coerceIn(0f, 1f),
                     if (tiltTracker.splashStartMs > 0L && splashElapsed in 0L..900L) {
-                        (1f - splashElapsed / 900f) * 0.32f
+                        (1f - splashElapsed / 900f) * lm.bubbleTapPeak
                     } else 0f,
                 )
                 if (bubbleEnergy > 0.06f) {
@@ -2520,19 +2523,21 @@ class KeycapPaintPipeline(
                 canvas.drawPath(motionWavePath, motionMeniscusShadowPaint)
                 motionWavePath.offset(0f, -refractionShift)
 
-                // Whitecap / foam meniscus stays crisp during typing and thickens only on real shakes
-                val foamBoost = ((maxOf(tiltTracker.sloshAmp, tiltTracker.vertSloshAmp) - 0.25f) / 0.75f).coerceIn(0f, 1f)
+                // Whitecap / foam meniscus scaled by user's liquid preset
+                val foamDenom = (1f - lm.foamStart).coerceAtLeast(0.05f)
+                val foamBoost = ((maxOf(tiltTracker.sloshAmp, tiltTracker.vertSloshAmp) - lm.foamStart) / foamDenom).coerceIn(0f, 1f)
                 motionMeniscusPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
                     0xFFFFFFFF.toInt(),
                     ((if (activeTheme.isDark) 0x66 else 0x8E) + (foamBoost * 0x55).toInt()).coerceIn(0, 0xF0),
                 )
-                motionMeniscusPaint.strokeWidth = (1.0f + foamBoost * 1.25f) * density
+                motionMeniscusPaint.strokeWidth = (1.0f + foamBoost * lm.foamStrokeBoost) * density
                 canvas.drawPath(motionWavePath, motionMeniscusPaint)
 
-                // Hard-shake splash spray flecks reserved strictly for real shakes/flicks
+                // Hard-shake splash spray flecks scaled by user's liquid preset
                 val sprayEnergy = maxOf(tiltTracker.sloshAmp, tiltTracker.vertSloshAmp)
-                if (sprayEnergy > 0.62f) {
-                    val sprayAlpha = (((sprayEnergy - 0.62f) / 0.38f).coerceIn(0f, 1f) *
+                if (sprayEnergy > lm.sprayThreshold) {
+                    val sprayDenom = (1f - lm.sprayThreshold).coerceAtLeast(0.05f)
+                    val sprayAlpha = (((sprayEnergy - lm.sprayThreshold) / sprayDenom).coerceIn(0f, 1f) *
                         (if (activeTheme.isDark) 0xA8 else 0xCC)).toInt().coerceIn(0, 0xD8)
                     motionParticlePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
                         if (activeTheme.isDark) 0xFFE0F2FE.toInt() else 0xFFFFFFFF.toInt(),

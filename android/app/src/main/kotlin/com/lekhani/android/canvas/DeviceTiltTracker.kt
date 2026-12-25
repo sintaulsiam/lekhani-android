@@ -100,6 +100,11 @@ class DeviceTiltTracker(context: Context) : SensorEventListener {
     /** When true (Theme Studio preview / demo), plays a smooth figure-8 tilt if idle. */
     var useSyntheticFallback: Boolean = false
 
+    /** User-selected intensity preset for `LIQUID_FLUID` water themes (zero-alloc lookup). */
+    @Volatile
+    var liquidMotionMode: com.lekhani.android.data.settings.KeyboardPreferences.LiquidMotionMode =
+        com.lekhani.android.data.settings.KeyboardPreferences.LiquidMotionMode.BALANCED
+
     fun setActive(active: Boolean) {
         if (active == registered) return
         val sm = sensorManager ?: return
@@ -127,8 +132,8 @@ class DeviceTiltTracker(context: Context) : SensorEventListener {
         splashY = normY.coerceIn(0f, 1f)
         splashStartMs = SystemClock.uptimeMillis()
         splashStrength = strength.coerceIn(0.1f, 1.0f)
-        // Gentle ripple on tap without bouncing the whole tank during normal typing
-        sloshAmp = (sloshAmp + strength * 0.20f).coerceAtMost(1.0f)
+        // Gentle ripple scaled by user's Calm / Balanced / Playful liquid preset
+        sloshAmp = (sloshAmp + strength * liquidMotionMode.tapSloshMul).coerceAtMost(1.0f)
     }
 
     /**
@@ -230,17 +235,18 @@ class DeviceTiltTracker(context: Context) : SensorEventListener {
                 }
             }
             val lMag = kotlin.math.sqrt(lx * lx + ly * ly)
-            // Ignore small thumb-typing micro-jolts; trigger full wave slam/jump on real shakes
-            if (lMag > 2.6f) {
-                if (abs(lx) > 1.2f) {
-                    val hBoost = ((abs(lx) - 1.2f) / 9.5f).coerceIn(0f, 0.85f)
+            val mode = liquidMotionMode
+            // Scale shake sensitivity and impulse by user's Calm / Balanced / Playful preset
+            if (lMag > mode.shakeMagThreshold) {
+                if (abs(lx) > mode.shakeAxisThreshold) {
+                    val hBoost = ((abs(lx) - mode.shakeAxisThreshold) / mode.shakeDivisorX).coerceIn(0f, 0.85f)
                     sloshAmp = (sloshAmp + hBoost).coerceAtMost(1.0f)
                     sloshDirX = if (lx > 0f) -1f else 1f
-                    springVelX = (springVelX + (-lx * 0.36f)).coerceIn(-5.2f, 5.2f)
+                    springVelX = (springVelX + (-lx * mode.shakeVelMul)).coerceIn(-mode.springClampX, mode.springClampX)
                 }
-                if (abs(ly) > 1.2f) {
-                    bounceVelY = (bounceVelY + (-ly * 0.36f)).coerceIn(-4.2f, 4.2f)
-                    val vBoost = ((abs(ly) - 1.2f) / 8.5f).coerceIn(0f, 0.85f)
+                if (abs(ly) > mode.shakeAxisThreshold) {
+                    bounceVelY = (bounceVelY + (-ly * mode.shakeVelMul)).coerceIn(-mode.springClampY, mode.springClampY)
+                    val vBoost = ((abs(ly) - mode.shakeAxisThreshold) / mode.shakeDivisorY).coerceIn(0f, 0.85f)
                     vertSloshAmp = (vertSloshAmp + vBoost).coerceAtMost(1.0f)
                 }
             }

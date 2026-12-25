@@ -290,9 +290,10 @@ internal fun EffectsPickerSheet(
 
                     EffectsSectionHeader(if (isEnglish) "On Phone Motion" else "ফোনের নড়াচড়ায়")
                     for ((index, option) in motionEffects.withIndex()) {
+                        val isChecked = (selectedEffectsMask and option.effect.bit) != 0
                         EffectToggleRow(
                             option = option,
-                            checked = (selectedEffectsMask and option.effect.bit) != 0,
+                            checked = isChecked,
                             isEnglish = isEnglish,
                             onToggle = {
                                 val nextMask = PressEffect.toggleInMask(selectedEffectsMask, option.effect)
@@ -300,6 +301,54 @@ internal fun EffectsPickerSheet(
                                 if ((nextMask and option.effect.bit) != 0) demoTrigger++
                             },
                         )
+                        // Inline Water / Liquid intensity presets (Calm / Balanced / Playful)
+                        if (option.effect == PressEffect.LIQUID_FLUID && isChecked) {
+                            var liquidMode by remember { mutableStateOf(prefs.liquidMotionMode) }
+                            val modes = remember { KeyboardPreferences.LiquidMotionMode.entries }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 52.dp, end = 16.dp, bottom = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = if (isEnglish) "Feel" else "অনুভূতি",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(end = 4.dp),
+                                )
+                                for (mode in modes) {
+                                    val selected = liquidMode == mode
+                                    val label = when (mode) {
+                                        KeyboardPreferences.LiquidMotionMode.CALM ->
+                                            if (isEnglish) "Calm" else "শান্ত"
+                                        KeyboardPreferences.LiquidMotionMode.BALANCED ->
+                                            if (isEnglish) "Balanced" else "ভারসাম্য"
+                                        KeyboardPreferences.LiquidMotionMode.PLAYFUL ->
+                                            if (isEnglish) "Playful" else "প্রাণবন্ত"
+                                    }
+                                    Surface(
+                                        onClick = {
+                                            liquidMode = mode
+                                            prefs.liquidMotionMode = mode
+                                            demoTrigger++
+                                        },
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                                        else MaterialTheme.colorScheme.surfaceContainerLow,
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         if (index < motionEffects.lastIndex) {
                             HorizontalDivider(
                                 color = dividerColor,

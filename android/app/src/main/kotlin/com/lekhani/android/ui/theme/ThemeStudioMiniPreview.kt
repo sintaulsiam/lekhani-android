@@ -79,10 +79,11 @@ internal fun LiveKeyboardMiniPreview(
         }
     }
 
-    // Immediate one-shot demo burst when an effect toggle is switched ON
+    // Immediate one-shot demo burst when an effect toggle or preset is changed
     LaunchedEffect(demoTrigger) {
         if (demoTrigger <= 0) return@LaunchedEffect
         val v = previewViewRef ?: return@LaunchedEffect
+        prefs?.let { v.setLiquidMotionMode(it.liquidMotionMode) }
         val burst = listOf("d", "f", "g", "h")
         kotlinx.coroutines.delay(60L)
         for (label in burst) {

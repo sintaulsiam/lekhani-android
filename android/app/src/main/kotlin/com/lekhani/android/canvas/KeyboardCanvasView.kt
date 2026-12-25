@@ -305,6 +305,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
         override val isLowRamDevice: Boolean get() = this@KeyboardCanvasView.cachedLowRamDevice
         override val isSystemBlurEnabled: Boolean get() = this@KeyboardCanvasView.isSystemBlurEnabled
         override val motionMode: KeyboardPreferences.MotionMode get() = this@KeyboardCanvasView.motionMode
+        override val liquidMotionMode: KeyboardPreferences.LiquidMotionMode get() = this@KeyboardCanvasView.liquidMotionMode
         override val isPasswordField: Boolean get() = this@KeyboardCanvasView.isPasswordField
         override val textLengthBeforeCursor: Int get() = this@KeyboardCanvasView.cachedTextLength
         override val lengthMeterLimit: Int get() = com.lekhani.android.data.settings.KeyboardPreferences.get(context).lengthMeterLimit
@@ -361,6 +362,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
     }
     @Volatile private var cachedPowerSaveMode: Boolean = false
     @Volatile private var motionMode: KeyboardPreferences.MotionMode = KeyboardPreferences.MotionMode.AUTO
+    @Volatile private var liquidMotionMode: KeyboardPreferences.LiquidMotionMode = KeyboardPreferences.LiquidMotionMode.BALANCED
     private var lastPowerSavePollMs: Long = 0L
 
     private fun refreshPowerSaveStateIfNeeded() {
@@ -620,6 +622,8 @@ class KeyboardCanvasView @JvmOverloads constructor(
         this.swipeUpFlickEnabled = prefs.isSwipeUpFlickActive(layoutType)
         this.longPressClipboardShortcuts = prefs.longPressClipboardShortcuts
         this.motionMode = prefs.motionMode
+        this.liquidMotionMode = prefs.liquidMotionMode
+        this.deviceTiltTracker.liquidMotionMode = prefs.liquidMotionMode
         syncHeatmapPrefs(prefs)
 
         val styleId = prefs.fontStyle
@@ -1160,6 +1164,13 @@ class KeyboardCanvasView @JvmOverloads constructor(
     }
 
     /** Triggers a gentle one-shot demo effect on the specified key label (for Theme Studio previews). */
+    /** Immediately applies a changed `LIQUID_FLUID` preset without reloading unrelated prefs. */
+    fun setLiquidMotionMode(mode: KeyboardPreferences.LiquidMotionMode) {
+        this.liquidMotionMode = mode
+        this.deviceTiltTracker.liquidMotionMode = mode
+        invalidate()
+    }
+
     fun triggerPreviewDemoPulse(keyLabel: String = "g") {
         deviceTiltTracker.impulse(0.55f)
         val target = resolvedKeys.firstOrNull {

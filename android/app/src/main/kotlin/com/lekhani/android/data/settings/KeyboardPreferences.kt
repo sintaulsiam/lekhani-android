@@ -159,6 +159,142 @@ class KeyboardPreferences private constructor(context: Context) {
         get() = MotionMode.fromKey(prefs.getString(KEY_MOTION_MODE, MotionMode.AUTO.key))
         set(value) = prefs.edit().putString(KEY_MOTION_MODE, value.key).apply()
 
+    /**
+     * Preset feel for `LIQUID_FLUID` water themes.
+     * Precomputed constants keep `DeviceTiltTracker` and `onDraw()` strictly zero-alloc.
+     */
+    enum class LiquidMotionMode(
+        val key: String,
+        val tapSloshMul: Float,
+        val shakeMagThreshold: Float,
+        val shakeAxisThreshold: Float,
+        val shakeDivisorX: Float,
+        val shakeDivisorY: Float,
+        val shakeVelMul: Float,
+        val springClampX: Float,
+        val springClampY: Float,
+        val splashPushMul: Float,
+        val splashSlopeMul: Float,
+        val rowLagMul: Float,
+        val fillMin: Float,
+        val fillMax: Float,
+        val flatnessMul: Float,
+        val travelAmp: Float,
+        val waveBase: Float,
+        val waveSlosh: Float,
+        val waveVert: Float,
+        val sloshWaveMul: Float,
+        val splashWaveMul: Float,
+        val centerDomeVert: Float,
+        val centerDomeBounce: Float,
+        val bubbleThreshold: Float,
+        val bubbleTapPeak: Float,
+        val foamStart: Float,
+        val foamStrokeBoost: Float,
+        val sprayThreshold: Float,
+    ) {
+        CALM(
+            key = "calm",
+            tapSloshMul = 0.08f,
+            shakeMagThreshold = 5.0f,
+            shakeAxisThreshold = 2.4f,
+            shakeDivisorX = 14.0f,
+            shakeDivisorY = 13.0f,
+            shakeVelMul = 0.16f,
+            springClampX = 2.6f,
+            springClampY = 2.2f,
+            splashPushMul = 0.04f,
+            splashSlopeMul = 0.06f,
+            rowLagMul = 0.010f,
+            fillMin = 0.24f,
+            fillMax = 0.56f,
+            flatnessMul = 0.03f,
+            travelAmp = 0.008f,
+            waveBase = 0.014f,
+            waveSlosh = 0.05f,
+            waveVert = 0.025f,
+            sloshWaveMul = 0.07f,
+            splashWaveMul = 0.10f,
+            centerDomeVert = 0.06f,
+            centerDomeBounce = 0.10f,
+            bubbleThreshold = 0.45f,
+            bubbleTapPeak = 0.16f,
+            foamStart = 0.50f,
+            foamStrokeBoost = 0.70f,
+            sprayThreshold = 0.92f,
+        ),
+        BALANCED(
+            key = "balanced",
+            tapSloshMul = 0.20f,
+            shakeMagThreshold = 2.6f,
+            shakeAxisThreshold = 1.2f,
+            shakeDivisorX = 9.5f,
+            shakeDivisorY = 8.5f,
+            shakeVelMul = 0.36f,
+            springClampX = 5.2f,
+            springClampY = 4.2f,
+            splashPushMul = 0.08f,
+            splashSlopeMul = 0.14f,
+            rowLagMul = 0.024f,
+            fillMin = 0.16f,
+            fillMax = 0.72f,
+            flatnessMul = 0.06f,
+            travelAmp = 0.014f,
+            waveBase = 0.022f,
+            waveSlosh = 0.10f,
+            waveVert = 0.05f,
+            sloshWaveMul = 0.14f,
+            splashWaveMul = 0.20f,
+            centerDomeVert = 0.13f,
+            centerDomeBounce = 0.22f,
+            bubbleThreshold = 0.24f,
+            bubbleTapPeak = 0.32f,
+            foamStart = 0.25f,
+            foamStrokeBoost = 1.25f,
+            sprayThreshold = 0.62f,
+        ),
+        PLAYFUL(
+            key = "playful",
+            tapSloshMul = 0.45f,
+            shakeMagThreshold = 1.0f,
+            shakeAxisThreshold = 0.55f,
+            shakeDivisorX = 7.5f,
+            shakeDivisorY = 6.5f,
+            shakeVelMul = 0.48f,
+            springClampX = 5.8f,
+            springClampY = 4.8f,
+            splashPushMul = 0.14f,
+            splashSlopeMul = 0.22f,
+            rowLagMul = 0.032f,
+            fillMin = 0.08f,
+            fillMax = 0.88f,
+            flatnessMul = 0.08f,
+            travelAmp = 0.018f,
+            waveBase = 0.028f,
+            waveSlosh = 0.16f,
+            waveVert = 0.08f,
+            sloshWaveMul = 0.24f,
+            splashWaveMul = 0.30f,
+            centerDomeVert = 0.22f,
+            centerDomeBounce = 0.34f,
+            bubbleThreshold = 0.10f,
+            bubbleTapPeak = 0.55f,
+            foamStart = 0.0f,
+            foamStrokeBoost = 1.35f,
+            sprayThreshold = 0.34f,
+        );
+
+        companion object {
+            fun fromKey(raw: String?): LiquidMotionMode =
+                entries.firstOrNull { it.key == raw } ?: BALANCED
+        }
+    }
+
+    /** Controls how calm or lively `LIQUID_FLUID` water themes react to taps and shakes. */
+    var liquidMotionMode: LiquidMotionMode
+        get() = LiquidMotionMode.fromKey(prefs.getString(KEY_LIQUID_MOTION_MODE, LiquidMotionMode.BALANCED.key))
+        set(value) = prefs.edit().putString(KEY_LIQUID_MOTION_MODE, value.key).apply()
+
     var contributedItemHashes: Set<String>
         get() {
             val ordered = prefs.getString(KEY_CONTRIBUTED_ITEM_HASHES_ORDERED, null)
@@ -1015,6 +1151,7 @@ class KeyboardPreferences private constructor(context: Context) {
         const val KEY_PREVIEW_EFFECTS_MASK = "preview_effects_mask"
         const val KEY_CHROMA_TAP_EFFECT = "chroma_tap_effect"
         const val KEY_MOTION_MODE = "effects_motion_mode"
+        const val KEY_LIQUID_MOTION_MODE = "effects_liquid_motion_mode"
         const val KEY_CONTRIBUTED_ITEM_HASHES = "contributed_item_hashes"
         const val KEY_CONTRIBUTED_ITEM_HASHES_ORDERED = "contributed_item_hashes_ordered"
         const val KEY_THEME_CHROMA_SPEED_OVERRIDE = "theme_chroma_speed_override"
