@@ -58,11 +58,15 @@ internal fun LiveKeyboardMiniPreview(
     var previewShifted by remember { mutableStateOf(false) }
     var previewViewRef by remember { mutableStateOf<KeyboardCanvasView?>(null) }
 
-    // One-shot ambient demo pulse whenever the user selects a new theme in Theme Studio.
-    // Real user taps take over immediately without interfering.
+    // Staggered one-shot demo choreography whenever a theme is selected in Theme Studio.
+    // Shows ripple/wave sweep, jelly bounce, and glowing trail across the home row.
     LaunchedEffect(theme.id, previewViewRef) {
         val v = previewViewRef ?: return@LaunchedEffect
-        v.postDelayed({ v.triggerPreviewDemoPulse() }, 180L)
+        val keys = listOf("d", "f", "g", "h", "j")
+        keys.forEachIndexed { idx, label ->
+            kotlinx.coroutines.delay(if (idx == 0) 160L else 120L)
+            v.triggerPreviewDemoPulse(label)
+        }
     }
 
     val previewLayoutType = if (previewEnglish) {

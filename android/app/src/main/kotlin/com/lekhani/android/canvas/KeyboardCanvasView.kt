@@ -1071,14 +1071,14 @@ class KeyboardCanvasView @JvmOverloads constructor(
         alternatePopup.dismiss()
     }
 
-    /** Triggers a gentle one-shot demo effect near the center row (for Theme Studio previews). */
-    fun triggerPreviewDemoPulse() {
-        val center = resolvedKeys.firstOrNull {
-            it.key.label.equals("g", ignoreCase = true) || it.key.label.equals("h", ignoreCase = true)
+    /** Triggers a gentle one-shot demo effect on the specified key label (for Theme Studio previews). */
+    fun triggerPreviewDemoPulse(keyLabel: String = "g") {
+        val target = resolvedKeys.firstOrNull {
+            it.key.label.equals(keyLabel, ignoreCase = true)
         } ?: resolvedKeys.getOrNull(resolvedKeys.size / 2) ?: return
-        val idx = resolvedKeys.indexOf(center)
+        val idx = resolvedKeys.indexOf(target)
         if (idx >= 0) {
-            keycapPaintPipeline.triggerDemoPulse(idx, center.bounds.centerX(), center.bounds.centerY())
+            keycapPaintPipeline.triggerDemoPulse(idx, target.bounds.centerX(), target.bounds.centerY())
             postInvalidateOnAnimation()
         }
     }
