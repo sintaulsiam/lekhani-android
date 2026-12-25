@@ -519,8 +519,12 @@ class LekhaniInputMethodService : InputMethodService() {
 
         val savedLayout = getSavedLayout()
 
-        // Unpack bundled offline dictionaries and load models asynchronously off the main thread
+        // Two-phase cold start (guarded by AGENTS.md):
+        //   Phase A: minimum work required for smart typing -> release assetsReadyLatch immediately.
+        //   Phase B: heavy/secondary loads (emoji catalog, user learned, autocorrect sanitize,
+        //            system dict import, spatial calibration, LM pre-warm) run strictly AFTER typing is live.
         serviceScope.launch(Dispatchers.IO) {
+            val t0 = android.os.SystemClock.uptimeMillis()
             try {
                 LekhaniAssetInstaller.installAssetsIfNeeded(applicationContext)
                 val dictDir = File(filesDir, "dictionaries")
@@ -531,15 +535,10 @@ class LekhaniInputMethodService : InputMethodService() {
                         Log.w(TAG, "Failed to set custom dictionary dir: ${e.message}")
                     }
                 }
-                ensureEnglishDictionaryLoaded()
-                // Pre-warm emoji catalog off the main UI thread for instant emoji picker open
-                com.lekhani.android.data.emoji.EmojiData.categories.size
             } catch (e: Exception) {
                 Log.e(TAG, "Error installing offline assets: ${e.message}")
             }
             try {
-                // Initialize Rust engine + restore user state off the main UI thread
-                // Re-read getSavedLayout() here so any layout switch made before init completes is preserved
                 val saved = getSavedLayout()
                 session.setLayout(saved)
                 session.setPhoneticMode(
@@ -559,14 +558,24 @@ class LekhaniInputMethodService : InputMethodService() {
                     keyboardPrefs.isHasantaConjunctsActive(saved)
                 }
                 session.setHasantaConjunctsEnabled(hasantaConjuncts)
+            } catch (e: Exception) {
+                Log.e(TAG, "Error configuring initial session state: ${e.message}")
+            } finally {
+                assetsReadyLatch.countDown()
+                val phaseAMs = android.os.SystemClock.uptimeMillis() - t0
+                Log.i(TAG, "Cold boot Phase A ready in ${phaseAMs}ms (layout=$savedLayout)")
+            }
 
+            // Phase B: deferred background restoration (never delays first keystroke)
+            val tB = android.os.SystemClock.uptimeMillis()
+            try {
+                ensureEnglishDictionaryLoaded()
                 val f = getUserLearnedFile()
                 session.setLearnerAutosavePath(f.absolutePath)
                 if (f.exists()) {
                     val ok = session.loadUserLearned(f.absolutePath)
                     Log.i(TAG, "User learned dictionary loaded ($ok): ${f.absolutePath}")
                 }
-                // Sanitize user_autocorrect.json so bundled system rules never pollute user shortcuts
                 val dictMgr = LekhaniDictionaryManager(session)
                 dictMgr.sanitizeUserAutocorrect(this@LekhaniInputMethodService)
 
@@ -585,19 +594,20 @@ class LekhaniInputMethodService : InputMethodService() {
                     }
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Error loading user learned dictionary or autocorrect: ${e.message}")
+                Log.e(TAG, "Error in Phase B background init: ${e.message}")
             } finally {
-                assetsReadyLatch.countDown()
-                // Pre-warm LM / neural predictor off the main thread only on high-RAM devices (> 4.5 GB).
-                // Budget 3–4 GB phones (like Redmi 13C) rarely set ro.config.low_ram=true, so checking
-                // totalMem avoids bloating Native Heap into zRAM and freezing on popup (AGENTS.md).
+                val phaseBMs = android.os.SystemClock.uptimeMillis() - tB
+                Log.i(TAG, "Cold boot Phase B done in ${phaseBMs}ms")
                 if (!isCompactRamDevice() && savedLayout != LekhaniLayoutType.ENGLISH) {
                     serviceScope.launch(Dispatchers.Default) {
-                        // max_results = 0 triggers a lock-free pre-warm of LM + neural weights.
                         runCatching { session.predictNextWords(0u) }
                     }
                 }
             }
+
+            // Pre-warm Unicode 16.0 emoji catalog strictly after typing settles
+            kotlinx.coroutines.delay(1_500L)
+            runCatching { com.lekhani.android.data.emoji.EmojiData.categories.size }
         }
 
         // Apply layout visibility without blocking main thread on Rust engine construction
