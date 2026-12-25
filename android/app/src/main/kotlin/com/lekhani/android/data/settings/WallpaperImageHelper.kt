@@ -57,6 +57,26 @@ object WallpaperImageHelper {
         }
     }
 
+    /**
+     * Deletes an isolated per-theme wallpaper file (`wallpapers/wp_*.jpg`) only when no
+     * other saved custom theme still references it.
+     */
+    fun deleteThemeWallpaperIfUnreferenced(
+        context: Context,
+        uriString: String,
+        remainingUris: Set<String>,
+    ) {
+        if (uriString.isBlank() || uriString in remainingUris) return
+        val appContext = context.applicationContext
+        runCatching {
+            val file = File(Uri.parse(uriString).path ?: return)
+            val wpDir = File(appContext.filesDir, "wallpapers").canonicalPath
+            if (file.canonicalPath.startsWith(wpDir) && file.exists()) {
+                file.delete()
+            }
+        }
+    }
+
     fun deleteStoredWallpaper(context: Context) {
         val appContext = context.applicationContext
         runCatching {

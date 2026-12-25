@@ -124,8 +124,18 @@ class CustomThemeManager private constructor(context: Context) {
     }
 
     fun deleteCustomTheme(id: String) {
-        val current = getAllCustomThemes().filterNot { it.id == id }
+        val all = getAllCustomThemes()
+        val removed = all.firstOrNull { it.id == id }
+        val current = all.filterNot { it.id == id }
         persistThemes(current)
+        if (removed != null && removed.wallpaperUri.isNotBlank()) {
+            val remainingUris = current.mapTo(HashSet()) { it.wallpaperUri }
+            com.lekhani.android.data.settings.WallpaperImageHelper.deleteThemeWallpaperIfUnreferenced(
+                appContext,
+                removed.wallpaperUri,
+                remainingUris,
+            )
+        }
     }
 
     fun duplicateTheme(sourceTheme: KeyboardTheme, newName: String): KeyboardTheme {
