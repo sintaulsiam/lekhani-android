@@ -66,13 +66,20 @@ internal class KeyPreviewPopupWindow(context: Context) {
 
     // Pre-allocated coordinate buffer (zero allocation per tap)
     private val viewLocation = IntArray(2)
+    private var lastOverlayX = Int.MIN_VALUE
+    private var lastOverlayY = Int.MIN_VALUE
+    private var lastOverlayW = -1
+    private var lastOverlayH = -1
 
     // ── PopupWindow ───────────────────────────────────────────────────────────
-
+    // Single stationary overlay window spanning the keyboard plus a top headroom margin
+    // for row-1 popups. Individual key previews are positioned purely on Canvas inside
+    // PreviewView.onDraw() so taps never trigger WindowManager move transactions (no "flying"
+    // bubble across keys, no stale position flash, and zero BufferQueue teardown churn).
     private val popup = PopupWindow(
         previewView,
-        1,  // width set dynamically on show()
-        1,  // height set dynamically on show()
+        1,
+        1,
         false,
     ).apply {
         isClippingEnabled = false       // Allow drawing above the IME strip
@@ -82,7 +89,7 @@ internal class KeyPreviewPopupWindow(context: Context) {
         elevation = 0f                  // Shadow is drawn cleanly inside PreviewView itself
     }
 
-    val isShowing: Boolean get() = popup.isShowing && previewView.visibility == View.VISIBLE
+    val isShowing: Boolean get() = popup.isShowing && previewView.isBubbleVisible
 
     // ── Public API ────────────────────────────────────────────────────────────
 
@@ -91,15 +98,7 @@ internal class KeyPreviewPopupWindow(context: Context) {
     }
 
     /**
-     * Show or reposition the key preview bubble.
-     *
-     * @param anchor       The [KeyboardCanvasView] that owns this popup.
-     * @param label        The character string to display (respects shift state).
-     * @param keyLeft      Key left edge in view-local px.
-     * @param keyTop       Key top edge in view-local px.
-     * @param keyRight     Key right edge in view-local px.
-     * @param keyBottom    Key bottom edge in view-local px.
-     * @param density      Display density for dp→px conversions.
+     * Show or reposition the key preview bubble instantly on Canvas.
      */
     fun show(
         anchor: View,
@@ -110,47 +109,61 @@ internal class KeyPreviewPopupWindow(context: Context) {
         keyBottom: Float,
         density: Float,
     ) {
+        val anchorW = anchor.width
+        val anchorH = anchor.height
+        if (anchorW <= 0 || anchorH <= 0) return
+
         val keyW = keyRight - keyLeft
         val keyH = keyBottom - keyTop
+        val popupW = (keyW * 1.35f).coerceAtLeast(48f * density)
+        val popupH = (keyH * 1.25f).coerceAtLeast(50f * density)
+        val topHeadroom = (popupH + 16f * density).toInt()
 
-        val popupW = (keyW * 1.35f).coerceAtLeast(48f * density).toInt()
-        val popupH = (keyH * 1.25f).coerceAtLeast(50f * density).toInt()
-
-        // Convert key center from view-local to screen coordinates (reuse pre-allocated array)
         anchor.getLocationInWindow(viewLocation)
-        val viewX = viewLocation[0]
-        val viewY = viewLocation[1]
+        val overlayX = viewLocation[0]
+        val overlayY = viewLocation[1] - topHeadroom
+        val overlayW = anchorW
+        val overlayH = anchorH + topHeadroom
 
-        val keyCenterX = viewX + keyLeft + keyW / 2f
-        // Always place the popup ABOVE the key — no flip needed since we're in window space
-        val popupScreenTop = (viewY + keyTop - popupH - 6f * density).toInt()
-        val popupScreenLeft = (keyCenterX - popupW / 2f)
-            .coerceAtLeast(4f * density)
-            .coerceAtMost(anchor.rootView.width - popupW - 4f * density)
-            .toInt()
-
-        previewView.setLabel(label)
-        if (previewView.visibility != View.VISIBLE) {
-            previewView.visibility = View.VISIBLE
+        if (!popup.isShowing) {
+            popup.width = overlayW
+            popup.height = overlayH
+            popup.showAtLocation(anchor, Gravity.NO_GRAVITY, overlayX, overlayY)
+            lastOverlayX = overlayX
+            lastOverlayY = overlayY
+            lastOverlayW = overlayW
+            lastOverlayH = overlayH
+        } else if (overlayX != lastOverlayX || overlayY != lastOverlayY ||
+            overlayW != lastOverlayW || overlayH != lastOverlayH
+        ) {
+            popup.update(overlayX, overlayY, overlayW, overlayH)
+            lastOverlayX = overlayX
+            lastOverlayY = overlayY
+            lastOverlayW = overlayW
+            lastOverlayH = overlayH
         }
 
-        if (popup.isShowing) {
-            popup.update(popupScreenLeft, popupScreenTop, popupW, popupH)
-        } else {
-            popup.width = popupW
-            popup.height = popupH
-            popup.showAtLocation(anchor, Gravity.NO_GRAVITY, popupScreenLeft, popupScreenTop)
-        }
+        // Compute bubble bounds in overlay-local Canvas coordinates (instant, zero WM animation)
+        val keyCenterX = keyLeft + keyW * 0.5f
+        val bubbleLeft = (keyCenterX - popupW * 0.5f)
+            .coerceIn(4f * density, (overlayW - popupW - 4f * density).coerceAtLeast(4f * density))
+        val bubbleTop = topHeadroom + keyTop - popupH - 6f * density
+        previewView.showBubble(
+            newLabel = label,
+            left = bubbleLeft,
+            top = bubbleTop,
+            right = bubbleLeft + popupW,
+            bottom = bubbleTop + popupH,
+            density = density,
+        )
     }
 
     /**
-     * Soft-hide the preview bubble without tearing down its SurfaceFlinger / BLASTBufferQueue
+     * Hide the preview bubble immediately on Canvas without tearing down the PopupWindow
      * or flushing the GPU texture cache on every keystroke.
      */
     fun dismiss() {
-        if (previewView.visibility != View.INVISIBLE) {
-            previewView.visibility = View.INVISIBLE
-        }
+        previewView.hideBubble()
     }
 
     /**
@@ -158,7 +171,11 @@ internal class KeyPreviewPopupWindow(context: Context) {
      * so no WindowLeaked exception occurs.
      */
     fun dismissPermanently() {
-        previewView.visibility = View.INVISIBLE
+        previewView.hideBubble()
+        lastOverlayX = Int.MIN_VALUE
+        lastOverlayY = Int.MIN_VALUE
+        lastOverlayW = -1
+        lastOverlayH = -1
         if (popup.isShowing) popup.dismiss()
     }
 
@@ -169,6 +186,8 @@ internal class KeyPreviewPopupWindow(context: Context) {
         private var label: String = ""
         private var cornerScale: Float = 1.0f
         private var drawShadow: Boolean = true
+        var isBubbleVisible: Boolean = false
+            private set
 
         // Pre-allocated paints (zero allocation in onDraw)
         private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -207,28 +226,37 @@ internal class KeyPreviewPopupWindow(context: Context) {
             textPaint.color = colors.label
             cornerScale = theme.cornerRadiusScale.coerceIn(0.25f, 1.45f)
             drawShadow = !theme.isFlat && theme.keyShadowDp > 0f
+            if (isBubbleVisible) invalidate()
+        }
+
+        fun showBubble(
+            newLabel: String,
+            left: Float,
+            top: Float,
+            right: Float,
+            bottom: Float,
+            density: Float,
+        ) {
+            label = com.lekhani.android.model.BengaliDiacriticsFormatter.formatForDisplay(newLabel)
+            val inset = (strokePaint.strokeWidth * 0.5f).coerceAtLeast(1f)
+            val shadowPad = if (drawShadow) 3f * density else inset
+            val bubbleH = (bottom - top - shadowPad).coerceAtLeast(1f)
+            textPaint.textSize = bubbleH * 0.42f
+            bgRect.set(left + inset, top + inset, right - inset, bottom - shadowPad)
+            shadowRect.set(left + inset, top + inset + 2f * density, right - inset, bottom - inset)
+            isBubbleVisible = true
             invalidate()
         }
 
-        fun setLabel(newLabel: String) {
-            val sanitized = com.lekhani.android.model.BengaliDiacriticsFormatter.formatForDisplay(newLabel)
-            if (label != sanitized) {
-                label = sanitized
+        fun hideBubble() {
+            if (isBubbleVisible) {
+                isBubbleVisible = false
                 invalidate()
             }
         }
 
-        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-            super.onSizeChanged(w, h, oldw, oldh)
-            val density = resources.displayMetrics.density
-            val inset = (strokePaint.strokeWidth * 0.5f).coerceAtLeast(1f)
-            val shadowPad = if (drawShadow) 3f * density else inset
-            textPaint.textSize = (h - shadowPad) * 0.42f
-            bgRect.set(inset, inset, w - inset, h - shadowPad)
-            shadowRect.set(inset, inset + 2f * density, w - inset, h - inset)
-        }
-
         override fun onDraw(canvas: Canvas) {
+            if (!isBubbleVisible || label.isEmpty()) return
             val r = (bgRect.height() * 0.22f * cornerScale).coerceIn(2f, bgRect.height() * 0.42f)
             if (drawShadow) {
                 canvas.drawRoundRect(shadowRect, r, r, shadowPaint)
