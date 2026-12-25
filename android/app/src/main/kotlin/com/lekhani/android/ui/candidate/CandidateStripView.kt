@@ -186,7 +186,7 @@ fun CandidateStripView(
     }
 
     val isEmojiSearch = state is CandidateStripState.EmojiSearch
-    val targetStripHeight = if (isEmojiSearch) 124.dp else StripHeight
+    val targetStripHeight = if (isEmojiSearch) 88.dp else StripHeight
     val animatedStripHeight by animateDpAsState(
         targetValue = targetStripHeight,
         animationSpec = tween(120),
