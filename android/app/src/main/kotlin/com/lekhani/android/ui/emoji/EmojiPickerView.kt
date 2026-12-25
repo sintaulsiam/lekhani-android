@@ -30,6 +30,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Keyboard
@@ -40,6 +43,7 @@ import androidx.compose.material.icons.outlined.Pets
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.SentimentSatisfied
 import androidx.compose.material.icons.outlined.SportsSoccer
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -95,6 +99,12 @@ private data class SkinTonePopupState(
     val anchorY: Float,
 )
 
+private data class EmojiActionPopupState(
+    val emoji: String,
+    val anchorX: Float,
+    val anchorY: Float,
+)
+
 /**
  * EmojiPickerView
  * Hardware-Canvas-backed 120 FPS Unicode 15.1+ emoji, Kaomoji, and symbol palette.
@@ -137,6 +147,7 @@ fun EmojiPickerView(
     var activeTabIndex by remember { mutableIntStateOf(if (recents.isNotEmpty() || favorites.isNotEmpty()) 0 else 1) }
 
     var skinTonePopup by remember { mutableStateOf<SkinTonePopupState?>(null) }
+    var actionPopup by remember { mutableStateOf<EmojiActionPopupState?>(null) }
     var defaultSkinToneIndex by remember { mutableIntStateOf(recentsManager.defaultSkinToneIndex) }
 
     val pickerBg = Color(theme.backgroundColor)
@@ -411,10 +422,14 @@ fun EmojiPickerView(
                             },
                             onCellClick = { cell -> recordAndEmit(cell.text) },
                             onCellLongClick = { cell, ax, ay ->
+                                onTapFeedback()
                                 val item = EmojiData.findItemForEmoji(cell.baseEmoji)
                                 if (item != null && item.skinTones.isNotEmpty()) {
-                                    onTapFeedback()
+                                    actionPopup = null
                                     skinTonePopup = SkinTonePopupState(item, ax, ay)
+                                } else {
+                                    skinTonePopup = null
+                                    actionPopup = EmojiActionPopupState(cell.text, ax, ay)
                                 }
                             },
                         )
@@ -454,6 +469,88 @@ fun EmojiPickerView(
                                 onEmojiSelected(cell.text)
                             },
                         )
+                    }
+                }
+            }
+
+            // Thumb-anchored Favorite / Remove action pill for long-pressed emojis
+            actionPopup?.let { popup ->
+                val isFav = popup.emoji in favorites
+                val isInRecents = popup.emoji in recents
+                val pillWidthPx = with(LocalDensity.current) { (if (isInRecents) 104.dp else 56.dp).toPx() }
+                val pillHeightPx = with(LocalDensity.current) { 44.dp.toPx() }
+                val marginPx = with(LocalDensity.current) { 8.dp.toPx() }
+                val x = (popup.anchorX - pillWidthPx * 0.5f)
+                    .coerceIn(marginPx, (containerWidthPx - pillWidthPx - marginPx).coerceAtLeast(marginPx))
+                val y = (popup.anchorY - pillHeightPx - marginPx)
+                    .coerceIn(marginPx, (containerHeightPx - pillHeightPx - marginPx).coerceAtLeast(marginPx))
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(popup) {
+                            detectTapGestures { actionPopup = null }
+                        },
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
+                            .shadow(6.dp, RoundedCornerShape(22.dp))
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(Color(theme.keyNormalColor))
+                            .border(1.dp, Color(theme.keyBorderColor), RoundedCornerShape(22.dp))
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .clickable {
+                                    onTapFeedback()
+                                    recentsManager.toggleFavorite(popup.emoji)
+                                    actionPopup = null
+                                }
+                                .semantics {
+                                    contentDescription = if (isFav) {
+                                        if (isEnglish) "Remove from favorites" else "পছন্দ থেকে সরান"
+                                    } else {
+                                        if (isEnglish) "Pin to favorites" else "পছন্দে যোগ করুন"
+                                    }
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = if (isFav) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                                contentDescription = null,
+                                tint = if (isFav) activeTabPill else textColor,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        if (isInRecents) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        onTapFeedback()
+                                        recentsManager.removeRecent(popup.emoji)
+                                        actionPopup = null
+                                    }
+                                    .semantics {
+                                        contentDescription = if (isEnglish) "Remove from recents" else "সাম্প্রতিক থেকে মুছুন"
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.DeleteOutline,
+                                    contentDescription = null,
+                                    tint = textColor,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -528,6 +625,30 @@ fun EmojiPickerView(
                     tint = activeTabPill,
                     modifier = Modifier.size(19.dp),
                 )
+            }
+
+            if (recents.isNotEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 40.dp, height = 34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(theme.keyNormalColor))
+                        .clickable {
+                            onTapFeedback()
+                            recentsManager.clearRecents()
+                        }
+                        .semantics {
+                            contentDescription = if (isEnglish) "Clear recent emojis" else "সাম্প্রতিক ইমোজি মুছুন"
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.DeleteSweep,
+                        contentDescription = null,
+                        tint = inactiveTabText,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
 
             Box(
