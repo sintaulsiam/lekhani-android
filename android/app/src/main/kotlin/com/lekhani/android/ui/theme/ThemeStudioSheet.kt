@@ -546,192 +546,6 @@ fun ThemeStudioSheet(
             }
             }
 
-            // ── Collapsible Wallpaper Panel ───────────────────────────────
-            AnimatedVisibility(
-                visible = showWallpaperPanel,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut()
-            ) {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 8.dp),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                    )
-                ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                modifier = Modifier.weight(1f),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                if (wallpaperThumb != null) {
-                                    Image(
-                                        bitmap = wallpaperThumb,
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                    )
-                                }
-                                Text(
-                                    text = if (wallpaperUri.isNotBlank())
-                                        (if (isEnglish) "Custom Wallpaper" else "কাস্টম ওয়ালপেপার")
-                                    else
-                                        (if (isEnglish) "No Wallpaper Set" else "কোনো ওয়ালপেপার নেই"),
-                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                OutlinedButton(
-                                    onClick = { photoPickerLauncher.launch("image/*") },
-                                    shape = CircleShape,
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-                                ) {
-                                    Text(if (isEnglish) "Choose Image" else "ছবি নির্বাচন", fontSize = 11.sp)
-                                }
-                                if (wallpaperUri.isNotBlank()) {
-                                    IconButton(
-                                        onClick = {
-                                            wallpaperUri = ""
-                                            prefs.customWallpaperUri = ""
-                                            WallpaperImageHelper.deleteStoredWallpaper(context)
-                                        },
-                                        modifier = Modifier.size(30.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Delete,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.error,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        if (wallpaperUri.isNotBlank()) {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = if (isEnglish) "Opacity" else "স্বচ্ছতা",
-                                        fontSize = 11.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.width(52.dp)
-                                    )
-                                    Slider(
-                                        value = wallpaperOpacity,
-                                        onValueChange = {
-                                            wallpaperOpacity = it
-                                            prefs.wallpaperOpacity = it
-                                        },
-                                        valueRange = 0.1f..0.95f,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Text(
-                                        text = "${(wallpaperOpacity * 100).toInt()}%",
-                                        fontSize = 11.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.width(34.dp)
-                                    )
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = if (isEnglish) "Dim" else "অন্ধকার",
-                                        fontSize = 11.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.width(52.dp)
-                                    )
-                                    Slider(
-                                        value = wallpaperDim,
-                                        onValueChange = {
-                                            wallpaperDim = it
-                                            prefs.wallpaperDim = it
-                                        },
-                                        valueRange = 0f..0.75f,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Text(
-                                        text = "${(wallpaperDim * 100).toInt()}%",
-                                        fontSize = 11.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.width(34.dp)
-                                    )
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = if (isEnglish) "Blur" else "ব্লার",
-                                        fontSize = 11.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.width(52.dp)
-                                    )
-                                    Slider(
-                                        value = wallpaperBlur,
-                                        onValueChange = {
-                                            wallpaperBlur = it
-                                            prefs.wallpaperBlur = it
-                                        },
-                                        valueRange = 0f..1f,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Text(
-                                        text = "${(wallpaperBlur * 100).toInt()}%",
-                                        fontSize = 11.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.width(34.dp)
-                                    )
-                                }
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = if (isEnglish) "Match wallpaper colors" else "ওয়ালপেপারের রঙ মেলান",
-                                        fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    androidx.compose.material3.Switch(
-                                        checked = wallpaperMatchColors,
-                                        onCheckedChange = {
-                                            wallpaperMatchColors = it
-                                            prefs.wallpaperMatchColors = it
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
             // (Preview bar is now anchored at the bottom — see Box overlay below)
 
             // ── Collapsible Search & Dark/Light Quick Filter ──────────────
@@ -1028,6 +842,78 @@ fun ThemeStudioSheet(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(bottom = if (previewTheme != null) (if (isTestingLive) 150.dp else 260.dp) else 12.dp)
             ) {
+                // Discoverable Custom Wallpaper card at top of All view (opens live-preview sheet)
+                if (selectedCategory == ThemeCategory.ALL && searchQuery.isBlank() && toneFilter == 0) {
+                    item(key = "custom_wallpaper_entry") {
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 2.dp)
+                                .clickable { showWallpaperPanel = true },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            ),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                if (wallpaperThumb != null) {
+                                    Image(
+                                        bitmap = wallpaperThumb,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(RoundedCornerShape(10.dp)),
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(MaterialTheme.colorScheme.primaryContainer),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Wallpaper,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = if (isEnglish) "Custom Wallpaper" else "কাস্টম ওয়ালপেপার",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = if (wallpaperUri.isNotBlank()) {
+                                            if (isEnglish) "Tap to adjust opacity, dim & blur" else "স্বচ্ছতা, অন্ধকার ও ব্লার ঠিক করুন"
+                                        } else {
+                                            if (isEnglish) "Use your own photo behind keys" else "কীবোর্ডের পেছনে নিজের ছবি ব্যবহার করুন"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.Filled.Tune,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
                 // Curated "Our Best" showcase shelf (shown on unfiltered All view)
                 if (selectedCategory == ThemeCategory.ALL && searchQuery.isBlank() && toneFilter == 0) {
                     item(key = "featured_shelf") {
@@ -1447,6 +1333,25 @@ fun ThemeStudioSheet(
                     showImportDialog = false
                     importPayloadDraft = ""
                 },
+            )
+        }
+
+        if (showWallpaperPanel) {
+            WallpaperStudioSheet(
+                theme = previewTheme ?: ThemeRegistry.resolveTheme(context, selectedThemeId),
+                prefs = prefs,
+                wallpaperUri = wallpaperUri,
+                wallpaperThumb = wallpaperThumb,
+                isEnglish = isEnglish,
+                onPickImage = { photoPickerLauncher.launch("image/*") },
+                onWallpaperRemoved = { wallpaperUri = "" },
+                onChanged = {
+                    wallpaperOpacity = prefs.wallpaperOpacity
+                    wallpaperDim = prefs.wallpaperDim
+                    wallpaperBlur = prefs.wallpaperBlur
+                    wallpaperMatchColors = prefs.wallpaperMatchColors
+                },
+                onDismiss = { showWallpaperPanel = false },
             )
         }
     }

@@ -52,6 +52,7 @@ internal fun LiveKeyboardMiniPreview(
     isEnglish: Boolean = false,
     prefs: KeyboardPreferences,
     showKeyBordersOverride: Boolean = prefs.showKeyBorders,
+    wallpaperVersion: Int = 0,
 ) {
     var testInput by remember { mutableStateOf("") }
     var previewEnglish by remember(isEnglish) { mutableStateOf(isEnglish) }
@@ -186,6 +187,8 @@ internal fun LiveKeyboardMiniPreview(
                     }
                 },
                 update = { view ->
+                    // Touch wallpaperVersion so Compose re-applies preferences live during slider drags.
+                    val _unused = wallpaperVersion
                     view.setNavBarBottomInsetPx(0)
                     view.setLiveBottomChin(0f)
                     view.applyPreferences(prefs)
