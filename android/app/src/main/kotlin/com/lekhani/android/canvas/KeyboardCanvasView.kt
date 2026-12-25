@@ -167,6 +167,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
     private var loadedWallpaperUri: String = ""
     private var wallpaperOpacity: Float = 0.35f
     private var wallpaperDim: Float = 0.25f
+    private var wallpaperZoomOverride: Float = -1f
 
     // ── Layout state ──────────────────────────────────────────────────────────
 
@@ -276,7 +277,9 @@ class KeyboardCanvasView @JvmOverloads constructor(
         override val themeBackdropBitmap: Bitmap? get() = this@KeyboardCanvasView.themeBackdropBitmap
         override val wallpaperOpacity: Float get() = this@KeyboardCanvasView.wallpaperOpacity
         override val wallpaperDim: Float get() = this@KeyboardCanvasView.wallpaperDim
-        override val wallpaperZoom: Float get() = com.lekhani.android.data.settings.KeyboardPreferences.get(context).wallpaperZoom
+        override val wallpaperZoom: Float
+            get() = if (wallpaperZoomOverride >= 1.0f) wallpaperZoomOverride
+            else com.lekhani.android.data.settings.KeyboardPreferences.get(context).wallpaperZoom
         override val tiltTracker: DeviceTiltTracker get() = this@KeyboardCanvasView.deviceTiltTracker
 
         override val pressedKeyIndex: Int get() = this@KeyboardCanvasView.pressedKeyIndex
@@ -743,6 +746,18 @@ class KeyboardCanvasView @JvmOverloads constructor(
         keycapPaintPipeline.applyTheme(theme)
         keyPreviewPopup.applyTheme(theme)
         alternatePopup.applyTheme(theme)
+        if (theme.wallpaperUri.isNotBlank()) {
+            loadWallpaper(
+                uriString = theme.wallpaperUri,
+                opacity = theme.wallpaperOpacity,
+                dim = theme.wallpaperDim,
+                blurOverride = theme.wallpaperBlur,
+                zoomOverride = theme.wallpaperZoom,
+                ignoreGlobalToggle = true,
+            )
+        } else {
+            wallpaperZoomOverride = -1f
+        }
         updateSensorState()
         invalidate()
     }
@@ -759,18 +774,26 @@ class KeyboardCanvasView @JvmOverloads constructor(
     @Volatile
     private var wallpaperLoadGen: Long = 0L
 
-    fun loadWallpaper(uriString: String, opacity: Float, dim: Float = 0.25f) {
+    fun loadWallpaper(
+        uriString: String,
+        opacity: Float,
+        dim: Float = 0.25f,
+        blurOverride: Float = -1f,
+        zoomOverride: Float = -1f,
+        ignoreGlobalToggle: Boolean = false,
+    ) {
         val wpPrefs = com.lekhani.android.data.settings.KeyboardPreferences.get(context)
         wallpaperOpacity = opacity.coerceIn(0f, 1f)
         wallpaperDim = dim.coerceIn(0f, 0.85f)
-        if (!wpPrefs.wallpaperEnabled || uriString.isBlank()) {
+        wallpaperZoomOverride = if (zoomOverride >= 1.0f) zoomOverride.coerceIn(1.0f, 2.5f) else -1f
+        if ((!ignoreGlobalToggle && !wpPrefs.wallpaperEnabled) || uriString.isBlank()) {
             wallpaperLoadGen++
             loadedWallpaperUri = ""
             wallpaperBitmap = null
             invalidate()
             return
         }
-        val blurAmount = wpPrefs.wallpaperBlur
+        val blurAmount = if (blurOverride >= 0f) blurOverride.coerceIn(0f, 1f) else wpPrefs.wallpaperBlur
         val cacheKey = "$uriString|$blurAmount"
         if (cacheKey == loadedWallpaperUri && wallpaperBitmap?.isRecycled == false) {
             invalidate()

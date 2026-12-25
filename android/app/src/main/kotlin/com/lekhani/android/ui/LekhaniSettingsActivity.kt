@@ -80,7 +80,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -1044,7 +1044,7 @@ private fun SettingsHomeHub(
         HubItem(
             title = if (isEnglish) "Personal Dictionary" else "ব্যক্তিগত শব্দকোষ",
             subtitle = if (isEnglish) "Custom words & text shortcuts" else "নিজস্ব শব্দ ও টেক্সট শর্টকাট",
-            icon = Icons.Filled.MenuBook,
+            icon = Icons.AutoMirrored.Filled.MenuBook,
             keywords = "dictionary words shortcuts custom",
             onClick = onOpenDictionaryManager
         ),

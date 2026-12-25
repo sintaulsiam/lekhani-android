@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.RotateRight
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.BubbleChart
@@ -24,7 +25,6 @@ import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LinearScale
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material.icons.filled.RotateRight
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material.icons.filled.WbSunny
@@ -83,7 +83,7 @@ internal fun EffectsPickerSheet(
     val tapEffects = remember {
         listOf(
             EffectOption(PressEffect.JELLY_SQUASH, Icons.Filled.BubbleChart, "replaces Tilt", "টিল্ট বদলায়"),
-            EffectOption(PressEffect.KEY_TILT, Icons.Filled.RotateRight, "replaces Jelly", "জেলি বদলায়"),
+            EffectOption(PressEffect.KEY_TILT, Icons.AutoMirrored.Filled.RotateRight, "replaces Jelly", "জেলি বদলায়"),
             EffectOption(PressEffect.LENGTH_METER, Icons.Filled.LinearScale),
             EffectOption(PressEffect.KEY_TRAIL, Icons.Filled.BlurOn),
             EffectOption(PressEffect.HEATMAP, Icons.Filled.LocalFireDepartment),

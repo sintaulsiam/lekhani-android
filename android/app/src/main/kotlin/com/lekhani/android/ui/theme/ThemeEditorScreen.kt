@@ -206,6 +206,11 @@ fun ThemeEditorScreen(
     var glowIntensity by remember { mutableFloatStateOf(initialTheme.glowIntensity) }
     var artworkOpacity by remember { mutableFloatStateOf(initialTheme.artworkOpacity) }
     var glassOpacity by remember { mutableFloatStateOf(initialTheme.glassOpacity) }
+    var editorWallpaperUri by remember { mutableStateOf(initialTheme.wallpaperUri) }
+    var editorWallpaperOpacity by remember { mutableFloatStateOf(initialTheme.wallpaperOpacity) }
+    var editorWallpaperDim by remember { mutableFloatStateOf(initialTheme.wallpaperDim) }
+    var editorWallpaperBlur by remember { mutableFloatStateOf(initialTheme.wallpaperBlur) }
+    var editorWallpaperZoom by remember { mutableFloatStateOf(initialTheme.wallpaperZoom) }
 
     var lastTappedXRatio by remember { mutableFloatStateOf(-1f) }
     var tapCount by remember { mutableIntStateOf(0) }
@@ -310,6 +315,11 @@ fun ThemeEditorScreen(
             glowIntensity = glowIntensity,
             artworkOpacity = artworkOpacity,
             glassOpacity = glassOpacity,
+            wallpaperUri = editorWallpaperUri,
+            wallpaperOpacity = editorWallpaperOpacity,
+            wallpaperDim = editorWallpaperDim,
+            wallpaperBlur = editorWallpaperBlur,
+            wallpaperZoom = editorWallpaperZoom,
         )
     }
 
@@ -1292,6 +1302,90 @@ fun ThemeEditorScreen(
                                 isEnglish = isEnglish,
                                 onEffectsMaskChanged = { pressEffectsMask = it },
                                 onDismiss = { showEditorEffectsSheet = false },
+                            )
+                        }
+
+                        // Clean single-row Wallpaper summary → opens Wallpaper Studio & embeds config in theme
+                        var showEditorWallpaperSheet by remember { mutableStateOf(false) }
+                        val editorWpLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                            contract = androidx.activity.result.contract.ActivityResultContracts.GetContent(),
+                        ) { pickedUri ->
+                            if (pickedUri != null) {
+                                val copied = com.lekhani.android.data.settings.WallpaperImageHelper.savePickedWallpaper(
+                                    editorEffectsCtx,
+                                    pickedUri,
+                                )
+                                if (!copied.isNullOrBlank()) {
+                                    editorEffectsPrefs.customWallpaperUri = copied
+                                    editorEffectsPrefs.wallpaperEnabled = true
+                                    editorWallpaperUri = copied
+                                    editorWallpaperOpacity = editorEffectsPrefs.wallpaperOpacity
+                                    editorWallpaperDim = editorEffectsPrefs.wallpaperDim
+                                    editorWallpaperBlur = editorEffectsPrefs.wallpaperBlur
+                                    editorWallpaperZoom = editorEffectsPrefs.wallpaperZoom
+                                }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showEditorWallpaperSheet = true }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = if (isEnglish) "Wallpaper" else "ওয়ালপেপার",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = if (editorWallpaperUri.isNotBlank()) {
+                                        if (isEnglish) "Custom photo" else "নিজস্ব ছবি"
+                                    } else {
+                                        if (isEnglish) "None" else "কোনোটি নয়"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (editorWallpaperUri.isNotBlank()) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                                Icon(
+                                    imageVector = Icons.Filled.ChevronRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                        if (showEditorWallpaperSheet) {
+                            WallpaperStudioSheet(
+                                theme = buildCurrentTheme(),
+                                prefs = editorEffectsPrefs,
+                                wallpaperUri = editorWallpaperUri.ifBlank { editorEffectsPrefs.customWallpaperUri },
+                                wallpaperThumb = null,
+                                isEnglish = isEnglish,
+                                onPickImage = { editorWpLauncher.launch("image/*") },
+                                onWallpaperRemoved = {
+                                    editorWallpaperUri = ""
+                                },
+                                onChanged = {
+                                    if (editorEffectsPrefs.wallpaperEnabled && editorEffectsPrefs.customWallpaperUri.isNotBlank()) {
+                                        editorWallpaperUri = editorEffectsPrefs.customWallpaperUri
+                                        editorWallpaperOpacity = editorEffectsPrefs.wallpaperOpacity
+                                        editorWallpaperDim = editorEffectsPrefs.wallpaperDim
+                                        editorWallpaperBlur = editorEffectsPrefs.wallpaperBlur
+                                        editorWallpaperZoom = editorEffectsPrefs.wallpaperZoom
+                                    } else if (!editorEffectsPrefs.wallpaperEnabled) {
+                                        editorWallpaperUri = ""
+                                    }
+                                },
+                                onDismiss = { showEditorWallpaperSheet = false },
                             )
                         }
 
