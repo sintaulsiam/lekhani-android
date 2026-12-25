@@ -2029,6 +2029,7 @@ object ThemeRegistry {
         glideStrokeColor = 0xFFC79A2B.toInt(),
         glideGlowColor = 0x407A1F1F.toInt(),
         isDark = false,
+        borderWidthDp = 0.7f,
         category = ThemeCategory.MATERIALS,
         surfaceStyle = KeySurfaceStyle.TYPEWRITER,
     )

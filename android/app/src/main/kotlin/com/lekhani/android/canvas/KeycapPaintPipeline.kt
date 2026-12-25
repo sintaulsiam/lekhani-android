@@ -1966,7 +1966,7 @@ class KeycapPaintPipeline(
                         12f * density
                     }
                 }
-                KeySurfaceStyle.TYPEWRITER -> (bounds.height() * 0.46f).coerceAtLeast(host.keyCornerRadius)
+                KeySurfaceStyle.TYPEWRITER -> (bounds.height() * 0.30f).coerceAtLeast(host.keyCornerRadius)
                 else -> host.keyCornerRadius
             }
             val keyCorner = if (themeCornerScale != 1.0f) {
@@ -2866,15 +2866,15 @@ class KeycapPaintPipeline(
                 KeySurfaceStyle.SYNTHWAVE_GRID -> Unit
                 KeySurfaceStyle.TYPEWRITER -> {
                     specularEdgePaint.shader = null
-                    specularEdgePaint.color = 0xAAA39E93.toInt()
-                    specularEdgePaint.strokeWidth = 2.0f * density
+                    specularEdgePaint.color = 0x99C79A2B.toInt()
+                    specularEdgePaint.strokeWidth = 1.0f * density
                     scratchRect.set(
-                        drawBounds.left + 1.2f * density,
-                        drawBounds.top + 1.2f * density,
-                        drawBounds.right - 1.2f * density,
-                        drawBounds.bottom - 1.2f * density,
+                        drawBounds.left + 1.0f * density,
+                        drawBounds.top + 1.0f * density,
+                        drawBounds.right - 1.0f * density,
+                        drawBounds.bottom - 1.0f * density,
                     )
-                    canvas.drawRoundRect(scratchRect, (keyCorner - 1.2f * density).coerceAtLeast(2f), (keyCorner - 1.2f * density).coerceAtLeast(2f), specularEdgePaint)
+                    canvas.drawRoundRect(scratchRect, (keyCorner - 1.0f * density).coerceAtLeast(2f), (keyCorner - 1.0f * density).coerceAtLeast(2f), specularEdgePaint)
                     specularEdgePaint.color = 0x55FFFFFF
                 }
                 KeySurfaceStyle.ART_DECO -> {
