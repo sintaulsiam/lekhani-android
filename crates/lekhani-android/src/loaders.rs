@@ -398,9 +398,8 @@ static PHONETIC_SUGGESTION: OnceLock<Mutex<lekhani_core::phonetic::PhoneticSugge
     OnceLock::new();
 
 /// Non-blocking lookup for the phonetic suggestion singleton.
-pub fn try_get_phonetic_suggestion()
-    -> Option<&'static Mutex<lekhani_core::phonetic::PhoneticSuggestion>>
-{
+pub fn try_get_phonetic_suggestion(
+) -> Option<&'static Mutex<lekhani_core::phonetic::PhoneticSuggestion>> {
     PHONETIC_SUGGESTION.get()
 }
 
