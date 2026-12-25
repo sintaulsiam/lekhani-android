@@ -1140,6 +1140,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
 
     /** Triggers a gentle one-shot demo effect on the specified key label (for Theme Studio previews). */
     fun triggerPreviewDemoPulse(keyLabel: String = "g") {
+        deviceTiltTracker.impulse(0.55f)
         val target = resolvedKeys.firstOrNull {
             it.key.label.equals(keyLabel, ignoreCase = true)
         } ?: resolvedKeys.getOrNull(resolvedKeys.size / 2) ?: return

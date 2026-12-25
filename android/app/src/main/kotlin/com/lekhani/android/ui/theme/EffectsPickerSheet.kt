@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LinearScale
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material.icons.filled.WbSunny
@@ -98,6 +99,7 @@ internal fun EffectsPickerSheet(
             EffectOption(PressEffect.DEPTH_PARALLAX, Icons.Filled.Layers),
             EffectOption(PressEffect.PRISM_FOIL, Icons.Filled.Waves),
             EffectOption(PressEffect.DRIFT_PARTICLES, Icons.Filled.Grain),
+            EffectOption(PressEffect.SHAKE_JIGGLE, Icons.Filled.Vibration),
         )
     }
 

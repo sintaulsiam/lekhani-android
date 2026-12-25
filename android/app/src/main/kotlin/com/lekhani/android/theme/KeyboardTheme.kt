@@ -89,7 +89,8 @@ enum class PressEffect(val titleBengali: String, val titleEnglish: String, val b
     GLASS_GLINT("গ্লাস গ্লিন্ট", "Glass Glint", 1 shl 7),
     DEPTH_PARALLAX("ডেপথ প্যারালাক্স", "Depth Parallax", 1 shl 8),
     PRISM_FOIL("প্রিজম ফয়েল", "Prism Foil", 1 shl 9),
-    DRIFT_PARTICLES("ভাসমান কণা", "Drift Particles", 1 shl 10);
+    DRIFT_PARTICLES("ভাসমান কণা", "Drift Particles", 1 shl 10),
+    SHAKE_JIGGLE("ঝাঁকুনি জিগল", "Shake Jiggle", 1 shl 11);
 
     companion object {
         /** Mutually exclusive press transform bits (pick at most one). */
@@ -97,7 +98,8 @@ enum class PressEffect(val titleBengali: String, val titleEnglish: String, val b
 
         /** Effects that wake up [com.lekhani.android.canvas.DeviceTiltTracker]. */
         val SENSOR_MASK: Int =
-            LIQUID_FLUID.bit or GLASS_GLINT.bit or DEPTH_PARALLAX.bit or PRISM_FOIL.bit or DRIFT_PARTICLES.bit
+            LIQUID_FLUID.bit or GLASS_GLINT.bit or DEPTH_PARALLAX.bit or PRISM_FOIL.bit or
+                DRIFT_PARTICLES.bit or SHAKE_JIGGLE.bit
 
         /** Toggles an effect on/off while keeping motion transforms mutually exclusive. */
         fun toggleInMask(currentMask: Int, effect: PressEffect): Int {
@@ -370,6 +372,7 @@ object ThemeRegistry {
     const val ID_CLEAR_GLASS = "clear_glass"
     const val ID_SMOKED_GLASS = "smoked_glass"
     const val ID_WATER_GLASS = "water_glass"
+    const val ID_SHAKE_JELLY = "shake_jelly"
 
     // Balanced Light & Solid Classics
     const val ID_PURE_CHALK = "pure_chalk"
@@ -3467,6 +3470,33 @@ object ThemeRegistry {
         keyShadowDp = 1.0f,
     )
 
+    val THEME_SHAKE_JELLY = KeyboardTheme(
+        id = ID_SHAKE_JELLY,
+        nameBengali = "শেক জেলি",
+        nameEnglish = "Shake Jelly",
+        backgroundColor = 0xFFEAF6F2.toInt(),
+        bgGradStart = 0xFFF2FAF7.toInt(),
+        bgGradEnd = 0xFFDCEEE7.toInt(),
+        bgGradAngle = 145f,
+        keyNormalColor = 0xFFFFFFFF.toInt(),
+        keyShiftColor = 0xFFD6EAE3.toInt(),
+        keySpaceColor = 0xFFFFFFFF.toInt(),
+        keyHasantaColor = 0xFFFFE1D6.toInt(),
+        keyBorderColor = 0x180F172A.toInt(),
+        labelColor = 0xFF134E4A.toInt(),
+        labelDimColor = 0xFF475569.toInt(),
+        accentColor = 0xFFFF6B6B.toInt(),
+        rippleColor = 0x33FF6B6B.toInt(),
+        glideStrokeColor = 0xFFFF6B6B.toInt(),
+        glideGlowColor = 0x44FF6B6B.toInt(),
+        isDark = false,
+        surfaceStyle = KeySurfaceStyle.CLAYMORPHIC,
+        pressEffectsMask = PressEffect.SHAKE_JIGGLE.bit or PressEffect.JELLY_SQUASH.bit,
+        cornerRadiusScale = 1.25f,
+        category = ThemeCategory.AESTHETIC,
+        keyShadowDp = 1.6f,
+    )
+
     val PRESET_THEMES: List<KeyboardTheme> = listOf(
         // Classic & Modern  (flagship dark, OLED black, classic blue, light, hardware & blueprint)
         THEME_FLOW_TEAL,
@@ -3584,6 +3614,7 @@ object ThemeRegistry {
         THEME_CLEAR_GLASS,
         THEME_SMOKED_GLASS,
         THEME_WATER_GLASS,
+        THEME_SHAKE_JELLY,
 
         // Balanced Light & Solid Classics
         THEME_PURE_CHALK,

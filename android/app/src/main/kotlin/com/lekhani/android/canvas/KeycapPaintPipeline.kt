@@ -2084,7 +2084,23 @@ class KeycapPaintPipeline(
                 canvas.save()
                 canvas.scale(1.0f, 0.94f, drawBounds.centerX(), drawBounds.bottom)
                 jellySaved = true
-                if (i == demoEffectKeyIndex) host.postInvalidateOnAnimation()
+                if (i == demoEffectKeyIndex) needsMotionFrame = true
+            }
+            // Shake Jiggle (playful spring-damped wobble & micro-bounce on phone shake / tap burst)
+            if (!jellySaved && tiltTracker != null &&
+                activeTheme.hasPressEffect(PressEffect.SHAKE_JIGGLE) &&
+                tiltTracker.sloshAmp > 0.015f &&
+                animatorsEnabled
+            ) {
+                val amp = tiltTracker.sloshAmp
+                val phase = tiltTracker.sloshPhase * 1.85f + i * 1.37f
+                val deg = kotlin.math.sin(phase) * amp * 4.2f
+                val sc = 1.0f + kotlin.math.cos(phase * 1.2f) * amp * 0.032f
+                canvas.save()
+                canvas.rotate(deg, drawBounds.centerX(), drawBounds.centerY())
+                canvas.scale(sc, sc, drawBounds.centerX(), drawBounds.centerY())
+                jellySaved = true
+                needsMotionFrame = true
             }
             val glassScale = activeTheme.glassOpacity.coerceIn(0.4f, 1.4f)
             val isGlassSurface = activeTheme.surfaceStyle == KeySurfaceStyle.FROSTED_GLASS || activeTheme.hasGradient()

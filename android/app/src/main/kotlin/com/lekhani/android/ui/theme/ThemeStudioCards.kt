@@ -1738,6 +1738,7 @@ internal fun pressEffectHint(effect: com.lekhani.android.theme.PressEffect, isEn
         com.lekhani.android.theme.PressEffect.DEPTH_PARALLAX -> if (isEnglish) "Floating shadows & shifting wallpaper" else "ভাসমান ছায়া ও নড়াচড়া ওয়ালপেপার"
         com.lekhani.android.theme.PressEffect.PRISM_FOIL -> if (isEnglish) "Holographic border shifts on tilt" else "কাত করলে প্রিজম বর্ডার রঙ বদলায়"
         com.lekhani.android.theme.PressEffect.DRIFT_PARTICLES -> if (isEnglish) "Soft particles drift with gravity" else "হালকা কণা মাধ্যাকর্ষণে ভেসে চলে"
+        com.lekhani.android.theme.PressEffect.SHAKE_JIGGLE -> if (isEnglish) "Keys wobble playfully when you shake" else "ঝাঁকালে কীগুলো মজারভাবে দোলে"
     }
 
 /**
