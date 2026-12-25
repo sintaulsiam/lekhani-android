@@ -356,9 +356,14 @@ class LekhaniClipboardStore(context: Context) {
                 val isSensitive = desc.extras?.getBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, false) == true
                 if (isSensitive) return
             }
-            val text = clip.getItemAt(0).coerceToText(context)?.toString()
+            val item = clip.getItemAt(0)
+            // Never call coerceToText() on raw URI items — Android streams the entire file
+            // into a giant StringBuilder on RAM. Only read direct text clips, capped early.
+            val rawSeq = item?.text ?: return
+            val boundedLen = rawSeq.length.coerceAtMost(MAX_CLIP_READ_CHARS)
+            val text = rawSeq.subSequence(0, boundedLen).toString()
             if (isValidClipText(text)) {
-                val trimmed = text!!.trim()
+                val trimmed = text.trim()
                 val alreadyTop = _clips.value.firstOrNull()?.text == trimmed
                 if (!alreadyTop) {
                     addClip(trimmed)
@@ -583,14 +588,26 @@ class LekhaniClipboardStore(context: Context) {
          * Validates if text is meaningful clipboard content.
          * Rejects null, blank, literal "null", "undefined", or zero-width-only junk.
          */
+        private const val MAX_CLIP_READ_CHARS = 8_000
+
         fun isValidClipText(text: String?): Boolean {
-            if (text == null) return false
-            val trimmed = text.trim()
-            if (trimmed.isEmpty()) return false
-            if (trimmed.equals("null", ignoreCase = true) || trimmed.equals("undefined", ignoreCase = true)) return false
-            val visibleChars = trimmed.filter { it > ' ' && it != '\u200B' && it != '\u200C' && it != '\u200D' && it != '\uFEFF' }
-            if (visibleChars.isEmpty()) return false
-            return true
+            if (text == null || text.isEmpty()) return false
+            val end = text.length.coerceAtMost(MAX_CLIP_READ_CHARS)
+            var start = 0
+            while (start < end && text[start] <= ' ') start++
+            var last = end - 1
+            while (last >= start && text[last] <= ' ') last--
+            if (start > last) return false
+            val len = last - start + 1
+            if (len == 4 && text.regionMatches(start, "null", 0, 4, ignoreCase = true)) return false
+            if (len == 9 && text.regionMatches(start, "undefined", 0, 9, ignoreCase = true)) return false
+            for (i in start..last) {
+                val c = text[i]
+                if (c > ' ' && c != '\u200B' && c != '\u200C' && c != '\u200D' && c != '\uFEFF') {
+                    return true
+                }
+            }
+            return false
         }
     }
 }

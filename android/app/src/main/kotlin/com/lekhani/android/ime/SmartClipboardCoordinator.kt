@@ -24,6 +24,7 @@ class SmartClipboardCoordinator(
     companion object {
         private const val TAG = "SmartClipboardCoord"
         private const val QUICK_CHIP_MAX_AGE_MS = 120_000L
+        private const val MAX_CLIP_READ_CHARS = 8_000
     }
 
     var lastCopiedText: String? = null
@@ -59,10 +60,12 @@ class SmartClipboardCoordinator(
                 val clip = sysClipboard.primaryClip
                 if (clip != null && clip.itemCount > 0) {
                     val item = clip.getItemAt(0)
-                    val text = item?.text?.toString() ?: (context?.let { ctx -> item?.coerceToText(ctx)?.toString() })
+                    // Never call coerceToText() on URI-backed items (streams entire file into RAM/LOS).
+                    val rawSeq = item?.text ?: return
+                    val boundedLen = rawSeq.length.coerceAtMost(MAX_CLIP_READ_CHARS)
+                    val text = rawSeq.subSequence(0, boundedLen).toString()
                     if (LekhaniClipboardStore.isValidClipText(text)) {
-                        val rawTrimmed = text!!.trim()
-                        val trimmed = if (rawTrimmed.length > 8_000) rawTrimmed.substring(0, 8_000) else rawTrimmed
+                        val trimmed = text.trim()
                         if (trimmed != lastCopiedText) {
                             lastCopiedText = trimmed
                             lastCopiedTime = System.currentTimeMillis()
