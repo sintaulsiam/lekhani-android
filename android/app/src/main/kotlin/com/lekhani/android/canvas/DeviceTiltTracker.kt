@@ -186,9 +186,19 @@ class DeviceTiltTracker(context: Context) : SensorEventListener {
                 ay = event.values[1]
             }
         }
-        // Convert phone roll/pitch to keyboard-friendly normalized [-1, 1]
+        // Convert phone roll/pitch to keyboard-friendly normalized [-1, 1] without any
+        // artificial offset that would put normal ~20° typing posture at the atan2(0,0) singularity.
         val rawX = (-ax / g).coerceIn(-1f, 1f)
-        val rawY = ((ay / g) - 0.35f).coerceIn(-1f, 1f)
+        val rawYRaw = (ay / g).coerceIn(-1f, 1f)
+        val inPlaneMag = kotlin.math.sqrt(rawX * rawX + rawYRaw * rawYRaw)
+        // When the phone rests nearly flat on a desk/hand, bias smoothly toward upright bottom
+        // instead of letting sensor noise flip the water 180° upside down.
+        val rawY = if (inPlaneMag < 0.22f) {
+            val blend = (inPlaneMag / 0.22f).coerceIn(0f, 1f)
+            0.32f * (1f - blend) + rawYRaw * blend
+        } else {
+            rawYRaw
+        }
 
         val now = SystemClock.uptimeMillis()
         val alpha = 0.16f
