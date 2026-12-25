@@ -1199,9 +1199,7 @@ class LekhaniInputMethodService : InputMethodService() {
         keyboardView?.setChromaTapEffect(keyboardPrefs.chromaTapEffect)
         keyboardView?.applyTheme(activeTheme)
         val isFloating = keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING
-        rootInputContainer?.setBackgroundColor(
-            if (isFloating) android.graphics.Color.TRANSPARENT else activeTheme.backgroundColor
-        )
+        rootInputContainer?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
         val stripBg = InlineAutofillController.resolveBackgroundColor(isFloating, activeTheme.backgroundColor)
         inlineAutofillController.setBackgroundColor(stripBg)
         candidateStripComposeView?.setBackgroundColor(stripBg)
@@ -1255,7 +1253,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 }
             )
         }
-        rootLayout.setBackgroundColor(if (keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING) android.graphics.Color.TRANSPARENT else activeTheme.backgroundColor)
+        rootLayout.setBackgroundColor(android.graphics.Color.TRANSPARENT)
         rootInputContainer = rootLayout
         ViewCompat.setOnApplyWindowInsetsListener(rootLayout) { _, insets ->
             updateNavBarInsets(insets)
@@ -4516,12 +4514,14 @@ class LekhaniInputMethodService : InputMethodService() {
         } else {
             floatingHeaderComposeView?.visibility = View.GONE
             floatingFooterComposeView?.visibility = View.GONE
-            val rootBg = if (activeTheme.surfaceStyle == com.lekhani.android.theme.KeySurfaceStyle.FROSTED_GLASS) {
+            val cardBg = if (activeTheme.surfaceStyle == com.lekhani.android.theme.KeySurfaceStyle.FROSTED_GLASS) {
                 android.graphics.Color.TRANSPARENT
             } else {
                 activeTheme.backgroundColor
             }
-            root.setBackgroundColor(rootBg)
+            // rootInputContainer must ALWAYS stay transparent so nothing above the keyboard card
+            // ever paints over Messenger/WhatsApp on edge-to-edge full-height IME windows.
+            root.setBackgroundColor(android.graphics.Color.TRANSPARENT)
             inlineAutofillController.setBackgroundColor(activeTheme.backgroundColor)
             candidateStripComposeView?.setBackgroundColor(if (activeTheme.hasGradient()) activeTheme.bgGradStart else activeTheme.backgroundColor)
             candidateStripCanvasView?.applyTheme(activeTheme)
@@ -4529,7 +4529,7 @@ class LekhaniInputMethodService : InputMethodService() {
             card.layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT).apply {
                 gravity = Gravity.BOTTOM
             }
-            card.background = null
+            card.setBackgroundColor(cardBg)
             card.clipToOutline = false
             card.elevation = 0f
             card.translationX = 0f
