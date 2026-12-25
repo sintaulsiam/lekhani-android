@@ -71,6 +71,19 @@ internal class KeyPreviewPopupWindow(context: Context) {
     private var lastOverlayW = -1
     private var lastOverlayH = -1
 
+    // Auto-detach the overlay window 180 ms after the user stops touching keys so it never
+    // sits above Messenger/WhatsApp's Send button (or triggers Android 12+ untrusted-touch
+    // blocking), while staying alive across rapid consecutive keystrokes (zero BufferQueue churn).
+    private val hideOverlayRunnable = Runnable {
+        if (!previewView.isBubbleVisible && popup.isShowing) {
+            popup.dismiss()
+            lastOverlayX = Int.MIN_VALUE
+            lastOverlayY = Int.MIN_VALUE
+            lastOverlayW = -1
+            lastOverlayH = -1
+        }
+    }
+
     // ── PopupWindow ───────────────────────────────────────────────────────────
     // Single stationary overlay window spanning the keyboard plus a top headroom margin
     // for row-1 popups. Individual key previews are positioned purely on Canvas inside
@@ -83,7 +96,10 @@ internal class KeyPreviewPopupWindow(context: Context) {
         false,
     ).apply {
         isClippingEnabled = false       // Allow drawing above the IME strip
-        isTouchable = false             // Pass all touches through to the keyboard
+        isTouchable = false             // Pass all touches through
+        isFocusable = false             // Never steal input focus
+        isOutsideTouchable = false
+        inputMethodMode = PopupWindow.INPUT_METHOD_NOT_NEEDED
         animationStyle = 0              // Zero fade/window-transition delay on rapid typing
         setBackgroundDrawable(null)     // Prevent default rectangular window frame/shadow
         elevation = 0f                  // Shadow is drawn cleanly inside PreviewView itself
@@ -109,6 +125,7 @@ internal class KeyPreviewPopupWindow(context: Context) {
         keyBottom: Float,
         density: Float,
     ) {
+        previewView.removeCallbacks(hideOverlayRunnable)
         val anchorW = anchor.width
         val anchorH = anchor.height
         if (anchorW <= 0 || anchorH <= 0) return
@@ -159,11 +176,16 @@ internal class KeyPreviewPopupWindow(context: Context) {
     }
 
     /**
-     * Hide the preview bubble immediately on Canvas without tearing down the PopupWindow
-     * or flushing the GPU texture cache on every keystroke.
+     * Hide the preview bubble immediately on Canvas and schedule overlay detachment 180 ms later
+     * so rapid typing keeps zero BufferQueue churn while Messenger/WhatsApp buttons above the
+     * keyboard are never covered when idle.
      */
     fun dismiss() {
         previewView.hideBubble()
+        previewView.removeCallbacks(hideOverlayRunnable)
+        if (popup.isShowing) {
+            previewView.postDelayed(hideOverlayRunnable, 180L)
+        }
     }
 
     /**
@@ -171,6 +193,7 @@ internal class KeyPreviewPopupWindow(context: Context) {
      * so no WindowLeaked exception occurs.
      */
     fun dismissPermanently() {
+        previewView.removeCallbacks(hideOverlayRunnable)
         previewView.hideBubble()
         lastOverlayX = Int.MIN_VALUE
         lastOverlayY = Int.MIN_VALUE
