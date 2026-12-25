@@ -78,7 +78,8 @@ internal class KeyPreviewPopupWindow(context: Context) {
         isClippingEnabled = false       // Allow drawing above the IME strip
         isTouchable = false             // Pass all touches through to the keyboard
         animationStyle = 0              // Zero fade/window-transition delay on rapid typing
-        elevation = 8f
+        setBackgroundDrawable(null)     // Prevent default rectangular window frame/shadow
+        elevation = 0f                  // Shadow is drawn cleanly inside PreviewView itself
     }
 
     val isShowing: Boolean get() = popup.isShowing && previewView.visibility == View.VISIBLE
@@ -166,6 +167,8 @@ internal class KeyPreviewPopupWindow(context: Context) {
     private class PreviewView(context: Context) : View(context) {
 
         private var label: String = ""
+        private var cornerScale: Float = 1.0f
+        private var drawShadow: Boolean = true
 
         // Pre-allocated paints (zero allocation in onDraw)
         private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -191,10 +194,14 @@ internal class KeyPreviewPopupWindow(context: Context) {
         private val shadowRect = RectF()
 
         fun applyTheme(theme: KeyboardTheme) {
+            val density = resources.displayMetrics.density
             val colors = resolvePopupSurfaceColors(theme)
             bgPaint.color = colors.background
             strokePaint.color = colors.stroke
+            strokePaint.strokeWidth = (theme.borderWidthDp.coerceIn(0.6f, 1.5f) * density)
             textPaint.color = colors.label
+            cornerScale = theme.cornerRadiusScale.coerceIn(0.25f, 1.45f)
+            drawShadow = !theme.isFlat && theme.keyShadowDp > 0f
             invalidate()
         }
 
@@ -215,8 +222,10 @@ internal class KeyPreviewPopupWindow(context: Context) {
         }
 
         override fun onDraw(canvas: Canvas) {
-            val r = height * 0.22f
-            canvas.drawRoundRect(shadowRect, r, r, shadowPaint)
+            val r = (height * 0.20f * cornerScale).coerceIn(2f, height * 0.42f)
+            if (drawShadow) {
+                canvas.drawRoundRect(shadowRect, r, r, shadowPaint)
+            }
             canvas.drawRoundRect(bgRect, r, r, bgPaint)
             canvas.drawRoundRect(bgRect, r, r, strokePaint)
             val ty = bgRect.centerY() - (textPaint.ascent() + textPaint.descent()) / 2f
