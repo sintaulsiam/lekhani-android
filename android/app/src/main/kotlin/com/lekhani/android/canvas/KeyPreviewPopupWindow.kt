@@ -64,6 +64,9 @@ internal class KeyPreviewPopupWindow(context: Context) {
 
     private val previewView = PreviewView(context)
 
+    // Pre-allocated coordinate buffer (zero allocation per tap)
+    private val viewLocation = IntArray(2)
+
     // ── PopupWindow ───────────────────────────────────────────────────────────
 
     private val popup = PopupWindow(
@@ -74,11 +77,11 @@ internal class KeyPreviewPopupWindow(context: Context) {
     ).apply {
         isClippingEnabled = false       // Allow drawing above the IME strip
         isTouchable = false             // Pass all touches through to the keyboard
-        animationStyle = android.R.style.Animation // subtle system fade
+        animationStyle = 0              // Zero fade/window-transition delay on rapid typing
         elevation = 8f
     }
 
-    val isShowing: Boolean get() = popup.isShowing
+    val isShowing: Boolean get() = popup.isShowing && previewView.visibility == View.VISIBLE
 
     // ── Public API ────────────────────────────────────────────────────────────
 
@@ -112,8 +115,7 @@ internal class KeyPreviewPopupWindow(context: Context) {
         val popupW = (keyW * 1.35f).coerceAtLeast(48f * density).toInt()
         val popupH = (keyH * 1.25f).coerceAtLeast(50f * density).toInt()
 
-        // Convert key center from view-local to screen coordinates
-        val viewLocation = IntArray(2)
+        // Convert key center from view-local to screen coordinates (reuse pre-allocated array)
         anchor.getLocationInWindow(viewLocation)
         val viewX = viewLocation[0]
         val viewY = viewLocation[1]
@@ -127,6 +129,9 @@ internal class KeyPreviewPopupWindow(context: Context) {
             .toInt()
 
         previewView.setLabel(label)
+        if (previewView.visibility != View.VISIBLE) {
+            previewView.visibility = View.VISIBLE
+        }
 
         if (popup.isShowing) {
             popup.update(popupScreenLeft, popupScreenTop, popupW, popupH)
@@ -137,7 +142,22 @@ internal class KeyPreviewPopupWindow(context: Context) {
         }
     }
 
+    /**
+     * Soft-hide the preview bubble without tearing down its SurfaceFlinger / BLASTBufferQueue
+     * or flushing the GPU texture cache on every keystroke.
+     */
     fun dismiss() {
+        if (previewView.visibility != View.INVISIBLE) {
+            previewView.visibility = View.INVISIBLE
+        }
+    }
+
+    /**
+     * Permanently dismiss the underlying PopupWindow when the keyboard detaches from the window
+     * so no WindowLeaked exception occurs.
+     */
+    fun dismissPermanently() {
+        previewView.visibility = View.INVISIBLE
         if (popup.isShowing) popup.dismiss()
     }
 

@@ -114,6 +114,7 @@ class ImeAssetPersistenceCoordinator(
         return dpsFile
     }
 
+    private val persistLock = Any()
     @Volatile private var lastKnownFileModified: Long = -1L
 
     fun persistUserLearnedAsync() {
@@ -124,27 +125,29 @@ class ImeAssetPersistenceCoordinator(
     }
 
     fun persistUserLearnedInternal(file: File) {
-        try {
-            // If Settings (:settings) edited/cleared user_learned.bin externally since our last write,
-            // reload from disk first so the IME never overwrites user deletions with stale RAM state.
-            val diskMod = if (file.exists()) file.lastModified() else 0L
-            if (lastKnownFileModified > 0L && diskMod > lastKnownFileModified) {
-                try {
-                    session.loadUserLearned(file.absolutePath)
+        synchronized(persistLock) {
+            try {
+                // If Settings (:settings) edited/cleared user_learned.bin externally since our last write,
+                // reload from disk first so the IME never overwrites user deletions with stale RAM state.
+                val diskMod = if (file.exists()) file.lastModified() else 0L
+                if (lastKnownFileModified > 0L && diskMod > lastKnownFileModified) {
+                    try {
+                        session.loadUserLearned(file.absolutePath)
+                        lastKnownFileModified = diskMod
+                        Log.i(tag, "Reloaded externally updated user_learned.bin from Settings")
+                    } catch (_: Exception) {}
+                    return
+                }
+                if (session.isUserLearnedDirty()) {
+                    session.saveUserLearned(file.absolutePath)
+                    lastKnownFileModified = if (file.exists()) file.lastModified() else 0L
+                    Log.i(tag, "User learned data successfully persisted to ${file.absolutePath}")
+                } else if (lastKnownFileModified < 0L && diskMod > 0L) {
                     lastKnownFileModified = diskMod
-                    Log.i(tag, "Reloaded externally updated user_learned.bin from Settings")
-                } catch (_: Exception) {}
-                return
+                }
+            } catch (e: Exception) {
+                Log.e(tag, "Failed to persist user learned data: ${e.message}")
             }
-            if (session.isUserLearnedDirty()) {
-                session.saveUserLearned(file.absolutePath)
-                lastKnownFileModified = if (file.exists()) file.lastModified() else 0L
-                Log.i(tag, "User learned data successfully persisted to ${file.absolutePath}")
-            } else if (lastKnownFileModified < 0L && diskMod > 0L) {
-                lastKnownFileModified = diskMod
-            }
-        } catch (e: Exception) {
-            Log.e(tag, "Failed to persist user learned data: ${e.message}")
         }
     }
 }

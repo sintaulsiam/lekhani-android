@@ -2298,9 +2298,14 @@ class KeycapPaintPipeline(
                 }
 
                 val saveLiquid = canvas.save()
-                motionClipPath.reset()
-                motionClipPath.addRoundRect(drawBounds, keyCorner, keyCorner, Path.Direction.CW)
-                canvas.clipPath(motionClipPath)
+                // Use hardware scissor clipRect instead of per-key rounded clipPath to avoid
+                // 40-50 anti-aliased stencil mask passes per frame on mobile GPUs (e.g. Mali-G52).
+                canvas.clipRect(
+                    drawBounds.left + 0.5f * density,
+                    drawBounds.top + 0.5f * density,
+                    drawBounds.right - 0.5f * density,
+                    drawBounds.bottom - 0.5f * density,
+                )
 
                 // Draw inner glass wall rim in unrotated keycap coordinates
                 motionInnerRimPaint.color = if (activeTheme.isDark) 0x20FFFFFF else 0x1A0F172A

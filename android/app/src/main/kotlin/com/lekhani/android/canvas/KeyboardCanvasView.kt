@@ -1150,7 +1150,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
         deviceTiltTracker.setActive(false)
         touchGestureDispatcher.onDetachedFromWindow()
         // Dismiss both PopupWindows to avoid "window leaked" exceptions when IME hides
-        keyPreviewPopup.dismiss()
+        keyPreviewPopup.dismissPermanently()
         alternatePopup.dismiss()
     }
 
