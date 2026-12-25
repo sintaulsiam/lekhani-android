@@ -1699,6 +1699,37 @@ pub(crate) fn resolve_lps_candidates_detailed(
             Some('\u{09BE}'..='\u{09CC}' | '\u{09CD}' | '\u{09D7}')
         )
     });
+    // Keep the literal deterministic parse reachable in Slot 1 whenever Smart mode
+    // rewrites the word into a shorter vowel-dropped form (e.g. `kalamai` -> `কলমায়` vs `কালামাই`).
+    if !is_classic && !has_explicit_operator && !state.lps_buffer_from_chip {
+        let classic_raw = crate::avro::get_avro_parser().convert(parse_input);
+        let classic_norm = crate::probaho::nfc_normalize(&classic_raw);
+        let top_kars = candidates
+            .first()
+            .map(|t| {
+                t.chars()
+                    .filter(|c| matches!(c, '\u{09BE}'..='\u{09CC}'))
+                    .count()
+            })
+            .unwrap_or(0);
+        let classic_kars = classic_norm
+            .chars()
+            .filter(|c| matches!(c, '\u{09BE}'..='\u{09CC}'))
+            .count();
+        if !classic_norm.is_empty()
+            && !classic_norm.is_ascii()
+            && classic_kars > top_kars
+            && !lekhani_parser::lps::has_unjoined_double_consonant(&classic_norm)
+            && !matches!(
+                classic_norm.chars().next(),
+                Some('\u{09BE}'..='\u{09CC}' | '\u{09CD}' | '\u{09D7}')
+            )
+            && !candidates.iter().any(|c| c == &classic_norm)
+        {
+            let insert_at = candidates.len().min(1);
+            candidates.insert(insert_at, classic_norm);
+        }
+    }
     // Cap Bengali candidates to top 6 and place verbatim Latin input at Slot 0 for acronyms /
     // OOV recognized English words (matching Avro), or Slot 1 otherwise.
     if candidates.len() > 6 {
