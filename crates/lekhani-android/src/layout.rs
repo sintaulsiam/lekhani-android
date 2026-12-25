@@ -1292,9 +1292,17 @@ pub(crate) fn resolve_lps_candidates_detailed(
                     let p_cands = sugg.predict_pragyan_candidates(&lower, 6);
                     for (pw, ps) in p_cands {
                         let norm = crate::probaho::nfc_normalize(&pw);
+                        if norm.is_empty()
+                            || matches!(
+                                norm.chars().next(),
+                                Some('\u{09BE}'..='\u{09CC}' | '\u{09CD}' | '\u{09D7}')
+                            )
+                        {
+                            continue;
+                        }
                         let pw_in_dict =
                             db.is_exact_dictionary_word(&norm) || db.trie.contains_exact(&norm);
-                        if !norm.is_empty() && (pw_in_dict || (!has_dict_hit && !has_ortho_hit)) {
+                        if pw_in_dict || (!has_dict_hit && !has_ortho_hit) {
                             if ps > pragyan_top_score {
                                 pragyan_top_score = ps;
                             }
@@ -1320,7 +1328,12 @@ pub(crate) fn resolve_lps_candidates_detailed(
                         let ref_primary = candidates.first().cloned().unwrap_or_default();
                         if let Ok(mut sugg) = crate::session::get_phonetic_suggestion().try_lock() {
                             for s2s_w in sugg.predict_seq2seq_oov(&lower, &ref_primary, 2) {
-                                push_unique_nfc(&mut candidates, &s2s_w);
+                                if !matches!(
+                                    s2s_w.chars().next(),
+                                    Some('\u{09BE}'..='\u{09CC}' | '\u{09CD}' | '\u{09D7}')
+                                ) {
+                                    push_unique_nfc(&mut candidates, &s2s_w);
+                                }
                             }
                         }
                     }
@@ -1678,6 +1691,14 @@ pub(crate) fn resolve_lps_candidates_detailed(
                 || !lekhani_parser::lps::has_unjoined_double_consonant(c)
         });
     }
+    // Canonical Unicode guard (AGENTS.md): drop any candidate starting with a dependent
+    // Bengali vowel sign (kar) or hasanta (e.g. broken dotted-circle `◌ালামৈন` from neural/OOV).
+    candidates.retain(|c| {
+        !matches!(
+            c.chars().next(),
+            Some('\u{09BE}'..='\u{09CC}' | '\u{09CD}' | '\u{09D7}')
+        )
+    });
     // Cap Bengali candidates to top 6 and place verbatim Latin input at Slot 0 for acronyms /
     // OOV recognized English words (matching Avro), or Slot 1 otherwise.
     if candidates.len() > 6 {
