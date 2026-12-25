@@ -43,12 +43,14 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -1238,67 +1240,58 @@ fun ThemeEditorScreen(
                             }
                         }
 
-                        // Composable press effects (stackable bitmask)
-                        Text(
-                            text = if (isEnglish) "Press Effects" else "প্রেস ইফেক্ট",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        var lastTappedEditorEffect by remember { mutableStateOf<PressEffect?>(null) }
-                        @OptIn(ExperimentalLayoutApi::class)
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        // Clean single-row Effects summary → opens flat full-screen EffectsPickerSheet
+                        var showEditorEffectsSheet by remember { mutableStateOf(false) }
+                        val editorEffectsCtx = androidx.compose.ui.platform.LocalContext.current
+                        val editorEffectsPrefs = remember(editorEffectsCtx) {
+                            com.lekhani.android.data.settings.KeyboardPreferences.get(editorEffectsCtx)
+                        }
+                        val editorEffectsSummary = remember(pressEffectsMask, isEnglish) {
+                            summarizeActiveEffects(pressEffectsMask, isEnglish)
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showEditorEffectsSheet = true }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            listOf(
-                                PressEffect.JELLY_SQUASH to ("Jelly" to "জেলি"),
-                                PressEffect.KEY_TILT to ("Tilt" to "টিল্ট"),
-                                PressEffect.LENGTH_METER to ("Meter" to "মিটার"),
-                                PressEffect.KEY_TRAIL to ("Trail" to "ট্রেইল"),
-                                PressEffect.HEATMAP to ("Heat" to "হিট"),
-                                PressEffect.GOLD_SEAM_FLASH to ("Gold" to "গোল্ড"),
-                                PressEffect.LIQUID_FLUID to ("Liquid" to "তরল"),
-                                PressEffect.GLASS_GLINT to ("Glint" to "গ্লিন্ট"),
-                                PressEffect.DEPTH_PARALLAX to ("Parallax" to "প্যারালাক্স"),
-                                PressEffect.PRISM_FOIL to ("Prism" to "প্রিজম"),
-                                PressEffect.DRIFT_PARTICLES to ("Drift" to "কণা"),
-                            ).forEach { (effect, labels) ->
-                                val selected = (pressEffectsMask and effect.bit) != 0
-                                Surface(
-                                    shape = CircleShape,
-                                    color = if (selected) MaterialTheme.colorScheme.primaryContainer
-                                    else MaterialTheme.colorScheme.surfaceContainerLow,
-                                    border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .clickable {
-                                            lastTappedEditorEffect = effect
-                                            pressEffectsMask = PressEffect.toggleInMask(pressEffectsMask, effect)
-                                        },
-                                ) {
-                                    Text(
-                                        text = if (isEnglish) labels.first else labels.second,
-                                        fontSize = 11.5.sp,
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                    )
-                                }
+                            Text(
+                                text = if (isEnglish) "Effects" else "ইফেক্ট",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = editorEffectsSummary,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (pressEffectsMask != 0) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Icon(
+                                    imageVector = Icons.Filled.ChevronRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
                             }
                         }
-                        lastTappedEditorEffect?.let { eff ->
-                            val status = if ((pressEffectsMask and eff.bit) != 0) {
-                                if (isEnglish) "On" else "চালু"
-                            } else {
-                                if (isEnglish) "Off" else "বন্ধ"
-                            }
-                            Text(
-                                text = "${if (isEnglish) eff.titleEnglish else eff.titleBengali} ($status) — ${pressEffectHint(eff, isEnglish)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 2.dp),
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                        if (showEditorEffectsSheet) {
+                            EffectsPickerSheet(
+                                theme = buildCurrentTheme(),
+                                prefs = editorEffectsPrefs,
+                                selectedEffectsMask = pressEffectsMask,
+                                isEnglish = isEnglish,
+                                onEffectsMaskChanged = { pressEffectsMask = it },
+                                onDismiss = { showEditorEffectsSheet = false },
                             )
                         }
 
