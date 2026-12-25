@@ -4726,16 +4726,13 @@ class LekhaniInputMethodService : InputMethodService() {
         try {
             if (isFrosted) {
                 targetWin.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    val blurPx = (44f * resources.displayMetrics.density).toInt().coerceIn(24, 100)
-                    targetWin.clearFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                    targetWin.setBackgroundBlurRadius(blurPx)
-                }
-            } else {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    targetWin.clearFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                    targetWin.setBackgroundBlurRadius(0)
-                }
+            }
+            // Never apply window-level setBackgroundBlurRadius() on InputMethodService:
+            // Android's IME window spans the full screen height, so window blur blurs the entire
+            // app behind the keyboard (including Messenger/WhatsApp above the candidate strip).
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                targetWin.clearFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                targetWin.setBackgroundBlurRadius(0)
             }
         } catch (_: Exception) {}
     }
@@ -4802,12 +4799,12 @@ class LekhaniInputMethodService : InputMethodService() {
 
     override fun onComputeInsets(outInsets: Insets) {
         super.onComputeInsets(outInsets)
-        if (keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING) {
-            val card = floatingCardContainer
-            val decorView = window?.window?.decorView
-            val decorH = decorView?.height ?: resources.displayMetrics.heightPixels
-            val decorW = decorView?.width ?: resources.displayMetrics.widthPixels
+        val card = floatingCardContainer
+        val decorView = window?.window?.decorView
+        val decorH = decorView?.height ?: resources.displayMetrics.heightPixels
+        val decorW = decorView?.width ?: resources.displayMetrics.widthPixels
 
+        if (keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING) {
             outInsets.contentTopInsets = decorH
             outInsets.visibleTopInsets = decorH
 
@@ -4829,6 +4826,17 @@ class LekhaniInputMethodService : InputMethodService() {
                 outInsets.touchableRegion.setEmpty()
                 outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
             }
+        } else if (card != null && card.isShown && card.width > 0 && card.height > 0) {
+            // Strictly clamp IME touchableRegion & contentTopInsets to the actual keyboard card
+            // so the full-height IME window never swallows taps on Messenger/WhatsApp's Send button.
+            val loc = IntArray(2)
+            card.getLocationInWindow(loc)
+            val top = loc[1].coerceIn(0, decorH)
+            val bottom = (loc[1] + card.height).coerceIn(top, decorH)
+            outInsets.contentTopInsets = top
+            outInsets.visibleTopInsets = top
+            outInsets.touchableRegion.set(0, top, decorW, bottom)
+            outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
         }
     }
 
