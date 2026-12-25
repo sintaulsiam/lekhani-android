@@ -2183,6 +2183,40 @@ class KeycapPaintPipeline(
                 jellySaved = true
                 if (i == demoEffectKeyIndex) needsMotionFrame = true
             }
+            // Magnetic Ferrofluid pull: nearby keys lean & stretch toward the tap point like
+            // iron filings around a magnet, then snap back with an underdamped liquid spring.
+            var ferroPullStrength = 0f
+            var ferroDirX = 0f
+            var ferroDirY = 0f
+            if (!jellySaved && activeTheme.id == ThemeRegistry.ID_FERROFLUID &&
+                tiltTracker != null && !host.isPasswordField && animatorsEnabled
+            ) {
+                val fElapsed = now - tiltTracker.splashStartMs
+                if (tiltTracker.splashStartMs > 0L && fElapsed in 0L..680L && host.width > 0f && host.height > 0f) {
+                    val mx = tiltTracker.splashX * host.width
+                    val my = tiltTracker.splashY * host.height
+                    val dx = mx - drawBounds.centerX()
+                    val dy = my - drawBounds.centerY()
+                    val dist = kotlin.math.sqrt(dx * dx + dy * dy)
+                    val radius = host.width * 0.44f
+                    if (dist in 1f..radius) {
+                        val tSec = fElapsed / 1000f
+                        val falloff = 1f - dist / radius
+                        val wave = kotlin.math.exp(-tSec * 5.6f) * kotlin.math.cos(tSec * 16f)
+                        ferroPullStrength = (falloff * falloff * wave).coerceIn(-0.45f, 1.0f)
+                        ferroDirX = dx / dist
+                        ferroDirY = dy / dist
+                        val pullPx = 7.5f * density * ferroPullStrength
+                        val sx = 1f + kotlin.math.abs(ferroDirX) * ferroPullStrength * 0.06f
+                        val sy = 1f + kotlin.math.abs(ferroDirY) * ferroPullStrength * 0.06f
+                        canvas.save()
+                        canvas.translate(ferroDirX * pullPx, ferroDirY * pullPx)
+                        canvas.scale(sx, sy, drawBounds.centerX(), drawBounds.centerY())
+                        jellySaved = true
+                        needsMotionFrame = true
+                    }
+                }
+            }
             // Shake Jiggle (directional kick, row stagger, micro socket rattle)
             if (!jellySaved && tiltTracker != null &&
                 activeTheme.hasPressEffect(PressEffect.SHAKE_JIGGLE) &&
@@ -2723,6 +2757,21 @@ class KeycapPaintPipeline(
                     liquidChromeMatrix.postTranslate(0f, drawBounds.top)
                     liquidChromeShader.setLocalMatrix(liquidChromeMatrix)
                     canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, liquidChromePaint)
+                    if (ferroPullStrength > 0.04f) {
+                        val edgeX = drawBounds.centerX() + ferroDirX * drawBounds.width() * 0.44f
+                        val edgeY = drawBounds.centerY() + ferroDirY * drawBounds.height() * 0.44f
+                        val edgeAlpha = (ferroPullStrength * 0xA8).toInt().coerceIn(0, 0xCC)
+                        motionMeniscusPaint.color = (edgeAlpha shl 24) or 0x00F4F4F5
+                        motionMeniscusPaint.strokeWidth = (1.2f + ferroPullStrength * 1.4f) * density
+                        val halfSpan = 8f * density * (0.6f + ferroPullStrength * 0.7f)
+                        canvas.drawLine(
+                            edgeX - ferroDirY * halfSpan,
+                            edgeY + ferroDirX * halfSpan,
+                            edgeX + ferroDirY * halfSpan,
+                            edgeY - ferroDirX * halfSpan,
+                            motionMeniscusPaint,
+                        )
+                    }
                     specularEdgePaint.shader = null
                     specularEdgePaint.color = 0x45FFFFFF
                     specularEdgePaint.strokeWidth = 1.0f * density
