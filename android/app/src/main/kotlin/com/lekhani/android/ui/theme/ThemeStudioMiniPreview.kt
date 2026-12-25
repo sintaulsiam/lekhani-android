@@ -79,7 +79,7 @@ internal fun LiveKeyboardMiniPreview(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(Color(theme.backgroundColor))
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -123,13 +123,13 @@ internal fun LiveKeyboardMiniPreview(
             AndroidView(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(184.dp)
+                    .height(200.dp)
                     .clip(RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp)),
                 factory = { ctx ->
                     KeyboardCanvasView(ctx).apply {
                         setNavBarBottomInsetPx(0)
                         setLiveBottomChin(0f)
-                        setLiveHeightScale(0.80f)
+                        setLiveHeightScale(0.86f)
                         applyPreferences(prefs)
                         applyTheme(theme)
                         setLayout(previewLayout, previewLayoutType, previewShifted)
