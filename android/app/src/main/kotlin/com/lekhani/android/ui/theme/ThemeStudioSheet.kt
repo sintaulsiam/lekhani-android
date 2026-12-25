@@ -747,10 +747,16 @@ fun ThemeStudioSheet(
                     ?: allPresetThemes.firstOrNull { it.id == selectedThemeId }
                     ?: ThemeRegistry.resolveTheme(context, selectedThemeId)
             }
-            Surface(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 10.dp)
+                    .padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
                     .clip(RoundedCornerShape(14.dp))
                     .clickable {
                         previewThemeId = activeThemeObj.id
@@ -825,13 +831,70 @@ fun ThemeStudioSheet(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    Icon(
-                        imageVector = Icons.Filled.Tune,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp),
-                    )
                 }
+            }
+            // Side-by-side compact Wallpaper card (no vertical stacking clutter)
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { showWallpaperPanel = true },
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (wallpaperThumb != null) {
+                        Image(
+                            bitmap = wallpaperThumb,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(width = 28.dp, height = 20.dp)
+                                .clip(RoundedCornerShape(5.dp)),
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(width = 28.dp, height = 20.dp)
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Wallpaper,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(13.dp),
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (isEnglish) "Wallpaper" else "ওয়ালপেপার",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = if (wallpaperUri.isNotBlank()) {
+                                if (isEnglish) "Custom photo" else "কাস্টম ছবি"
+                            } else {
+                                if (isEnglish) "Add photo" else "ছবি যোগ করুন"
+                            },
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
             }
             }
 
@@ -842,78 +905,6 @@ fun ThemeStudioSheet(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(bottom = if (previewTheme != null) (if (isTestingLive) 150.dp else 260.dp) else 12.dp)
             ) {
-                // Discoverable Custom Wallpaper card at top of All view (opens live-preview sheet)
-                if (selectedCategory == ThemeCategory.ALL && searchQuery.isBlank() && toneFilter == 0) {
-                    item(key = "custom_wallpaper_entry") {
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 2.dp)
-                                .clickable { showWallpaperPanel = true },
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            ),
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                if (wallpaperThumb != null) {
-                                    Image(
-                                        bitmap = wallpaperThumb,
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .clip(RoundedCornerShape(10.dp)),
-                                    )
-                                } else {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(MaterialTheme.colorScheme.primaryContainer),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Wallpaper,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    }
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = if (isEnglish) "Custom Wallpaper" else "কাস্টম ওয়ালপেপার",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    Text(
-                                        text = if (wallpaperUri.isNotBlank()) {
-                                            if (isEnglish) "Tap to adjust opacity, dim & blur" else "স্বচ্ছতা, অন্ধকার ও ব্লার ঠিক করুন"
-                                        } else {
-                                            if (isEnglish) "Use your own photo behind keys" else "কীবোর্ডের পেছনে নিজের ছবি ব্যবহার করুন"
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                Icon(
-                                    imageVector = Icons.Filled.Tune,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-
                 // Curated "Our Best" showcase shelf (shown on unfiltered All view)
                 if (selectedCategory == ThemeCategory.ALL && searchQuery.isBlank() && toneFilter == 0) {
                     item(key = "featured_shelf") {
