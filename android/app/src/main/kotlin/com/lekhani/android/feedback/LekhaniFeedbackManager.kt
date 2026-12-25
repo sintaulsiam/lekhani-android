@@ -81,7 +81,6 @@ class LekhaniFeedbackManager(private val context: Context) {
     private var woodblockTrack: AudioTrack? = null
 
     init {
-        initSoundSynthesizers()
         updateCache()
     }
 
@@ -91,21 +90,46 @@ class LekhaniFeedbackManager(private val context: Context) {
         cachedHapticDurationMs = prefs.hapticDurationMs.toLong().coerceIn(1L, 100L)
         cachedSoundVolume = prefs.soundVolume.coerceIn(0.05f, 1.0f)
         cachedSoundPack = prefs.soundPack
+        if (cachedSoundEnabled) {
+            ensureTrackLoaded(cachedSoundPack)
+        }
     }
 
-    private fun initSoundSynthesizers() {
-        try {
-            bubblePcm = synthesizeBubble()
-            mechanicalPcm = synthesizeMechanical()
-            typewriterPcm = synthesizeTypewriter()
-            woodblockPcm = synthesizeWoodblock()
-
-            bubbleTrack = createStaticTrack(bubblePcm)
-            mechanicalTrack = createStaticTrack(mechanicalPcm)
-            typewriterTrack = createStaticTrack(typewriterPcm)
-            woodblockTrack = createStaticTrack(woodblockPcm)
+    private fun ensureTrackLoaded(pack: String): AudioTrack? {
+        return try {
+            when (pack) {
+                KeyboardPreferences.SOUND_BUBBLE -> {
+                    if (bubbleTrack == null) {
+                        bubblePcm = bubblePcm ?: synthesizeBubble()
+                        bubbleTrack = createStaticTrack(bubblePcm)
+                    }
+                    bubbleTrack
+                }
+                KeyboardPreferences.SOUND_MECHANICAL -> {
+                    if (mechanicalTrack == null) {
+                        mechanicalPcm = mechanicalPcm ?: synthesizeMechanical()
+                        mechanicalTrack = createStaticTrack(mechanicalPcm)
+                    }
+                    mechanicalTrack
+                }
+                KeyboardPreferences.SOUND_TYPEWRITER -> {
+                    if (typewriterTrack == null) {
+                        typewriterPcm = typewriterPcm ?: synthesizeTypewriter()
+                        typewriterTrack = createStaticTrack(typewriterPcm)
+                    }
+                    typewriterTrack
+                }
+                KeyboardPreferences.SOUND_WOODBLOCK -> {
+                    if (woodblockTrack == null) {
+                        woodblockPcm = woodblockPcm ?: synthesizeWoodblock()
+                        woodblockTrack = createStaticTrack(woodblockPcm)
+                    }
+                    woodblockTrack
+                }
+                else -> null
+            }
         } catch (_: Exception) {
-            // AudioTrack static track creation fallback
+            null
         }
     }
 
@@ -263,6 +287,7 @@ class LekhaniFeedbackManager(private val context: Context) {
                 } else {
                     v.vibrate(35L)
                 }
+                return
             } catch (_: Exception) {}
         }
         try {
@@ -286,13 +311,13 @@ class LekhaniFeedbackManager(private val context: Context) {
                 } else {
                     v.vibrate(duration)
                 }
+                return
             } catch (_: Exception) {
                 // Fall back to view-level haptics below
             }
         }
 
-        // Always also trigger view-level haptic feedback for vendor-tuned tactile engines (Samsung, Xiaomi, Pixel)
-        // and emulators that route keyboard taps through ViewRootImpl
+        // Fallback only when Vibrator service is unavailable or throws.
         try {
             fallbackView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         } catch (_: Exception) {
@@ -304,14 +329,11 @@ class LekhaniFeedbackManager(private val context: Context) {
 
     private fun performSound() {
         val volume = cachedSoundVolume
-        when (cachedSoundPack) {
-            KeyboardPreferences.SOUND_BUBBLE -> playStaticTrack(bubbleTrack, volume)
-            KeyboardPreferences.SOUND_MECHANICAL -> playStaticTrack(mechanicalTrack, volume)
-            KeyboardPreferences.SOUND_TYPEWRITER -> playStaticTrack(typewriterTrack, volume)
-            KeyboardPreferences.SOUND_WOODBLOCK -> playStaticTrack(woodblockTrack, volume)
-            else -> {
-                audioManager?.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, volume)
-            }
+        val track = ensureTrackLoaded(cachedSoundPack)
+        if (track != null) {
+            playStaticTrack(track, volume)
+        } else {
+            audioManager?.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, volume)
         }
     }
 

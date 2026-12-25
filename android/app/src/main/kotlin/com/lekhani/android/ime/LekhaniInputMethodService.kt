@@ -1602,65 +1602,8 @@ class LekhaniInputMethodService : InputMethodService() {
             )
         )
 
-        // Pre-warm EmojiPickerView with one real layout pass so first-tap open has zero cold-measure hitch
-        val prewarmedEmojiPicker = ComposeView(this).apply {
-            attachLifecycleOwner(this)
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            visibility = View.INVISIBLE
-            alpha = 0f
-            setContent {
-                val theme by _themeFlow.collectAsState()
-                val heightDp by _paletteHeightDp.collectAsState()
-                EmojiPickerView(
-                    recentsManager = recentsManager,
-                    theme = theme,
-                    isEnglish = (keyboardPrefs.uiLanguage == "en"),
-                    paletteHeight = heightDp,
-                    onEmojiSelected = { emoji ->
-                        emojiPickerView?.let { feedbackManager.onKeyFeedback(it) }
-                        finalizeComposingTextBeforeOverlay()
-                        currentInputConnection?.commitText(emoji, 1)
-                    },
-                    onBackspace = { onBackspace() },
-                    onSpace = { onSpace() },
-                    onTapFeedback = { emojiPickerView?.let { feedbackManager.onKeyFeedback(it) } },
-                    onClose = { setInputViewMode(InputViewMode.KEYBOARD) },
-                    onSearchClick = { query ->
-                        setInputViewMode(InputViewMode.EMOJI_SEARCH, query)
-                    },
-                )
-            }
-            addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
-                override fun onLayoutChange(
-                    v: View,
-                    left: Int,
-                    top: Int,
-                    right: Int,
-                    bottom: Int,
-                    oldLeft: Int,
-                    oldTop: Int,
-                    oldRight: Int,
-                    oldBottom: Int,
-                ) {
-                    if (right > left && bottom > top) {
-                        v.removeOnLayoutChangeListener(this)
-                        v.post {
-                            if (currentMode != InputViewMode.EMOJI && v.visibility == View.INVISIBLE) {
-                                v.visibility = View.GONE
-                            }
-                        }
-                    }
-                }
-            })
-        }
-        emojiPickerView = prewarmedEmojiPicker
-        container.addView(
-            prewarmedEmojiPicker,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT
-            )
-        )
+        // EmojiPickerView is lazily inflated on first tap via ImeSheetOverlayHost.ensureEmojiPicker()
+        // so cold boot never pays for Compose compilation or layout of an unused overlay.
         cardLayout.clipChildren = false
         cardLayout.clipToPadding = false
         cardLayout.addView(
