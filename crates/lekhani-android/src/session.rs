@@ -934,29 +934,12 @@ impl AndroidLekhaniSession {
         };
 
         let db = get_core_database();
-        // If swapping a consonant immediately after another bare consonant that forms a licit
-        // Bengali cluster (e.g. কাণড -> কাণ্ড, কষট -> কষ্ট) misses the dictionary while the
-        // conjunct is a real dictionary word, promote the conjunct.
-        let updated = if !db.is_exact_dictionary_word(&updated) && !db.trie.contains_exact(&updated)
-        {
-            if let Some(conj) =
-                lekhani_parser::lps::build_licit_conjunct_variant(&base_chars, idx, &replacement)
-            {
-                let conj_nfc = nfc_normalize(&conj);
-                if db.is_exact_dictionary_word(&conj_nfc) || db.trie.contains_exact(&conj_nfc) {
-                    conj_nfc
-                } else {
-                    updated
-                }
-            } else {
-                updated
-            }
-        } else {
-            updated
-        };
+        // Respect the user's explicit chip pick verbatim — never silently rewrite it
+        // to a conjunct form behind their back.
         if !state.is_private_field
             && state.auto_learn_enabled
             && !state.is_classic_mode()
+            && !state.lps_buffer_from_chip
             && !state
                 .composing_buffer
                 .contains(['-', '`', '\'', '+', '^', '\\'])
@@ -982,6 +965,21 @@ impl AndroidLekhaniSession {
         state.lps_cache = None;
 
         let mut candidates = crate::layout::resolve_lps_candidates(&state, &state.composing_buffer);
+        // Surface valid dictionary conjunct (e.g. কাণড -> কাণ্ড) as a Slot 1 suggestion
+        // WITHOUT overwriting the user's exact chip choice at Slot 0.
+        if !db.is_exact_dictionary_word(&updated) && !db.trie.contains_exact(&updated) {
+            if let Some(conj) =
+                lekhani_parser::lps::build_licit_conjunct_variant(&base_chars, idx, &replacement)
+            {
+                let conj_nfc = nfc_normalize(&conj);
+                if (db.is_exact_dictionary_word(&conj_nfc) || db.trie.contains_exact(&conj_nfc))
+                    && !candidates.iter().any(|c| c == &conj_nfc)
+                {
+                    let insert_at = candidates.len().min(1);
+                    candidates.insert(insert_at, conj_nfc);
+                }
+            }
+        }
         if let Some(pos) = candidates.iter().position(|c| c == &updated) {
             if pos != 0 {
                 candidates.remove(pos);
@@ -1893,7 +1891,9 @@ impl AndroidLekhaniSession {
                     })
                 }
             } else if state.layout == LekhaniLayoutType::LpsPhonetic {
-                if state.composing_buffer.ends_with(['\'', '+', '-', '^']) {
+                if state.lps_buffer_from_chip
+                    || state.composing_buffer.ends_with(['\'', '+', '-', '^'])
+                {
                     let cur_cands =
                         crate::layout::resolve_lps_candidates(&state, &state.composing_buffer);
                     let mut cur_bengali = cur_cands

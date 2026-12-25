@@ -2961,8 +2961,8 @@ fn test_lps_chip_tap_hides_synthetic_exact_and_keeps_ortho_alternates() {
         chips_after
     );
 
-    // Explicit `kan'd` in Classic parses without hasanta (কাণদ); tapping ড must promote কাণ্ড
-    // and `kando` must never attach a consonant chip to the vowel sign ো.
+    // Explicit `kan'd` in Classic parses without hasanta (কাণদ); tapping ড keeps exact
+    // Slot 0 (কাণড) without AI rewriting it, while offering কাণ্ড in Slot 1.
     session.reset();
     for ch in ["k", "a", "n", "'", "d"] {
         let _ = session.process_key(ch.into()).unwrap();
@@ -2975,7 +2975,12 @@ fn test_lps_chip_tap_hides_synthetic_exact_and_keeps_ortho_alternates() {
     let after_d = session
         .apply_lps_letter_chip(d_chip.char_index, "ড".into())
         .unwrap();
-    assert_eq!(after_d.preedit, "কাণ্ড");
+    assert_eq!(after_d.preedit, "কাণড");
+    assert!(
+        after_d.candidates.iter().any(|c| c == "কাণ্ড"),
+        "Expected কাণ্ড offered as suggestion, got: {:?}",
+        after_d.candidates
+    );
 
     session.reset();
     for ch in ["k", "a", "n", "d", "o"] {

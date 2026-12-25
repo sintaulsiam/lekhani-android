@@ -3925,7 +3925,9 @@ class LekhaniInputMethodService : InputMethodService() {
                         preeditShadow = ""
                         refreshSurroundingContext()
                         updateAutoCaps()
-                        updateAvroStripForWordAtCursor(ic)
+                        // User explicitly picked a letter chip on an inspected word — clear the
+                        // strip instead of immediately re-running Smart AI to fight their edit.
+                        clearCandidates()
                         return
                     }
                 }
