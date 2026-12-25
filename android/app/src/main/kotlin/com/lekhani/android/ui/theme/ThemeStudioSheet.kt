@@ -694,7 +694,11 @@ fun ThemeStudioSheet(
                     ThemeCategory.CUSTOM,
                 )
                 categories.forEach { cat ->
-                    val isSelected = selectedCategory == cat
+                    val isSelected = if (searchQuery.isNotBlank()) {
+                        cat == ThemeCategory.ALL
+                    } else {
+                        selectedCategory == cat
+                    }
                     val title = when (cat) {
                         ThemeCategory.ALL -> if (isEnglish) "All" else "সব"
                         ThemeCategory.GLASS_GRADIENT -> if (isEnglish) "Glass" else "গ্লাস"
@@ -1110,15 +1114,15 @@ fun ThemeStudioSheet(
                                     } else null
                                 )
                             }
-                            if (pair.size == 1) {
-                                renderCard(pair[0])
-                            } else {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Box(modifier = Modifier.weight(1f)) { renderCard(pair[0]) }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(modifier = Modifier.weight(1f)) { renderCard(pair[0]) }
+                                if (pair.size > 1) {
                                     Box(modifier = Modifier.weight(1f)) { renderCard(pair[1]) }
+                                } else {
+                                    Spacer(modifier = Modifier.weight(1f))
                                 }
                             }
                         }

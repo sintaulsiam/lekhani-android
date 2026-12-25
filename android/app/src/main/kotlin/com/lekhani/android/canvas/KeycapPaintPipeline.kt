@@ -333,10 +333,20 @@ class KeycapPaintPipeline(
         style = Paint.Style.FILL
         color = 0x10FFFFFF
     }
-    private val dotMatrixBitmap: Bitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888).apply {
-        setPixel(4, 4, 0x1AFFFFFF)
-        setPixel(5, 4, 0x12FFFFFF)
-        setPixel(4, 5, 0x12FFFFFF)
+    private val dotMatrixBitmap: Bitmap = Bitmap.createBitmap(18, 18, Bitmap.Config.ARGB_8888).apply {
+        // Crisp 2x2 dot core with subtle anti-aliased halo so Nothing Dot reads clearly on dark OLED
+        val core = 0x52FFFFFF
+        val halo = 0x22FFFFFF
+        setPixel(8, 8, core)
+        setPixel(9, 8, core)
+        setPixel(8, 9, core)
+        setPixel(9, 9, core)
+        setPixel(7, 8, halo)
+        setPixel(10, 8, halo)
+        setPixel(8, 7, halo)
+        setPixel(9, 7, halo)
+        setPixel(8, 10, halo)
+        setPixel(9, 10, halo)
     }
     private val dotMatrixPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
@@ -1189,6 +1199,11 @@ class KeycapPaintPipeline(
                 KeySurfaceStyle.DOT_MATRIX -> {
                     drawBakedStaticBackground(canvas, activeTheme, host.width, host.height, density) { c, w, h ->
                         c.drawRect(0f, 0f, w, h, dotMatrixPaint)
+                    }
+                }
+                KeySurfaceStyle.JAMDANI_WEAVE -> {
+                    drawBakedStaticBackground(canvas, activeTheme, host.width, host.height, density) { c, w, h ->
+                        c.drawRect(0f, 0f, w, h, jamdaniPaint)
                     }
                 }
                 KeySurfaceStyle.BRUSHED_METAL -> {
@@ -2678,7 +2693,11 @@ class KeycapPaintPipeline(
                     canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, surfaceGrainPaint)
                 }
                 KeySurfaceStyle.JAMDANI_WEAVE -> {
+                    // Match Theme Studio preview: weave sits primarily on the muslin background
+                    // with only a very soft imprint across the crisp keycaps.
+                    jamdaniPaint.alpha = 70
                     canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, jamdaniPaint)
+                    jamdaniPaint.alpha = 255
                 }
                 KeySurfaceStyle.BRUTALIST -> Unit
                 KeySurfaceStyle.CLAYMORPHIC -> {
