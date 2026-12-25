@@ -1444,6 +1444,7 @@ internal fun ThemePreviewBottomBar(
             }
 
             // Composable Press Effects (compact single scrollable row aligned with SettingsSegmentedRow)
+            var lastTappedEffect by remember(theme.id) { mutableStateOf<com.lekhani.android.theme.PressEffect?>(null) }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1494,10 +1495,22 @@ internal fun ThemePreviewBottomBar(
                             com.lekhani.android.theme.PressEffect.DRIFT_PARTICLES to ("Drift" to "কণা"),
                         )
                     }
-                    for ((effect, labels) in allEffects) {
+                    for ((idx, pair) in allEffects.withIndex()) {
+                        val effect = pair.first
+                        val labels = pair.second
+                        if (idx == 6) {
+                            Box(
+                                modifier = Modifier
+                                    .padding(horizontal = 3.dp)
+                                    .width(1.dp)
+                                    .height(16.dp)
+                                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                            )
+                        }
                         val active = (selectedEffectsMask and effect.bit) != 0
                         Surface(
                             onClick = {
+                                lastTappedEffect = effect
                                 onEffectsMaskChanged(
                                     com.lekhani.android.theme.PressEffect.toggleInMask(selectedEffectsMask, effect)
                                 )
@@ -1537,6 +1550,22 @@ internal fun ThemePreviewBottomBar(
                     }
                 }
             } // end Effects Row
+            lastTappedEffect?.let { eff ->
+                val hint = pressEffectHint(eff, isEnglish)
+                val status = if ((selectedEffectsMask and eff.bit) != 0) {
+                    if (isEnglish) "On" else "চালু"
+                } else {
+                    if (isEnglish) "Off" else "বন্ধ"
+                }
+                Text(
+                    text = "${if (isEnglish) eff.titleEnglish else eff.titleBengali} ($status) — $hint",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
             // Contextual paused-by-OS notice — shown ONLY when global Motion=Auto actually pauses effects
             run {
                 val motionCtx = androidx.compose.ui.platform.LocalContext.current
@@ -1766,6 +1795,22 @@ internal fun ThemePreviewBottomBar(
     }
 }
 
+
+internal fun pressEffectHint(effect: com.lekhani.android.theme.PressEffect, isEnglish: Boolean): String =
+    when (effect) {
+        com.lekhani.android.theme.PressEffect.NONE -> if (isEnglish) "Standard key press" else "সাধারণ কী প্রেস"
+        com.lekhani.android.theme.PressEffect.JELLY_SQUASH -> if (isEnglish) "Bouncy squash when tapping keys" else "ট্যাপ করলে নরম বাউন্স"
+        com.lekhani.android.theme.PressEffect.KEY_TILT -> if (isEnglish) "Key pivots gently when pressed" else "চাপলে কী হালকা কাত হয়"
+        com.lekhani.android.theme.PressEffect.LENGTH_METER -> if (isEnglish) "Spacebar shows typed word length" else "স্পেসবারে শব্দের দৈর্ঘ্য দেখায়"
+        com.lekhani.android.theme.PressEffect.KEY_TRAIL -> if (isEnglish) "Glowing outline on recent keys" else "সদ্য চাপা কী-তে হালকা আভা"
+        com.lekhani.android.theme.PressEffect.HEATMAP -> if (isEnglish) "Warms up frequently typed keys" else "বেশি চাপা কী উষ্ণ রঙে দেখায়"
+        com.lekhani.android.theme.PressEffect.GOLD_SEAM_FLASH -> if (isEnglish) "Golden flash seam on press" else "চাপলে সোনালি রেখা ঝলকায়"
+        com.lekhani.android.theme.PressEffect.LIQUID_FLUID -> if (isEnglish) "Waves inside keys react to tilt & taps" else "কী-এর ভেতর পানি কাত হলে দোলে"
+        com.lekhani.android.theme.PressEffect.GLASS_GLINT -> if (isEnglish) "Light sheen glides across glass on tilt" else "কাত করলে গ্লাসে আলো ঝলকায়"
+        com.lekhani.android.theme.PressEffect.DEPTH_PARALLAX -> if (isEnglish) "Floating shadows & shifting wallpaper" else "ভাসমান ছায়া ও নড়াচড়া ওয়ালপেপার"
+        com.lekhani.android.theme.PressEffect.PRISM_FOIL -> if (isEnglish) "Holographic border shifts on tilt" else "কাত করলে প্রিজম বর্ডার রঙ বদলায়"
+        com.lekhani.android.theme.PressEffect.DRIFT_PARTICLES -> if (isEnglish) "Soft particles drift with gravity" else "হালকা কণা মাধ্যাকর্ষণে ভেসে চলে"
+    }
 
 /**
  * Authentic Interactive Live Keyboard Miniature Sandbox:

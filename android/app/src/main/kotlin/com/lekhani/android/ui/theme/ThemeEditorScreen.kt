@@ -1244,6 +1244,7 @@ fun ThemeEditorScreen(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        var lastTappedEditorEffect by remember { mutableStateOf<PressEffect?>(null) }
                         @OptIn(ExperimentalLayoutApi::class)
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
@@ -1272,6 +1273,7 @@ fun ThemeEditorScreen(
                                     modifier = Modifier
                                         .clip(CircleShape)
                                         .clickable {
+                                            lastTappedEditorEffect = effect
                                             pressEffectsMask = PressEffect.toggleInMask(pressEffectsMask, effect)
                                         },
                                 ) {
@@ -1285,6 +1287,19 @@ fun ThemeEditorScreen(
                                     )
                                 }
                             }
+                        }
+                        lastTappedEditorEffect?.let { eff ->
+                            val status = if ((pressEffectsMask and eff.bit) != 0) {
+                                if (isEnglish) "On" else "চালু"
+                            } else {
+                                if (isEnglish) "Off" else "বন্ধ"
+                            }
+                            Text(
+                                text = "${if (isEnglish) eff.titleEnglish else eff.titleBengali} ($status) — ${pressEffectHint(eff, isEnglish)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
                         }
 
                         // Elevation & Flatness segmented control
