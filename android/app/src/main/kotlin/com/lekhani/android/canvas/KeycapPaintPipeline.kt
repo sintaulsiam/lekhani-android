@@ -167,9 +167,19 @@ class KeycapPaintPipeline(
     private val motionFluidPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
+    private val motionCausticPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
     private val motionMeniscusPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
+    }
+    private val motionMeniscusShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val motionInnerRimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
     }
     private val motionGlintMatrix = Matrix()
     private val motionGlintShader = LinearGradient(
@@ -1453,7 +1463,16 @@ class KeycapPaintPipeline(
                         driftParticles[b] = nx
                         driftParticles[b + 1] = ny
                     }
-                    canvas.drawCircle(nx * host.width, ny * host.height, rad, motionParticlePaint)
+                    val pxDraw = nx * host.width
+                    val pyDraw = ny * host.height
+                    // Soft bokeh outer halo + crisp core
+                    motionParticlePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                        activeTheme.accentColor,
+                        if (activeTheme.isDark) 0x26 else 0x1A,
+                    )
+                    canvas.drawCircle(pxDraw, pyDraw, rad * 2.1f, motionParticlePaint)
+                    motionParticlePaint.color = pColor
+                    canvas.drawCircle(pxDraw, pyDraw, rad, motionParticlePaint)
                 }
             }
         } else {
@@ -2108,21 +2127,21 @@ class KeycapPaintPipeline(
                     motionFluidDarkCached != activeTheme.isDark
                 ) {
                     val topColor = androidx.core.graphics.ColorUtils.setAlphaComponent(
-                        androidx.core.graphics.ColorUtils.blendARGB(activeTheme.accentColor, 0xFFFFFFFF.toInt(), 0.22f),
-                        if (activeTheme.isDark) 0x7A else 0x52,
+                        androidx.core.graphics.ColorUtils.blendARGB(activeTheme.accentColor, 0xFFFFFFFF.toInt(), 0.16f),
+                        if (activeTheme.isDark) 0x8C else 0x6A,
                     )
                     val midColor = androidx.core.graphics.ColorUtils.setAlphaComponent(
                         activeTheme.accentColor,
-                        if (activeTheme.isDark) 0x5C else 0x3C,
+                        if (activeTheme.isDark) 0x6E else 0x52,
                     )
                     val deepColor = androidx.core.graphics.ColorUtils.setAlphaComponent(
-                        androidx.core.graphics.ColorUtils.blendARGB(activeTheme.accentColor, 0xFF000000.toInt(), 0.45f),
-                        if (activeTheme.isDark) 0x72 else 0x42,
+                        androidx.core.graphics.ColorUtils.blendARGB(activeTheme.accentColor, 0xFF000000.toInt(), 0.52f),
+                        if (activeTheme.isDark) 0x8A else 0x5E,
                     )
                     motionFluidShader = LinearGradient(
-                        0f, 0f, 0f, 44f * density,
+                        0f, 0f, 0f, 40f * density,
                         intArrayOf(topColor, midColor, deepColor),
-                        floatArrayOf(0f, 0.42f, 1f),
+                        floatArrayOf(0f, 0.38f, 1f),
                         Shader.TileMode.CLAMP,
                     )
                     motionFluidPaint.shader = motionFluidShader
@@ -2150,13 +2169,50 @@ class KeycapPaintPipeline(
                 motionFluidShader?.setLocalMatrix(motionFluidMatrix)
                 canvas.drawPath(motionFluidPath, motionFluidPaint)
 
-                // Soft luminous meniscus rim following the wave curve
-                motionMeniscusPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
-                    androidx.core.graphics.ColorUtils.blendARGB(activeTheme.accentColor, 0xFFFFFFFF.toInt(), 0.65f),
-                    if (activeTheme.isDark) 0x62 else 0x70,
+                // Optical bottom caustic light pool focused through the water volume
+                motionCausticPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                    androidx.core.graphics.ColorUtils.blendARGB(activeTheme.accentColor, 0xFFFFFFFF.toInt(), 0.80f),
+                    if (activeTheme.isDark) 0x22 else 0x48,
                 )
-                motionMeniscusPaint.strokeWidth = 1.15f * density
+                canvas.drawOval(
+                    drawBounds.left + kw * 0.14f,
+                    drawBounds.bottom - kh * 0.18f,
+                    drawBounds.right - kw * 0.14f,
+                    drawBounds.bottom - kh * 0.02f,
+                    motionCausticPaint,
+                )
+
+                // Surface-tension double meniscus: dark refractive edge beneath bright specular crest
+                val refractionShift = 1.25f * density
+                canvas.save()
+                canvas.translate(0f, refractionShift)
+                motionMeniscusShadowPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                    androidx.core.graphics.ColorUtils.blendARGB(activeTheme.accentColor, 0xFF000000.toInt(), 0.58f),
+                    if (activeTheme.isDark) 0x62 else 0x44,
+                )
+                motionMeniscusShadowPaint.strokeWidth = 1.4f * density
+                canvas.drawPath(motionWavePath, motionMeniscusShadowPaint)
+                canvas.restore()
+
+                motionMeniscusPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                    0xFFFFFFFF.toInt(),
+                    if (activeTheme.isDark) 0x7A else 0xA8,
+                )
+                motionMeniscusPaint.strokeWidth = 1.1f * density
                 canvas.drawPath(motionWavePath, motionMeniscusPaint)
+
+                // Subtle bottom inner rim for glass wall thickness
+                motionInnerRimPaint.color = if (activeTheme.isDark) 0x20FFFFFF else 0x1A0F172A
+                motionInnerRimPaint.strokeWidth = 0.9f * density
+                canvas.drawRoundRect(
+                    drawBounds.left + 0.8f * density,
+                    drawBounds.top + 0.8f * density,
+                    drawBounds.right - 0.8f * density,
+                    drawBounds.bottom - 0.8f * density,
+                    keyCorner,
+                    keyCorner,
+                    motionInnerRimPaint,
+                )
                 canvas.restoreToCount(saveLiquid)
 
                 if (animatorsEnabled) {
@@ -2174,17 +2230,27 @@ class KeycapPaintPipeline(
                 motionGlintShader.setLocalMatrix(motionGlintMatrix)
                 motionGlintPaint.alpha = if (activeTheme.isDark) 0xB8 else 0x8A
                 canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, motionGlintPaint)
-                // Crisp optical top-edge bevel highlight (pure cut glass look)
+                // Crisp optical top-edge bevel highlight + curved top-left glass reflection
                 if (activeTheme.surfaceStyle == KeySurfaceStyle.FROSTED_GLASS) {
-                    motionMeniscusPaint.color = if (activeTheme.isDark) 0x2EFFFFFF else 0x7AFFFFFF
-                    motionMeniscusPaint.strokeWidth = 0.85f * density
-                    val inset = (keyCorner * 0.65f).coerceAtMost(drawBounds.width() * 0.25f)
+                    motionMeniscusPaint.color = if (activeTheme.isDark) 0x38FFFFFF else 0x99FFFFFF.toInt()
+                    motionMeniscusPaint.strokeWidth = 0.9f * density
+                    val inset = (keyCorner * 0.62f).coerceAtMost(drawBounds.width() * 0.25f)
                     canvas.drawLine(
                         drawBounds.left + inset,
                         drawBounds.top + 0.8f * density,
                         drawBounds.right - inset,
                         drawBounds.top + 0.8f * density,
                         motionMeniscusPaint,
+                    )
+                    // Subtle lower refractive edge
+                    motionMeniscusShadowPaint.color = if (activeTheme.isDark) 0x32000000 else 0x1A0F172A
+                    motionMeniscusShadowPaint.strokeWidth = 0.85f * density
+                    canvas.drawLine(
+                        drawBounds.left + inset,
+                        drawBounds.bottom - 0.8f * density,
+                        drawBounds.right - inset,
+                        drawBounds.bottom - 0.8f * density,
+                        motionMeniscusShadowPaint,
                     )
                 }
                 if (animatorsEnabled) host.postInvalidateOnAnimation()
@@ -2196,11 +2262,17 @@ class KeycapPaintPipeline(
                 motionHsv[1] = if (activeTheme.isDark) 0.72f else 0.58f
                 motionHsv[2] = if (activeTheme.isDark) 0.96f else 0.76f
                 motionPrismPaint.color = android.graphics.Color.HSVToColor(
-                    if (activeTheme.isDark) 0xA8 else 0x80,
+                    if (activeTheme.isDark) 0xB8 else 0x90,
                     motionHsv,
                 )
-                motionPrismPaint.strokeWidth = 1.15f * density
+                motionPrismPaint.strokeWidth = 1.25f * density
                 canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, motionPrismPaint)
+                // Delicate iridescent inner foil sheen
+                motionCausticPaint.color = android.graphics.Color.HSVToColor(
+                    if (activeTheme.isDark) 0x18 else 0x12,
+                    motionHsv,
+                )
+                canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, motionCausticPaint)
             }
             // Typing Heatmap wash (classic thermal palette on dedicated Heatmap presets;
             // accent-harmonized gradient on all other themes; skipped in password fields)
