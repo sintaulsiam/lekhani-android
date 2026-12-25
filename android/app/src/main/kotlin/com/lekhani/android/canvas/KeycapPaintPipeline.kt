@@ -78,6 +78,7 @@ class KeycapPaintPipeline(
         val wallpaperOpacity: Float
         val wallpaperDim: Float
         val wallpaperZoom: Float get() = 1.0f
+        val tiltTracker: DeviceTiltTracker? get() = null
 
         val pressedKeyIndex: Int
         val pressStartTime: Long
@@ -155,6 +156,55 @@ class KeycapPaintPipeline(
         null,
         Shader.TileMode.MIRROR,
     )
+    // Pre-allocated state for zero-alloc motion-reactive effects (PressEffect.SENSOR_MASK)
+    private val motionClipPath = Path()
+    private val motionFluidPath = Path()
+    private val motionFluidPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+    private val motionMeniscusPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val motionGlintMatrix = Matrix()
+    private val motionGlintShader = LinearGradient(
+        -120f, -80f, 120f, 80f,
+        intArrayOf(0x00FFFFFF, 0x36FFFFFF, 0x00FFFFFF),
+        floatArrayOf(0.2f, 0.5f, 0.8f),
+        Shader.TileMode.CLAMP,
+    )
+    private val motionGlintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        shader = motionGlintShader
+    }
+    private val motionPrismPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+    }
+    private val motionShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+    private val motionShadowRect = RectF()
+    private val motionHsv = FloatArray(3)
+    private val motionParticlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+    // 20 particles: [xNorm, yNorm, speed, radiusDp]
+    private val driftParticleCount = 20
+    private val driftParticles = FloatArray(20 * 4).apply {
+        var s = 0x517CC1B7
+        for (p in 0 until 20) {
+            s = s * 1664525 + 1013904223
+            this[p * 4] = ((s ushr 8) and 0xFFFF) / 65535f
+            s = s * 1664525 + 1013904223
+            this[p * 4 + 1] = ((s ushr 8) and 0xFFFF) / 65535f
+            s = s * 1664525 + 1013904223
+            this[p * 4 + 2] = 0.08f + (((s ushr 8) and 0xFF) / 255f) * 0.14f
+            s = s * 1664525 + 1013904223
+            this[p * 4 + 3] = 1.6f + (((s ushr 8) and 0xFF) / 255f) * 2.2f
+        }
+    }
+    private var lastParticleStepMs = 0L
+    private var motionLastPressedKey = -1
     private val liquidCrystalPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
         style = Paint.Style.FILL
         shader = liquidCrystalShader
@@ -972,10 +1022,16 @@ class KeycapPaintPipeline(
             canvas.drawColor(activeTheme.backgroundColor)
         }
         host.wallpaperBitmap?.let { bmp ->
-            val z = host.wallpaperZoom.coerceIn(1.0f, 2.5f)
-            val savedZoom = if (z > 1.01f) {
+            val parallaxOn = activeTheme.hasPressEffect(PressEffect.DEPTH_PARALLAX) && !host.isPasswordField
+            val tracker = if (parallaxOn) host.tiltTracker else null
+            val px = if (tracker != null) -tracker.tiltX * 10f * density else 0f
+            val py = if (tracker != null) -tracker.tiltY * 7f * density else 0f
+            val baseZ = host.wallpaperZoom.coerceIn(1.0f, 2.5f)
+            val z = if (parallaxOn) maxOf(baseZ, 1.08f) else baseZ
+            val savedZoom = if (z > 1.01f || px != 0f || py != 0f) {
                 val s = canvas.save()
-                canvas.scale(z, z, host.width * 0.5f, host.height * 0.5f)
+                canvas.translate(px, py)
+                if (z > 1.01f) canvas.scale(z, z, host.width * 0.5f, host.height * 0.5f)
                 s
             } else -1
             drawCoverBitmap(canvas, bmp, (host.wallpaperOpacity * 255).toInt().coerceIn(0, 255), host)
@@ -1350,6 +1406,55 @@ class KeycapPaintPipeline(
         val isReactiveRipple = activeTheme.isRgbChroma && activeTheme.chromaMode == ChromaMode.REACTIVE_RIPPLE && !host.isPasswordField
         val isContinuousChroma = activeTheme.isRgbChroma && !isReactiveRipple && !host.isPasswordField
         val animatorsEnabled = isMotionEnabled(host)
+        val hasSensorEffect = (activeTheme.pressEffectsMask and PressEffect.SENSOR_MASK) != 0 && !host.isPasswordField
+        val tiltTracker = if (hasSensorEffect) host.tiltTracker else null
+        val frameNowMs = SystemClock.uptimeMillis()
+        if (tiltTracker != null) {
+            if (host.pressedKeyIndex in host.resolvedKeys.indices && host.pressedKeyIndex != motionLastPressedKey) {
+                tiltTracker.impulse(0.32f)
+            }
+            motionLastPressedKey = host.pressedKeyIndex
+            if (tiltTracker.step(frameNowMs, animatorsEnabled)) {
+                host.postInvalidateOnAnimation()
+            }
+            if (activeTheme.hasPressEffect(PressEffect.DRIFT_PARTICLES) && host.width > 0f && host.height > 0f) {
+                val dtSec = if (lastParticleStepMs == 0L) 0.016f
+                else ((frameNowMs - lastParticleStepMs).coerceIn(1L, 50L)) / 1000f
+                lastParticleStepMs = frameNowMs
+                val gx = tiltTracker.tiltX
+                val gy = tiltTracker.tiltY.coerceAtLeast(0.18f)
+                val pColor = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                    activeTheme.accentColor,
+                    if (activeTheme.isDark) 0x55 else 0x3D,
+                )
+                motionParticlePaint.color = pColor
+                for (p in 0 until driftParticleCount) {
+                    val b = p * 4
+                    var nx = driftParticles[b]
+                    var ny = driftParticles[b + 1]
+                    val spd = driftParticles[b + 2]
+                    val rad = driftParticles[b + 3] * density
+                    if (animatorsEnabled) {
+                        nx += (gx * spd * 1.1f + tiltTracker.velX * 0.05f) * dtSec
+                        ny += (gy * spd * 1.25f + tiltTracker.velY * 0.05f) * dtSec
+                        if (ny > 1.04f) {
+                            ny = -0.04f
+                            nx = (nx + 0.37f) % 1f
+                        } else if (ny < -0.04f) {
+                            ny = 1.04f
+                        }
+                        if (nx > 1.04f) nx -= 1.08f
+                        else if (nx < -0.04f) nx += 1.08f
+                        driftParticles[b] = nx
+                        driftParticles[b + 1] = ny
+                    }
+                    canvas.drawCircle(nx * host.width, ny * host.height, rad, motionParticlePaint)
+                }
+            }
+        } else {
+            lastParticleStepMs = 0L
+            motionLastPressedKey = -1
+        }
         // Track Jelly Squash trigger (fixed touch rect; drawing-only scale)
         if (activeTheme.hasPressEffect(PressEffect.JELLY_SQUASH) && !host.isPasswordField && animatorsEnabled) {
             if (host.pressedKeyIndex in host.resolvedKeys.indices && host.pressedKeyIndex != jellyLastPressedIndex) {
@@ -1950,9 +2055,78 @@ class KeycapPaintPipeline(
                 }
                 bgPaint.alpha = targetAlpha.coerceIn(36, 255)
             }
+            // Depth Parallax subtle floating key shadow
+            if (tiltTracker != null && activeTheme.hasPressEffect(PressEffect.DEPTH_PARALLAX)) {
+                motionShadowPaint.color = if (activeTheme.isDark) 0x45000000 else 0x22000000
+                motionShadowRect.set(drawBounds)
+                motionShadowRect.offset(
+                    tiltTracker.tiltX * 3.2f * density,
+                    (tiltTracker.tiltY * 2.5f + 1.4f) * density,
+                )
+                canvas.drawRoundRect(motionShadowRect, keyCorner, keyCorner, motionShadowPaint)
+            }
             canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, bgPaint)
             if (useGlassAlpha) {
                 bgPaint.alpha = prevBgAlpha
+            }
+            // Liquid Glass Fluid meniscus (gravity-level translucent fill inside each keycap)
+            if (tiltTracker != null && activeTheme.hasPressEffect(PressEffect.LIQUID_FLUID)) {
+                val kw = drawBounds.width()
+                val kh = drawBounds.height()
+                val baseFill = (0.34f + tiltTracker.tiltY * 0.12f).coerceIn(0.18f, 0.56f)
+                val levelY = drawBounds.bottom - kh * baseFill
+                val tiltSlope = (tiltTracker.tiltX * 0.34f).coerceIn(-0.42f, 0.42f)
+                val slosh = kotlin.math.sin(tiltTracker.sloshPhase + i * 0.73f) *
+                    tiltTracker.sloshAmp * kh * 0.14f
+                val leftY = levelY - tiltSlope * kw * 0.5f + slosh
+                val rightY = levelY + tiltSlope * kw * 0.5f - slosh
+
+                val saveLiquid = canvas.save()
+                motionClipPath.reset()
+                motionClipPath.addRoundRect(drawBounds, keyCorner, keyCorner, Path.Direction.CW)
+                canvas.clipPath(motionClipPath)
+
+                motionFluidPath.reset()
+                motionFluidPath.moveTo(drawBounds.left - 2f, leftY)
+                motionFluidPath.lineTo(drawBounds.right + 2f, rightY)
+                motionFluidPath.lineTo(drawBounds.right + 2f, drawBounds.bottom + 2f)
+                motionFluidPath.lineTo(drawBounds.left - 2f, drawBounds.bottom + 2f)
+                motionFluidPath.close()
+
+                val fluidAlpha = if (activeTheme.isDark) 0x52 else 0x38
+                motionFluidPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                    activeTheme.accentColor,
+                    fluidAlpha,
+                )
+                canvas.drawPath(motionFluidPath, motionFluidPaint)
+
+                // Soft specular meniscus surface highlight (keeps key labels crisp)
+                motionMeniscusPaint.color = if (activeTheme.isDark) 0x3AFFFFFF else 0x4CFFFFFF
+                motionMeniscusPaint.strokeWidth = 1.0f * density
+                canvas.drawLine(drawBounds.left, leftY, drawBounds.right, rightY, motionMeniscusPaint)
+                canvas.restoreToCount(saveLiquid)
+            }
+            // Glass Glint (diagonal moving specular sheen reacting to phone tilt)
+            if (tiltTracker != null && activeTheme.hasPressEffect(PressEffect.GLASS_GLINT)) {
+                val gxOff = drawBounds.centerX() + tiltTracker.tiltX * 95f * density
+                val gyOff = drawBounds.centerY() + tiltTracker.tiltY * 60f * density
+                motionGlintMatrix.setTranslate(gxOff, gyOff)
+                motionGlintShader.setLocalMatrix(motionGlintMatrix)
+                motionGlintPaint.alpha = if (activeTheme.isDark) 0xB8 else 0x8A
+                canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, motionGlintPaint)
+            }
+            // Prism Foil (iridescent holographic border shifting with tilt angle)
+            if (tiltTracker != null && activeTheme.hasPressEffect(PressEffect.PRISM_FOIL)) {
+                val hue = ((tiltTracker.tiltX * 140f + tiltTracker.tiltY * 90f + i * 11f) % 360f + 360f) % 360f
+                motionHsv[0] = hue
+                motionHsv[1] = if (activeTheme.isDark) 0.72f else 0.58f
+                motionHsv[2] = if (activeTheme.isDark) 0.96f else 0.76f
+                motionPrismPaint.color = android.graphics.Color.HSVToColor(
+                    if (activeTheme.isDark) 0xA8 else 0x80,
+                    motionHsv,
+                )
+                motionPrismPaint.strokeWidth = 1.15f * density
+                canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, motionPrismPaint)
             }
             // Typing Heatmap wash (classic thermal palette on dedicated Heatmap presets;
             // accent-harmonized gradient on all other themes; skipped in password fields)

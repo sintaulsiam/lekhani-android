@@ -277,6 +277,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
         override val wallpaperOpacity: Float get() = this@KeyboardCanvasView.wallpaperOpacity
         override val wallpaperDim: Float get() = this@KeyboardCanvasView.wallpaperDim
         override val wallpaperZoom: Float get() = com.lekhani.android.data.settings.KeyboardPreferences.get(context).wallpaperZoom
+        override val tiltTracker: DeviceTiltTracker get() = this@KeyboardCanvasView.deviceTiltTracker
 
         override val pressedKeyIndex: Int get() = this@KeyboardCanvasView.pressedKeyIndex
         override val pressStartTime: Long get() = this@KeyboardCanvasView.pressStartTime
@@ -741,6 +742,7 @@ class KeyboardCanvasView @JvmOverloads constructor(
         keycapPaintPipeline.applyTheme(theme)
         keyPreviewPopup.applyTheme(theme)
         alternatePopup.applyTheme(theme)
+        updateSensorState()
         invalidate()
     }
 
@@ -1070,8 +1072,38 @@ class KeyboardCanvasView @JvmOverloads constructor(
         return super.onTouchEvent(event)
     }
 
+    val deviceTiltTracker = DeviceTiltTracker(context)
+    private var motionDemoPreview: Boolean = false
+
+    /** Enables gentle synthetic figure-8 tilt for Theme Studio previews & emulators. */
+    fun setMotionDemoPreview(enabled: Boolean) {
+        motionDemoPreview = enabled
+        deviceTiltTracker.useSyntheticFallback = enabled
+        updateSensorState()
+        if (enabled) invalidate()
+    }
+
+    private fun updateSensorState() {
+        val needsSensor = isAttachedToWindow &&
+            windowVisibility == VISIBLE &&
+            (activeTheme.pressEffectsMask and com.lekhani.android.theme.PressEffect.SENSOR_MASK) != 0 &&
+            !isPasswordField
+        deviceTiltTracker.setActive(needsSensor)
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        updateSensorState()
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        updateSensorState()
+    }
+
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        deviceTiltTracker.setActive(false)
         touchGestureDispatcher.onDetachedFromWindow()
         // Dismiss both PopupWindows to avoid "window leaked" exceptions when IME hides
         keyPreviewPopup.dismiss()

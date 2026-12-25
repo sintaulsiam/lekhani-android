@@ -159,6 +159,7 @@ internal fun LiveKeyboardMiniPreview(
                         setLiveHeightScale(0.86f)
                         applyPreferences(prefs)
                         applyTheme(theme)
+                        setMotionDemoPreview(true)
                         setLayout(previewLayout, previewLayoutType, previewShifted)
                         keyListener = object : KeyboardCanvasView.KeyListener {
                             override fun onKey(key: Key, action: KeyAction) {

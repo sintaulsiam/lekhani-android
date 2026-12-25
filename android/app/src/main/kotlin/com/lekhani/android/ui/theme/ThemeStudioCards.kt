@@ -1487,6 +1487,11 @@ internal fun ThemePreviewBottomBar(
                             com.lekhani.android.theme.PressEffect.KEY_TRAIL to ("Trail" to "ট্রেইল"),
                             com.lekhani.android.theme.PressEffect.HEATMAP to ("Heat" to "হিট"),
                             com.lekhani.android.theme.PressEffect.GOLD_SEAM_FLASH to ("Gold" to "গোল্ড"),
+                            com.lekhani.android.theme.PressEffect.LIQUID_FLUID to ("Liquid" to "তরল"),
+                            com.lekhani.android.theme.PressEffect.GLASS_GLINT to ("Glint" to "গ্লিন্ট"),
+                            com.lekhani.android.theme.PressEffect.DEPTH_PARALLAX to ("Parallax" to "প্যারালাক্স"),
+                            com.lekhani.android.theme.PressEffect.PRISM_FOIL to ("Prism" to "প্রিজম"),
+                            com.lekhani.android.theme.PressEffect.DRIFT_PARTICLES to ("Drift" to "কণা"),
                         )
                     }
                     for ((effect, labels) in allEffects) {

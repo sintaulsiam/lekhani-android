@@ -1257,6 +1257,11 @@ fun ThemeEditorScreen(
                                 PressEffect.KEY_TRAIL to ("Trail" to "ট্রেইল"),
                                 PressEffect.HEATMAP to ("Heat" to "হিট"),
                                 PressEffect.GOLD_SEAM_FLASH to ("Gold" to "গোল্ড"),
+                                PressEffect.LIQUID_FLUID to ("Liquid" to "তরল"),
+                                PressEffect.GLASS_GLINT to ("Glint" to "গ্লিন্ট"),
+                                PressEffect.DEPTH_PARALLAX to ("Parallax" to "প্যারালাক্স"),
+                                PressEffect.PRISM_FOIL to ("Prism" to "প্রিজম"),
+                                PressEffect.DRIFT_PARTICLES to ("Drift" to "কণা"),
                             ).forEach { (effect, labels) ->
                                 val selected = (pressEffectsMask and effect.bit) != 0
                                 Surface(

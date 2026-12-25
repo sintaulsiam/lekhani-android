@@ -84,11 +84,20 @@ enum class PressEffect(val titleBengali: String, val titleEnglish: String, val b
     KEY_TRAIL("চক ট্রেইল", "Chalk Trail", 1 shl 2),
     HEATMAP("হিটম্যাপ", "Typing Heatmap", 1 shl 3),
     KEY_TILT("পেপার টিল্ট", "Paper Tilt", 1 shl 4),
-    GOLD_SEAM_FLASH("কিন্টসুগি ফ্ল্যাশ", "Gold Seam Flash", 1 shl 5);
+    GOLD_SEAM_FLASH("কিন্টসুগি ফ্ল্যাশ", "Gold Seam Flash", 1 shl 5),
+    LIQUID_FLUID("তরল গ্লাস", "Liquid Fluid", 1 shl 6),
+    GLASS_GLINT("গ্লাস গ্লিন্ট", "Glass Glint", 1 shl 7),
+    DEPTH_PARALLAX("ডেপথ প্যারালাক্স", "Depth Parallax", 1 shl 8),
+    PRISM_FOIL("প্রিজম ফয়েল", "Prism Foil", 1 shl 9),
+    DRIFT_PARTICLES("ভাসমান কণা", "Drift Particles", 1 shl 10);
 
     companion object {
         /** Mutually exclusive press transform bits (pick at most one). */
         val MOTION_MASK: Int = JELLY_SQUASH.bit or KEY_TILT.bit
+
+        /** Effects that wake up [com.lekhani.android.canvas.DeviceTiltTracker]. */
+        val SENSOR_MASK: Int =
+            LIQUID_FLUID.bit or GLASS_GLINT.bit or DEPTH_PARALLAX.bit or PRISM_FOIL.bit or DRIFT_PARTICLES.bit
 
         /** Toggles an effect on/off while keeping motion transforms mutually exclusive. */
         fun toggleInMask(currentMask: Int, effect: PressEffect): Int {
@@ -350,6 +359,14 @@ object ThemeRegistry {
     const val ID_TAP_WAVE_DARK = "tap_wave_dark"
     const val ID_TAP_WAVE_LIGHT = "tap_wave_light"
     const val ID_TAP_WAVE_AURORA = "tap_wave_aurora"
+
+    // Motion-Reactive Showcase Theme IDs
+    const val ID_TIDE_GLASS = "tide_glass"
+    const val ID_AMBER_VIAL = "amber_vial"
+    const val ID_HOLO_OBSIDIAN = "holo_obsidian"
+    const val ID_SUNLIT_PRISM = "sunlit_prism"
+    const val ID_SAKURA_SNOWGLOBE = "sakura_snowglobe"
+    const val ID_EMBER_FORGE = "ember_forge"
 
     // Balanced Light & Solid Classics
     const val ID_PURE_CHALK = "pure_chalk"
@@ -3199,6 +3216,170 @@ object ThemeRegistry {
         category = ThemeCategory.CONTRAST_NATURE,
         keyShadowDp = 1.6f,
     )
+
+    // ── Motion-Reactive Showcase Themes (Gyroscope / Accelerometer) ──────────
+
+    val THEME_TIDE_GLASS = KeyboardTheme(
+        id = ID_TIDE_GLASS,
+        nameBengali = "টাইড গ্লাস",
+        nameEnglish = "Tide Glass",
+        backgroundColor = 0xFF071318.toInt(),
+        bgGradStart = 0xFF041016.toInt(),
+        bgGradEnd = 0xFF0E2934.toInt(),
+        bgGradAngle = 135f,
+        keyNormalColor = 0x8A0F242C.toInt(),
+        keyShiftColor = 0xA013303B.toInt(),
+        keySpaceColor = 0x900E222A.toInt(),
+        keyHasantaColor = 0xA8163A46.toInt(),
+        keyBorderColor = 0x3367E8F9.toInt(),
+        labelColor = 0xFFECFEFF.toInt(),
+        labelDimColor = 0xFF99F6E4.toInt(),
+        accentColor = 0xFF22D3EE.toInt(),
+        rippleColor = 0x4422D3EE.toInt(),
+        glideStrokeColor = 0xFF22D3EE.toInt(),
+        glideGlowColor = 0x5506B6D4.toInt(),
+        isDark = true,
+        surfaceStyle = KeySurfaceStyle.LIQUID_CRYSTAL,
+        pressEffectsMask = PressEffect.LIQUID_FLUID.bit or PressEffect.GLASS_GLINT.bit,
+        cornerRadiusScale = 1.15f,
+        borderWidthDp = 0.8f,
+        category = ThemeCategory.GLASS_GRADIENT,
+        keyShadowDp = 1.2f,
+    )
+
+    val THEME_AMBER_VIAL = KeyboardTheme(
+        id = ID_AMBER_VIAL,
+        nameBengali = "অ্যাম্বার ভায়াল",
+        nameEnglish = "Amber Vial",
+        backgroundColor = 0xFF140D08.toInt(),
+        bgGradStart = 0xFF120B07.toInt(),
+        bgGradEnd = 0xFF26170C.toInt(),
+        bgGradAngle = 145f,
+        keyNormalColor = 0x94241710.toInt(),
+        keyShiftColor = 0xAA301E13.toInt(),
+        keySpaceColor = 0x9A261810.toInt(),
+        keyHasantaColor = 0xB03C2415.toInt(),
+        keyBorderColor = 0x38F59E0B.toInt(),
+        labelColor = 0xFFFFFBEB.toInt(),
+        labelDimColor = 0xFFFDE68A.toInt(),
+        accentColor = 0xFFF59E0B.toInt(),
+        rippleColor = 0x44F59E0B.toInt(),
+        glideStrokeColor = 0xFFFBBF24.toInt(),
+        glideGlowColor = 0x55D97706.toInt(),
+        isDark = true,
+        surfaceStyle = KeySurfaceStyle.FROSTED_GLASS,
+        pressEffectsMask = PressEffect.LIQUID_FLUID.bit or PressEffect.DEPTH_PARALLAX.bit,
+        cornerRadiusScale = 1.1f,
+        borderWidthDp = 0.8f,
+        category = ThemeCategory.GLASS_GRADIENT,
+        keyShadowDp = 1.4f,
+    )
+
+    val THEME_HOLO_OBSIDIAN = KeyboardTheme(
+        id = ID_HOLO_OBSIDIAN,
+        nameBengali = "হলো অবসিডিয়ান",
+        nameEnglish = "Holo Obsidian",
+        backgroundColor = 0xFF000000.toInt(),
+        keyNormalColor = 0xFF0E0F13.toInt(),
+        keyShiftColor = 0xFF15171E.toInt(),
+        keySpaceColor = 0xFF0F1116.toInt(),
+        keyHasantaColor = 0xFF191B24.toInt(),
+        keyBorderColor = 0x26FFFFFF.toInt(),
+        labelColor = 0xFFF8FAFC.toInt(),
+        labelDimColor = 0xFF94A3B8.toInt(),
+        accentColor = 0xFF38BDF8.toInt(),
+        rippleColor = 0x40A78BFA.toInt(),
+        glideStrokeColor = 0xFF818CF8.toInt(),
+        glideGlowColor = 0x5038BDF8.toInt(),
+        isDark = true,
+        isFlat = true,
+        pressEffectsMask = PressEffect.PRISM_FOIL.bit or PressEffect.GLASS_GLINT.bit,
+        borderWidthDp = 0.9f,
+        category = ThemeCategory.RGB_CHROMA,
+    )
+
+    val THEME_SUNLIT_PRISM = KeyboardTheme(
+        id = ID_SUNLIT_PRISM,
+        nameBengali = "সানলিট প্রিজম",
+        nameEnglish = "Sunlit Prism",
+        backgroundColor = 0xFFF1F5F9.toInt(),
+        bgGradStart = 0xFFF8FAFC.toInt(),
+        bgGradEnd = 0xFFE0F2FE.toInt(),
+        bgGradAngle = 125f,
+        keyNormalColor = 0xCCFFFFFF.toInt(),
+        keyShiftColor = 0xC8E2E8F0.toInt(),
+        keySpaceColor = 0xD8FFFFFF.toInt(),
+        keyHasantaColor = 0xCCE0F2FE.toInt(),
+        keyBorderColor = 0x220F172A.toInt(),
+        labelColor = 0xFF0F172A.toInt(),
+        labelDimColor = 0xFF475569.toInt(),
+        accentColor = 0xFF0284C7.toInt(),
+        rippleColor = 0x2E0284C7.toInt(),
+        glideStrokeColor = 0xFF0284C7.toInt(),
+        glideGlowColor = 0x3538BDF8.toInt(),
+        isDark = false,
+        surfaceStyle = KeySurfaceStyle.FROSTED_GLASS,
+        pressEffectsMask = PressEffect.GLASS_GLINT.bit or PressEffect.DEPTH_PARALLAX.bit,
+        cornerRadiusScale = 1.1f,
+        borderWidthDp = 0.6f,
+        category = ThemeCategory.GLASS_GRADIENT,
+        keyShadowDp = 1.2f,
+    )
+
+    val THEME_SAKURA_SNOWGLOBE = KeyboardTheme(
+        id = ID_SAKURA_SNOWGLOBE,
+        nameBengali = "সাকুরা স্নোগ্লোব",
+        nameEnglish = "Sakura Snowglobe",
+        backgroundColor = 0xFF1F1624.toInt(),
+        bgGradStart = 0xFF1B1320.toInt(),
+        bgGradEnd = 0xFF332036.toInt(),
+        bgGradAngle = 160f,
+        keyNormalColor = 0x992C1E31.toInt(),
+        keyShiftColor = 0xAD39263F.toInt(),
+        keySpaceColor = 0xA02F2034.toInt(),
+        keyHasantaColor = 0xB4432944.toInt(),
+        keyBorderColor = 0x30F9A8D4.toInt(),
+        labelColor = 0xFFFDF2F8.toInt(),
+        labelDimColor = 0xFFFBCFE8.toInt(),
+        accentColor = 0xFFF472B6.toInt(),
+        rippleColor = 0x44F472B6.toInt(),
+        glideStrokeColor = 0xFFF9A8D4.toInt(),
+        glideGlowColor = 0x55F472B6.toInt(),
+        isDark = true,
+        surfaceStyle = KeySurfaceStyle.FROSTED_GLASS,
+        pressEffectsMask = PressEffect.DRIFT_PARTICLES.bit or PressEffect.GLASS_GLINT.bit,
+        cornerRadiusScale = 1.15f,
+        borderWidthDp = 0.7f,
+        category = ThemeCategory.GLASS_GRADIENT,
+        keyShadowDp = 1.0f,
+    )
+
+    val THEME_EMBER_FORGE = KeyboardTheme(
+        id = ID_EMBER_FORGE,
+        nameBengali = "এম্বার ফোর্জ",
+        nameEnglish = "Ember Forge",
+        backgroundColor = 0xFF141110.toInt(),
+        bgGradStart = 0xFF12100F.toInt(),
+        bgGradEnd = 0xFF281711.toInt(),
+        bgGradAngle = 180f,
+        keyNormalColor = 0xFF231E1C.toInt(),
+        keyShiftColor = 0xFF2D2522.toInt(),
+        keySpaceColor = 0xFF251F1D.toInt(),
+        keyHasantaColor = 0xFF3A241B.toInt(),
+        keyBorderColor = 0x26FB923C.toInt(),
+        labelColor = 0xFFFFF7ED.toInt(),
+        labelDimColor = 0xFFFDBA74.toInt(),
+        accentColor = 0xFFF97316.toInt(),
+        rippleColor = 0x44F97316.toInt(),
+        glideStrokeColor = 0xFFFB923C.toInt(),
+        glideGlowColor = 0x55EA580C.toInt(),
+        isDark = true,
+        surfaceStyle = KeySurfaceStyle.MECHANICAL_KEYCAP,
+        pressEffectsMask = PressEffect.DRIFT_PARTICLES.bit or PressEffect.KEY_TILT.bit,
+        category = ThemeCategory.CONTRAST_NATURE,
+        keyShadowDp = 1.8f,
+    )
+
     val PRESET_THEMES: List<KeyboardTheme> = listOf(
         // Classic & Modern  (flagship dark, OLED black, classic blue, light, hardware & blueprint)
         THEME_FLOW_TEAL,
@@ -3306,6 +3487,14 @@ object ThemeRegistry {
         THEME_TAP_WAVE_LIGHT,
         THEME_TAP_WAVE_AURORA,
 
+        // Motion-Reactive Showcase Themes
+        THEME_TIDE_GLASS,
+        THEME_AMBER_VIAL,
+        THEME_HOLO_OBSIDIAN,
+        THEME_SUNLIT_PRISM,
+        THEME_SAKURA_SNOWGLOBE,
+        THEME_EMBER_FORGE,
+
         // Balanced Light & Solid Classics
         THEME_PURE_CHALK,
         THEME_CUPERTINO_SLATE,
@@ -3335,6 +3524,9 @@ object ThemeRegistry {
      * Shown in the "Featured" shelf at the top of Theme Studio.
      */
     val FEATURED_THEME_IDS: List<String> = listOf(
+        ID_TIDE_GLASS,
+        ID_HOLO_OBSIDIAN,
+        ID_SUNLIT_PRISM,
         ID_TAP_WAVE_DARK,
         ID_JELLY_KEYS,
         ID_RIPPLE_POND,

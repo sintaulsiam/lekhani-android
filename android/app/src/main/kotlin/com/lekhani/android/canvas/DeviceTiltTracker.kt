@@ -1,0 +1,153 @@
+package com.lekhani.android.canvas
+
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.os.SystemClock
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
+
+/**
+ * Lightweight, zero-alloc, lifecycle-bound gravity/tilt tracker for motion-reactive
+ * keyboard effects (`LIQUID_FLUID`, `GLASS_GLINT`, `DEPTH_PARALLAX`, `PRISM_FOIL`,
+ * `DRIFT_PARTICLES`).
+ *
+ * - Uses [Sensor.TYPE_GRAVITY] with fallback to low-pass filtered [Sensor.TYPE_ACCELEROMETER].
+ * - Registered ONLY while the keyboard view is visible AND the active theme enables at
+ *   least one bit in [com.lekhani.android.theme.PressEffect.SENSOR_MASK].
+ * - Unregistered immediately on detach/hide so static themes pay 0% CPU/battery overhead.
+ * - Falls back to a gentle synthetic figure-8 tilt inside Theme Studio preview / emulators
+ *   when [useSyntheticFallback] is enabled and no real sensor motion has been received.
+ */
+class DeviceTiltTracker(context: Context) : SensorEventListener {
+
+    private val sensorManager = context.applicationContext
+        .getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+    private val gravitySensor: Sensor? = sensorManager?.getDefaultSensor(Sensor.TYPE_GRAVITY)
+        ?: sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+
+    private var registered = false
+    private var hasSensorSample = false
+    private var lastSensorMs = 0L
+
+    // Raw smoothed gravity normalized to [-1f, 1f]
+    var tiltX: Float = 0f
+        private set
+    var tiltY: Float = 0.25f
+        private set
+
+    // Velocity delta for slosh/splash & particle scatter
+    var velX: Float = 0f
+        private set
+    var velY: Float = 0f
+        private set
+
+    // Spring-damped slosh wave state for LIQUID_FLUID
+    var sloshPhase: Float = 0f
+        private set
+    var sloshAmp: Float = 0f
+        private set
+
+    private var prevRawX: Float = 0f
+    private var prevRawY: Float = 0.25f
+    private var lastStepMs: Long = 0L
+
+    /** When true (Theme Studio preview / demo), plays a smooth figure-8 tilt if idle. */
+    var useSyntheticFallback: Boolean = false
+
+    fun setActive(active: Boolean) {
+        if (active == registered) return
+        val sm = sensorManager ?: return
+        val sensor = gravitySensor ?: return
+        if (active) {
+            registered = sm.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME)
+            lastStepMs = SystemClock.uptimeMillis()
+        } else {
+            sm.unregisterListener(this)
+            registered = false
+            velX = 0f
+            velY = 0f
+        }
+    }
+
+    /** Injects a soft impulse (e.g. on key press) so liquid/particles subtly react to typing. */
+    fun impulse(strength: Float = 0.28f) {
+        sloshAmp = (sloshAmp + strength).coerceAtMost(1.0f)
+    }
+
+    /**
+     * Advances spring-damped slosh & optional synthetic preview tilt.
+     * Strictly zero allocations; safe to call once per frame from `onDraw()`.
+     * Returns true if the view should keep animating on the next frame.
+     */
+    fun step(nowMs: Long, animatorsEnabled: Boolean): Boolean {
+        if (!animatorsEnabled) return false
+        val dtSec = if (lastStepMs == 0L) 0.016f
+        else ((nowMs - lastStepMs).coerceIn(1L, 50L)) / 1000f
+        lastStepMs = nowMs
+
+        val sensorFresh = hasSensorSample && (nowMs - lastSensorMs) < 1500L
+        if (!sensorFresh && useSyntheticFallback) {
+            val t = nowMs / 1000f
+            val targetX = sin(t * 0.95f) * 0.58f
+            val targetY = 0.18f + cos(t * 1.35f) * 0.26f
+            velX = (targetX - tiltX) * 6f
+            velY = (targetY - tiltY) * 6f
+            tiltX = targetX
+            tiltY = targetY
+            sloshPhase += dtSec * 4.8f
+            sloshAmp = 0.22f + 0.14f * abs(sin(t * 1.1f))
+            return true
+        }
+
+        // Decay velocity & slosh oscillation naturally
+        val velDecay = (1f - dtSec * 5.0f).coerceIn(0f, 1f)
+        velX *= velDecay
+        velY *= velDecay
+
+        if (sloshAmp > 0.008f) {
+            sloshPhase += dtSec * 7.2f
+            sloshAmp *= (1f - dtSec * 2.4f).coerceIn(0f, 1f)
+        } else {
+            sloshAmp = 0f
+        }
+
+        return registered || sloshAmp > 0.008f
+    }
+
+    override fun onSensorChanged(event: SensorEvent?) {
+        event ?: return
+        val g = 9.80665f
+        // Convert phone roll/pitch to keyboard-friendly normalized [-1, 1]
+        val rawX = (-event.values[0] / g).coerceIn(-1f, 1f)
+        val rawY = ((event.values[1] / g) - 0.35f).coerceIn(-1f, 1f)
+
+        val now = SystemClock.uptimeMillis()
+        val alpha = 0.16f
+        val newX = tiltX + (rawX - tiltX) * alpha
+        val newY = tiltY + (rawY - tiltY) * alpha
+
+        val dx = rawX - prevRawX
+        val dy = rawY - prevRawY
+        prevRawX = rawX
+        prevRawY = rawY
+
+        velX = velX * 0.6f + (dx * 8f).coerceIn(-1.5f, 1.5f) * 0.4f
+        velY = velY * 0.6f + (dy * 8f).coerceIn(-1.5f, 1.5f) * 0.4f
+
+        val shake = abs(dx) + abs(dy)
+        if (shake > 0.06f) {
+            sloshAmp = (sloshAmp + shake * 1.1f).coerceAtMost(1.0f)
+        }
+
+        tiltX = newX
+        tiltY = newY
+        hasSensorSample = true
+        lastSensorMs = now
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+}
