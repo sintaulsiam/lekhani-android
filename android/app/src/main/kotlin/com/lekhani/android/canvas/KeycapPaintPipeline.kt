@@ -1662,15 +1662,26 @@ class KeycapPaintPipeline(
                     pondRippleStrength[slot] = 1.0f
                 }
                 pondLastPressedKey = pIdx
-                // Soft random surface disturbance droplets when phone shakes
-                if (tiltTracker.sloshAmp > 0.36f && frameNowMs - pondLastShakeMs > 180L) {
+                // Soft disturbance ripples from shakes OR brisk phone movement (velX/velY)
+                val moveSpeed = kotlin.math.sqrt(tiltTracker.velX * tiltTracker.velX + tiltTracker.velY * tiltTracker.velY)
+                val minInterval = if (tiltTracker.sloshAmp > 0.36f) 180L else 280L
+                if ((tiltTracker.sloshAmp > 0.36f || moveSpeed > 0.55f) && frameNowMs - pondLastShakeMs > minInterval) {
                     pondLastShakeMs = frameNowMs
                     val slot = pondRippleCursor % pondRippleCount
                     pondRippleCursor++
-                    pondRippleX[slot] = (((frameNowMs * 37L) % 86L) + 7L) / 100f
-                    pondRippleY[slot] = (((frameNowMs * 53L) % 82L) + 9L) / 100f
+                    if (tiltTracker.sloshAmp > 0.36f) {
+                        pondRippleX[slot] = (((frameNowMs * 37L) % 86L) + 7L) / 100f
+                        pondRippleY[slot] = (((frameNowMs * 53L) % 82L) + 9L) / 100f
+                        pondRippleStrength[slot] = (tiltTracker.sloshAmp * 0.72f).coerceIn(0.35f, 0.85f)
+                    } else {
+                        // Spawn gentle ripple along the side the phone tilted/moved toward
+                        val leadX = (0.5f + tiltTracker.velX * 0.32f + kotlin.math.sin(tSec * 2.1f) * 0.18f).coerceIn(0.08f, 0.92f)
+                        val leadY = (0.5f + tiltTracker.velY * 0.30f + kotlin.math.cos(tSec * 1.7f) * 0.16f).coerceIn(0.10f, 0.90f)
+                        pondRippleX[slot] = leadX
+                        pondRippleY[slot] = leadY
+                        pondRippleStrength[slot] = ((moveSpeed - 0.55f) * 0.45f + 0.25f).coerceIn(0.25f, 0.62f)
+                    }
                     pondRippleStartMs[slot] = frameNowMs
-                    pondRippleStrength[slot] = (tiltTracker.sloshAmp * 0.72f).coerceIn(0.35f, 0.85f)
                 }
                 // Layered underwater caustic depth pools + shimmering wave-ribbon mesh drifting with phone tilt
                 val shiftX = tiltTracker.springTiltX * pw * 0.10f
@@ -1699,9 +1710,9 @@ class KeycapPaintPipeline(
                     for (s in 0..segs) {
                         val u = s.toFloat() / segs
                         val x = u * pw
-                        val wave = kotlin.math.sin(u * 9.42f + tSec * 0.85f * dir + row * 1.3f + tiltTracker.springTiltX * 2.2f) * (7.5f * density) +
-                            kotlin.math.cos(u * 15.7f - tSec * 0.55f + row * 2.1f) * (3.2f * density)
-                        val y = baseY + wave + shiftY * 0.35f
+                        val wave = kotlin.math.sin(u * 9.42f + tSec * 0.85f * dir + row * 1.3f + tiltTracker.springTiltX * 2.6f) * (7.5f * density) +
+                            kotlin.math.cos(u * 15.7f - tSec * 0.55f + row * 2.1f + tiltTracker.springTiltY * 1.8f) * (3.2f * density)
+                        val y = baseY + wave + shiftY * 0.45f
                         if (s == 0) pondCausticPath.moveTo(x, y) else pondCausticPath.lineTo(x, y)
                     }
                     canvas.drawPath(pondCausticPath, motionMeniscusPaint)
@@ -1710,7 +1721,7 @@ class KeycapPaintPipeline(
                 val maxRadius = maxOf(pw, ph) * 0.58f
                 val crestRgb = if (activeTheme.isDark) 0x00E0F2FE else (activeTheme.accentColor and 0x00FFFFFF)
                 val troughRgb = if (activeTheme.isDark) 0x00021A22 else 0x000E7490
-                val lightAngleOffset = tiltTracker.springTiltX * 28f
+                val lightAngleOffset = tiltTracker.springTiltX * 34f + tiltTracker.springTiltY * 22f
                 val ringSegs = 24
                 for (ri in 0 until pondRippleCount) {
                     val st = pondRippleStartMs[ri]
@@ -1718,8 +1729,10 @@ class KeycapPaintPipeline(
                     val age = frameNowMs - st
                     if (age !in 0L..1500L) continue
                     val str = pondRippleStrength[ri]
-                    val cx = pondRippleX[ri] * pw
-                    val cy = pondRippleY[ri] * ph
+                    // Gently carry expanding rings with surface drift as the phone tilts/moves
+                    val driftFactor = (age / 1500f)
+                    val cx = pondRippleX[ri] * pw + (tiltTracker.springTiltX * 18f + tiltTracker.velX * 14f) * driftFactor * density
+                    val cy = pondRippleY[ri] * ph + (tiltTracker.springTiltY * 14f + tiltTracker.velY * 12f) * driftFactor * density
                     // Brief bright splash impact crown right when finger touches the water
                     if (age in 0L..260L) {
                         val cp = age / 260f
