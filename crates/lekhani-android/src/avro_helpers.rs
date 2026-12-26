@@ -444,68 +444,24 @@ pub(crate) fn get_input_tone() -> InputTone {
     }
 }
 
-fn bigram_memory_store() -> &'static std::sync::RwLock<hashbrown::HashMap<String, String>> {
-    static STORE: std::sync::OnceLock<std::sync::RwLock<hashbrown::HashMap<String, String>>> =
+fn bigram_memory_store() -> &'static lekhani_core::phonetic::BigramMemoryStore {
+    static STORE: std::sync::OnceLock<lekhani_core::phonetic::BigramMemoryStore> =
         std::sync::OnceLock::new();
-    STORE.get_or_init(|| std::sync::RwLock::new(hashbrown::HashMap::new()))
-}
-
-fn bigram_dirty_flag() -> &'static std::sync::atomic::AtomicBool {
-    static DIRTY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    &DIRTY
+    STORE.get_or_init(lekhani_core::phonetic::BigramMemoryStore::default)
 }
 
 pub(crate) fn is_bigram_memory_dirty() -> bool {
-    bigram_dirty_flag().load(std::sync::atomic::Ordering::Relaxed)
+    bigram_memory_store().is_dirty()
 }
 
 /// Persists bounded bigram personal memory to a sibling JSON file beside `user_learned.json`.
 pub(crate) fn save_bigram_memory_beside(learner_path: &str) {
-    let parent = std::path::Path::new(learner_path)
-        .parent()
-        .unwrap_or_else(|| std::path::Path::new("."));
-    let target = parent.join("user_bigram_memory.json");
-    let entries: Vec<(String, String)> = match bigram_memory_store().read() {
-        Ok(map) => map.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
-        Err(_) => return,
-    };
-    if let Ok(json) = serde_json::to_string(&entries) {
-        let tmp = parent.join("user_bigram_memory.json.tmp");
-        if std::fs::write(&tmp, json).is_ok() && std::fs::rename(&tmp, &target).is_ok() {
-            bigram_dirty_flag().store(false, std::sync::atomic::Ordering::Relaxed);
-        }
-    }
+    bigram_memory_store().save_beside(learner_path);
 }
 
 /// Loads bounded bigram personal memory from the sibling JSON file beside `user_learned.json`.
 pub(crate) fn load_bigram_memory_beside(learner_path: &str) {
-    let parent = std::path::Path::new(learner_path)
-        .parent()
-        .unwrap_or_else(|| std::path::Path::new("."));
-    let target = parent.join("user_bigram_memory.json");
-    let Ok(raw) = std::fs::read_to_string(&target) else {
-        return;
-    };
-    let Ok(entries) = serde_json::from_str::<Vec<(String, String)>>(&raw) else {
-        return;
-    };
-    if let Ok(mut map) = bigram_memory_store().write() {
-        map.clear();
-        for (k, v) in entries.into_iter().take(512) {
-            if !k.is_empty() && !v.is_empty() {
-                map.insert(k, v);
-            }
-        }
-        bigram_dirty_flag().store(false, std::sync::atomic::Ordering::Relaxed);
-    }
-}
-
-fn make_bigram_key(prev_word: &str, input_lower: &str) -> String {
-    let mut k = String::with_capacity(prev_word.len() + 1 + input_lower.len());
-    k.push_str(prev_word);
-    k.push('\u{0000}');
-    k.push_str(input_lower);
-    k
+    bigram_memory_store().load_beside(learner_path);
 }
 
 /// Zero-copy lowercase helper: avoids allocating a new `String` when an ASCII string
@@ -557,21 +513,7 @@ pub(crate) fn cached_prefix_entries(
 
 /// Records a context-scoped preference `(prev_word, input) -> choice` (bounded to 512 entries).
 pub(crate) fn record_bigram_memory(prev_word: &str, raw_input: &str, choice: &str) {
-    if prev_word.is_empty() || raw_input.is_empty() || choice.is_empty() {
-        return;
-    }
-    let lower = raw_input.to_lowercase();
-    let key = make_bigram_key(prev_word, &lower);
-    if let Ok(mut map) = bigram_memory_store().write() {
-        if map.len() >= 512 && !map.contains_key(&key) {
-            // Simple bounded eviction to keep RAM strictly capped.
-            if let Some(evict_key) = map.keys().next().cloned() {
-                map.remove(&evict_key);
-            }
-        }
-        map.insert(key, crate::probaho::nfc_normalize(choice));
-        bigram_dirty_flag().store(true, std::sync::atomic::Ordering::Relaxed);
-    }
+    bigram_memory_store().record(prev_word, raw_input, choice);
 }
 
 /// Looks up a context-scoped preference for `(prev_word, input)`.
@@ -580,22 +522,12 @@ pub(crate) fn lookup_bigram_memory(
     raw_input: &str,
     lower_input: &str,
 ) -> Option<String> {
-    let prev = prev_word?;
-    if prev.is_empty() || raw_input.is_empty() {
-        return None;
-    }
-    let key = make_bigram_key(prev, lower_input);
-    bigram_memory_store()
-        .read()
-        .ok()
-        .and_then(|map| map.get(&key).cloned())
+    bigram_memory_store().lookup(prev_word, raw_input, lower_input)
 }
 
 #[cfg(test)]
 pub(crate) fn clear_bigram_memory_for_test() {
-    if let Ok(mut map) = bigram_memory_store().write() {
-        map.clear();
-    }
+    bigram_memory_store().clear();
 }
 
 /// Returns true if `s` looks like a pure emoji / symbol suggestion (non-alphanumeric, non-Bengali).
