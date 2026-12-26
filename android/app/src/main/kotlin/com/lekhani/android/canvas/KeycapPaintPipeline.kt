@@ -334,7 +334,6 @@ class KeycapPaintPipeline(
             this[e * 4 + 3] = 1.0f + (((s ushr 8) and 0xFF) / 255f) * 1.6f
         }
     }
-    private val fireFlamePath = Path()
     private val fireGlowMatrix = Matrix()
     private val fireGlowShader = LinearGradient(
         0f, 1f, 0f, 0f,
@@ -342,6 +341,17 @@ class KeycapPaintPipeline(
         floatArrayOf(0.0f, 0.45f, 1.0f),
         Shader.TileMode.CLAMP,
     )
+    private val firePlumeMatrix = Matrix()
+    private val firePlumeShader = android.graphics.RadialGradient(
+        0f, 0f, 150f,
+        intArrayOf(0x88FDE047.toInt(), 0x48F97316, 0x18DC2626, 0x00000000),
+        floatArrayOf(0f, 0.34f, 0.68f, 1f),
+        Shader.TileMode.CLAMP,
+    )
+    private val firePlumePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        shader = firePlumeShader
+    }
     private val fireGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
         shader = fireGlowShader
@@ -1934,36 +1944,20 @@ class KeycapPaintPipeline(
                 fireGlowPaint.alpha = (overlayBudget * (0xDC + shakeFlare * 0x22)).toInt().coerceIn(0, 0xFF)
                 canvas.drawRect(0f, fh - bandH, fw, fh, fireGlowPaint)
 
-                // Layered dancing flame tongues swaying with phone tilt (crimson -> orange -> golden core)
+                // Smooth atmospheric radial heat plumes swaying gently with tilt (no spiky polygons)
                 val swayPx = -tiltTracker.springTiltX * fw * 0.14f
-                for (layer in 0 until 3) {
-                    val col = when (layer) {
-                        0 -> ((0x58 * overlayBudget).toInt().coerceIn(0, 0x6E) shl 24) or 0x00DC2626
-                        1 -> ((0x6A * overlayBudget).toInt().coerceIn(0, 0x80) shl 24) or 0x00F97316
-                        else -> ((0x64 * overlayBudget).toInt().coerceIn(0, 0x7A) shl 24) or 0x00FDE047
-                    }
-                    motionParticlePaint.color = col
-                    val peakScale = when (layer) {
-                        0 -> 0.50f + shakeFlare * 0.22f
-                        1 -> 0.36f + shakeFlare * 0.18f
-                        else -> 0.22f + shakeFlare * 0.14f
-                    }
-                    val speed = 2.6f + layer * 1.4f
-                    fireFlamePath.reset()
-                    fireFlamePath.moveTo(0f, fh)
-                    val flameSegs = 12
-                    for (fs in 0..flameSegs) {
-                        val u = fs.toFloat() / flameSegs
-                        val x = u * fw
-                        val tongue = kotlin.math.sin(u * 12.56f + tSec * speed + layer * 2.1f) * 0.5f + 0.5f
-                        val licker = kotlin.math.sin(u * 25.13f - tSec * (speed * 1.35f) + layer * 1.4f) * 0.22f
-                        val hFrac = (peakScale * (0.45f + tongue * 0.65f + licker)).coerceIn(0.06f, 0.85f)
-                        val tipShift = swayPx * hFrac
-                        fireFlamePath.lineTo((x + tipShift).coerceIn(-12f, fw + 12f), fh - fh * hFrac)
-                    }
-                    fireFlamePath.lineTo(fw, fh)
-                    fireFlamePath.close()
-                    canvas.drawPath(fireFlamePath, motionParticlePaint)
+                for (pi in 0 until 4) {
+                    val u = 0.15f + pi * 0.23f + kotlin.math.sin(tSec * (0.9f + pi * 0.25f) + pi * 1.8f) * 0.055f
+                    val pulse = 0.85f + kotlin.math.sin(tSec * (1.8f + pi * 0.45f) + pi * 1.3f) * 0.15f + shakeFlare * 0.35f
+                    val px = u * fw + swayPx * (0.4f + (pi % 2) * 0.35f)
+                    val py = fh * (0.96f - (pi % 2) * 0.08f)
+                    val rxScale = ((fw * (0.28f + (pi % 2) * 0.06f)) / 150f) * pulse
+                    val ryScale = ((fh * (0.52f + (pi % 2) * 0.16f)) / 150f) * pulse
+                    firePlumeMatrix.setScale(rxScale, ryScale)
+                    firePlumeMatrix.postTranslate(px, py)
+                    firePlumeShader.setLocalMatrix(firePlumeMatrix)
+                    firePlumePaint.alpha = (overlayBudget * (0xA8 + shakeFlare * 0x38)).toInt().coerceIn(0, 0xE6)
+                    canvas.drawRect(0f, 0f, fw, fh, firePlumePaint)
                 }
 
                 // Warm coal flare under recent tap
