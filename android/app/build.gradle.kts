@@ -282,6 +282,7 @@ val copyLekhaniAssets = tasks.register<Copy>("copyLekhaniAssets") {
     // Capture File handles at configuration time for Gradle configuration-cache compatibility.
     val staleAssetFiles = listOf(
         file("src/main/assets/dictionaries/phonetic_overrides.json"),
+        file("src/main/assets/dictionaries/pragyan_unit_lm.mmap.bin"),
         file("src/main/assets/layouts/Avro_Easy.json"),
         file("src/main/assets/layouts/Borno.json"),
         file("src/main/assets/layouts/Munir_Optima.json"),
