@@ -83,7 +83,7 @@ class DeviceTiltTracker(context: Context) : SensorEventListener {
     // Screen orientation (Surface.ROTATION_0 / 90 / 180 / 270) for accurate landscape gravity
     var screenRotation: Int = android.view.Surface.ROTATION_0
 
-    // Tap-origin splash wave (normalized [0,1] coords on keyboard canvas)
+    // Tap-origin splash wave (latest tap kept for other effects + 3-slot zero-alloc ring buffer)
     var splashX: Float = 0.5f
         private set
     var splashY: Float = 0.5f
@@ -91,6 +91,27 @@ class DeviceTiltTracker(context: Context) : SensorEventListener {
     var splashStartMs: Long = 0L
         private set
     var splashStrength: Float = 0f
+        private set
+
+    val splashSlotX = FloatArray(3) { 0.5f }
+    val splashSlotY = FloatArray(3) { 0.5f }
+    val splashSlotStartMs = LongArray(3) { 0L }
+    val splashSlotStrength = FloatArray(3) { 0f }
+    private var splashCursor: Int = 0
+
+    // Zero-alloc fixed pool of 24 ballistic spray droplets for LIQUID_FLUID hard shakes
+    val sprayKeyIdx = IntArray(SPRAY_POOL_SIZE) { -1 }
+    val sprayNormX = FloatArray(SPRAY_POOL_SIZE)
+    val sprayOffYDp = FloatArray(SPRAY_POOL_SIZE)
+    private val sprayVxNorm = FloatArray(SPRAY_POOL_SIZE)
+    private val sprayVyDp = FloatArray(SPRAY_POOL_SIZE)
+    val sprayLife = FloatArray(SPRAY_POOL_SIZE)
+    val sprayMaxLife = FloatArray(SPRAY_POOL_SIZE) { 1f }
+    val sprayRadiusDp = FloatArray(SPRAY_POOL_SIZE) { 1.4f }
+    private var sprayCooldown: Float = 0f
+    private var sprayRngState: Int = 0x5A3C9E1B
+    private var lastKeyCount: Int = 40
+    var hasActiveSpray: Boolean = false
         private set
 
     private var prevRawX: Float = 0f
@@ -128,12 +149,38 @@ class DeviceTiltTracker(context: Context) : SensorEventListener {
 
     /** Seeds a directional outward splash wave at normalized keyboard coordinates (0..1). */
     fun splashAt(normX: Float, normY: Float, strength: Float = 0.65f) {
-        splashX = normX.coerceIn(0f, 1f)
-        splashY = normY.coerceIn(0f, 1f)
-        splashStartMs = SystemClock.uptimeMillis()
-        splashStrength = strength.coerceIn(0.1f, 1.0f)
+        val nx = normX.coerceIn(0f, 1f)
+        val ny = normY.coerceIn(0f, 1f)
+        val now = SystemClock.uptimeMillis()
+        val s = strength.coerceIn(0.1f, 1.0f)
+        splashX = nx
+        splashY = ny
+        splashStartMs = now
+        splashStrength = s
+        // Store in 3-slot zero-alloc ring buffer so rapid two-thumb taps overlap smoothly
+        val slot = splashCursor
+        splashSlotX[slot] = nx
+        splashSlotY[slot] = ny
+        splashSlotStartMs[slot] = now
+        splashSlotStrength[slot] = s
+        splashCursor = (slot + 1) % 3
         // Gentle ripple scaled by user's Calm / Balanced / Playful liquid preset
         sloshAmp = (sloshAmp + strength * liquidMotionMode.tapSloshMul).coerceAtMost(1.0f)
+    }
+
+    /** Updates key count hint used when distributing ballistic spray droplets. */
+    fun updateKeyCount(count: Int) {
+        if (count > 0) lastKeyCount = count
+    }
+
+    private fun nextUnitFloat(): Float {
+        // Zero-alloc xorshift32 PRNG in [0f, 1f)
+        var x = sprayRngState
+        x = x xor (x shl 13)
+        x = x xor (x ushr 17)
+        x = x xor (x shl 5)
+        sprayRngState = x
+        return ((x ushr 8) and 0xFFFFFF) / 16777216f
     }
 
     /**
@@ -209,8 +256,11 @@ class DeviceTiltTracker(context: Context) : SensorEventListener {
             bounceVelY = 0f
         }
 
+        // Amplitude-scaled slosh frequency: heavy waves roll slower, tiny ripples shimmer faster
+        val waveEnergy = maxOf(sloshAmp, vertSloshAmp)
         if (sloshAmp > 0.008f || vertSloshAmp > 0.008f) {
-            sloshPhase += dtSec * 9.8f
+            val sloshFreq = 11.2f - waveEnergy * 3.4f
+            sloshPhase += dtSec * sloshFreq
         }
         if (sloshAmp > 0.008f) {
             sloshAmp *= (1f - dtSec * 1.9f).coerceIn(0f, 1f)
@@ -223,8 +273,47 @@ class DeviceTiltTracker(context: Context) : SensorEventListener {
             vertSloshAmp = 0f
         }
 
+        // Step zero-alloc ballistic spray pool (spawn from wave crest + gravity pull)
+        sprayCooldown = (sprayCooldown - dtSec).coerceAtLeast(0f)
+        if (waveEnergy > mode.sprayThreshold && sprayCooldown <= 0f && lastKeyCount > 0) {
+            sprayCooldown = 0.045f
+            var spawned = 0
+            for (p in 0 until SPRAY_POOL_SIZE) {
+                if (spawned >= 3) break
+                if (sprayLife[p] <= 0f) {
+                    sprayKeyIdx[p] = (nextUnitFloat() * lastKeyCount).toInt().coerceIn(0, lastKeyCount - 1)
+                    sprayNormX[p] = (nextUnitFloat() - 0.5f) * 0.62f
+                    sprayOffYDp[p] = 0f
+                    sprayVxNorm[p] = (nextUnitFloat() - 0.5f) * 0.65f + sloshDirX * 0.35f * waveEnergy
+                    sprayVyDp[p] = -(38f + nextUnitFloat() * 42f) * (0.65f + waveEnergy * 0.55f)
+                    val maxL = 0.34f + nextUnitFloat() * 0.24f
+                    sprayMaxLife[p] = maxL
+                    sprayLife[p] = maxL
+                    sprayRadiusDp[p] = 1.05f + nextUnitFloat() * 1.0f
+                    spawned++
+                }
+            }
+        }
+        var anySpray = false
+        for (p in 0 until SPRAY_POOL_SIZE) {
+            val l = sprayLife[p]
+            if (l > 0f) {
+                val nl = l - dtSec
+                sprayLife[p] = nl
+                if (nl > 0f) {
+                    anySpray = true
+                    sprayNormX[p] += sprayVxNorm[p] * dtSec
+                    sprayOffYDp[p] += sprayVyDp[p] * dtSec
+                    sprayVyDp[p] += 185f * dtSec
+                } else {
+                    sprayKeyIdx[p] = -1
+                }
+            }
+        }
+        hasActiveSpray = anySpray
+
         val springMoving = abs(springVelX) + abs(springVelY) > 0.01f ||
-            abs(bounceY) > 0.005f || abs(bounceVelY) > 0.02f
+            abs(bounceY) > 0.005f || abs(bounceVelY) > 0.02f || anySpray
         return registered || sloshAmp > 0.008f || vertSloshAmp > 0.008f || springMoving
     }
 
@@ -335,4 +424,8 @@ class DeviceTiltTracker(context: Context) : SensorEventListener {
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+
+    companion object {
+        const val SPRAY_POOL_SIZE: Int = 24
+    }
 }
