@@ -102,8 +102,8 @@ enum class PressEffect(val titleBengali: String, val titleEnglish: String, val b
     FLORAL_CORNERS("রিকশা ফুল", "Floral Corners", 1 shl 19);
 
     companion object {
-        /** Mutually exclusive press transform bits (pick at most one). */
-        val MOTION_MASK: Int = JELLY_SQUASH.bit or KEY_TILT.bit
+        /** Mutually exclusive press transform bits (none: JELLY_SQUASH and KEY_TILT compose cleanly). */
+        const val MOTION_MASK: Int = 0
 
         /** Effects that wake up [com.lekhani.android.canvas.DeviceTiltTracker]. */
         val SENSOR_MASK: Int =

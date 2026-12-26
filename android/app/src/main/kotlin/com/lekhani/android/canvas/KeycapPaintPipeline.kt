@@ -1542,6 +1542,18 @@ class KeycapPaintPipeline(
         val animatorsEnabled = isMotionEnabled(host)
         val hasSensorEffect = (activeTheme.pressEffectsMask and PressEffect.SENSOR_MASK) != 0 && !host.isPasswordField
         val tiltTracker = if (hasSensorEffect) host.tiltTracker else null
+        // Adaptive alpha budget when many translucent overlays are stacked so key labels stay crisp
+        val stackedOverlayBits = PressEffect.LIQUID_FLUID.bit or PressEffect.GLASS_GLINT.bit or
+            PressEffect.PRISM_FOIL.bit or PressEffect.RAIN_ON_GLASS.bit or PressEffect.DRIFT_PARTICLES.bit or
+            PressEffect.HOURGLASS_SAND.bit or PressEffect.INK_BLOOM.bit or PressEffect.STARFIELD_LINES.bit or
+            PressEffect.FOCUS_LAMP.bit
+        val activeOverlayCount = Integer.bitCount(activeTheme.pressEffectsMask and stackedOverlayBits)
+        val overlayBudget = when {
+            activeOverlayCount <= 2 -> 1.0f
+            activeOverlayCount == 3 -> 0.84f
+            activeOverlayCount == 4 -> 0.72f
+            else -> 0.62f
+        }
         val frameNowMs = SystemClock.uptimeMillis()
         var needsMotionFrame = false
         if (tiltTracker != null) {
@@ -2642,7 +2654,7 @@ class KeycapPaintPipeline(
                 val gyOff = drawBounds.centerY() + gyTilt * 62f * density
                 motionGlintMatrix.setTranslate(gxOff, gyOff)
                 motionGlintShader.setLocalMatrix(motionGlintMatrix)
-                motionGlintPaint.alpha = ((if (activeTheme.isDark) 0xB8 else 0x8A) * fresnel).toInt().coerceIn(0, 0xE6)
+                motionGlintPaint.alpha = ((if (activeTheme.isDark) 0xB8 else 0x8A) * fresnel * overlayBudget).toInt().coerceIn(0, 0xE6)
                 canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, motionGlintPaint)
                 // Crisp optical top-edge bevel highlight + curved top-left glass reflection
                 if (activeTheme.surfaceStyle == KeySurfaceStyle.FROSTED_GLASS) {
@@ -2682,7 +2694,7 @@ class KeycapPaintPipeline(
                 motionPrismMatrix.setRotate(22f + tiltTracker.springTiltX * 18f)
                 motionPrismMatrix.postTranslate(shiftX, shiftY)
                 motionPrismShader.setLocalMatrix(motionPrismMatrix)
-                motionPrismFillPaint.alpha = ((if (activeTheme.isDark) 0x7A else 0x52) * angleBoost).toInt().coerceIn(0, 0x99)
+                motionPrismFillPaint.alpha = ((if (activeTheme.isDark) 0x7A else 0x52) * angleBoost * overlayBudget).toInt().coerceIn(0, 0x99)
                 canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, motionPrismFillPaint)
                 val hue = ((gratingPhase * 210f) % 360f + 360f) % 360f
                 motionHsv[0] = hue
@@ -2793,8 +2805,6 @@ class KeycapPaintPipeline(
                             trailStrokePaint.alpha = (fade * 215f).toInt().coerceIn(0, 215)
                             canvas.drawRoundRect(drawBounds, keyCorner, keyCorner, trailStrokePaint)
                             if (animatorsEnabled) host.postInvalidateDelayed(33L)
-                        } else {
-                            trailKeyIndices[ti] = -1
                         }
                         break
                     }
@@ -3474,7 +3484,7 @@ class KeycapPaintPipeline(
             lampMatrix.setScale(radiusScale, radiusScale)
             lampMatrix.postTranslate(lampCurX * host.width, lampCurY * host.height)
             lampShader.setLocalMatrix(lampMatrix)
-            lampPaint.alpha = (idleFade * (if (activeTheme.isDark) 0xE8 else 0x80)).toInt().coerceIn(0, 0xFF)
+            lampPaint.alpha = (idleFade * overlayBudget * (if (activeTheme.isDark) 0xE8 else 0x80)).toInt().coerceIn(0, 0xFF)
             canvas.drawRect(0f, 0f, host.width, host.height, lampPaint)
             if (animatorsEnabled && (kotlin.math.abs(dxL) + kotlin.math.abs(dyL) > 0.004f || idleMs in 0L..3200L)) {
                 needsMotionFrame = true

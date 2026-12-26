@@ -49,12 +49,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.lekhani.android.data.settings.KeyboardPreferences
+import com.lekhani.android.theme.ChromaMode
+import com.lekhani.android.theme.KeySurfaceStyle
 import com.lekhani.android.theme.KeyboardTheme
 import com.lekhani.android.theme.PressEffect
+import com.lekhani.android.theme.RippleStyle
 
 private data class EffectOption(
     val effect: PressEffect,
@@ -85,8 +89,8 @@ internal fun EffectsPickerSheet(
 
     val tapEffects = remember {
         listOf(
-            EffectOption(PressEffect.JELLY_SQUASH, Icons.Filled.BubbleChart, "replaces Tilt", "টিল্ট বদলায়"),
-            EffectOption(PressEffect.KEY_TILT, Icons.AutoMirrored.Filled.RotateRight, "replaces Jelly", "জেলি বদলায়"),
+            EffectOption(PressEffect.JELLY_SQUASH, Icons.Filled.BubbleChart),
+            EffectOption(PressEffect.KEY_TILT, Icons.AutoMirrored.Filled.RotateRight),
             EffectOption(PressEffect.LENGTH_METER, Icons.Filled.LinearScale),
             EffectOption(PressEffect.KEY_TRAIL, Icons.Filled.BlurOn),
             EffectOption(PressEffect.HEATMAP, Icons.Filled.LocalFireDepartment),
@@ -172,10 +176,31 @@ internal fun EffectsPickerSheet(
                 HorizontalDivider(color = dividerColor)
 
                 // Pinned live preview so every toggle is seen immediately
+                val builtInSummary = remember(theme, isEnglish) {
+                    buildList {
+                        val s = theme.surfaceStyle
+                        if (s == KeySurfaceStyle.KINTSUGI || s == KeySurfaceStyle.TINY_CITY ||
+                            s == KeySurfaceStyle.GARDEN_BLOOM || s == KeySurfaceStyle.CLOCKWORK ||
+                            s == KeySurfaceStyle.JAMDANI_WEAVE || s == KeySurfaceStyle.AURORA_BLOBS ||
+                            s == KeySurfaceStyle.SYNTHWAVE_GRID || s == KeySurfaceStyle.CONSTELLATION_DRIFT ||
+                            s == KeySurfaceStyle.ALPONA_NAKSHA || s == KeySurfaceStyle.DRAGON_SCALE ||
+                            s == KeySurfaceStyle.TOPO_CONTOUR || s == KeySurfaceStyle.ORIGAMI
+                        ) {
+                            add(if (isEnglish) s.titleEnglish else s.titleBengali)
+                        }
+                        if (theme.isRgbChroma && theme.chromaMode != ChromaMode.NONE) {
+                            add(if (isEnglish) theme.chromaMode.titleEnglish else theme.chromaMode.titleBengali)
+                        }
+                        if (theme.rippleStyle != RippleStyle.RING) {
+                            add(if (isEnglish) theme.rippleStyle.titleEnglish else theme.rippleStyle.titleBengali)
+                        }
+                    }.joinToString(" · ")
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     LiveKeyboardMiniPreview(
                         theme = previewTheme,
@@ -183,6 +208,15 @@ internal fun EffectsPickerSheet(
                         prefs = prefs,
                         demoTrigger = demoTrigger,
                     )
+                    if (builtInSummary.isNotEmpty()) {
+                        Text(
+                            text = if (isEnglish) "Built into theme: $builtInSummary" else "থিমে যুক্ত আছে: $builtInSummary",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
 
                 HorizontalDivider(color = dividerColor)

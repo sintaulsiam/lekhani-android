@@ -1049,9 +1049,10 @@ internal fun ThemePreviewBottomBar(
     var showTweaks by remember(theme.id) { mutableStateOf(false) }
     var showOverflowMenu by remember(theme.id) { mutableStateOf(false) }
 
-    val effectivePreviewTheme = remember(theme, selectedRippleStyle, glowOvr, speedOvr, glassOvr, artOvr, flatOvr) {
+    val effectivePreviewTheme = remember(theme, selectedRippleStyle, selectedEffectsMask, glowOvr, speedOvr, glassOvr, artOvr, flatOvr) {
         theme.copy(
             rippleStyle = selectedRippleStyle,
+            pressEffectsMask = selectedEffectsMask,
             glowIntensity = if (glowOvr > 0f) glowOvr else theme.glowIntensity,
             chromaSpeedScale = if (speedOvr > 0f) speedOvr else theme.chromaSpeedScale,
             glassOpacity = if (glassOvr > 0f) glassOvr else theme.glassOpacity,
