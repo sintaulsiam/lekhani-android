@@ -99,7 +99,9 @@ enum class PressEffect(val titleBengali: String, val titleEnglish: String, val b
     INK_BLOOM("কালির আঁচড়", "Ink Bleed", 1 shl 16),
     STARFIELD_LINES("নক্ষত্ররেখা", "Starfield Trace", 1 shl 17),
     HOURGLASS_SAND("বালুঘড়ি", "Hourglass Sand", 1 shl 18),
-    FLORAL_CORNERS("রিকশা ফুল", "Floral Corners", 1 shl 19);
+    FLORAL_CORNERS("রিকশা ফুল", "Floral Corners", 1 shl 19),
+    WATER_BASIN("অ্যাকোয়ারিয়াম", "Water Basin", 1 shl 20),
+    FIRE_GLOW("অগ্নিশিখা", "Fire Ember", 1 shl 21);
 
     companion object {
         /** Mutually exclusive press transform bits (none: JELLY_SQUASH and KEY_TILT compose cleanly). */
@@ -109,7 +111,7 @@ enum class PressEffect(val titleBengali: String, val titleEnglish: String, val b
         val SENSOR_MASK: Int =
             LIQUID_FLUID.bit or GLASS_GLINT.bit or DEPTH_PARALLAX.bit or PRISM_FOIL.bit or
                 DRIFT_PARTICLES.bit or SHAKE_JIGGLE.bit or RAIN_ON_GLASS.bit or
-                FERRO_PULL.bit or HOURGLASS_SAND.bit
+                FERRO_PULL.bit or HOURGLASS_SAND.bit or WATER_BASIN.bit or FIRE_GLOW.bit
 
         /** Toggles an effect on/off while keeping motion transforms mutually exclusive. */
         fun toggleInMask(currentMask: Int, effect: PressEffect): Int {
@@ -386,6 +388,7 @@ object ThemeRegistry {
     const val ID_SHAKE_JELLY = "shake_jelly"
     const val ID_NIGHT_LAMP = "night_lamp"
     const val ID_RAINY_WINDOW = "rainy_window"
+    const val ID_WATER_BASIN = "water_basin"
 
     // Balanced Light & Solid Classics
     const val ID_PURE_CHALK = "pure_chalk"
@@ -3410,7 +3413,7 @@ object ThemeRegistry {
         glideGlowColor = 0x55EA580C.toInt(),
         isDark = true,
         surfaceStyle = KeySurfaceStyle.MECHANICAL_KEYCAP,
-        pressEffectsMask = PressEffect.DRIFT_PARTICLES.bit or PressEffect.KEY_TILT.bit,
+        pressEffectsMask = PressEffect.FIRE_GLOW.bit or PressEffect.KEY_TILT.bit,
         category = ThemeCategory.CONTRAST_NATURE,
         keyShadowDp = 1.8f,
     )
@@ -3572,6 +3575,35 @@ object ThemeRegistry {
         surfaceStyle = KeySurfaceStyle.FROSTED_GLASS,
         pressEffectsMask = PressEffect.RAIN_ON_GLASS.bit or PressEffect.GLASS_GLINT.bit or PressEffect.DEPTH_PARALLAX.bit,
         cornerRadiusScale = 1.12f,
+        borderWidthDp = 0.75f,
+        hapticDurationMs = 8,
+        category = ThemeCategory.GLASS_GRADIENT,
+        keyShadowDp = 1.2f,
+    )
+
+    val THEME_WATER_BASIN = KeyboardTheme(
+        id = ID_WATER_BASIN,
+        nameBengali = "অ্যাকোয়ারিয়াম",
+        nameEnglish = "Aquarium Basin",
+        backgroundColor = 0xFF0A1D29.toInt(),
+        bgGradStart = 0xFF081822.toInt(),
+        bgGradEnd = 0xFF0E2C3E.toInt(),
+        bgGradAngle = 180f,
+        keyNormalColor = 0x521C3A4C.toInt(),
+        keyShiftColor = 0x6A224960.toInt(),
+        keySpaceColor = 0x5C1D3E52.toInt(),
+        keyHasantaColor = 0x76295670.toInt(),
+        keyBorderColor = 0x3893E2FF.toInt(),
+        labelColor = 0xFFF0F9FF.toInt(),
+        labelDimColor = 0xFFBAE6FD.toInt(),
+        accentColor = 0xFF38BDF8.toInt(),
+        rippleColor = 0x3838BDF8.toInt(),
+        glideStrokeColor = 0xFF7DD3FC.toInt(),
+        glideGlowColor = 0x440EA5E9.toInt(),
+        isDark = true,
+        surfaceStyle = KeySurfaceStyle.FROSTED_GLASS,
+        pressEffectsMask = PressEffect.WATER_BASIN.bit or PressEffect.GLASS_GLINT.bit or PressEffect.DEPTH_PARALLAX.bit,
+        cornerRadiusScale = 1.15f,
         borderWidthDp = 0.75f,
         hapticDurationMs = 8,
         category = ThemeCategory.GLASS_GRADIENT,
@@ -4035,6 +4067,7 @@ object ThemeRegistry {
         THEME_CLEAR_GLASS,
         THEME_SMOKED_GLASS,
         THEME_WATER_GLASS,
+        THEME_WATER_BASIN,
         THEME_SHAKE_JELLY,
         THEME_NIGHT_LAMP,
         THEME_RAINY_WINDOW,

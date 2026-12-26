@@ -106,6 +106,8 @@ internal fun EffectsPickerSheet(
     val motionEffects = remember {
         listOf(
             EffectOption(PressEffect.LIQUID_FLUID, Icons.Filled.WaterDrop),
+            EffectOption(PressEffect.WATER_BASIN, Icons.Filled.Waves),
+            EffectOption(PressEffect.FIRE_GLOW, Icons.Filled.LocalFireDepartment),
             EffectOption(PressEffect.FERRO_PULL, Icons.Filled.Vibration),
             EffectOption(PressEffect.HOURGLASS_SAND, Icons.Filled.Grain),
             EffectOption(PressEffect.GLASS_GLINT, Icons.Filled.WbSunny),

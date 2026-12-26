@@ -287,6 +287,52 @@ class KeycapPaintPipeline(
             this[k * 4 + 3] = 0.85f + (((s ushr 8) and 0xFF) / 255f) * 1.15f // grain radius dp
         }
     }
+    // Dedicated background WATER_BASIN state (zero-alloc)
+    private val basinFillPath = Path()
+    private val basinWavePath = Path()
+    private val basinMatrix = Matrix()
+    private var basinShader: LinearGradient? = null
+    private var basinShaderAccentCached = 0
+    private var basinShaderDarkCached = false
+    private val basinFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    // Dedicated FIRE_GLOW state: 22 rising ember sparks [xNorm, yNorm, speed, radiusDp]
+    private var lastFireStepMs = 0L
+    private val fireEmberCount = 22
+    private val fireEmbers = FloatArray(22 * 4).apply {
+        var s = 0x4C19E37B
+        for (e in 0 until 22) {
+            s = s * 1664525 + 1013904223
+            this[e * 4] = ((s ushr 8) and 0xFFFF) / 65535f
+            s = s * 1664525 + 1013904223
+            this[e * 4 + 1] = ((s ushr 8) and 0xFFFF) / 65535f
+            s = s * 1664525 + 1013904223
+            this[e * 4 + 2] = 0.09f + (((s ushr 8) and 0xFF) / 255f) * 0.22f
+            s = s * 1664525 + 1013904223
+            this[e * 4 + 3] = 1.0f + (((s ushr 8) and 0xFF) / 255f) * 1.6f
+        }
+    }
+    private val fireGlowMatrix = Matrix()
+    private val fireGlowShader = LinearGradient(
+        0f, 1f, 0f, 0f,
+        intArrayOf(0x66EA580C, 0x33F97316, 0x00000000),
+        floatArrayOf(0.0f, 0.42f, 1.0f),
+        Shader.TileMode.CLAMP,
+    )
+    private val fireGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        shader = fireGlowShader
+    }
+    private val fireTapMatrix = Matrix()
+    private val fireTapShader = android.graphics.RadialGradient(
+        0f, 0f, 120f,
+        intArrayOf(0x70FBBF24, 0x33F97316, 0x00000000),
+        floatArrayOf(0f, 0.48f, 1f),
+        Shader.TileMode.CLAMP,
+    )
+    private val fireTapPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        shader = fireTapShader
+    }
     private val liquidCrystalPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
         style = Paint.Style.FILL
         shader = liquidCrystalShader
@@ -1546,7 +1592,7 @@ class KeycapPaintPipeline(
         val stackedOverlayBits = PressEffect.LIQUID_FLUID.bit or PressEffect.GLASS_GLINT.bit or
             PressEffect.PRISM_FOIL.bit or PressEffect.RAIN_ON_GLASS.bit or PressEffect.DRIFT_PARTICLES.bit or
             PressEffect.HOURGLASS_SAND.bit or PressEffect.INK_BLOOM.bit or PressEffect.STARFIELD_LINES.bit or
-            PressEffect.FOCUS_LAMP.bit
+            PressEffect.FOCUS_LAMP.bit or PressEffect.WATER_BASIN.bit or PressEffect.FIRE_GLOW.bit
         val activeOverlayCount = Integer.bitCount(activeTheme.pressEffectsMask and stackedOverlayBits)
         val overlayBudget = when {
             activeOverlayCount <= 2 -> 1.0f
@@ -1572,6 +1618,173 @@ class KeycapPaintPipeline(
             motionLastPressedKey = host.pressedKeyIndex
             if (tiltTracker.step(frameNowMs, animatorsEnabled)) {
                 needsMotionFrame = true
+            }
+            // Background full-keyboard WATER_BASIN (continuous shared tank behind keycaps)
+            if (activeTheme.hasPressEffect(PressEffect.WATER_BASIN) && host.width > 0f && host.height > 0f) {
+                if (basinShader == null || basinShaderAccentCached != activeTheme.accentColor || basinShaderDarkCached != activeTheme.isDark) {
+                    basinShaderAccentCached = activeTheme.accentColor
+                    basinShaderDarkCached = activeTheme.isDark
+                    val surfCol = androidx.core.graphics.ColorUtils.blendARGB(
+                        activeTheme.accentColor,
+                        0xFFE0F2FE.toInt(),
+                        if (activeTheme.isDark) 0.45f else 0.25f,
+                    )
+                    val deepCol = androidx.core.graphics.ColorUtils.blendARGB(
+                        activeTheme.accentColor,
+                        if (activeTheme.isDark) 0xFF06253A.toInt() else 0xFF0284C7.toInt(),
+                        0.68f,
+                    )
+                    basinShader = LinearGradient(
+                        0f, 0f, 0f, 1f,
+                        intArrayOf(
+                            androidx.core.graphics.ColorUtils.setAlphaComponent(surfCol, if (activeTheme.isDark) 0x8A else 0x70),
+                            androidx.core.graphics.ColorUtils.setAlphaComponent(deepCol, if (activeTheme.isDark) 0xB8 else 0x90),
+                        ),
+                        floatArrayOf(0f, 1f),
+                        Shader.TileMode.CLAMP,
+                    )
+                    basinFillPaint.shader = basinShader
+                }
+                val bw = host.width
+                val bh = host.height
+                val tSec = frameNowMs / 1000f
+                val fillNorm = (0.42f + tiltTracker.flatness * 0.08f +
+                    kotlin.math.sin(tSec * 0.65f) * 0.014f).coerceIn(0.28f, 0.62f)
+                val baseLevelY = bh * (1f - fillNorm)
+                val slopePx = tiltTracker.springTiltX.coerceIn(-1f, 1f) * bh * 0.28f
+                val slosh = tiltTracker.sloshAmp
+                val splashEl = if (tiltTracker.splashStartMs > 0L) frameNowMs - tiltTracker.splashStartMs else 99999L
+                val splashActive = splashEl in 0L..900L
+                val splashEnv = if (splashActive) kotlin.math.exp(-(splashEl / 320f)) else 0f
+                val splashXpx = tiltTracker.splashX * bw
+
+                val steps = 16
+                basinFillPath.reset()
+                basinWavePath.reset()
+                basinFillPath.moveTo(0f, bh)
+                for (si in 0..steps) {
+                    val u = si.toFloat() / steps
+                    val x = u * bw
+                    val tiltY = (u - 0.5f) * -slopePx
+                    val swell = kotlin.math.sin(u * 6.283f + tSec * 1.45f) * (2.6f + slosh * 12f) * density
+                    val chop = kotlin.math.sin(u * 15.7f - tSec * 2.4f + tiltTracker.sloshPhase) * (1.0f + slosh * 7f) * density
+                    var tapWave = 0f
+                    if (splashActive) {
+                        val distPx = kotlin.math.abs(x - splashXpx)
+                        val waveFront = (splashEl / 1000f) * bw * 0.95f
+                        val ring = distPx - waveFront
+                        tapWave = kotlin.math.exp(-(ring * ring) / ((bw * 0.14f) * (bw * 0.14f))) *
+                            kotlin.math.cos(ring * 0.045f) * splashEnv * 15f * density
+                    }
+                    val y = (baseLevelY + tiltY + swell + chop + tapWave).coerceIn(0f, bh)
+                    basinFillPath.lineTo(x, y)
+                    if (si == 0) basinWavePath.moveTo(x, y) else basinWavePath.lineTo(x, y)
+                }
+                basinFillPath.lineTo(bw, bh)
+                basinFillPath.close()
+
+                basinMatrix.setScale(1f, (bh - baseLevelY).coerceAtLeast(bh * 0.25f))
+                basinMatrix.postTranslate(0f, baseLevelY.coerceAtLeast(0f))
+                basinShader?.setLocalMatrix(basinMatrix)
+                canvas.drawPath(basinFillPath, basinFillPaint)
+
+                // Double meniscus surface highlight + soft refraction line
+                motionMeniscusPaint.strokeWidth = 2.0f * density
+                motionMeniscusPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                    if (activeTheme.isDark) 0xFFE0F2FE.toInt() else 0xFFFFFFFF.toInt(),
+                    ((if (activeTheme.isDark) 0x99 else 0xB8) * overlayBudget).toInt().coerceIn(0, 0xCC),
+                )
+                canvas.drawPath(basinWavePath, motionMeniscusPaint)
+                basinWavePath.offset(0f, 3.2f * density)
+                motionMeniscusShadowPaint.strokeWidth = 1.2f * density
+                motionMeniscusShadowPaint.color = 0x330EA5E9
+                canvas.drawPath(basinWavePath, motionMeniscusShadowPaint)
+
+                // Subtle rising bubbles in the background water
+                motionParticlePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                    0xFFE0F2FE.toInt(),
+                    if (activeTheme.isDark) 0x3A else 0x4A,
+                )
+                for (bi in 0 until 8) {
+                    val bx = ((bi * 0.131f + 0.07f + kotlin.math.sin(tSec * 0.9f + bi * 1.7f) * 0.015f) % 1f) * bw
+                    val rise = ((tSec * (0.06f + (bi % 3) * 0.025f) + bi * 0.21f) % 1f)
+                    val by = bh - rise * (bh - baseLevelY).coerceAtLeast(bh * 0.25f)
+                    if (by > baseLevelY + 6f * density) {
+                        canvas.drawCircle(bx, by, (1.6f + (bi % 3) * 0.9f) * density, motionParticlePaint)
+                    }
+                }
+                // Splash spray flecks above wave crest on hard shake or strong tap
+                if (slosh > 0.35f || splashEnv > 0.45f) {
+                    val sprayPow = maxOf(slosh, splashEnv)
+                    motionParticlePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                        0xFFE0F2FE.toInt(),
+                        (sprayPow * 0x90).toInt().coerceIn(0, 0xB0),
+                    )
+                    for (sp in 0 until 6) {
+                        val u = (0.14f + sp * 0.14f + kotlin.math.sin(tSec * 3.1f + sp) * 0.03f).coerceIn(0.05f, 0.95f)
+                        val sx = u * bw
+                        val arc = kotlin.math.sin(tSec * 4.5f + sp * 1.9f).coerceAtLeast(0f)
+                        val sy = (baseLevelY + (u - 0.5f) * -slopePx - (8f + arc * 26f * sprayPow) * density).coerceIn(0f, bh)
+                        canvas.drawCircle(sx, sy, (1.3f + (sp % 2) * 0.8f) * density, motionParticlePaint)
+                    }
+                }
+                if (animatorsEnabled) needsMotionFrame = true
+            }
+            // Background flickering FIRE_GLOW hearth + rising ember sparks (drifting against gravity)
+            if (activeTheme.hasPressEffect(PressEffect.FIRE_GLOW) && host.width > 0f && host.height > 0f) {
+                val fw = host.width
+                val fh = host.height
+                val tSec = frameNowMs / 1000f
+                val dtF = if (lastFireStepMs == 0L) 0.016f
+                else ((frameNowMs - lastFireStepMs).coerceIn(1L, 50L)) / 1000f
+                lastFireStepMs = frameNowMs
+                val flicker = 0.82f + kotlin.math.sin(tSec * 5.2f) * 0.10f + kotlin.math.sin(tSec * 11.7f) * 0.06f
+                val shakeFlare = (maxOf(tiltTracker.sloshAmp, tiltTracker.vertSloshAmp) * 0.35f).coerceIn(0f, 0.4f)
+                val bandH = fh * (0.48f + shakeFlare * 0.25f) * flicker
+                fireGlowMatrix.setScale(1f, bandH)
+                fireGlowMatrix.postTranslate(0f, fh - bandH)
+                fireGlowShader.setLocalMatrix(fireGlowMatrix)
+                fireGlowPaint.alpha = (overlayBudget * (0xCC + shakeFlare * 0x33)).toInt().coerceIn(0, 0xFF)
+                canvas.drawRect(0f, fh - bandH, fw, fh, fireGlowPaint)
+                // Warm coal flare under recent tap
+                val fTapEl = if (tiltTracker.splashStartMs > 0L) frameNowMs - tiltTracker.splashStartMs else 99999L
+                if (fTapEl in 0L..520L) {
+                    val env = kotlin.math.exp(-(fTapEl / 220f))
+                    val rScale = (fw * 0.24f) / 120f
+                    fireTapMatrix.setScale(rScale, rScale)
+                    fireTapMatrix.postTranslate(tiltTracker.splashX * fw, tiltTracker.splashY * fh)
+                    fireTapShader.setLocalMatrix(fireTapMatrix)
+                    fireTapPaint.alpha = (env * overlayBudget * 0xC8).toInt().coerceIn(0, 0xD8)
+                    canvas.drawRect(0f, 0f, fw, fh, fireTapPaint)
+                }
+                // Rising glowing ember sparks drifting opposite gravity
+                val windX = -tiltTracker.springTiltX * 0.18f
+                val lift = (1f + shakeFlare * 2.2f)
+                for (ei in 0 until fireEmberCount) {
+                    val b = ei * 4
+                    var ex = fireEmbers[b]
+                    var ey = fireEmbers[b + 1]
+                    val spd = fireEmbers[b + 2]
+                    val rad = fireEmbers[b + 3] * density
+                    if (animatorsEnabled) {
+                        ey -= spd * lift * dtF
+                        ex += (windX + kotlin.math.sin(tSec * 2.3f + ei * 1.4f) * 0.035f) * dtF
+                        if (ey < -0.04f) {
+                            ey = 1.03f
+                            ex = (ex + 0.37f) % 1f
+                        }
+                        if (ex < -0.02f) ex = 1.02f
+                        if (ex > 1.02f) ex = -0.02f
+                        fireEmbers[b] = ex
+                        fireEmbers[b + 1] = ey
+                    }
+                    val life = ey.coerceIn(0f, 1f)
+                    val emberRgb = if (ei % 3 == 0) 0x00FDE047 else if (ei % 3 == 1) 0x00FB923C else 0x00EF4444
+                    val emberAlpha = (life * (0x7A + (ei % 4) * 0x16) * overlayBudget).toInt().coerceIn(0, 0xDF)
+                    motionParticlePaint.color = (emberAlpha shl 24) or emberRgb
+                    canvas.drawCircle(ex * fw, ey * fh, rad, motionParticlePaint)
+                }
+                if (animatorsEnabled) needsMotionFrame = true
             }
             if (activeTheme.hasPressEffect(PressEffect.DRIFT_PARTICLES) && host.width > 0f && host.height > 0f) {
                 val dtSec = if (lastParticleStepMs == 0L) 0.016f
@@ -2747,40 +2960,48 @@ class KeycapPaintPipeline(
                         activeTheme.id == com.lekhani.android.theme.ThemeRegistry.ID_TYPING_HEATMAP ||
                             activeTheme.id == com.lekhani.android.theme.ThemeRegistry.ID_TYPING_HEATMAP_DARK
                     val heatColor = if (isDedicatedHeatmap) {
+                        // 4-stop thermal palette: cool blue -> cyan/teal -> amber -> hot crimson
                         if (activeTheme.isDark) {
-                            if (heat < 0.5f) {
-                                androidx.core.graphics.ColorUtils.blendARGB(0x38FDE68A, 0x55F59E0B, heat * 2f)
-                            } else {
-                                androidx.core.graphics.ColorUtils.blendARGB(0x55F59E0B, 0x66EF4444, (heat - 0.5f) * 2f)
+                            when {
+                                heat < 0.33f -> androidx.core.graphics.ColorUtils.blendARGB(0x303B82F6, 0x4506B6D4, heat / 0.33f)
+                                heat < 0.66f -> androidx.core.graphics.ColorUtils.blendARGB(0x4506B6D4, 0x60F59E0B, (heat - 0.33f) / 0.33f)
+                                else -> androidx.core.graphics.ColorUtils.blendARGB(0x60F59E0B, 0x7AEF4444, (heat - 0.66f) / 0.34f)
                             }
                         } else {
-                            if (heat < 0.5f) {
-                                androidx.core.graphics.ColorUtils.blendARGB(0x4CFDE68A, 0x70F59E0B, heat * 2f)
-                            } else {
-                                androidx.core.graphics.ColorUtils.blendARGB(0x70F59E0B, 0x80EF4444.toInt(), (heat - 0.5f) * 2f)
+                            when {
+                                heat < 0.33f -> androidx.core.graphics.ColorUtils.blendARGB(0x2E2563EB, 0x480D9488, heat / 0.33f)
+                                heat < 0.66f -> androidx.core.graphics.ColorUtils.blendARGB(0x480D9488, 0x6AD97706, (heat - 0.33f) / 0.33f)
+                                else -> androidx.core.graphics.ColorUtils.blendARGB(0x6AD97706, 0x86DC2626.toInt(), (heat - 0.66f) / 0.34f)
                             }
                         }
                     } else {
-                        val lowAlpha = if (activeTheme.isDark) 0x2E else 0x26
-                        val midAlpha = if (activeTheme.isDark) 0x58 else 0x4A
-                        val hiAlpha = if (activeTheme.isDark) 0x7A else 0x6B
+                        // Non-heatmap themes: cool muted low end -> theme accent mid -> warm coral/red peak
+                        val shapedHeat = heat * kotlin.math.sqrt(heat) // heat^1.5 separates cold vs hot keys
+                        val lowAlpha = if (activeTheme.isDark) 0x26 else 0x20
+                        val midAlpha = if (activeTheme.isDark) 0x52 else 0x44
+                        val hiAlpha = if (activeTheme.isDark) 0x7E else 0x6E
+                        val coolColor = androidx.core.graphics.ColorUtils.blendARGB(
+                            activeTheme.accentColor,
+                            0xFF38BDF8.toInt(),
+                            0.45f,
+                        )
                         val baseAccent = if (activeTheme.isDark) {
                             activeTheme.accentColor
                         } else {
                             androidx.core.graphics.ColorUtils.blendARGB(activeTheme.accentColor, 0xFF000000.toInt(), 0.14f)
                         }
-                        val hotColor = androidx.core.graphics.ColorUtils.blendARGB(baseAccent, 0xFFEF4444.toInt(), 0.45f)
-                        if (heat < 0.5f) {
+                        val hotColor = androidx.core.graphics.ColorUtils.blendARGB(baseAccent, 0xFFEF4444.toInt(), 0.68f)
+                        if (shapedHeat < 0.5f) {
                             androidx.core.graphics.ColorUtils.blendARGB(
-                                androidx.core.graphics.ColorUtils.setAlphaComponent(baseAccent, lowAlpha),
+                                androidx.core.graphics.ColorUtils.setAlphaComponent(coolColor, lowAlpha),
                                 androidx.core.graphics.ColorUtils.setAlphaComponent(baseAccent, midAlpha),
-                                heat * 2f,
+                                shapedHeat * 2f,
                             )
                         } else {
                             androidx.core.graphics.ColorUtils.blendARGB(
                                 androidx.core.graphics.ColorUtils.setAlphaComponent(baseAccent, midAlpha),
                                 androidx.core.graphics.ColorUtils.setAlphaComponent(hotColor, hiAlpha),
-                                (heat - 0.5f) * 2f,
+                                (shapedHeat - 0.5f) * 2f,
                             )
                         }
                     }
