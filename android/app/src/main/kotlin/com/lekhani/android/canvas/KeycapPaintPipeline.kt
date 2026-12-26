@@ -1434,39 +1434,44 @@ class KeycapPaintPipeline(
                     val t = if (!isMotionEnabled(host)) {
                         0.4f
                     } else {
-                        (SystemClock.uptimeMillis() % 28000L) / 28000f * (2f * Math.PI.toFloat())
+                        (SystemClock.uptimeMillis() % 9000L) / 9000f * (2f * Math.PI.toFloat())
                     }
                     val lfW = lw.toFloat()
                     val lfH = lh.toFloat()
-                    val baseR = maxOf(lfW, lfH) * 0.34f
+                    val baseR = maxOf(lfW, lfH) * 0.36f
+                    val tx = (host.tiltTracker?.springTiltX ?: 0f) * lfW * 0.14f
+                    val ty = (host.tiltTracker?.springTiltY ?: 0f) * lfH * 0.12f
                     lBmp.eraseColor(Color.TRANSPARENT)
 
-                    // Render 3 soft liquid ribbons at ¼-res (16× lower fill-rate) and blit bilinearly
-                    auroraBlobMatrix.setScale(baseR * 2.15f, baseR * 0.92f)
-                    auroraBlobMatrix.postRotate(-18f + 4f * kotlin.math.sin(t * 0.7f))
+                    // Render 3 lively morphing liquid ribbons at ¼-res (16× lower fill-rate) and blit bilinearly
+                    val b1Scale = 1f + 0.14f * kotlin.math.sin(t * 1.3f)
+                    auroraBlobMatrix.setScale(baseR * 2.15f * b1Scale, baseR * 0.96f / b1Scale)
+                    auroraBlobMatrix.postRotate(-18f + 16f * kotlin.math.sin(t * 0.9f))
                     auroraBlobMatrix.postTranslate(
-                        lfW * (0.20f + 0.10f * kotlin.math.cos(t)),
-                        lfH * (0.24f + 0.10f * kotlin.math.sin(t * 1.1f)),
+                        lfW * (0.28f + 0.24f * kotlin.math.cos(t)) + tx,
+                        lfH * (0.30f + 0.20f * kotlin.math.sin(t * 1.2f)) + ty,
                     )
                     auroraBlobCyan.setLocalMatrix(auroraBlobMatrix)
                     auroraBlobPaint.shader = auroraBlobCyan
                     lCanvas!!.drawRect(0f, 0f, lfW, lfH, auroraBlobPaint)
 
-                    auroraBlobMatrix.setScale(baseR * 2.0f, baseR * 0.88f)
-                    auroraBlobMatrix.postRotate(16f + 3.5f * kotlin.math.cos(t * 0.6f))
+                    val b2Scale = 1f + 0.13f * kotlin.math.cos(t * 1.1f + 0.8f)
+                    auroraBlobMatrix.setScale(baseR * 2.05f * b2Scale, baseR * 0.92f / b2Scale)
+                    auroraBlobMatrix.postRotate(16f + 15f * kotlin.math.cos(t * 0.8f))
                     auroraBlobMatrix.postTranslate(
-                        lfW * (0.82f + 0.09f * kotlin.math.sin(t * 0.9f + 1.4f)),
-                        lfH * (0.72f + 0.12f * kotlin.math.cos(t * 1.0f)),
+                        lfW * (0.72f + 0.22f * kotlin.math.sin(t * 1.0f + 1.4f)) - tx * 0.8f,
+                        lfH * (0.68f + 0.20f * kotlin.math.cos(t * 1.1f)) - ty * 0.8f,
                     )
                     auroraBlobViolet.setLocalMatrix(auroraBlobMatrix)
                     auroraBlobPaint.shader = auroraBlobViolet
                     lCanvas.drawRect(0f, 0f, lfW, lfH, auroraBlobPaint)
 
-                    auroraBlobMatrix.setScale(baseR * 1.85f, baseR * 0.82f)
-                    auroraBlobMatrix.postRotate(-8f + 3f * kotlin.math.sin(t * 0.5f + 2.0f))
+                    val b3Scale = 1f + 0.15f * kotlin.math.sin(t * 1.0f + 2.2f)
+                    auroraBlobMatrix.setScale(baseR * 1.95f * b3Scale, baseR * 0.88f / b3Scale)
+                    auroraBlobMatrix.postRotate(-8f + 18f * kotlin.math.sin(t * 0.7f + 2.0f))
                     auroraBlobMatrix.postTranslate(
-                        lfW * (0.48f + 0.14f * kotlin.math.cos(t * 0.8f + 3.1f)),
-                        lfH * (0.88f + 0.08f * kotlin.math.sin(t * 1.2f + 2.2f)),
+                        lfW * (0.50f + 0.26f * kotlin.math.cos(t * 0.9f + 3.1f)) + tx * 0.6f,
+                        lfH * (0.78f + 0.18f * kotlin.math.sin(t * 1.4f + 2.2f)) + ty * 0.6f,
                     )
                     auroraBlobEmerald.setLocalMatrix(auroraBlobMatrix)
                     auroraBlobPaint.shader = auroraBlobEmerald
@@ -2284,7 +2289,7 @@ class KeycapPaintPipeline(
             activeTheme.surfaceStyle == KeySurfaceStyle.CONSTELLATION_DRIFT
         ) {
             if (animatorsEnabled) {
-                host.postInvalidateDelayed(33L)
+                host.postInvalidateDelayed(16L)
             }
         }
 
