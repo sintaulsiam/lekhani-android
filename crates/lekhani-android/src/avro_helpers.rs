@@ -374,39 +374,9 @@ pub fn has_override_word(key: &str) -> bool {
 }
 
 /// Collapses repeated characters (3+ identical consecutive characters) in chat typing.
-/// E.g. "haaa" -> "ha", "naaa" -> "na", "oneeeek" -> "onek", "plzzz" -> "plz".
+/// Delegates to upstream `lekhani_core::phonetic::text_utils::collapse_elongation`.
 pub fn collapse_elongation(input: &str) -> Option<String> {
-    let chars: Vec<char> = input.chars().collect();
-    if chars.len() < 3 {
-        return None;
-    }
-
-    let mut has_elongation = false;
-    let mut collapsed = String::with_capacity(chars.len());
-    let mut i = 0;
-    while i < chars.len() {
-        let ch = chars[i];
-        let mut count = 1;
-        while i + count < chars.len() && chars[i + count].eq_ignore_ascii_case(&ch) {
-            count += 1;
-        }
-
-        if count >= 3 {
-            has_elongation = true;
-            collapsed.push(ch);
-        } else {
-            for j in 0..count {
-                collapsed.push(chars[i + j]);
-            }
-        }
-        i += count;
-    }
-
-    if has_elongation {
-        Some(collapsed)
-    } else {
-        None
-    }
+    lekhani_core::phonetic::text_utils::collapse_elongation(input)
 }
 
 /// Bidirectional contextual homophone disambiguation accepting an optional following word (`right_word`).

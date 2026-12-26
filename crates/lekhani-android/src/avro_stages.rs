@@ -5,29 +5,9 @@ use crate::avro::{
 
 /// Detects social media mentions (@user) and hashtags (#tag) to preserve verbatim ASCII handles
 /// while still providing the phonetic transliteration as a secondary candidate.
+/// Delegates to upstream `lekhani_core::phonetic::text_utils::resolve_social_mention_or_hashtag`.
 pub fn resolve_social_mention_or_hashtag(input: &str) -> Option<(String, Vec<String>)> {
-    if !input.starts_with('@') && !input.starts_with('#') {
-        return None;
-    }
-    let prefix = &input[..1];
-    let remainder = &input[1..];
-    if remainder.is_empty() {
-        return Some((input.to_string(), vec![input.to_string()]));
-    }
-    let (b_primary, b_cands) = transliterate_avro(remainder);
-    let mut candidates = vec![input.to_string()];
-    if !b_primary.is_empty() && b_primary != remainder {
-        candidates.push(format!("{}{}", prefix, b_primary));
-    }
-    for c in b_cands {
-        if c != remainder {
-            let cand = format!("{}{}", prefix, c);
-            if !candidates.contains(&cand) {
-                candidates.push(cand);
-            }
-        }
-    }
-    Some((input.to_string(), candidates))
+    lekhani_core::phonetic::text_utils::resolve_social_mention_or_hashtag(input, transliterate_avro)
 }
 
 /// Returns true when a Bengali stem ends in a vowel sign, independent vowel, or anusvara
