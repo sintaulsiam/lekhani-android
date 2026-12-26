@@ -1184,11 +1184,30 @@ fun ThemeStudioSheet(
                         onRippleStyleSelected = { style ->
                             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                             previewRippleStyle = style.name
+                            // Auto-save immediately when tweaking the currently active theme
+                            if (selectedThemeId == theme.id &&
+                                theme.isRgbChroma &&
+                                theme.chromaMode == com.lekhani.android.theme.ChromaMode.REACTIVE_RIPPLE
+                            ) {
+                                val nextOverride = if (style == theme.rippleStyle) "" else style.name
+                                prefs.setRippleOverrideForTheme(theme.id, nextOverride)
+                                rippleOverrideVersion++
+                                prefs.clearThemePreview()
+                                onThemeChanged?.invoke(theme.id)
+                            }
                         },
                         selectedEffectsMask = effectiveEffectsMask,
                         onEffectsMaskChanged = { mask ->
                             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                             previewEffectsMask = mask
+                            // Auto-save immediately when tweaking the currently active theme
+                            if (selectedThemeId == theme.id) {
+                                val nextEffectsOverride = if (mask == theme.pressEffectsMask) null else mask
+                                prefs.setEffectsOverrideForTheme(theme.id, nextEffectsOverride)
+                                effectsOverrideVersion++
+                                prefs.clearThemePreview()
+                                onThemeChanged?.invoke(theme.id)
+                            }
                         },
                         isTestingLive = isTestingLive,
                         onToggleTestingLive = { isTestingLive = !isTestingLive },
