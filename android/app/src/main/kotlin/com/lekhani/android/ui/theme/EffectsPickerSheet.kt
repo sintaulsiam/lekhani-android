@@ -107,6 +107,7 @@ internal fun EffectsPickerSheet(
         listOf(
             EffectOption(PressEffect.LIQUID_FLUID, Icons.Filled.WaterDrop),
             EffectOption(PressEffect.WATER_BASIN, Icons.Filled.Waves),
+            EffectOption(PressEffect.WATER_RIPPLES, Icons.Filled.BlurOn),
             EffectOption(PressEffect.FIRE_GLOW, Icons.Filled.LocalFireDepartment),
             EffectOption(PressEffect.FERRO_PULL, Icons.Filled.Vibration),
             EffectOption(PressEffect.HOURGLASS_SAND, Icons.Filled.Grain),

@@ -101,7 +101,8 @@ enum class PressEffect(val titleBengali: String, val titleEnglish: String, val b
     HOURGLASS_SAND("বালুঘড়ি", "Hourglass Sand", 1 shl 18),
     FLORAL_CORNERS("রিকশা ফুল", "Floral Corners", 1 shl 19),
     WATER_BASIN("অ্যাকোয়ারিয়াম", "Water Basin", 1 shl 20),
-    FIRE_GLOW("অগ্নিশিখা", "Fire Ember", 1 shl 21);
+    FIRE_GLOW("অগ্নিশিখা", "Fire Ember", 1 shl 21),
+    WATER_RIPPLES("জলতরঙ্গ", "Water Ripples", 1 shl 22);
 
     companion object {
         /** Mutually exclusive press transform bits (none: JELLY_SQUASH and KEY_TILT compose cleanly). */
@@ -111,7 +112,8 @@ enum class PressEffect(val titleBengali: String, val titleEnglish: String, val b
         val SENSOR_MASK: Int =
             LIQUID_FLUID.bit or GLASS_GLINT.bit or DEPTH_PARALLAX.bit or PRISM_FOIL.bit or
                 DRIFT_PARTICLES.bit or SHAKE_JIGGLE.bit or RAIN_ON_GLASS.bit or
-                FERRO_PULL.bit or HOURGLASS_SAND.bit or WATER_BASIN.bit or FIRE_GLOW.bit
+                FERRO_PULL.bit or HOURGLASS_SAND.bit or WATER_BASIN.bit or FIRE_GLOW.bit or
+                WATER_RIPPLES.bit
 
         /** Toggles an effect on/off while keeping motion transforms mutually exclusive. */
         fun toggleInMask(currentMask: Int, effect: PressEffect): Int {
@@ -2846,27 +2848,29 @@ object ThemeRegistry {
         id = ID_RIPPLE_POND,
         nameBengali = "রিপল পন্ড",
         nameEnglish = "Ripple Pond",
-        backgroundColor = 0xFF08262D.toInt(),
-        keyNormalColor = 0xFF24505A.toInt(),
-        keyShiftColor = 0xFF2F6B68.toInt(),
-        keySpaceColor = 0xFF24505A.toInt(),
-        keyHasantaColor = 0xFF2F6B68.toInt(),
-        keyBorderColor = 0x409FE8E0.toInt(),
-        labelColor = 0xFFEFFFFC.toInt(),
-        labelDimColor = 0xFFB7DDD9.toInt(),
-        accentColor = 0xFF9FE8E0.toInt(),
-        rippleColor = 0xCC9FE8E0.toInt(),
-        glideStrokeColor = 0xFF9FE8E0.toInt(),
-        glideGlowColor = 0x339FE8E0.toInt(),
+        backgroundColor = 0xFF07232B.toInt(),
+        bgGradStart = 0xFF051C24.toInt(),
+        bgGradEnd = 0xFF0B3540.toInt(),
+        bgGradAngle = 160f,
+        keyNormalColor = 0x4E1B4B57.toInt(),
+        keyShiftColor = 0x64235E69.toInt(),
+        keySpaceColor = 0x561E515E.toInt(),
+        keyHasantaColor = 0x6C2A6E74.toInt(),
+        keyBorderColor = 0x3A9FE8E0.toInt(),
+        labelColor = 0xFFF0FFFC.toInt(),
+        labelDimColor = 0xFFBDE8E3.toInt(),
+        accentColor = 0xFF5EEAD4.toInt(),
+        rippleColor = 0x445EEAD4.toInt(),
+        glideStrokeColor = 0xFF99F6E4.toInt(),
+        glideGlowColor = 0x3A2DD4BF.toInt(),
         isDark = true,
-        isRgbChroma = true,
-        chromaMode = ChromaMode.REACTIVE_RIPPLE,
-        rippleStyle = RippleStyle.RING,
-        rippleDurationMs = 450,
-        rippleHueStep = 0f,
-        rippleRadiusScale = 1.0f,
-        cornerRadiusScale = 1.6f,
-        category = ThemeCategory.RGB_CHROMA,
+        surfaceStyle = KeySurfaceStyle.FROSTED_GLASS,
+        pressEffectsMask = PressEffect.WATER_RIPPLES.bit or PressEffect.GLASS_GLINT.bit or PressEffect.DEPTH_PARALLAX.bit,
+        cornerRadiusScale = 1.2f,
+        borderWidthDp = 0.75f,
+        hapticDurationMs = 8,
+        category = ThemeCategory.GLASS_GRADIENT,
+        keyShadowDp = 1.2f,
     )
 
     val THEME_LENGTH_METER = KeyboardTheme(

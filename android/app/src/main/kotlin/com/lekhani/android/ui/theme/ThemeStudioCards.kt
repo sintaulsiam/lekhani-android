@@ -1769,6 +1769,7 @@ internal fun pressEffectHint(effect: com.lekhani.android.theme.PressEffect, isEn
         com.lekhani.android.theme.PressEffect.HOURGLASS_SAND -> if (isEnglish) "Golden sand drifts and tumbles with tilt" else "কাত বা ঝাঁকালে সোনালি বালি ঝরে পড়ে"
         com.lekhani.android.theme.PressEffect.FLORAL_CORNERS -> if (isEnglish) "Rickshaw-art floral rosettes on corners" else "কোণায় রঙিন রিকশা আর্ট ফুলের নকশা"
         com.lekhani.android.theme.PressEffect.WATER_BASIN -> if (isEnglish) "Background water tank rippling under taps" else "কীবোর্ডের পেছনে পানির ঢেউ ও স্প্ল্যাশ"
+        com.lekhani.android.theme.PressEffect.WATER_RIPPLES -> if (isEnglish) "Top-down pond surface with overlapping ripples" else "পানির উপরিভাগে ট্যাপ করলে ছড়ানো ঢেউ"
         com.lekhani.android.theme.PressEffect.FIRE_GLOW -> if (isEnglish) "Flickering hearth glow with rising embers" else "নিচে জ্বলন্ত আগুনের আভা ও উড়ন্ত স্ফুলিঙ্গ"
     }
 

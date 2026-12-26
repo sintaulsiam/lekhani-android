@@ -294,6 +294,26 @@ class KeycapPaintPipeline(
     private var basinShader: LinearGradient? = null
     private var basinShaderAccentCached = 0
     private var basinShaderDarkCached = false
+    // Dedicated top-down WATER_RIPPLES pool (6 overlapping concentric ripples, zero-alloc)
+    private val pondRippleCount = 6
+    private val pondRippleX = FloatArray(6)
+    private val pondRippleY = FloatArray(6)
+    private val pondRippleStartMs = LongArray(6)
+    private val pondRippleStrength = FloatArray(6)
+    private var pondRippleCursor = 0
+    private var pondLastPressedKey = -1
+    private var pondLastShakeMs = 0L
+    private val pondCausticMatrix = Matrix()
+    private val pondCausticShader = android.graphics.RadialGradient(
+        0f, 0f, 140f,
+        intArrayOf(0x2A99F6E4, 0x102DD4BF, 0x00000000),
+        floatArrayOf(0f, 0.52f, 1f),
+        Shader.TileMode.CLAMP,
+    )
+    private val pondCausticPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        shader = pondCausticShader
+    }
     private val basinFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     // Dedicated FIRE_GLOW state: 22 rising ember sparks [xNorm, yNorm, speed, radiusDp]
     private var lastFireStepMs = 0L
@@ -1592,7 +1612,8 @@ class KeycapPaintPipeline(
         val stackedOverlayBits = PressEffect.LIQUID_FLUID.bit or PressEffect.GLASS_GLINT.bit or
             PressEffect.PRISM_FOIL.bit or PressEffect.RAIN_ON_GLASS.bit or PressEffect.DRIFT_PARTICLES.bit or
             PressEffect.HOURGLASS_SAND.bit or PressEffect.INK_BLOOM.bit or PressEffect.STARFIELD_LINES.bit or
-            PressEffect.FOCUS_LAMP.bit or PressEffect.WATER_BASIN.bit or PressEffect.FIRE_GLOW.bit
+            PressEffect.FOCUS_LAMP.bit or PressEffect.WATER_BASIN.bit or PressEffect.FIRE_GLOW.bit or
+            PressEffect.WATER_RIPPLES.bit
         val activeOverlayCount = Integer.bitCount(activeTheme.pressEffectsMask and stackedOverlayBits)
         val overlayBudget = when {
             activeOverlayCount <= 2 -> 1.0f
@@ -1618,6 +1639,81 @@ class KeycapPaintPipeline(
             motionLastPressedKey = host.pressedKeyIndex
             if (tiltTracker.step(frameNowMs, animatorsEnabled)) {
                 needsMotionFrame = true
+            }
+            // Top-down full-field WATER_RIPPLES surface (caustic shimmer + overlapping concentric rings)
+            if (activeTheme.hasPressEffect(PressEffect.WATER_RIPPLES) && host.width > 0f && host.height > 0f) {
+                val pw = host.width
+                val ph = host.height
+                val tSec = frameNowMs / 1000f
+                // Spawn a new concentric ripple on each distinct key press (or demo burst)
+                val pIdx = if (host.pressedKeyIndex in host.resolvedKeys.indices) host.pressedKeyIndex
+                else if (demoEffectKeyIndex in host.resolvedKeys.indices && (frameNowMs - demoEffectStartMs) in 0L..120L) demoEffectKeyIndex
+                else -1
+                if (pIdx >= 0 && pIdx != pondLastPressedKey) {
+                    val pk = host.resolvedKeys[pIdx]
+                    val slot = pondRippleCursor % pondRippleCount
+                    pondRippleCursor++
+                    pondRippleX[slot] = pk.bounds.centerX() / pw
+                    pondRippleY[slot] = pk.bounds.centerY() / ph
+                    pondRippleStartMs[slot] = frameNowMs
+                    pondRippleStrength[slot] = 1.0f
+                }
+                pondLastPressedKey = pIdx
+                // Soft random surface disturbance droplets when phone shakes
+                if (tiltTracker.sloshAmp > 0.36f && frameNowMs - pondLastShakeMs > 180L) {
+                    pondLastShakeMs = frameNowMs
+                    val slot = pondRippleCursor % pondRippleCount
+                    pondRippleCursor++
+                    pondRippleX[slot] = (((frameNowMs * 37L) % 86L) + 7L) / 100f
+                    pondRippleY[slot] = (((frameNowMs * 53L) % 82L) + 9L) / 100f
+                    pondRippleStartMs[slot] = frameNowMs
+                    pondRippleStrength[slot] = (tiltTracker.sloshAmp * 0.72f).coerceIn(0.35f, 0.85f)
+                }
+                // Subtle full-field underwater caustic pools drifting with phone tilt
+                val shiftX = tiltTracker.springTiltX * pw * 0.08f
+                val shiftY = tiltTracker.springTiltY * ph * 0.08f
+                pondCausticPaint.alpha = (overlayBudget * (if (activeTheme.isDark) 0xA8 else 0x70)).toInt().coerceIn(0, 0xCC)
+                for (ci in 0 until 4) {
+                    val cx = pw * (0.20f + ci * 0.21f + kotlin.math.sin(tSec * (0.35f + ci * 0.09f) + ci * 1.9f) * 0.07f) + shiftX
+                    val cy = ph * (0.28f + (ci % 2) * 0.44f + kotlin.math.cos(tSec * (0.28f + ci * 0.07f) + ci * 2.3f) * 0.09f) + shiftY
+                    val sc = (pw * (0.24f + (ci % 2) * 0.08f)) / 140f
+                    pondCausticMatrix.setScale(sc, sc * 0.85f)
+                    pondCausticMatrix.postTranslate(cx, cy)
+                    pondCausticShader.setLocalMatrix(pondCausticMatrix)
+                    canvas.drawRect(0f, 0f, pw, ph, pondCausticPaint)
+                }
+                // Overlapping concentric expanding water ripples (3 rings per tap: bright crest + trough + echo)
+                val maxRadius = maxOf(pw, ph) * 0.56f
+                val crestRgb = if (activeTheme.isDark) 0x00CCFBF1 else (activeTheme.accentColor and 0x00FFFFFF)
+                val troughRgb = if (activeTheme.isDark) 0x00021D24 else 0x000E7490
+                for (ri in 0 until pondRippleCount) {
+                    val st = pondRippleStartMs[ri]
+                    if (st <= 0L) continue
+                    val age = frameNowMs - st
+                    if (age !in 0L..1450L) continue
+                    val str = pondRippleStrength[ri]
+                    val cx = pondRippleX[ri] * pw
+                    val cy = pondRippleY[ri] * ph
+                    for (ringIdx in 0 until 3) {
+                        val rAge = age - ringIdx * 135L
+                        if (rAge <= 0L || rAge > 1180L) continue
+                        val p = rAge / 1180f
+                        val ease = 1f - (1f - p) * (1f - p)
+                        val radius = (8f + ease * maxRadius) * density / maxOf(density, 1f)
+                        val fade = (1f - p) * (1f - ringIdx * 0.24f) * str
+                        if (fade <= 0.02f) continue
+                        // Dark inner trough for real 3D water depth
+                        motionMeniscusShadowPaint.strokeWidth = (2.2f * (1f - p * 0.4f)) * density
+                        motionMeniscusShadowPaint.color = ((fade * (if (activeTheme.isDark) 0x52 else 0x36)).toInt().coerceIn(0, 0x60) shl 24) or troughRgb
+                        canvas.drawCircle(cx, cy, (radius - 2.2f * density).coerceAtLeast(1f), motionMeniscusShadowPaint)
+                        // Bright outer wave crest
+                        motionMeniscusPaint.strokeWidth = (2.0f * (1f - p * 0.5f) + 0.5f) * density
+                        motionMeniscusPaint.color = ((fade * overlayBudget * (if (activeTheme.isDark) 0xA8 else 0x8E)).toInt().coerceIn(0, 0xC0) shl 24) or crestRgb
+                        canvas.drawCircle(cx, cy, radius, motionMeniscusPaint)
+                    }
+                    if (animatorsEnabled) needsMotionFrame = true
+                }
+                if (animatorsEnabled) needsMotionFrame = true
             }
             // Background full-keyboard WATER_BASIN (continuous shared tank behind keycaps)
             if (activeTheme.hasPressEffect(PressEffect.WATER_BASIN) && host.width > 0f && host.height > 0f) {

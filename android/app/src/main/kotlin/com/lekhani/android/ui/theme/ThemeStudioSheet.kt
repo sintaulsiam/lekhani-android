@@ -310,6 +310,7 @@ fun ThemeStudioSheet(
                 if (t.hasPressEffect(com.lekhani.android.theme.PressEffect.HOURGLASS_SAND)) append(" hourglass sand dust gold বালুঘড়ি বালি")
                 if (t.hasPressEffect(com.lekhani.android.theme.PressEffect.FLORAL_CORNERS)) append(" floral rickshaw flower petal ফুল রিকশা")
                 if (t.hasPressEffect(com.lekhani.android.theme.PressEffect.WATER_BASIN)) append(" basin aquarium tank water pool পানি অ্যাকোয়ারিয়াম")
+                if (t.hasPressEffect(com.lekhani.android.theme.PressEffect.WATER_RIPPLES)) append(" ripple pond surface topdown water পুকুর জলতরঙ্গ ঢেউ")
                 if (t.hasPressEffect(com.lekhani.android.theme.PressEffect.FIRE_GLOW)) append(" fire flame ember hearth lava আগুন শিখা")
             }
             val haystack = buildString {
