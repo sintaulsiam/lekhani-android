@@ -269,8 +269,13 @@ fun DictionaryManagementSheet(
                             )
                         }
                     } else if (selectedSubTab == 2) {
-                        val hasAnyMemory = learnedWordsCount > 0 ||
-                            learnerSnapshot.observingCounts.isNotEmpty() ||
+                        val threshold = learnerSnapshot.autoLearnThreshold.coerceAtLeast(1)
+                        val knownWords = learnerSnapshot.learnedWords.toSet() + learnerSnapshot.customUserWords
+                        val hasPendingObserving = learnerSnapshot.observingCounts.any { (w, c) ->
+                            w !in knownWords && c in 1 until threshold
+                        }
+                        val hasAnyMemory = learnerSnapshot.learnedWords.any { it !in learnerSnapshot.customUserWords } ||
+                            hasPendingObserving ||
                             learnerSnapshot.candidateMemory.isNotEmpty() ||
                             learnerSnapshot.inputErrorMap.isNotEmpty() ||
                             learnerSnapshot.userBigrams.isNotEmpty()
@@ -800,8 +805,13 @@ fun DictionaryManagementSheet(
                 // ── TAB 2: Learned Typing Memory ────────────────────────────────
                 2 -> {
                     val threshold = learnerSnapshot.autoLearnThreshold.coerceAtLeast(1)
-                    val learnedList = remember(learnerSnapshot) {
-                        learnerSnapshot.learnedWords.distinct()
+                    val customWordSet = remember(learnerSnapshot) {
+                        learnerSnapshot.customUserWords.toHashSet()
+                    }
+                    val learnedList = remember(learnerSnapshot, customWordSet) {
+                        learnerSnapshot.learnedWords
+                            .filterNot { it in customWordSet }
+                            .distinct()
                     }
                     val observingList = remember(learnerSnapshot, threshold) {
                         val knownWords = HashSet<String>(
