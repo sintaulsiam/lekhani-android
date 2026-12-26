@@ -2357,7 +2357,7 @@ class LekhaniInputMethodService : InputMethodService() {
     private fun openClipboardEditor() {
         try {
             val intent = Intent(this, com.lekhani.android.ui.LekhaniSettingsActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 putExtra(com.lekhani.android.ui.LekhaniSettingsActivity.EXTRA_OPEN_CLIPBOARD, true)
             }
             startActivity(intent)
@@ -4249,7 +4249,7 @@ class LekhaniInputMethodService : InputMethodService() {
             }
             KeyboardPreferences.ToolbarTool.DICTIONARY -> {
                 val intent = Intent(this, LekhaniSettingsActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                     putExtra(LekhaniSettingsActivity.EXTRA_OPEN_DICTIONARY, true)
                 }
                 startActivity(intent)
@@ -4291,7 +4291,7 @@ class LekhaniInputMethodService : InputMethodService() {
             }
             KeyboardPreferences.ToolbarTool.SETTINGS -> {
                 val intent = Intent(this, LekhaniSettingsActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 }
                 startActivity(intent)
             }
