@@ -304,9 +304,12 @@ class KeycapPaintPipeline(
     private var pondLastPressedKey = -1
     private var pondLastShakeMs = 0L
     private val pondCausticMatrix = Matrix()
+    private val pondCausticPath = Path()
+    private val pondRipplePath = Path()
+    private val pondRippleArcRect = RectF()
     private val pondCausticShader = android.graphics.RadialGradient(
         0f, 0f, 140f,
-        intArrayOf(0x2A99F6E4, 0x102DD4BF, 0x00000000),
+        intArrayOf(0x3299F6E4, 0x162DD4BF, 0x00000000),
         floatArrayOf(0f, 0.52f, 1f),
         Shader.TileMode.CLAMP,
     )
@@ -1669,12 +1672,12 @@ class KeycapPaintPipeline(
                     pondRippleStartMs[slot] = frameNowMs
                     pondRippleStrength[slot] = (tiltTracker.sloshAmp * 0.72f).coerceIn(0.35f, 0.85f)
                 }
-                // Subtle full-field underwater caustic pools drifting with phone tilt
-                val shiftX = tiltTracker.springTiltX * pw * 0.08f
-                val shiftY = tiltTracker.springTiltY * ph * 0.08f
-                pondCausticPaint.alpha = (overlayBudget * (if (activeTheme.isDark) 0xA8 else 0x70)).toInt().coerceIn(0, 0xCC)
+                // Layered underwater caustic depth pools + shimmering wave-ribbon mesh drifting with phone tilt
+                val shiftX = tiltTracker.springTiltX * pw * 0.10f
+                val shiftY = tiltTracker.springTiltY * ph * 0.10f
+                pondCausticPaint.alpha = (overlayBudget * (if (activeTheme.isDark) 0x99 else 0x64)).toInt().coerceIn(0, 0xC0)
                 for (ci in 0 until 4) {
-                    val cx = pw * (0.20f + ci * 0.21f + kotlin.math.sin(tSec * (0.35f + ci * 0.09f) + ci * 1.9f) * 0.07f) + shiftX
+                    val cx = pw * (0.18f + ci * 0.22f + kotlin.math.sin(tSec * (0.35f + ci * 0.09f) + ci * 1.9f) * 0.07f) + shiftX
                     val cy = ph * (0.28f + (ci % 2) * 0.44f + kotlin.math.cos(tSec * (0.28f + ci * 0.07f) + ci * 2.3f) * 0.09f) + shiftY
                     val sc = (pw * (0.24f + (ci % 2) * 0.08f)) / 140f
                     pondCausticMatrix.setScale(sc, sc * 0.85f)
@@ -1682,34 +1685,108 @@ class KeycapPaintPipeline(
                     pondCausticShader.setLocalMatrix(pondCausticMatrix)
                     canvas.drawRect(0f, 0f, pw, ph, pondCausticPaint)
                 }
-                // Overlapping concentric expanding water ripples (3 rings per tap: bright crest + trough + echo)
-                val maxRadius = maxOf(pw, ph) * 0.56f
-                val crestRgb = if (activeTheme.isDark) 0x00CCFBF1 else (activeTheme.accentColor and 0x00FFFFFF)
-                val troughRgb = if (activeTheme.isDark) 0x00021D24 else 0x000E7490
+                // Crossing sinusoidal caustic light filaments (reads immediately as refracted water!)
+                val causticRgb = if (activeTheme.isDark) 0x0099F6E4 else (activeTheme.accentColor and 0x00FFFFFF)
+                motionMeniscusPaint.strokeWidth = 1.15f * density
+                val filamentAlpha = ((if (activeTheme.isDark) 0x26 else 0x1E) * overlayBudget).toInt().coerceIn(0, 0x36)
+                motionMeniscusPaint.color = (filamentAlpha shl 24) or causticRgb
+                val rowCount = 6
+                val segs = 14
+                for (row in 0 until rowCount) {
+                    val baseY = (row + 0.5f) / rowCount * ph
+                    val dir = if (row % 2 == 0) 1f else -1f
+                    pondCausticPath.reset()
+                    for (s in 0..segs) {
+                        val u = s.toFloat() / segs
+                        val x = u * pw
+                        val wave = kotlin.math.sin(u * 9.42f + tSec * 0.85f * dir + row * 1.3f + tiltTracker.springTiltX * 2.2f) * (7.5f * density) +
+                            kotlin.math.cos(u * 15.7f - tSec * 0.55f + row * 2.1f) * (3.2f * density)
+                        val y = baseY + wave + shiftY * 0.35f
+                        if (s == 0) pondCausticPath.moveTo(x, y) else pondCausticPath.lineTo(x, y)
+                    }
+                    canvas.drawPath(pondCausticPath, motionMeniscusPaint)
+                }
+                // Overlapping organic water ripples (sinusoidally warped ring + directional sunlit arc + trough + glints)
+                val maxRadius = maxOf(pw, ph) * 0.58f
+                val crestRgb = if (activeTheme.isDark) 0x00E0F2FE else (activeTheme.accentColor and 0x00FFFFFF)
+                val troughRgb = if (activeTheme.isDark) 0x00021A22 else 0x000E7490
+                val lightAngleOffset = tiltTracker.springTiltX * 28f
+                val ringSegs = 24
                 for (ri in 0 until pondRippleCount) {
                     val st = pondRippleStartMs[ri]
                     if (st <= 0L) continue
                     val age = frameNowMs - st
-                    if (age !in 0L..1450L) continue
+                    if (age !in 0L..1500L) continue
                     val str = pondRippleStrength[ri]
                     val cx = pondRippleX[ri] * pw
                     val cy = pondRippleY[ri] * ph
+                    // Brief bright splash impact crown right when finger touches the water
+                    if (age in 0L..260L) {
+                        val cp = age / 260f
+                        val cFade = (1f - cp) * str
+                        val cRad = (5f + cp * 18f) * density
+                        motionParticlePaint.color = ((cFade * 0x7A * overlayBudget).toInt().coerceIn(0, 0x90) shl 24) or 0x00FFFFFF
+                        canvas.drawCircle(cx, cy, cRad, motionParticlePaint)
+                        motionMeniscusPaint.strokeWidth = (2.2f * (1f - cp) + 0.6f) * density
+                        motionMeniscusPaint.color = ((cFade * 0xC8 * overlayBudget).toInt().coerceIn(0, 0xD8) shl 24) or crestRgb
+                        canvas.drawCircle(cx, cy, cRad * 1.18f, motionMeniscusPaint)
+                    }
                     for (ringIdx in 0 until 3) {
                         val rAge = age - ringIdx * 135L
-                        if (rAge <= 0L || rAge > 1180L) continue
-                        val p = rAge / 1180f
+                        if (rAge <= 0L || rAge > 1220L) continue
+                        val p = rAge / 1220f
                         val ease = 1f - (1f - p) * (1f - p)
-                        val radius = (8f + ease * maxRadius) * density / maxOf(density, 1f)
-                        val fade = (1f - p) * (1f - ringIdx * 0.24f) * str
+                        val baseRad = 8f + ease * maxRadius
+                        val fade = (1f - p) * (1f - ringIdx * 0.22f) * str
                         if (fade <= 0.02f) continue
-                        // Dark inner trough for real 3D water depth
-                        motionMeniscusShadowPaint.strokeWidth = (2.2f * (1f - p * 0.4f)) * density
-                        motionMeniscusShadowPaint.color = ((fade * (if (activeTheme.isDark) 0x52 else 0x36)).toInt().coerceIn(0, 0x60) shl 24) or troughRgb
-                        canvas.drawCircle(cx, cy, (radius - 2.2f * density).coerceAtLeast(1f), motionMeniscusShadowPaint)
-                        // Bright outer wave crest
-                        motionMeniscusPaint.strokeWidth = (2.0f * (1f - p * 0.5f) + 0.5f) * density
-                        motionMeniscusPaint.color = ((fade * overlayBudget * (if (activeTheme.isDark) 0xA8 else 0x8E)).toInt().coerceIn(0, 0xC0) shl 24) or crestRgb
-                        canvas.drawCircle(cx, cy, radius, motionMeniscusPaint)
+                        val wobbleAmp = (1.6f + (1f - p) * 2.2f) * density
+                        // Organically warped wave ring path (breaks rigid geometric circle look)
+                        pondRipplePath.reset()
+                        for (k in 0..ringSegs) {
+                            val theta = (k.toFloat() / ringSegs) * 6.283185f
+                            val wob = kotlin.math.sin(theta * 5f + tSec * 2.8f + ri * 1.7f) * wobbleAmp +
+                                kotlin.math.cos(theta * 3f - p * 4.2f + ringIdx) * (wobbleAmp * 0.55f)
+                            val r = (baseRad + wob).coerceAtLeast(2f)
+                            val px = cx + kotlin.math.cos(theta) * r
+                            val py = cy + kotlin.math.sin(theta) * r
+                            if (k == 0) pondRipplePath.moveTo(px, py) else pondRipplePath.lineTo(px, py)
+                        }
+                        pondRipplePath.close()
+                        // Soft dark water trough underneath
+                        motionMeniscusShadowPaint.strokeWidth = (2.8f * (1f - p * 0.35f)) * density
+                        motionMeniscusShadowPaint.color = ((fade * (if (activeTheme.isDark) 0x5E else 0x38)).toInt().coerceIn(0, 0x6C) shl 24) or troughRgb
+                        canvas.drawPath(pondRipplePath, motionMeniscusShadowPaint)
+                        // Subtle full translucent crest
+                        motionMeniscusPaint.strokeWidth = (1.6f * (1f - p * 0.45f) + 0.45f) * density
+                        motionMeniscusPaint.color = ((fade * overlayBudget * (if (activeTheme.isDark) 0x72 else 0x60)).toInt().coerceIn(0, 0x88) shl 24) or crestRgb
+                        canvas.drawPath(pondRipplePath, motionMeniscusPaint)
+                        // Bright directional specular arc facing light source (makes ripples look wet & 3D)
+                        pondRippleArcRect.set(cx - baseRad, cy - baseRad, cx + baseRad, cy + baseRad)
+                        motionMeniscusPaint.strokeWidth = (2.4f * (1f - p * 0.4f) + 0.6f) * density
+                        motionMeniscusPaint.color = ((fade * overlayBudget * (if (activeTheme.isDark) 0xC8 else 0xA8)).toInt().coerceIn(0, 0xD8) shl 24) or 0x00FFFFFF
+                        canvas.drawArc(pondRippleArcRect, 195f + lightAngleOffset, 95f, false, motionMeniscusPaint)
+                        // Opposite faint sky-reflection arc
+                        motionMeniscusPaint.strokeWidth = (1.2f * (1f - p * 0.4f) + 0.35f) * density
+                        motionMeniscusPaint.color = ((fade * overlayBudget * (if (activeTheme.isDark) 0x58 else 0x44)).toInt().coerceIn(0, 0x70) shl 24) or crestRgb
+                        canvas.drawArc(pondRippleArcRect, 20f + lightAngleOffset, 70f, false, motionMeniscusPaint)
+                        // Sun-glint sparkle dots on leading ring crest
+                        if (ringIdx == 0 && p < 0.72f) {
+                            motionParticlePaint.color = ((fade * overlayBudget * 0xCC).toInt().coerceIn(0, 0xDD) shl 24) or 0x00FFFFFF
+                            val gAng1 = Math.toRadians((225.0 + lightAngleOffset + p * 35.0))
+                            val gAng2 = Math.toRadians((265.0 + lightAngleOffset - p * 25.0))
+                            canvas.drawCircle(
+                                cx + kotlin.math.cos(gAng1).toFloat() * baseRad,
+                                cy + kotlin.math.sin(gAng1).toFloat() * baseRad,
+                                (1.8f * (1f - p * 0.5f)) * density,
+                                motionParticlePaint,
+                            )
+                            canvas.drawCircle(
+                                cx + kotlin.math.cos(gAng2).toFloat() * baseRad,
+                                cy + kotlin.math.sin(gAng2).toFloat() * baseRad,
+                                (1.2f * (1f - p * 0.5f)) * density,
+                                motionParticlePaint,
+                            )
+                        }
                     }
                     if (animatorsEnabled) needsMotionFrame = true
                 }
