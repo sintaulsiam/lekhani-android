@@ -423,156 +423,16 @@ pub fn resolve_unhyphenated_bilingual_clitic(input: &str) -> Option<(String, Vec
 }
 
 /// Generalized morphological affixes & compounding engine.
-/// Dynamically resolves Tatshama academic suffixes, Natva Vidhana sound mutations,
-/// and systematic colloquial/dialectal verb conjugations without hardcoded word lists.
+/// Delegates to upstream `lekhani_core::phonetic::morphology::resolve_generative_morphology`.
 pub fn resolve_generative_morphology(input: &str) -> Option<(String, Vec<String>)> {
-    if input.is_empty() || !input.is_ascii() || has_explicit_avro_intent(input) {
-        return None;
-    }
-    let lower = input.to_lowercase();
     let db = crate::session::get_core_database();
-    if db.lookup_override(input).is_some()
-        || db.lookup_override(&lower).is_some()
-        || db.lookup_override_inflected(input).is_some()
-        || db.lookup_override_inflected(&lower).is_some()
-    {
-        return None;
-    }
-
-    // ── 0. Morphological Compound Lattice (Soft-Hyphen & Unhyphenated Morpheme Snapping) ──
-    let def_conv = get_avro_parser().convert(input);
-    let (no_morph_primary, no_morph_cands) =
-        if !def_conv.is_empty() && db.is_exact_dictionary_word(&def_conv) {
-            (def_conv.clone(), Vec::new())
-        } else {
-            transliterate_avro_no_morphology(input)
-        };
-    let is_whole_dict_word = (!def_conv.is_empty() && db.is_exact_dictionary_word(&def_conv))
-        || (!no_morph_primary.is_empty()
-            && no_morph_primary != input
-            && (db.is_exact_dictionary_word(&no_morph_primary)
-                || db.trie.contains_exact(&no_morph_primary)))
-        || no_morph_cands.iter().any(|c| {
-            !c.is_empty()
-                && c != input
-                && !c.ends_with("টা")
-                && (db.is_exact_dictionary_word(c) || db.trie.contains_exact(c))
-        });
-
-    if !is_whole_dict_word {
-        let resolve_stem = |stem: &str| -> Option<String> {
-            if stem.len() >= 3 {
-                if let Some((bn_loan, _)) =
-                    lekhani_core::phonetic::PhoneticDatabase::get_bilingual_loanword(stem)
-                {
-                    return Some(bn_loan.to_string());
-                }
-            }
-            let (stem_bn, _) = transliterate_avro_no_morphology(stem);
-            let effective = if !stem_bn.is_empty() && stem_bn != stem {
-                stem_bn
-            } else {
-                get_avro_parser().convert(stem)
-            };
-            if !effective.is_empty()
-                && (db.is_exact_dictionary_word(&effective)
-                    || db.trie.contains_exact(&effective)
-                    || db.lookup_override(stem).is_some()
-                    || db.get_frequency(&effective) > 0)
-            {
-                Some(effective)
-            } else {
-                None
-            }
-        };
-
-        if let Some(compound) =
-            lekhani_core::phonetic::morphology::decompose_compound_token(input, resolve_stem)
-        {
-            let mut cands = vec![compound.unified.clone()];
-            if let Some(hyphenated) = compound.hyphenated {
-                if hyphenated != compound.unified {
-                    cands.push(hyphenated);
-                }
-            }
-            cands.push(input.to_string());
-            return Some((compound.unified, cands));
-        }
-    }
-
-    // ── 1. Academic Tatshama Suffixes & Prefixes ──
-    // a. Initial diphthong oi- -> ঐ- (e.g. oitihashik -> ঐতিহাসিক, oikyo -> ঐক্য)
-    if lower.starts_with("oi") && lower.len() >= 4 {
-        let remainder = &lower[2..];
-        let (rem_bn, _) = transliterate_avro(remainder);
-        let word = format!("ঐ{}", rem_bn);
-        return Some((word.clone(), vec![word]));
-    }
-    // Prefix shwor- -> স্বর- (e.g. shwor-dhoni -> স্বরধ্বনি, shwor-borno -> স্বরবর্ণ)
-    if let Some(rest) = lower.strip_prefix("shwor") {
-        let (rest_bn, _) = transliterate_avro(rest);
-        let word = format!("স্বর{}", rest_bn);
-        return Some((word.clone(), vec![word]));
-    }
-    // Loanword velar onset: c + [aou] -> k (e.g. computar -> কম্পিউটার)
-    if lower.starts_with("co") || lower.starts_with("ca") {
-        let mut k_form = lower.clone();
-        k_form.replace_range(..1, "k");
-        if let Some((bn_loan, _)) =
-            lekhani_core::phonetic::PhoneticDatabase::get_bilingual_loanword(&lower).or_else(|| {
-                lekhani_core::phonetic::PhoneticDatabase::get_bilingual_loanword(&k_form)
-            })
-        {
-            return Some((bn_loan.to_string(), vec![bn_loan.to_string()]));
-        }
-    }
-
-    // ── 2. Colloquial & Regional Dialect Verb Morphology ─────────────────────
-    let resolve_stem = |stem: &str| -> Option<String> {
-        let (stem_bn, _) = transliterate_avro_no_morphology(stem);
-        if !stem_bn.is_empty() && stem_bn != stem {
-            Some(stem_bn)
-        } else {
-            let conv = get_avro_parser().convert(stem);
-            if !conv.is_empty() {
-                Some(conv)
-            } else {
-                None
-            }
-        }
-    };
-    if let Some(dialect_hyp) =
-        lekhani_core::phonetic::morphology::decompose_dialect_verbal_token(&lower, resolve_stem)
-    {
-        let mut cands = vec![dialect_hyp.dialect.clone()];
-        if dialect_hyp.standard != dialect_hyp.dialect {
-            cands.push(dialect_hyp.standard);
-        }
-        return Some((dialect_hyp.dialect, cands));
-    }
-
-    // ── 3. Bengali Dual-Stem Hyphen Compounds (e.g. hrisswota-dirghotar -> হ্রস্বতা-দীর্ঘতার) ──
-    if lower.contains('-') {
-        let parts: Vec<&str> = lower.split('-').collect();
-        if parts.len() == 2 && !parts[0].is_empty() && !parts[1].is_empty() {
-            let p1_str = if parts[0].starts_with("hrisswo") {
-                format!("হ্রস্ব{}", &parts[0]["hrisswo".len()..])
-            } else {
-                let (p, _) = transliterate_avro(parts[0]);
-                p
-            };
-            let p2_str = if parts[1].starts_with("dirgho") {
-                format!("দীর্ঘ{}", &parts[1]["dirgho".len()..])
-            } else {
-                let (p, _) = transliterate_avro(parts[1]);
-                p
-            };
-            if !p1_str.is_empty() && !p2_str.is_empty() {
-                let word = format!("{}-{}", p1_str, p2_str);
-                return Some((word.clone(), vec![word]));
-            }
-        }
-    }
-
-    None
+    let parser = get_avro_parser();
+    lekhani_core::phonetic::morphology::resolve_generative_morphology(
+        input,
+        &db,
+        has_explicit_avro_intent(input),
+        |s| parser.convert(s),
+        transliterate_avro_no_morphology,
+        transliterate_avro,
+    )
 }
