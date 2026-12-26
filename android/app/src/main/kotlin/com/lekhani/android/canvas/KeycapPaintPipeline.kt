@@ -334,11 +334,12 @@ class KeycapPaintPipeline(
             this[e * 4 + 3] = 1.0f + (((s ushr 8) and 0xFF) / 255f) * 1.6f
         }
     }
+    private val fireFlamePath = Path()
     private val fireGlowMatrix = Matrix()
     private val fireGlowShader = LinearGradient(
         0f, 1f, 0f, 0f,
-        intArrayOf(0x66EA580C, 0x33F97316, 0x00000000),
-        floatArrayOf(0.0f, 0.42f, 1.0f),
+        intArrayOf(0xB8EA580C.toInt(), 0x55F97316, 0x00000000),
+        floatArrayOf(0.0f, 0.45f, 1.0f),
         Shader.TileMode.CLAMP,
     )
     private val fireGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1924,28 +1925,61 @@ class KeycapPaintPipeline(
                 val dtF = if (lastFireStepMs == 0L) 0.016f
                 else ((frameNowMs - lastFireStepMs).coerceIn(1L, 50L)) / 1000f
                 lastFireStepMs = frameNowMs
-                val flicker = 0.82f + kotlin.math.sin(tSec * 5.2f) * 0.10f + kotlin.math.sin(tSec * 11.7f) * 0.06f
-                val shakeFlare = (maxOf(tiltTracker.sloshAmp, tiltTracker.vertSloshAmp) * 0.35f).coerceIn(0f, 0.4f)
-                val bandH = fh * (0.48f + shakeFlare * 0.25f) * flicker
+                val flicker = 0.85f + kotlin.math.sin(tSec * 5.2f) * 0.09f + kotlin.math.sin(tSec * 11.7f) * 0.06f
+                val shakeFlare = (maxOf(tiltTracker.sloshAmp, tiltTracker.vertSloshAmp) * 0.45f).coerceIn(0f, 0.48f)
+                val bandH = fh * (0.58f + shakeFlare * 0.28f) * flicker
                 fireGlowMatrix.setScale(1f, bandH)
                 fireGlowMatrix.postTranslate(0f, fh - bandH)
                 fireGlowShader.setLocalMatrix(fireGlowMatrix)
-                fireGlowPaint.alpha = (overlayBudget * (0xCC + shakeFlare * 0x33)).toInt().coerceIn(0, 0xFF)
+                fireGlowPaint.alpha = (overlayBudget * (0xDC + shakeFlare * 0x22)).toInt().coerceIn(0, 0xFF)
                 canvas.drawRect(0f, fh - bandH, fw, fh, fireGlowPaint)
+
+                // Layered dancing flame tongues swaying with phone tilt (crimson -> orange -> golden core)
+                val swayPx = -tiltTracker.springTiltX * fw * 0.14f
+                for (layer in 0 until 3) {
+                    val col = when (layer) {
+                        0 -> ((0x58 * overlayBudget).toInt().coerceIn(0, 0x6E) shl 24) or 0x00DC2626
+                        1 -> ((0x6A * overlayBudget).toInt().coerceIn(0, 0x80) shl 24) or 0x00F97316
+                        else -> ((0x64 * overlayBudget).toInt().coerceIn(0, 0x7A) shl 24) or 0x00FDE047
+                    }
+                    motionParticlePaint.color = col
+                    val peakScale = when (layer) {
+                        0 -> 0.50f + shakeFlare * 0.22f
+                        1 -> 0.36f + shakeFlare * 0.18f
+                        else -> 0.22f + shakeFlare * 0.14f
+                    }
+                    val speed = 2.6f + layer * 1.4f
+                    fireFlamePath.reset()
+                    fireFlamePath.moveTo(0f, fh)
+                    val flameSegs = 12
+                    for (fs in 0..flameSegs) {
+                        val u = fs.toFloat() / flameSegs
+                        val x = u * fw
+                        val tongue = kotlin.math.sin(u * 12.56f + tSec * speed + layer * 2.1f) * 0.5f + 0.5f
+                        val licker = kotlin.math.sin(u * 25.13f - tSec * (speed * 1.35f) + layer * 1.4f) * 0.22f
+                        val hFrac = (peakScale * (0.45f + tongue * 0.65f + licker)).coerceIn(0.06f, 0.85f)
+                        val tipShift = swayPx * hFrac
+                        fireFlamePath.lineTo((x + tipShift).coerceIn(-12f, fw + 12f), fh - fh * hFrac)
+                    }
+                    fireFlamePath.lineTo(fw, fh)
+                    fireFlamePath.close()
+                    canvas.drawPath(fireFlamePath, motionParticlePaint)
+                }
+
                 // Warm coal flare under recent tap
                 val fTapEl = if (tiltTracker.splashStartMs > 0L) frameNowMs - tiltTracker.splashStartMs else 99999L
-                if (fTapEl in 0L..520L) {
-                    val env = kotlin.math.exp(-(fTapEl / 220f))
-                    val rScale = (fw * 0.24f) / 120f
+                if (fTapEl in 0L..560L) {
+                    val env = kotlin.math.exp(-(fTapEl / 240f))
+                    val rScale = (fw * 0.28f) / 120f
                     fireTapMatrix.setScale(rScale, rScale)
                     fireTapMatrix.postTranslate(tiltTracker.splashX * fw, tiltTracker.splashY * fh)
                     fireTapShader.setLocalMatrix(fireTapMatrix)
-                    fireTapPaint.alpha = (env * overlayBudget * 0xC8).toInt().coerceIn(0, 0xD8)
+                    fireTapPaint.alpha = (env * overlayBudget * 0xDC).toInt().coerceIn(0, 0xEC)
                     canvas.drawRect(0f, 0f, fw, fh, fireTapPaint)
                 }
-                // Rising glowing ember sparks drifting opposite gravity
-                val windX = -tiltTracker.springTiltX * 0.18f
-                val lift = (1f + shakeFlare * 2.2f)
+                // Rising glowing ember sparks with faint motion tails drifting opposite gravity
+                val windX = -tiltTracker.springTiltX * 0.24f
+                val lift = (1f + shakeFlare * 2.4f)
                 for (ei in 0 until fireEmberCount) {
                     val b = ei * 4
                     var ex = fireEmbers[b]
@@ -1954,7 +1988,7 @@ class KeycapPaintPipeline(
                     val rad = fireEmbers[b + 3] * density
                     if (animatorsEnabled) {
                         ey -= spd * lift * dtF
-                        ex += (windX + kotlin.math.sin(tSec * 2.3f + ei * 1.4f) * 0.035f) * dtF
+                        ex += (windX + kotlin.math.sin(tSec * 2.3f + ei * 1.4f) * 0.038f) * dtF
                         if (ey < -0.04f) {
                             ey = 1.03f
                             ex = (ex + 0.37f) % 1f
@@ -1964,11 +1998,18 @@ class KeycapPaintPipeline(
                         fireEmbers[b] = ex
                         fireEmbers[b + 1] = ey
                     }
+                    val px = ex * fw
+                    val py = ey * fh
                     val life = ey.coerceIn(0f, 1f)
                     val emberRgb = if (ei % 3 == 0) 0x00FDE047 else if (ei % 3 == 1) 0x00FB923C else 0x00EF4444
-                    val emberAlpha = (life * (0x7A + (ei % 4) * 0x16) * overlayBudget).toInt().coerceIn(0, 0xDF)
+                    val emberAlpha = (life * (0x90 + (ei % 4) * 0x18) * overlayBudget).toInt().coerceIn(0, 0xEE)
+                    // Soft upward streak tail
+                    motionMeniscusPaint.strokeWidth = rad * 0.9f
+                    motionMeniscusPaint.color = ((emberAlpha / 2) shl 24) or emberRgb
+                    canvas.drawLine(px, py, px - windX * 26f * density, py + (6f + spd * 24f) * density, motionMeniscusPaint)
+                    // Hot spark core
                     motionParticlePaint.color = (emberAlpha shl 24) or emberRgb
-                    canvas.drawCircle(ex * fw, ey * fh, rad, motionParticlePaint)
+                    canvas.drawCircle(px, py, rad, motionParticlePaint)
                 }
                 if (animatorsEnabled) needsMotionFrame = true
             }
