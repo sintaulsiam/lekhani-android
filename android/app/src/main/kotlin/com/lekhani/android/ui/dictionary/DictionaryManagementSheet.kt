@@ -799,11 +799,23 @@ fun DictionaryManagementSheet(
 
                 // ── TAB 2: Learned Typing Memory ────────────────────────────────
                 2 -> {
+                    val threshold = learnerSnapshot.autoLearnThreshold.coerceAtLeast(1)
                     val learnedList = remember(learnerSnapshot) {
                         learnerSnapshot.learnedWords.distinct()
                     }
-                    val observingList = remember(learnerSnapshot) {
+                    val observingList = remember(learnerSnapshot, threshold) {
+                        val knownWords = HashSet<String>(
+                            learnerSnapshot.learnedWords.size + learnerSnapshot.customUserWords.size
+                        ).apply {
+                            addAll(learnerSnapshot.learnedWords)
+                            addAll(learnerSnapshot.customUserWords)
+                        }
                         learnerSnapshot.observingCounts.entries
+                            // Only show genuinely pending words below the auto-learn threshold.
+                            // Built-in dictionary words, learned/custom words, and orthography-blocked
+                            // tokens keep counting in observed_counts for frequency tracking, so
+                            // displaying them here causes misleading "8/3" rows.
+                            .filter { (word, count) -> word !in knownWords && count in 1 until threshold }
                             .sortedByDescending { it.value }
                             .map { it.key to it.value }
                     }
@@ -840,8 +852,6 @@ fun DictionaryManagementSheet(
                     var memSearchQuery by remember { mutableStateOf("") }
                     var expandedItemKey by remember { mutableStateOf<String?>(null) }
                     val memQuery = memSearchQuery.trim().lowercase()
-
-                    val threshold = learnerSnapshot.autoLearnThreshold.coerceAtLeast(1)
 
                     val activeTabCount = when (selectedMemFilter) {
                         0 -> learnedList.size
