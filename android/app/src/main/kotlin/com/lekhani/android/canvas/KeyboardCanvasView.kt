@@ -986,8 +986,13 @@ class KeyboardCanvasView @JvmOverloads constructor(
         val rowCount = (layout?.rows?.size ?: 3) + 1 + (if (hasExtraNumberRow) 1 else 0)
         val isSixRow = rowCount >= 6
         val isFloating = formFactor == KeyboardPreferences.FormFactor.FLOATING
+        val screenHeightDp = if (density > 0f) resources.displayMetrics.heightPixels / density else 411f
         val baseHeightDp = if (isLandscape) {
-            if (isSixRow) 184f else 168f
+            when {
+                screenHeightDp > 480f -> if (isSixRow) 230f else 210f
+                screenHeightDp < 380f -> (screenHeightDp * 0.42f).coerceIn(if (isSixRow) 156f else 144f, if (isSixRow) 174f else 160f)
+                else -> if (isSixRow) 184f else 168f
+            }
         } else {
             val portraitBase = when {
                 rowCount >= 6 -> 256f
@@ -1001,7 +1006,8 @@ class KeyboardCanvasView @JvmOverloads constructor(
         val defaultHeightDp = baseHeightDp * heightScale
         val rawDesiredHeight = (defaultHeightDp * density).toInt()
         val desiredBaseHeight = if (isLandscape) {
-            val maxLandscapeHeight = (resources.displayMetrics.heightPixels * 0.50f).toInt()
+            val capFraction = if (screenHeightDp > 480f) 0.42f else 0.48f
+            val maxLandscapeHeight = (resources.displayMetrics.heightPixels * capFraction).toInt()
             minOf(rawDesiredHeight, maxLandscapeHeight)
         } else {
             rawDesiredHeight

@@ -4531,8 +4531,10 @@ class LekhaniInputMethodService : InputMethodService() {
             candidateStripComposeView?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
             candidateStripCanvasView?.applyTheme(activeTheme, transparentBackground = true)
 
+            val maxFloatingW = (displayWidth - 16 * density).toInt().coerceAtLeast(1)
+            val minFloatingW = minOf((270 * density).toInt(), maxFloatingW)
             val floatingW = (displayWidth * keyboardPrefs.floatingWidthPercent).toInt()
-                .coerceIn((270 * density).toInt(), (displayWidth - 16 * density).toInt().coerceAtLeast((270 * density).toInt()))
+                .coerceIn(minFloatingW, maxFloatingW)
 
             card.layoutParams = FrameLayout.LayoutParams(floatingW, FrameLayout.LayoutParams.WRAP_CONTENT).apply {
                 gravity = Gravity.TOP or Gravity.START

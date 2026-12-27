@@ -159,15 +159,14 @@ class KeyboardGeometryEngine {
             KeyboardPreferences.FormFactor.FLOATING,
             KeyboardPreferences.FormFactor.STANDARD -> {
                 onSideDockVisibilityChange(false)
-                val sidePad = if (
-                    params.formFactor == KeyboardPreferences.FormFactor.STANDARD &&
-                    params.isLandscape &&
-                    params.density > 0f &&
-                    w / params.density >= 600f
-                ) {
-                    ((w - 640f * params.density) / 2f).coerceIn(0f, w * 0.06f)
-                } else {
-                    0f
+                val sidePad = when {
+                    params.formFactor == KeyboardPreferences.FormFactor.FLOATING -> {
+                        4f * params.density
+                    }
+                    params.isLandscape && params.density > 0f && w / params.density >= 600f -> {
+                        ((w - 640f * params.density) / 2f).coerceIn(0f, w * 0.06f)
+                    }
+                    else -> 0f
                 }
                 layoutKeysStandard(params, sidePad, w - 2f * sidePad, availableH, resolvedKeys)
             }
