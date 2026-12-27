@@ -171,6 +171,8 @@ class LekhaniClipboardStore(context: Context) {
             try {
                 val arr = JSONArray()
                 for (item in snapshot) {
+                    // Never persist sensitive clips (OTPs, card numbers, secrets) in plaintext DPS storage.
+                    if (item.isSensitive) continue
                     val obj = JSONObject().apply {
                         put("id", item.id)
                         put("text", item.text)
@@ -247,6 +249,7 @@ class LekhaniClipboardStore(context: Context) {
                         put("timestamp", snap.timestamp)
                         val itemsArr = JSONArray()
                         for (item in snap.items) {
+                            if (item.isSensitive) continue
                             itemsArr.put(
                                 JSONObject().apply {
                                     put("id", item.id)

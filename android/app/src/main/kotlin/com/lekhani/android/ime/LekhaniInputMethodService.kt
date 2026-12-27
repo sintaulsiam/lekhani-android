@@ -711,12 +711,12 @@ class LekhaniInputMethodService : InputMethodService() {
      * Guaranteed to work in Android 10+ where background listeners may be restricted.
      */
     private fun syncSystemClipboard() {
-        clipboardCoordinator.syncSystemClipboard(isCurrentFieldPrivate)
+        clipboardCoordinator.syncSystemClipboard(isCurrentFieldPrivate || isCurrentFieldLearningFrozen)
     }
 
     private fun checkAndShowQuickChip() {
         val quickChip = clipboardCoordinator.resolveQuickChip(
-            isPrivateField = isCurrentFieldPrivate,
+            isPrivateField = isCurrentFieldPrivate || isCurrentFieldLearningFrozen,
             isComposing = (isEngineReady && session.isComposing()) || preeditShadow.isNotEmpty(),
             isEnglish = activeLayoutFast() == LekhaniLayoutType.ENGLISH,
         )

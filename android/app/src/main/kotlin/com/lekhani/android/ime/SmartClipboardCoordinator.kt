@@ -1,7 +1,9 @@
 package com.lekhani.android.ime
 
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Build
 import android.util.Log
 import com.lekhani.android.data.clipboard.LekhaniClipboardStore
 import com.lekhani.android.data.smart.SmartAssistant
@@ -60,6 +62,12 @@ class SmartClipboardCoordinator(
             if (!isPrivateField && sysClipboard.hasPrimaryClip()) {
                 val clip = sysClipboard.primaryClip
                 if (clip != null && clip.itemCount > 0) {
+                    // Android 13+ (API 33+): never capture clips marked sensitive by password managers/browsers.
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        val isMarkedSensitive = clip.description?.extras
+                            ?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE, false) == true
+                        if (isMarkedSensitive) return
+                    }
                     val item = clip.getItemAt(0)
                     // Never call coerceToText() on URI-backed items (streams entire file into RAM/LOS).
                     val rawSeq = item?.text ?: return
