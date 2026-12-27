@@ -100,6 +100,20 @@ internal fun LiveKeyboardMiniPreview(
     val previewLayout = remember(previewEnglish) {
         if (previewEnglish) EnglishQwertyLayout.layout else AvroPhoneticLayout.layout
     }
+    val previewSession = remember(previewEnglish) {
+        if (previewEnglish) null else runCatching {
+            com.lekhani.android.ffi.AndroidLekhaniSession().apply {
+                setLayout(LekhaniLayoutType.AVRO)
+            }
+        }.getOrNull()
+    }
+    androidx.compose.runtime.DisposableEffect(previewSession) {
+        onDispose { runCatching { previewSession?.destroy() } }
+    }
+    var previewBuffer by remember { mutableStateOf("") }
+    val currentPreviewEnglish by androidx.compose.runtime.rememberUpdatedState(previewEnglish)
+    val currentPreviewSession by androidx.compose.runtime.rememberUpdatedState(previewSession)
+    val currentPreviewShifted by androidx.compose.runtime.rememberUpdatedState(previewShifted)
 
     Card(
         modifier = Modifier
@@ -180,18 +194,63 @@ internal fun LiveKeyboardMiniPreview(
                                 userInteracted = true
                                 when (action) {
                                     is KeyAction.Character -> {
-                                        val ch = if (previewShifted) action.token.uppercase() else action.token
-                                        testInput = (testInput + ch).takeLast(32)
-                                        if (previewShifted) previewShifted = false
+                                        val shifted = currentPreviewShifted
+                                        val ch = if (shifted) action.token.uppercase() else action.token
+                                        val activeSess = currentPreviewSession
+                                        if (activeSess != null && !currentPreviewEnglish) {
+                                            val res = runCatching { activeSess.processKey(ch) }.getOrNull()
+                                            val committed = res?.commitText.orEmpty()
+                                            val pre = res?.preedit.orEmpty()
+                                            if (committed.isNotEmpty()) {
+                                                previewBuffer = (previewBuffer + committed).takeLast(32)
+                                                testInput = previewBuffer
+                                            } else {
+                                                testInput = (previewBuffer + pre).takeLast(32)
+                                            }
+                                        } else {
+                                            previewBuffer = (previewBuffer + ch).takeLast(32)
+                                            testInput = previewBuffer
+                                        }
+                                        if (shifted) previewShifted = false
                                     }
-                                    KeyAction.Space -> testInput = "$testInput ".takeLast(32)
-                                    KeyAction.Backspace -> if (testInput.isNotEmpty()) testInput = testInput.dropLast(1)
-                                    KeyAction.Enter -> testInput = ""
-                                    KeyAction.Shift -> previewShifted = !previewShifted
+                                    KeyAction.Space -> {
+                                        val activeSess = currentPreviewSession
+                                        if (activeSess != null && !currentPreviewEnglish) {
+                                            val res = runCatching { activeSess.processKey(" ") }.getOrNull()
+                                            val committed = res?.commitText ?: " "
+                                            previewBuffer = (previewBuffer + committed).takeLast(32)
+                                            testInput = previewBuffer
+                                        } else {
+                                            previewBuffer = "$previewBuffer ".takeLast(32)
+                                            testInput = previewBuffer
+                                        }
+                                    }
+                                    KeyAction.Backspace -> {
+                                        val activeSess = currentPreviewSession
+                                        if (activeSess != null && !currentPreviewEnglish && activeSess.isComposing()) {
+                                            val res = runCatching { activeSess.handleBackspace() }.getOrNull()
+                                            testInput = (previewBuffer + res?.preedit.orEmpty()).takeLast(32)
+                                        } else if (previewBuffer.isNotEmpty()) {
+                                            previewBuffer = previewBuffer.dropLast(1)
+                                            testInput = previewBuffer
+                                        } else if (testInput.isNotEmpty()) {
+                                            testInput = testInput.dropLast(1)
+                                        }
+                                    }
+                                    KeyAction.Enter -> {
+                                        runCatching { currentPreviewSession?.reset() }
+                                        previewBuffer = ""
+                                        testInput = ""
+                                    }
+                                    KeyAction.Shift -> previewShifted = !currentPreviewShifted
                                     else -> Unit
                                 }
                             }
-                            override fun onSpaceSwipe(direction: Int) { previewEnglish = !previewEnglish }
+                            override fun onSpaceSwipe(direction: Int) {
+                                previewBuffer = testInput
+                                runCatching { currentPreviewSession?.reset() }
+                                previewEnglish = !currentPreviewEnglish
+                            }
                             override fun onSpaceLongPress() {}
                             override fun onGlideGesture(keys: List<String>) {}
                             override fun onCursorMove(deltaChars: Int) {}

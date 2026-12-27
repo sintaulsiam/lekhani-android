@@ -389,7 +389,11 @@ class SystemVoiceAsrEngine(
                         putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
                     }
                     sr.triggerModelDownload(intent)
-                    sr.destroy()
+                    // Delay destroy so OEM speech services complete dispatching the download intent.
+                    Handler(Looper.getMainLooper()).postDelayed(
+                        { runCatching { sr.destroy() } },
+                        1_500L,
+                    )
                 }.isSuccess
                 if (launched) return true
             }

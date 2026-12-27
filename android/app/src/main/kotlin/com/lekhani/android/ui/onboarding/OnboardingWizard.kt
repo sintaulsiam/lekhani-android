@@ -855,7 +855,11 @@ private fun StepPersonalize(
 
     val context = LocalContext.current
     val activePreviewTheme = remember(selectedThemeId) {
-        ThemeRegistry.resolveTheme(context, selectedThemeId)
+        if (selectedThemeId == keyboardPrefs.themeId) {
+            com.lekhani.android.ime.ThemeSyncController.resolveActiveTheme(context, keyboardPrefs)
+        } else {
+            ThemeRegistry.resolveTheme(context, selectedThemeId)
+        }
     }
     LiveKeyboardMiniPreview(
         theme = activePreviewTheme,
