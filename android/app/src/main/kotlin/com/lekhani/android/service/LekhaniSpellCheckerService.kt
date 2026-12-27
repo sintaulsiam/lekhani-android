@@ -64,7 +64,7 @@ class LekhaniSpellCheckerService : SpellCheckerService() {
                     checkEnglishWord(raw, limit)
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Error checking spelling for '$raw': ${e.message}")
+                Log.e(TAG, "Error checking spelling: ${e.message}")
                 SuggestionsInfo(SuggestionsInfo.RESULT_ATTR_IN_THE_DICTIONARY, emptyArray())
             }
         }

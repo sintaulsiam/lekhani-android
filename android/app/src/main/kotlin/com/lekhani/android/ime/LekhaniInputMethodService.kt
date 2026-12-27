@@ -423,6 +423,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 updateCandidatesVisibility()
             },
             onCommitCleanup = { refreshSurroundingContext() },
+            isPrivateFieldProvider = { isCurrentFieldPrivate || isCurrentFieldLearningFrozen },
         )
     }
 
@@ -1357,7 +1358,7 @@ class LekhaniInputMethodService : InputMethodService() {
                                 val msg = if (keyboardPrefs.uiLanguage == "en") "Removed from suggestions" else "পরামর্শটি মুছে ফেলা হয়েছে"
                                 android.widget.Toast.makeText(this@LekhaniInputMethodService, msg, android.widget.Toast.LENGTH_SHORT).show()
                             } catch (e: Exception) {
-                                Log.e(TAG, "Failed to delete user word '$text': ${e.message}")
+                                Log.e(TAG, "Failed to delete user word: ${e.message}")
                             }
                             // Re-publish current candidates with the blacklisted word removed
                             val current = _candidateState.value
@@ -3197,7 +3198,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 android.os.Trace.endSection()
             }
         } catch (e: LekhaniException) {
-            Log.e(TAG, "processKey error for '$keyToken': $e")
+            Log.e(TAG, "processKey error: $e")
             return
         }
 
@@ -3702,6 +3703,7 @@ class LekhaniInputMethodService : InputMethodService() {
      */
     fun handleGlideGesture(keys: List<String>) {
         if (keys.isEmpty()) return
+        if (isCurrentFieldPrivate || isCurrentFieldLearningFrozen) return
         if (currentMode == InputViewMode.EMOJI_SEARCH) return
         clearUndo()
         val ic = currentInputConnection ?: return
@@ -3717,7 +3719,7 @@ class LekhaniInputMethodService : InputMethodService() {
         val result = try {
             session.decodeGlide(keys)
         } catch (e: LekhaniException) {
-            Log.e(TAG, "decodeGlide error for $keys: $e")
+            Log.e(TAG, "decodeGlide error: $e")
             return
         }
 

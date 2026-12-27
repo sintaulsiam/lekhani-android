@@ -1,8 +1,11 @@
 package com.lekhani.android.ime
 
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Build
+import android.os.PersistableBundle
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import com.lekhani.android.data.settings.KeyboardPreferences
@@ -26,6 +29,7 @@ internal class SwipeDeleteCoordinator(
     private val cancelCanvasSwipeDelete: () -> Unit,
     private val onWordDeletedWithUndo: (UndoInfo) -> Unit,
     private val onCommitCleanup: () -> Unit,
+    private val isPrivateFieldProvider: () -> Boolean = { false },
 ) {
     var isActive: Boolean = false
         private set
@@ -104,6 +108,10 @@ internal class SwipeDeleteCoordinator(
             ic?.setSelection(selStart, anchorCursor)
         }
 
+        if (isPrivateFieldProvider()) {
+            return
+        }
+
         publishPreviewState(
             CandidateStripState.SwipeDeletePreview(
                 previewText = computed,
@@ -111,7 +119,7 @@ internal class SwipeDeleteCoordinator(
                 granularity = DeleteGranularity.WORD,
                 onCopy = {
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                    cm?.setPrimaryClip(ClipData.newPlainText("Lekhani", computed))
+                    cm?.setPrimaryClip(createClipData("Lekhani", computed))
                     onKeyFeedback()
                     restoreAnchorAndReset(ic)
                     cancelCanvasSwipeDelete()
@@ -119,13 +127,23 @@ internal class SwipeDeleteCoordinator(
                 },
                 onCut = {
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                    cm?.setPrimaryClip(ClipData.newPlainText("Lekhani", computed))
+                    cm?.setPrimaryClip(createClipData("Lekhani", computed))
                     onKeyFeedback()
                     cancelCanvasSwipeDelete()
                     commitDelete(ic, wordCount)
                 }
             )
         )
+    }
+
+    private fun createClipData(label: String, text: String): ClipData {
+        val clip = ClipData.newPlainText(label, text)
+        if (isPrivateFieldProvider() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            clip.description.extras = (clip.description.extras ?: PersistableBundle()).apply {
+                putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+            }
+        }
+        return clip
     }
 
     fun computePreviewText(wordCount: Int): String {
@@ -195,7 +213,9 @@ internal class SwipeDeleteCoordinator(
         }
 
         suppressRecomposeUntilMs = android.os.SystemClock.uptimeMillis() + RECOMPOSE_COOLDOWN_MS
-        onWordDeletedWithUndo(UndoInfo(originalText = previewToDelete, committedText = ""))
+        if (!isPrivateFieldProvider()) {
+            onWordDeletedWithUndo(UndoInfo(originalText = previewToDelete, committedText = ""))
+        }
         onCommitCleanup()
     }
 

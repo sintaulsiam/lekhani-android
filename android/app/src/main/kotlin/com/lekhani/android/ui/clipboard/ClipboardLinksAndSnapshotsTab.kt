@@ -345,7 +345,13 @@ internal fun LinksListView(
                                     IconButton(
                                         onClick = {
                                             runCatching {
-                                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link.url))
+                                                val uri = Uri.parse(link.url)
+                                                val scheme = uri.scheme?.lowercase(Locale.ROOT)
+                                                if (scheme != "https" && scheme != "http") {
+                                                    Toast.makeText(context, "Could not open link", Toast.LENGTH_SHORT).show()
+                                                    return@runCatching
+                                                }
+                                                val intent = Intent(Intent.ACTION_VIEW, uri)
                                                 intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
                                                 context.startActivity(intent)
                                             }.onFailure {

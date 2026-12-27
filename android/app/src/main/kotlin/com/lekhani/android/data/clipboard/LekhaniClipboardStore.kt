@@ -166,9 +166,13 @@ class LekhaniClipboardStore(context: Context) {
         val rawJson = if (clipsFile.exists()) {
             runCatching { clipsFile.readText(Charsets.UTF_8) }.getOrNull()
         } else {
-            // One-time migration from legacy MODE_PRIVATE SharedPreferences (stale across processes).
+            // One-time migration from legacy SharedPreferences (strip sensitive entries and delete legacy key).
             prefs.getString(KEY_CLIPS, null)?.also { legacy ->
-                runCatching { writeFileAtomic(clipsFile, legacy) }
+                runCatching {
+                    val sanitized = stripSensitiveClipsFromJson(legacy)
+                    writeFileAtomic(clipsFile, sanitized)
+                    prefs.edit { remove(KEY_CLIPS) }
+                }
             }
         } ?: "[]"
         val list = mutableListOf<ClipItem>()
@@ -234,13 +238,46 @@ class LekhaniClipboardStore(context: Context) {
         }
     }
 
+    private fun stripSensitiveClipsFromJson(rawJson: String): String {
+        val src = JSONArray(rawJson)
+        val out = JSONArray()
+        for (i in 0 until src.length()) {
+            val obj = src.optJSONObject(i) ?: continue
+            if (obj.optBoolean("isSensitive", false)) continue
+            out.put(obj)
+        }
+        return out.toString()
+    }
+
+    private fun stripSensitiveSnapshotsFromJson(rawJson: String): String {
+        val src = JSONArray(rawJson)
+        val out = JSONArray()
+        for (i in 0 until src.length()) {
+            val snapObj = src.optJSONObject(i) ?: continue
+            val itemsArr = snapObj.optJSONArray("items") ?: JSONArray()
+            val cleanItems = JSONArray()
+            for (j in 0 until itemsArr.length()) {
+                val itemObj = itemsArr.optJSONObject(j) ?: continue
+                if (itemObj.optBoolean("isSensitive", false)) continue
+                cleanItems.put(itemObj)
+            }
+            snapObj.put("items", cleanItems)
+            out.put(snapObj)
+        }
+        return out.toString()
+    }
+
     @Synchronized
     private fun loadSnapshots() {
         val rawJson = if (snapshotsFile.exists()) {
             runCatching { snapshotsFile.readText(Charsets.UTF_8) }.getOrNull()
         } else {
             prefs.getString(KEY_SNAPSHOTS, null)?.also { legacy ->
-                runCatching { writeFileAtomic(snapshotsFile, legacy) }
+                runCatching {
+                    val sanitized = stripSensitiveSnapshotsFromJson(legacy)
+                    writeFileAtomic(snapshotsFile, sanitized)
+                    prefs.edit { remove(KEY_SNAPSHOTS) }
+                }
             }
         } ?: "[]"
         val list = mutableListOf<ClipboardSnapshot>()
@@ -403,7 +440,8 @@ class LekhaniClipboardStore(context: Context) {
     }
 
     /** Seeds store with current system primaryClip if anything was copied while IME was closed */
-    fun syncFromSystemClipboard(context: Context) {
+    fun syncFromSystemClipboard(context: Context, isPrivateField: Boolean = false) {
+        if (isPrivateField) return
         try {
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager ?: return
             val clip = cm.primaryClip ?: return
@@ -487,7 +525,7 @@ class LekhaniClipboardStore(context: Context) {
         val now = System.currentTimeMillis()
         val snapId = nextId()
         val dateStr = SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()).format(Date(now))
-        val currentItems = _clips.value
+        val currentItems = _clips.value.filter { !it.isSensitive }
         val title = customTitle?.takeIf { it.isNotBlank() }
             ?: "স্ন্যাপশট (${currentItems.size}টি আইটেম • $dateStr)"
 
@@ -556,6 +594,7 @@ class LekhaniClipboardStore(context: Context) {
         val seenUrls = mutableSetOf<String>()
 
         for (item in items) {
+            if (item.isSensitive) continue
             val matches = URL_REGEX.findAll(item.text)
             for (match in matches) {
                 var rawUrl = match.value.trim()
@@ -597,7 +636,9 @@ class LekhaniClipboardStore(context: Context) {
      * Saves a list of extracted links into the clipboard history as permanently saved clips.
      */
     fun saveExtractedLinks(links: List<ExtractedLink>) {
+        val sensitiveIds = _clips.value.filter { it.isSensitive }.mapTo(HashSet()) { it.id }
         for (link in links) {
+            if (link.sourceClipId in sensitiveIds || detectSensitiveContent(link.url)) continue
             addClip(link.url, isSaved = true)
         }
     }

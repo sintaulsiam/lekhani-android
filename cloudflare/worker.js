@@ -21,9 +21,6 @@ function jsonResponse(body, status = 200) {
     headers: {
       "content-type": "application/json; charset=utf-8",
       "cache-control": "no-store",
-      "access-control-allow-origin": "*",
-      "access-control-allow-methods": "POST, GET, OPTIONS",
-      "access-control-allow-headers": "content-type",
     },
   });
 }
@@ -75,11 +72,6 @@ export default {
     if (request.method === "OPTIONS") {
       return new Response(null, {
         status: 204,
-        headers: {
-          "access-control-allow-origin": "*",
-          "access-control-allow-methods": "POST, GET, OPTIONS",
-          "access-control-allow-headers": "content-type",
-        },
       });
     }
 
@@ -188,7 +180,11 @@ export default {
     const batch = rows.map(([kind, sourceKey, targetBn, hint]) =>
       stmt.bind(kind, sourceKey, targetBn, hint)
     );
-    await env.DB.batch(batch);
+    try {
+      await env.DB.batch(batch);
+    } catch {
+      return jsonResponse({ error: "Service unavailable" }, 503);
+    }
 
     return jsonResponse({ accepted: rows.length }, 201);
   },

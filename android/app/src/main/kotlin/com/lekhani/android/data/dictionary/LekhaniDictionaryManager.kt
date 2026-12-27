@@ -80,7 +80,7 @@ class LekhaniDictionaryManager(
         return try {
             session.addUserWord(trimmed)
         } catch (e: LekhaniException) {
-            Log.e(TAG, "Error adding word '$word': $e")
+            Log.e(TAG, "Error adding user word: $e")
             false
         }
     }
@@ -93,7 +93,7 @@ class LekhaniDictionaryManager(
         return try {
             session.deleteUserWord(trimmed)
         } catch (e: LekhaniException) {
-            Log.e(TAG, "Error deleting word '$word': $e")
+            Log.e(TAG, "Error deleting user word: $e")
             false
         }
     }

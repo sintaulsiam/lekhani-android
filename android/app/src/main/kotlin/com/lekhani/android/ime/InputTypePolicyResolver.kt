@@ -46,7 +46,12 @@ object InputTypePolicyResolver {
         val isNumericPassword = inputClass == InputType.TYPE_CLASS_NUMBER &&
             inputVariation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
         val isPassword = isTextPassword || isNumericPassword
-        val isLearningFrozen = isPassword || noSuggestions || noPersonalizedLearning
+        val isSensitiveTextVariation = inputClass == InputType.TYPE_CLASS_TEXT && (
+            inputVariation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
+                inputVariation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS ||
+                inputVariation == InputType.TYPE_TEXT_VARIATION_URI
+            )
+        val isLearningFrozen = isPassword || noSuggestions || noPersonalizedLearning || isSensitiveTextVariation
 
         val numpadTarget = if (!autoSwitchNumpad) {
             NumpadTarget.NONE

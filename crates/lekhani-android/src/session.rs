@@ -2434,7 +2434,6 @@ impl AndroidLekhaniSession {
             state.surrounding_context_len = 0;
             state.context_word_spans.clear();
             state.right_context.clear();
-            state.is_private_field = false;
             state.last_commit_action = None;
             state.last_consonant_tap = None;
             state.lps_cache = None;
