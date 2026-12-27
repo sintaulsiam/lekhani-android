@@ -25,16 +25,21 @@ import kotlinx.coroutines.flow.asStateFlow
  * - [VoiceRecognitionMode.ON_DEVICE_ONLY]: strictly uses `createOnDeviceSpeechRecognizer()`
  *   on API 31+ with `EXTRA_PREFER_OFFLINE = true`.
  * - [VoiceRecognitionMode.AUTO_FALLBACK]: tries on-device first; if the offline voice pack
- *   is missing (`ERROR_LANGUAGE_UNAVAILABLE` / `ERROR_LANGUAGE_NOT_SUPPORTED`), retries once
+ *   is missing or the on-device recognizer fails before capturing speech, retries once
  *   with the default system `SpeechRecognizer`.
  * - [VoiceRecognitionMode.SYSTEM_DEFAULT]: directly uses the default system `SpeechRecognizer`
  *   (same approach as Borno).
+ *
+ * Tuned for single-utterance dictation: speak one line continuously, pause to auto-stop.
+ * Results are always delivered asynchronously via [onResult] to avoid duplicate commits.
  */
 class SystemVoiceAsrEngine(
     private val context: Context,
     private val audioProcessor: AsrAudioProcessor = AsrAudioProcessor(),
     var languageTag: String = "bn-BD",
     var mode: VoiceRecognitionMode = VoiceRecognitionMode.AUTO_FALLBACK,
+    var autoPunctuation: Boolean = true,
+    var isEnglishUi: Boolean = true,
     private val onResult: ((String) -> Unit)? = null,
 ) : OfflineAsrEngine {
 
@@ -44,7 +49,30 @@ class SystemVoiceAsrEngine(
 
     private var recognizer: SpeechRecognizer? = null
     private var lastTranscript: String = ""
+    private var lastPartialTranscript: String = ""
     private var usingFallbackThisSession: Boolean = false
+    private var hasFinalizedThisSession: Boolean = false
+    private var sessionGen: Long = 0L
+
+    private val finalizingWatchdog = Runnable {
+        if (hasFinalizedThisSession) return@Runnable
+        val cur = _state.value
+        if (cur is VoiceTypingState.Processing || cur is VoiceTypingState.Listening) {
+            finalizeSession(lastPartialTranscript)
+        }
+    }
+
+    private val maxSessionWatchdog = Runnable {
+        if (hasFinalizedThisSession) return@Runnable
+        if (_state.value is VoiceTypingState.Listening) {
+            beginProcessingAndArmWatchdog()
+            try {
+                recognizer?.stopListening()
+            } catch (_: Exception) {
+                finalizeSession(lastPartialTranscript)
+            }
+        }
+    }
 
     fun isOnDeviceAvailable(): Boolean {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -60,11 +88,15 @@ class SystemVoiceAsrEngine(
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED
             ) {
-                _state.value = VoiceTypingState.Error("Microphone permission required")
+                _state.value = VoiceTypingState.Error(
+                    if (isEnglishUi) "Microphone permission required" else "মাইক্রোফোন অনুমতি প্রয়োজন"
+                )
                 return@post
             }
             if (!isModelReady()) {
-                _state.value = VoiceTypingState.Error("Voice recognition unavailable")
+                _state.value = VoiceTypingState.Error(
+                    if (isEnglishUi) "Voice recognition unavailable" else "ভয়েস রিকগনিশন পাওয়া যাচ্ছে না"
+                )
                 return@post
             }
             usingFallbackThisSession = false
@@ -75,7 +107,12 @@ class SystemVoiceAsrEngine(
 
     private fun startInternal(useOnDevice: Boolean, preferOffline: Boolean) {
         cancelInternal()
+        sessionGen += 1L
+        val currentGen = sessionGen
         lastTranscript = ""
+        lastPartialTranscript = ""
+        hasFinalizedThisSession = false
+
         val sr = try {
             if (useOnDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
@@ -86,7 +123,7 @@ class SystemVoiceAsrEngine(
             _state.value = VoiceTypingState.Error("Failed to start speech recognizer")
             return
         }
-        sr.setRecognitionListener(listener)
+        sr.setRecognitionListener(createListener(currentGen))
         recognizer = sr
 
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -94,14 +131,21 @@ class SystemVoiceAsrEngine(
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, languageTag)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            // Consistent single-utterance pause-to-stop hints across OEM recognizers.
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, COMPLETE_SILENCE_MS)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, POSSIBLY_COMPLETE_SILENCE_MS)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, MIN_SPEECH_LENGTH_MS)
             if (preferOffline) {
                 putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             }
         }
         _state.value = VoiceTypingState.Listening(rmsLevel = 0f, partialTranscript = "")
+        mainHandler.postDelayed(maxSessionWatchdog, MAX_SESSION_MS)
         try {
             sr.startListening(intent)
         } catch (_: Exception) {
+            clearWatchdogs()
             _state.value = VoiceTypingState.Error("Could not start voice recognition")
             cancelInternal()
         }
@@ -109,18 +153,32 @@ class SystemVoiceAsrEngine(
 
     override fun stopListening(): String {
         mainHandler.post {
-            try {
-                recognizer?.stopListening()
-            } catch (_: Exception) {
+            val sr = recognizer ?: run {
+                if (!hasFinalizedThisSession && lastPartialTranscript.isNotBlank()) {
+                    finalizeSession(lastPartialTranscript)
+                }
+                return@post
+            }
+            if (_state.value is VoiceTypingState.Listening) {
+                beginProcessingAndArmWatchdog()
+                try {
+                    sr.stopListening()
+                } catch (_: Exception) {
+                    finalizeSession(lastPartialTranscript)
+                }
             }
         }
-        return lastTranscript
+        // Always deliver the final transcript asynchronously via onResult to prevent double commits.
+        return ""
     }
 
     override fun cancel() {
         mainHandler.post {
             usingFallbackThisSession = false
+            hasFinalizedThisSession = true
+            sessionGen += 1L
             cancelInternal()
+            lastPartialTranscript = ""
             _state.value = VoiceTypingState.Idle
         }
     }
@@ -128,15 +186,59 @@ class SystemVoiceAsrEngine(
     override fun release() {
         mainHandler.post {
             usingFallbackThisSession = false
+            hasFinalizedThisSession = true
+            sessionGen += 1L
             cancelInternal()
+            lastPartialTranscript = ""
             _state.value = VoiceTypingState.Idle
         }
     }
 
+    private fun clearWatchdogs() {
+        mainHandler.removeCallbacks(finalizingWatchdog)
+        mainHandler.removeCallbacks(maxSessionWatchdog)
+    }
+
+    private fun beginProcessingAndArmWatchdog() {
+        mainHandler.removeCallbacks(maxSessionWatchdog)
+        mainHandler.removeCallbacks(finalizingWatchdog)
+        _state.value = VoiceTypingState.Processing(lastPartialTranscript)
+        mainHandler.postDelayed(finalizingWatchdog, FINALIZING_WATCHDOG_MS)
+    }
+
+    private fun finalizeSession(rawText: String) {
+        if (hasFinalizedThisSession) return
+        hasFinalizedThisSession = true
+        sessionGen += 1L
+        val trimmed = rawText.trim()
+        val finalOutput = if (trimmed.isNotEmpty()) {
+            if (autoPunctuation && languageTag.startsWith("bn")) {
+                runCatching { audioProcessor.restorePunctuation(trimmed) }.getOrDefault(trimmed)
+            } else {
+                trimmed
+            }
+        } else {
+            ""
+        }
+        lastTranscript = finalOutput
+        lastPartialTranscript = ""
+        usingFallbackThisSession = false
+        cancelInternal()
+        if (finalOutput.isNotEmpty()) {
+            onResult?.invoke(finalOutput)
+        }
+        _state.value = VoiceTypingState.Idle
+    }
+
     private fun cancelInternal() {
+        clearWatchdogs()
         val sr = recognizer
         recognizer = null
         if (sr != null) {
+            try {
+                sr.setRecognitionListener(null)
+            } catch (_: Exception) {
+            }
             try {
                 sr.cancel()
             } catch (_: Exception) {
@@ -148,35 +250,66 @@ class SystemVoiceAsrEngine(
         }
     }
 
-    private val listener = object : RecognitionListener {
+    private fun createListener(gen: Long) = object : RecognitionListener {
+        private fun isStale(): Boolean = gen != sessionGen || hasFinalizedThisSession
+
         override fun onReadyForSpeech(params: Bundle?) = Unit
         override fun onBeginningOfSpeech() = Unit
+
         override fun onRmsChanged(rmsdB: Float) {
+            if (isStale()) return
             val normalized = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f)
             val cur = _state.value
             if (cur is VoiceTypingState.Listening) {
                 _state.value = cur.copy(rmsLevel = normalized)
             }
         }
+
         override fun onBufferReceived(buffer: ByteArray?) = Unit
+
         override fun onEndOfSpeech() {
-            val cur = _state.value
-            if (cur is VoiceTypingState.Listening) {
-                _state.value = cur.copy(rmsLevel = 0f)
-            }
+            if (isStale()) return
+            beginProcessingAndArmWatchdog()
         }
+
         override fun onError(error: Int) {
+            if (isStale()) return
+            clearWatchdogs()
+
             val isMissingPack = error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
                 error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
+            val isRetriableOnDeviceFailure = isMissingPack ||
+                error == SpeechRecognizer.ERROR_CLIENT ||
+                error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
 
-            // In AUTO_FALLBACK mode, transparently retry once using default system recognizer.
-            if (isMissingPack &&
+            // In AUTO_FALLBACK mode, transparently retry once using default system recognizer
+            // if the on-device recognizer failed before producing any speech.
+            // Post to mainHandler so we never destroy() SpeechRecognizer re-entrantly inside onError().
+            if (isRetriableOnDeviceFailure &&
+                lastPartialTranscript.isBlank() &&
                 mode == VoiceRecognitionMode.AUTO_FALLBACK &&
                 !usingFallbackThisSession &&
                 SpeechRecognizer.isRecognitionAvailable(context)
             ) {
                 usingFallbackThisSession = true
-                startInternal(useOnDevice = false, preferOffline = false)
+                sessionGen += 1L
+                mainHandler.post {
+                    if (!hasFinalizedThisSession) {
+                        startInternal(useOnDevice = false, preferOffline = false)
+                    }
+                }
+                return
+            }
+
+            // Preserve any partial transcript already captured instead of silently discarding it.
+            val recoverableError = error == SpeechRecognizer.ERROR_NO_MATCH ||
+                error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||
+                error == SpeechRecognizer.ERROR_AUDIO ||
+                error == SpeechRecognizer.ERROR_NETWORK ||
+                error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT ||
+                error == SpeechRecognizer.ERROR_CLIENT
+            if (recoverableError && lastPartialTranscript.isNotBlank()) {
+                finalizeSession(lastPartialTranscript)
                 return
             }
 
@@ -184,67 +317,68 @@ class SystemVoiceAsrEngine(
                 SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
                 SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE,
                 -> if (languageTag.startsWith("en")) {
-                    "Offline English voice pack missing"
+                    if (isEnglishUi) "Offline English voice pack missing" else "অফলাইন ইংরেজি ভয়েস প্যাক নেই"
                 } else {
-                    "Offline Bengali voice pack missing"
+                    if (isEnglishUi) "Offline Bengali voice pack missing" else "অফলাইন বাংলা ভয়েস প্যাক নেই"
                 }
-                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission required"
-                SpeechRecognizer.ERROR_AUDIO -> "Audio recording error"
+                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
+                    if (isEnglishUi) "Microphone permission required" else "মাইক্রোফোন অনুমতি প্রয়োজন"
+                SpeechRecognizer.ERROR_RECOGNIZER_BUSY ->
+                    if (isEnglishUi) "Speech service busy, try again" else "ভয়েস সার্ভিস ব্যস্ত, আবার চেষ্টা করুন"
+                SpeechRecognizer.ERROR_AUDIO ->
+                    if (isEnglishUi) "Audio recording error" else "অডিও রেকর্ডিং সমস্যা"
                 SpeechRecognizer.ERROR_NO_MATCH -> ""
                 SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> ""
                 SpeechRecognizer.ERROR_NETWORK,
                 SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
-                -> "Speech service unavailable"
-                else -> "Voice recognition failed"
+                -> if (isEnglishUi) "Speech service unavailable" else "ভয়েস সার্ভিস পাওয়া যাচ্ছে না"
+                else -> if (isEnglishUi) "Voice recognition failed" else "ভয়েস রিকগনিশন ব্যর্থ হয়েছে"
             }
+            hasFinalizedThisSession = true
+            sessionGen += 1L
+            lastPartialTranscript = ""
             cancelInternal()
             _state.value = if (msg.isEmpty()) VoiceTypingState.Idle else VoiceTypingState.Error(msg)
         }
+
         override fun onResults(results: Bundle?) {
+            if (isStale()) return
             val raw = results
                 ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 ?.firstOrNull()
                 ?.trim()
                 .orEmpty()
-            val punctuated = if (raw.isNotEmpty()) {
-                if (languageTag.startsWith("bn")) {
-                    runCatching { audioProcessor.restorePunctuation(raw) }.getOrDefault(raw)
-                } else {
-                    raw
-                }
-            } else {
-                ""
-            }
-            lastTranscript = punctuated
-            usingFallbackThisSession = false
-            cancelInternal()
-            _state.value = if (punctuated.isNotEmpty()) {
-                VoiceTypingState.Completed(punctuated)
-            } else {
-                VoiceTypingState.Idle
-            }
-            if (punctuated.isNotEmpty()) {
-                onResult?.invoke(punctuated)
-                _state.value = VoiceTypingState.Idle
-            }
+            finalizeSession(raw.ifEmpty { lastPartialTranscript })
         }
+
         override fun onPartialResults(partialResults: Bundle?) {
+            if (isStale()) return
             val partial = partialResults
                 ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 ?.firstOrNull()
                 ?.trim()
                 .orEmpty()
             if (partial.isNotEmpty()) {
+                lastPartialTranscript = partial
                 val cur = _state.value
-                if (cur is VoiceTypingState.Listening) {
-                    _state.value = cur.copy(partialTranscript = partial)
+                when (cur) {
+                    is VoiceTypingState.Listening -> _state.value = cur.copy(partialTranscript = partial)
+                    is VoiceTypingState.Processing -> _state.value = cur.copy(partialTranscript = partial)
+                    else -> Unit
                 }
             }
         }
+
         override fun onEvent(eventType: Int, params: Bundle?) = Unit
     }
 
     companion object {
+        const val COMPLETE_SILENCE_MS = 1500L
+        const val POSSIBLY_COMPLETE_SILENCE_MS = 1200L
+        const val MIN_SPEECH_LENGTH_MS = 1000L
+        const val FINALIZING_WATCHDOG_MS = 2500L
+        const val MAX_SESSION_MS = 45_000L
+
         fun triggerOfflineModelDownload(context: Context, languageTag: String): Boolean {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 SpeechRecognizer.isOnDeviceRecognitionAvailable(context)

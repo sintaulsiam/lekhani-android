@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 sealed class VoiceTypingState {
     data object Idle : VoiceTypingState()
     data class Listening(val rmsLevel: Float, val partialTranscript: String) : VoiceTypingState()
+    data class Processing(val partialTranscript: String) : VoiceTypingState()
     data class Completed(val finalTranscript: String) : VoiceTypingState()
     data class Error(val message: String) : VoiceTypingState()
 }

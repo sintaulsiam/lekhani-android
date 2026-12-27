@@ -517,6 +517,10 @@ class KeyboardPreferences private constructor(context: Context) {
         }
         set(value) = prefs.edit().putString(KEY_VOICE_RECOGNITION_MODE, value.name).apply()
 
+    var voiceAutoPunctuation: Boolean
+        get() = prefs.getBoolean(KEY_VOICE_AUTO_PUNCTUATION, true)
+        set(value) = prefs.edit().putBoolean(KEY_VOICE_AUTO_PUNCTUATION, value).apply()
+
     var showKeyPreviews: Boolean
         get() = prefs.getBoolean(KEY_SHOW_KEY_PREVIEWS, true)
         set(value) = prefs.edit().putBoolean(KEY_SHOW_KEY_PREVIEWS, value).apply()
@@ -1301,6 +1305,7 @@ class KeyboardPreferences private constructor(context: Context) {
         const val KEY_HEATMAP_COUNTS_RAW = "pref_heatmap_counts_raw"
         const val KEY_HEATMAP_RESET_TOKEN = "pref_heatmap_reset_token"
         const val KEY_VOICE_RECOGNITION_MODE = "pref_voice_recognition_mode"
+        const val KEY_VOICE_AUTO_PUNCTUATION = "pref_voice_auto_punctuation"
         const val KEY_ALLOW_THEME_TACTILE_OVERRIDES = "pref_allow_theme_tactile_overrides"
         const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
 

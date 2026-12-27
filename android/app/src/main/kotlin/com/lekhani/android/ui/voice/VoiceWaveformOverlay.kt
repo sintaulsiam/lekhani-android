@@ -3,7 +3,6 @@ package com.lekhani.android.ui.voice
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -11,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,6 +42,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
@@ -75,7 +79,9 @@ fun VoiceWaveformOverlay(
     onDownloadPack: (() -> Unit)? = null,
 ) {
     val state by voiceStateFlow.collectAsState()
-    val visible = state is VoiceTypingState.Listening || state is VoiceTypingState.Error
+    val visible = state is VoiceTypingState.Listening ||
+        state is VoiceTypingState.Processing ||
+        state is VoiceTypingState.Error
 
     val bgColor = theme?.let { Color(it.backgroundColor) } ?: Color(0xFF161B22)
     val accentColor = theme?.let { Color(it.accentColor) } ?: Color(0xFF00D4A0)
@@ -224,9 +230,80 @@ fun VoiceWaveformOverlay(
                 }
             }
 
+            is VoiceTypingState.Processing -> {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .background(bgColor)
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .semantics {
+                            contentDescription = if (isEnglish) "Finalizing voice transcript" else "ভয়েস লেখা সম্পন্ন হচ্ছে"
+                        },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(buttonBg)
+                            .clickable { onCancel() }
+                            .semantics {
+                                contentDescription = if (isEnglish) "Cancel voice typing" else "বাতিল করুন"
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = null,
+                            tint = textSecondary,
+                            modifier = Modifier.size(17.dp),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(17.dp))
+                            .background(buttonBg.copy(alpha = 0.78f))
+                            .border(
+                                width = 1.dp,
+                                color = accentColor.copy(alpha = 0.45f),
+                                shape = RoundedCornerShape(17.dp),
+                            )
+                            .padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(14.dp),
+                            strokeWidth = 2.dp,
+                            color = accentColor,
+                            trackColor = accentColor.copy(alpha = 0.18f),
+                        )
+                        Text(
+                            text = if (current.partialTranscript.isNotBlank()) {
+                                current.partialTranscript
+                            } else {
+                                if (isEnglish) "Processing..." else "প্রক্রিয়াকরণ হচ্ছে..."
+                            },
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (current.partialTranscript.isNotBlank()) textPrimary else textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+
             is VoiceTypingState.Error -> {
                 val isPackMissing = current.message.contains("pack", ignoreCase = true) ||
-                    current.message.contains("unavailable", ignoreCase = true)
+                    current.message.contains("unavailable", ignoreCase = true) ||
+                    current.message.contains("প্যাক") ||
+                    current.message.contains("পাওয়া যাচ্ছে না")
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -351,26 +428,31 @@ private fun PulsingRecordingDot() {
 @Composable
 private fun AudioWaveformBars(rmsLevel: Float, wavePhase: Float, accentColor: Color) {
     val barCount = 9
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.height(20.dp),
+    // Single Canvas draw pass avoids 9 per-frame layout/measure passes from animateDpAsState.
+    Canvas(
+        modifier = Modifier
+            .width(36.dp)
+            .height(20.dp),
     ) {
+        val barWidthPx = 2.2.dp.toPx()
+        val gapPx = 2.dp.toPx()
+        val totalWidth = barCount * barWidthPx + (barCount - 1) * gapPx
+        val startX = (size.width - totalWidth) * 0.5f
+        val minBarH = 4.dp.toPx()
+        val maxBarH = size.height - 1.dp.toPx()
+        val cornerRadius = CornerRadius(barWidthPx * 0.5f, barWidthPx * 0.5f)
+        val energy = (rmsLevel * 1.15f).coerceIn(0.18f, 1f)
+
         for (idx in 0 until barCount) {
             val wave = ((sin(wavePhase + idx * 0.72f) + 1f) * 0.5f)
-            val energy = (rmsLevel * 1.15f).coerceIn(0.18f, 1f)
-            val targetHeightDp = (4f + wave * energy * 15f).coerceIn(4f, 19f)
-            val animatedHeight by animateDpAsState(
-                targetValue = targetHeightDp.dp,
-                animationSpec = tween(durationMillis = 70),
-                label = "bar$idx",
-            )
-            Box(
-                modifier = Modifier
-                    .width(2.2.dp)
-                    .height(animatedHeight)
-                    .clip(CircleShape)
-                    .background(accentColor.copy(alpha = (0.55f + wave * 0.45f).coerceIn(0.55f, 1f))),
+            val barH = (minBarH + wave * energy * (maxBarH - minBarH)).coerceIn(minBarH, maxBarH)
+            val left = startX + idx * (barWidthPx + gapPx)
+            val top = (size.height - barH) * 0.5f
+            drawRoundRect(
+                color = accentColor.copy(alpha = (0.55f + wave * 0.45f).coerceIn(0.55f, 1f)),
+                topLeft = Offset(left, top),
+                size = Size(barWidthPx, barH),
+                cornerRadius = cornerRadius,
             )
         }
     }

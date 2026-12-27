@@ -92,9 +92,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -268,13 +271,23 @@ class LekhaniInputMethodService : InputMethodService() {
         )
     }
 
+    private val _isVoiceOverlayVisibleFlow = MutableStateFlow(false)
+
     private fun observeVoiceAsrState() {
         serviceScope.launch {
-            voiceAsrEngine.state.collect { _ ->
-                withContext(Dispatchers.Main) {
-                    updateCandidatesVisibility()
+            voiceAsrEngine.state
+                .map {
+                    it is VoiceTypingState.Listening ||
+                        it is VoiceTypingState.Processing ||
+                        it is VoiceTypingState.Error
                 }
-            }
+                .distinctUntilChanged()
+                .collect { visible ->
+                    _isVoiceOverlayVisibleFlow.value = visible
+                    withContext(Dispatchers.Main) {
+                        updateCandidatesVisibility()
+                    }
+                }
         }
     }
 
@@ -1319,8 +1332,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 val currentMode by _inputViewModeFlow.collectAsState()
                 val isPhoneticClassic by _phoneticClassicFlow.collectAsState()
                 val isPhoneticApplicable by _phoneticModeApplicableFlow.collectAsState()
-                val voiceState by voiceAsrEngine.state.collectAsState()
-                val isVoiceOverlayVisible = voiceState is VoiceTypingState.Listening || voiceState is VoiceTypingState.Error
+                val isVoiceOverlayVisible by _isVoiceOverlayVisibleFlow.collectAsState()
                 val voiceLangBadge = if (voiceAsrEngine.languageTag.startsWith("en")) "EN" else "BN"
                 Box {
                     if (!isVoiceOverlayVisible) {
@@ -1404,8 +1416,7 @@ class LekhaniInputMethodService : InputMethodService() {
                         languageBadge = voiceLangBadge,
                         theme = currentTheme,
                         onDone = {
-                            val result = voiceAsrEngine.stopListening()
-                            if (result.isNotBlank()) commitVoiceTranscript(result)
+                            voiceAsrEngine.stopListening()
                             updateCandidatesVisibility()
                         },
                         onCancel = {
@@ -2401,6 +2412,7 @@ class LekhaniInputMethodService : InputMethodService() {
     private fun updateCandidatesVisibility() {
         val isSymbols = isNumericMode || isMoreSymbolsMode
         val isVoiceActive = voiceAsrEngine.state.value is VoiceTypingState.Listening ||
+            voiceAsrEngine.state.value is VoiceTypingState.Processing ||
             voiceAsrEngine.state.value is VoiceTypingState.Error
         val isStripActive = keyboardPrefs.isCandidateStripActive(activeLayoutFast())
         val show = isVoiceActive ||
@@ -2545,7 +2557,11 @@ class LekhaniInputMethodService : InputMethodService() {
      * Starts offline voice typing capture and displays waveform overlay.
      */
     private fun startVoiceTyping() {
-        if (!audioManager.hasRecordPermission()) {
+        val hasMicPermission = ContextCompat.checkSelfPermission(
+            this,
+            android.Manifest.permission.RECORD_AUDIO,
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!hasMicPermission) {
             Log.i(TAG, "RECORD_AUDIO not granted; launching native permission prompt")
             val isEnglish = keyboardPrefs.uiLanguage == "en"
             val msg = if (isEnglish) "Allow microphone for voice typing"
@@ -2554,7 +2570,11 @@ class LekhaniInputMethodService : InputMethodService() {
             com.lekhani.android.voice.MicPermissionActivity.launch(this) {
                 serviceScope.launch {
                     withContext(Dispatchers.Main) {
-                        if (audioManager.hasRecordPermission()) {
+                        val grantedNow = ContextCompat.checkSelfPermission(
+                            this@LekhaniInputMethodService,
+                            android.Manifest.permission.RECORD_AUDIO,
+                        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                        if (grantedNow) {
                             startVoiceTyping()
                         }
                     }
@@ -2562,8 +2582,11 @@ class LekhaniInputMethodService : InputMethodService() {
             }
             return
         }
+        finalizeComposingTextBeforeOverlay()
         voiceAsrEngine.languageTag = if (activeLayoutFast() == LekhaniLayoutType.ENGLISH) "en-US" else "bn-BD"
         voiceAsrEngine.mode = keyboardPrefs.voiceRecognitionMode
+        voiceAsrEngine.autoPunctuation = keyboardPrefs.voiceAutoPunctuation
+        voiceAsrEngine.isEnglishUi = keyboardPrefs.uiLanguage == "en"
         ensureVoiceObserverStarted()
         voiceAsrEngine.startListening()
         updateCandidatesVisibility()
@@ -4198,9 +4221,9 @@ class LekhaniInputMethodService : InputMethodService() {
             }
             KeyboardPreferences.ToolbarTool.VOICE -> {
                 if (voiceAsrEngine.state.value is VoiceTypingState.Listening) {
-                    val result = voiceAsrEngine.stopListening()
-                    if (result.isNotBlank()) commitVoiceTranscript(result)
-                    updateCandidatesVisibility()
+                    voiceAsrEngine.stopListening()
+                } else if (voiceAsrEngine.state.value is VoiceTypingState.Processing) {
+                    voiceAsrEngine.cancel()
                 } else {
                     startVoiceTyping()
                 }
@@ -5239,8 +5262,13 @@ class LekhaniInputMethodService : InputMethodService() {
     private fun commitVoiceTranscript(transcript: String) {
         if (transcript.isBlank()) return
         finalizeComposingTextBeforeOverlay()
+        val prevChar = cachedSurroundingContext.lastOrNull()
+        val needsLeadingSpace = prevChar != null &&
+            !prevChar.isWhitespace() &&
+            prevChar !in charArrayOf('(', '[', '{', '"', '\'', '“', '‘', '\n', '\r')
+        val toCommit = if (needsLeadingSpace) " $transcript" else transcript
         lastComposingMutationTimeMs = android.os.SystemClock.uptimeMillis()
-        currentInputConnection?.commitText(transcript, 1)
+        currentInputConnection?.commitText(toCommit, 1)
         refreshSurroundingContext()
     }
 

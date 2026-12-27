@@ -192,7 +192,6 @@ const CONJUNCTIONS: &[&str] = &[
     "বরং",
     "নতুবা",
     "নচেৎ",
-    "আর",
 ];
 
 /// Restores Bengali punctuation to raw ASR transcript output.
@@ -222,8 +221,12 @@ pub fn restore_bengali_punctuation(text: &str) -> String {
 
     let mut result: Vec<String> = Vec::new();
     for (i, &word) in words.iter().enumerate() {
-        // Add comma before conjunction if it's not the first word and previous word has no comma
-        if i > 0 && CONJUNCTIONS.contains(&word) {
+        // Add comma before clause-introducing conjunctions.
+        // For "এবং", require at least 3 preceding words so noun pairs ("ভাত এবং মাছ") stay clean.
+        let should_add_comma = i > 0
+            && CONJUNCTIONS.contains(&word)
+            && (word != "এবং" || i >= 3);
+        if should_add_comma {
             if let Some(prev) = result.last_mut() {
                 let prev_str: &str = prev.as_str();
                 if !prev_str.ends_with(',') && !prev_str.ends_with('।') && !prev_str.ends_with('?')
@@ -237,7 +240,8 @@ pub fn restore_bengali_punctuation(text: &str) -> String {
 
     let mut joined = result.join(" ");
 
-    if !already_punctuated {
+    // Do not force terminal punctuation on short 1-2 word fragments (e.g. dictating a name or phrase).
+    if !already_punctuated && words.len() > 2 {
         let is_question = words.iter().any(|&w| {
             let stripped =
                 w.trim_matches(|c: char| c.is_ascii_punctuation() || c == '।' || c == ',');
@@ -341,5 +345,23 @@ mod tests {
         let text = "বাংলাদেশ একটি সুন্দর দেশ।";
         let punctuated = restore_bengali_punctuation(text);
         assert_eq!(punctuated, "বাংলাদেশ একটি সুন্দর দেশ।");
+    }
+
+    #[test]
+    fn test_bengali_punctuation_short_fragment_unchanged() {
+        assert_eq!(restore_bengali_punctuation("ধন্যবাদ"), "ধন্যবাদ");
+        assert_eq!(restore_bengali_punctuation("আমি আছি"), "আমি আছি");
+    }
+
+    #[test]
+    fn test_bengali_punctuation_noun_pairs_no_extra_comma() {
+        assert_eq!(
+            restore_bengali_punctuation("ভাত আর মাছ খাব"),
+            "ভাত আর মাছ খাব।"
+        );
+        assert_eq!(
+            restore_bengali_punctuation("ভাত এবং মাছ খাব"),
+            "ভাত এবং মাছ খাব।"
+        );
     }
 }

@@ -422,6 +422,32 @@ internal fun PreferencesAudioAndMiscSection(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                var voiceAutoPunctuation by remember { mutableStateOf(prefs.voiceAutoPunctuation) }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = if (isEnglish) "Auto punctuation (Bengali)" else "স্বয়ংক্রিয় যতিচিহ্ন (বাংলা)",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                        )
+                        Text(
+                            text = if (isEnglish) "Adds ।, ?, and commas on longer sentences"
+                            else "বড় বাক্যে ।, ? ও কমা যোগ করে",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = voiceAutoPunctuation,
+                        onCheckedChange = {
+                            voiceAutoPunctuation = it
+                            prefs.voiceAutoPunctuation = it
+                        }
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)

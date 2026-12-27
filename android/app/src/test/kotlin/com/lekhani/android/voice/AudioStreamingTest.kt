@@ -35,6 +35,11 @@ class AudioStreamingTest {
         assertEquals(0.45f, listeningState.rmsLevel, 0.001f)
         assertEquals("আমি ভাত", listeningState.partialTranscript)
 
+        val processingState = VoiceTypingState.Processing(
+            partialTranscript = "আমি ভাত খাব"
+        )
+        assertEquals("আমি ভাত খাব", processingState.partialTranscript)
+
         val completedState = VoiceTypingState.Completed(
             finalTranscript = "আমি ভাত খাব।"
         )
