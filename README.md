@@ -81,6 +81,12 @@ cd android && ./gradlew :app:testDebugUnitTest
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for engineering standards, memory/latency budgets, and commit conventions.
 
+## Related
+
+- Website: [sintaulsiam.github.io/lekhani-web](https://sintaulsiam.github.io/lekhani-web/)
+- Desktop (Linux & Windows): [sintaulsiam/lekhani](https://github.com/sintaulsiam/lekhani)
+- Shared Rust engine: [sintaulsiam/lekhani-engine](https://github.com/sintaulsiam/lekhani-engine)
+
 ## License
 
-GPL-3.0-or-later. © 2026 Sintaul Mahdi Siam ([@sintaulsiam](https://github.com/sintaulsiam)).
+GPL-3.0-or-later. © 2026 Syntenium / Sintaul Mahdi Siam ([@sintaulsiam](https://github.com/sintaulsiam)).
