@@ -670,6 +670,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 key == KeyboardPreferences.KEY_GEMINATE_DOUBLE_TAP ||
                 key == KeyboardPreferences.KEY_HASANTA_HAPTIC ||
                 key == KeyboardPreferences.KEY_PURE_AVRO_MODE ||
+                key == KeyboardPreferences.KEY_LPS_SMART_AUTOCORRECT ||
                 (key != null && key.startsWith("override_")) -> {
                     if (assetsReadyLatch.count == 0L) {
                         applyLayoutSpecificPreferences(session.getLayout())
