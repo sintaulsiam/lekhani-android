@@ -11,7 +11,7 @@ fn test_live_proof_of_intelligence() {
     session.set_layout(LekhaniLayoutType::Avro);
 
     // ── TEST 1: Context-Aware Homophone Disambiguation ───────────────────────────
-    println!("▶ TEST 1: Context-Aware Homophone Disambiguation (\"pora\" -> পড়া vs পরা)");
+    println!("▶ TEST 1: Context-Aware Homophone Disambiguation (\"pora\" -> পড়া vs পরা)");
 
     // 1a. Reading context
     session.reset();
@@ -30,8 +30,8 @@ fn test_live_proof_of_intelligence() {
     println!("  -> Spacebar Committed: '{}'", committed_book.trim());
     assert_eq!(
         committed_book.trim(),
-        "পড়া",
-        "After 'আমি বই', 'pora' MUST commit 'পড়া'"
+        "পড়া",
+        "After 'আমি বই', 'pora' MUST commit 'পড়া'"
     );
 
     // 1b. Wearing context
@@ -87,9 +87,9 @@ fn test_live_proof_of_intelligence() {
     println!("▶ TEST 3: Formal Register Next-Word Prediction (BENGALI_FORMAL_PHRASES)");
     let formal_triggers = [
         ("প্রসঙ্গত", "উল্লেখ্য"),
-        ("আদালত", "রায়"),
+        ("আদালত", "রায়"),
         ("সংসদ", "অধিবেশন"),
-        ("বিশ্ববিদ্যালয়", "ক্যাম্পাস"),
+        ("বিশ্ববিদ্যালয়", "ক্যাম্পাস"),
     ];
     for (trigger, expected_next) in formal_triggers {
         session.reset();
@@ -227,7 +227,7 @@ fn test_live_proof_of_intelligence() {
         ("balobasa", "", "ভালোবাসা"),
         ("sundor", "", "সুন্দর"),
         ("protom", "", "প্রথম"),
-        ("takbo", "আমি বাসায়", "থাকবো"),
+        ("takbo", "আমি বাসায়", "থাকবো"),
         ("kabar", "দুপুরের", "খাবার"),
     ];
     for (input, ctx, expected) in lazy_cases {

@@ -4548,7 +4548,7 @@ fn test_detailed_intermediate_states_tracer() {
         ("shotti", "সত্যি"),
         ("challenge", "challenge"),
         ("varsity-te", "ভার্সিটিতে"),
-        ("douraye", "দৌড়াইয়া"),
+        ("douraye", "দৌড়াইয়া"),
         ("jawar", "যাওয়ার"),
         ("khujte", "খুঁজতে"),
         ("hunchos", "হুনছস"),
@@ -4559,7 +4559,7 @@ fn test_detailed_intermediate_states_tracer() {
         ("2026", "২০২৬"),
         ("4ta", "৪টা"),
         ("antorjatik", "আন্তর্জাতিক"),
-        ("kingkortobbobimurh", "কিংকর্তব্যবিমূঢ়"),
+        ("kingkortobbobimurh", "কিংকর্তব্যবিমূঢ়"),
     ];
 
     println!("\n================================================================================");

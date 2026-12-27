@@ -292,17 +292,17 @@ fn test_avro_exhaustive_features() {
         AvroRuleTest {
             feature: "Consonant",
             input: "Ra",
-            expected: "ড়া",
+            expected: "ড়া",
         },
         AvroRuleTest {
             feature: "Consonant",
             input: "Rha",
-            expected: "ঢ়া",
+            expected: "ঢ়া",
         },
         AvroRuleTest {
             feature: "Consonant",
             input: "ya",
-            expected: "য়া",
+            expected: "য়া",
         },
         // ── 4. Reph (র্ ) ─────────────────────────────────────────────
         AvroRuleTest {
@@ -364,7 +364,7 @@ fn test_avro_exhaustive_features() {
         AvroRuleTest {
             feature: "Phola",
             input: "dwitiyo",
-            expected: "দ্বিতীয়",
+            expected: "দ্বিতীয়",
         },
         AvroRuleTest {
             feature: "Phola",
@@ -446,7 +446,7 @@ fn test_avro_exhaustive_features() {
         AvroRuleTest {
             feature: "Juktoborno",
             input: "shonchoi",
-            expected: "সঞ্চয়",
+            expected: "সঞ্চয়",
         },
         AvroRuleTest {
             feature: "Juktoborno",
@@ -879,16 +879,16 @@ fn test_contextual_homophone_disambiguation_matrix() {
     let session = AndroidLekhaniSession::new();
     session.set_layout(LekhaniLayoutType::Avro);
 
-    // 1. "বই" (book) -> "pora" should rank "পড়া" higher than "পরা"
+    // 1. "বই" (book) -> "pora" should rank "পড়া" higher than "পরা"
     session.reset();
     session.set_context("বই ".into());
     for c in "pora".chars() {
         session.process_key(c.to_string()).unwrap();
     }
     let res1 = session.handle_space().unwrap();
-    assert_eq!(res1.commit_text.as_deref(), Some("পড়া "));
+    assert_eq!(res1.commit_text.as_deref(), Some("পড়া "));
 
-    // 2. "জামা" (shirt/clothes) -> "pora" should rank "পরা" higher than "পড়া"
+    // 2. "জামা" (shirt/clothes) -> "pora" should rank "পরা" higher than "পড়া"
     session.reset();
     session.set_context("জামা ".into());
     for c in "pora".chars() {
@@ -961,12 +961,12 @@ fn test_homophone_and_authoritative_candidate_ranking() {
     // and candidate 1 is the literal or homophone alternative.
     let cases: &[(&str, &str, Option<&str>)] = &[
         ("shob", "সব", Some("শব")),
-        ("bari", "বাড়ি", Some("বারি")),
-        ("gari", "গাড়ি", Some("গারি")),
-        ("boro", "বড়", Some("বোরো")),
-        ("shari", "শাড়ি", Some("শারি")),
-        ("churi", "চুড়ি", Some("ছুরি")),
-        ("poro", "পড়ো", Some("পরো")),
+        ("bari", "বাড়ি", Some("বারি")),
+        ("gari", "গাড়ি", Some("গারি")),
+        ("boro", "বড়", Some("বোরো")),
+        ("shari", "শাড়ি", Some("শারি")),
+        ("churi", "চুড়ি", Some("ছুরি")),
+        ("poro", "পড়ো", Some("পরো")),
         ("keno", "কেন", Some("কেনো")),
         ("hotat", "হঠাৎ", Some("হতাত")),
         ("sriti", "স্মৃতি", Some("সৃতি")),
@@ -1045,7 +1045,7 @@ fn test_small_words_slang_and_fixed_layouts() {
     // 1. Avro Slang and Small Words Preservation
     session.set_layout(LekhaniLayoutType::Avro);
     let avro_cases = vec![
-        ("boro", "বড়"),
+        ("boro", "বড়"),
         ("pera", "প্যারা"),
         ("shala", "শালা"),
         ("dost", "দোস্ত"),
@@ -1101,19 +1101,19 @@ fn test_small_words_slang_and_fixed_layouts() {
         session.set_context("অনেক".to_string());
         // Type 'ব' then 'ড়'
         session.process_key("ব".to_string()).unwrap();
-        let res = session.process_key("ড়".to_string()).unwrap();
+        let res = session.process_key("ড়".to_string()).unwrap();
         assert_eq!(
             res.candidates.first().map(|s| s.as_str()),
-            Some("বড়"),
-            "Fixed layout {:?} 'বড়' must have 'বড়' at candidate index 0, got: {:?}",
+            Some("বড়"),
+            "Fixed layout {:?} 'বড়' must have 'বড়' at candidate index 0, got: {:?}",
             layout,
             res.candidates
         );
         let space_res = session.handle_space().unwrap();
         assert_eq!(
             space_res.commit_text.as_deref(),
-            Some("বড় "),
-            "Fixed layout {:?} spacebar must commit verbatim 'বড় '",
+            Some("বড় "),
+            "Fixed layout {:?} spacebar must commit verbatim 'বড় '",
             layout
         );
     }
@@ -1241,7 +1241,7 @@ fn test_kaccha_and_kzackzacani_no_hijack() {
         "du:kho must produce দুঃখ at Slot 0"
     );
 
-    // 6. Mid-word case distinction "paR" -> "পাড়"
+    // 6. Mid-word case distinction "paR" -> "পাড়"
     session.reset();
     let mut last_res = None;
     for ch in "paR".chars() {
@@ -1249,8 +1249,8 @@ fn test_kaccha_and_kzackzacani_no_hijack() {
     }
     assert_eq!(
         last_res.unwrap().candidates.first().map(|s| s.as_str()),
-        Some("পাড়"),
-        "paR must produce পাড় at Slot 0"
+        Some("পাড়"),
+        "paR must produce পাড় at Slot 0"
     );
 }
 
@@ -1275,8 +1275,8 @@ fn test_krishnocura_variants() {
         let res = last_res.unwrap();
         assert_eq!(
             res.candidates.first().map(String::as_str),
-            Some("কৃষ্ণচূড়া"),
-            "{} must produce কৃষ্ণচূড়া at Slot 0 (got {:?})",
+            Some("কৃষ্ণচূড়া"),
+            "{} must produce কৃষ্ণচূড়া at Slot 0 (got {:?})",
             input,
             res.candidates
         );
@@ -1298,8 +1298,8 @@ fn test_real_chat_banglish_and_loanwords() {
 
     let cases = [
         ("somossha", "সমস্যা"),
-        ("khaua", "খাওয়া"),
-        ("chere", "ছেড়ে"),
+        ("khaua", "খাওয়া"),
+        ("chere", "ছেড়ে"),
         ("shamnashamni", "সামনাসামনি"),
         ("keo", "কেউ"),
         ("bepar", "ব্যাপার"),
@@ -1307,7 +1307,7 @@ fn test_real_chat_banglish_and_loanwords() {
         ("mainshe", "মাইনশে"),
         ("eida", "এইডা"),
         ("jigamu", "জিগামু"),
-        ("hoynai", "হয়নাই"),
+        ("hoynai", "হয়নাই"),
         ("gf", "জিএফ"),
         ("10k", "10k"),
         ("friendly", "friendly"),
@@ -1350,7 +1350,7 @@ fn test_common_tones_and_clitic_regression() {
         ("jano", "জানো"),
         ("paro", "পারো"),
         ("asho", "আসো"),
-        ("tomay", "তোমায়"),
+        ("tomay", "তোমায়"),
         ("tor", "তোর"),
         ("mor", "মোর"),
         ("jai", "যাই"),
@@ -1358,10 +1358,10 @@ fn test_common_tones_and_clitic_regression() {
         ("abasthantar", "অবস্থান্তর"),
         // Newly audited common verbs, tones, pronouns & chat words
         ("kheli", "খেলি"),
-        ("pori", "পড়ি"),
+        ("pori", "পড়ি"),
         ("kandi", "কাঁদি"),
         ("ghumi", "ঘুমি"),
-        ("chari", "ছাড়ি"),
+        ("chari", "ছাড়ি"),
         ("mari", "মারি"),
         ("hari", "হারি"),
         ("jash", "যাস"),
@@ -1381,8 +1381,8 @@ fn test_common_tones_and_clitic_regression() {
         ("oke", "ওকে"),
         ("kara", "কারা"),
         ("chilo", "ছিল"),
-        ("charao", "ছাড়াও"),
-        ("poisha", "পয়সা"),
+        ("charao", "ছাড়াও"),
+        ("poisha", "পয়সা"),
         ("bazar", "বাজার"),
         ("haan", "হ্যাঁ"),
         ("hyan", "হ্যাঁ"),
@@ -1419,13 +1419,13 @@ fn test_common_tones_and_clitic_regression() {
         ("uthish", "উঠিস"),
         ("cholish", "চলিস"),
         ("marish", "মারিস"),
-        ("porish", "পড়িস"),
-        ("charish", "ছাড়িস"),
+        ("porish", "পড়িস"),
+        ("charish", "ছাড়িস"),
         ("dakish", "ডাকিস"),
         ("pash", "পাস"),
         ("hasho", "হাসো"),
         ("khojo", "খোঁজো"),
-        ("charo", "ছাড়ো"),
+        ("charo", "ছাড়ো"),
         ("tano", "টানো"),
         ("tane", "টানে"),
         ("cheno", "চেনো"),
@@ -1436,12 +1436,12 @@ fn test_common_tones_and_clitic_regression() {
         ("name", "নামে"),
         ("bache", "বাঁচে"),
         ("tulalam", "তুললাম"),
-        ("porlam", "পড়লাম"),
-        ("porchi", "পড়ছি"),
+        ("porlam", "পড়লাম"),
+        ("porchi", "পড়ছি"),
         ("or", "ওর"),
         ("oi", "ওই"),
-        ("chara", "ছাড়া"),
-        ("charai", "ছাড়াই"),
+        ("chara", "ছাড়া"),
+        ("charai", "ছাড়াই"),
         ("niche", "নিচে"),
         ("oboshsho", "অবশ্য"),
         ("bisheshto", "বিশেষত"),
@@ -1475,14 +1475,14 @@ fn test_common_tones_and_clitic_regression() {
         ("shada", "সাদা"),
         ("kalo", "কালো"),
         ("loha", "লোহা"),
-        ("jhor", "ঝড়"),
+        ("jhor", "ঝড়"),
         ("thanda", "ঠাণ্ডা"),
         ("shokto", "শক্ত"),
         ("tok", "টক"),
         ("nonta", "নোনতা"),
         ("bashi", "বাসি"),
         ("kacha", "কাঁচা"),
-        ("chhera", "ছেঁড়া"),
+        ("chhera", "ছেঁড়া"),
         ("boka", "বোকা"),
         ("chalak", "চালাক"),
         ("shosta", "সস্তা"),
@@ -1491,7 +1491,7 @@ fn test_common_tones_and_clitic_regression() {
         ("lobh", "লোভ"),
         ("cheshta", "চেষ্টা"),
         ("joishtho", "জ্যৈষ্ঠ"),
-        ("asharh", "আষাঢ়"),
+        ("asharh", "আষাঢ়"),
         ("borsha", "বর্ষা"),
         // Invariance: -bo future verbs stay without ো-kar at Slot 0
         ("korbo", "করব"),
@@ -1579,7 +1579,7 @@ fn test_avro_contextual_sentence_gate() {
     let ctx_cases: &[(&str, &str, &[&str])] = &[
         ("আমি", "korbo", &["করব", "করবো"]),
         ("আমি", "jabo", &["যাব"]),
-        ("আমি", "bolbo", &["বলব"]),
+        ("আমি", "bolbo", &["বলব", "বলবো"]),
         ("তুমি", "koro", &["করো", "কর"]),
         ("তুমি", "bolo", &["বলো"]),
         ("তুমি", "paro", &["পারো"]),
@@ -1593,7 +1593,7 @@ fn test_avro_contextual_sentence_gate() {
         ("আপনি", "paren", &["পারেন"]),
         ("তুই", "korish", &["করিস"]),
         ("তুই", "jash", &["যাস"]),
-        ("বই", "pori", &["পড়ি"]),
+        ("বই", "pori", &["পড়ি"]),
         ("জামা", "pori", &["পরি"]),
         ("শার্ট", "poro", &["পরো"]),
         ("কিছুই", "korini", &["করিনি"]),

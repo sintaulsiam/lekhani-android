@@ -128,8 +128,8 @@ fn run_comprehensive_typing_simulation() {
         TestCase {
             category: "Daily",
             input: "kothay",
-            expected_top: "কোথায়",
-            acceptable: &["কোথায়"],
+            expected_top: "কোথায়",
+            acceptable: &["কোথায়"],
         },
         TestCase {
             category: "Daily",
@@ -146,14 +146,14 @@ fn run_comprehensive_typing_simulation() {
         TestCase {
             category: "Daily",
             input: "shomoy",
-            expected_top: "সময়",
-            acceptable: &["সময়"],
+            expected_top: "সময়",
+            acceptable: &["সময়"],
         },
         TestCase {
             category: "Daily",
             input: "somoy",
-            expected_top: "সময়",
-            acceptable: &["সময়"],
+            expected_top: "সময়",
+            acceptable: &["সময়"],
         },
         TestCase {
             category: "Daily",
@@ -290,26 +290,26 @@ fn run_comprehensive_typing_simulation() {
         TestCase {
             category: "Daily",
             input: "bari",
-            expected_top: "বাড়ি",
-            acceptable: &["বাড়ি", "বারি"],
+            expected_top: "বাড়ি",
+            acceptable: &["বাড়ি", "বারি"],
         },
         TestCase {
             category: "Daily",
             input: "baRi",
-            expected_top: "বাড়ি",
-            acceptable: &["বাড়ি"],
+            expected_top: "বাড়ি",
+            acceptable: &["বাড়ি"],
         },
         TestCase {
             category: "Daily",
             input: "gari",
-            expected_top: "গাড়ি",
-            acceptable: &["গাড়ি", "গারি"],
+            expected_top: "গাড়ি",
+            acceptable: &["গাড়ি", "গারি"],
         },
         TestCase {
             category: "Daily",
             input: "gaRi",
-            expected_top: "গাড়ি",
-            acceptable: &["গাড়ি"],
+            expected_top: "গাড়ি",
+            acceptable: &["গাড়ি"],
         },
         // ── 2. Complex Words & Conjuncts (Juktoborno) ─────────────────
         TestCase {
@@ -832,8 +832,8 @@ fn test_complex_word_prefix_candidate_surfacing() {
     }
     let res = session.process_key("b".to_string()).unwrap();
     assert!(
-        res.candidates.contains(&"কিংকর্তব্যবিমূঢ়".to_string()),
-        "Expected 'কিংকর্তব্যবিমূঢ়' in candidates after typing 'kingkortob', got: {:?}",
+        res.candidates.contains(&"কিংকর্তব্যবিমূঢ়".to_string()),
+        "Expected 'কিংকর্তব্যবিমূঢ়' in candidates after typing 'kingkortob', got: {:?}",
         res.candidates
     );
 

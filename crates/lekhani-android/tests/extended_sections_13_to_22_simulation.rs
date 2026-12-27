@@ -288,7 +288,7 @@ fn test_extended_sections_13_to_22_letter_by_letter() {
             section: "Sec 13: Linguistics",
             input_keys: "porlo",
             expected: "পড়ল",
-            alt_expected: Some("পড়লো"),
+            alt_expected: Some("পড়লো"),
             category: "verb_variant",
         },
         ExtendedTestCase {
@@ -333,7 +333,7 @@ fn test_extended_sections_13_to_22_letter_by_letter() {
             section: "Sec 14: University Life",
             input_keys: "bishwobiddaloye",
             expected: "বিশ্ববিদ্যালয়ে",
-            alt_expected: Some("বিশ্ববিদ্যালয়ের"),
+            alt_expected: Some("বিশ্ববিদ্যালয়ের"),
             category: "tatshama_complex",
         },
         ExtendedTestCase {
@@ -374,7 +374,7 @@ fn test_extended_sections_13_to_22_letter_by_letter() {
         ExtendedTestCase {
             section: "Sec 14: University Life",
             input_keys: "porashona",
-            expected: "পড়াশোনা",
+            expected: "পড়াশোনা",
             alt_expected: None,
             category: "common",
         },
@@ -933,7 +933,7 @@ fn test_extended_sections_13_to_22_letter_by_letter() {
             section: "Sec 18: Urban & Environment",
             input_keys: "nogorayon",
             expected: "নগরায়ণ",
-            alt_expected: Some("নগরায়ন"),
+            alt_expected: Some("নগরায়ন"),
             category: "tatshama",
         },
         ExtendedTestCase {
