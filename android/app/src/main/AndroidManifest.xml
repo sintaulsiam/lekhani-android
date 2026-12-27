@@ -133,6 +133,20 @@
             </intent-filter>
         </activity>
 
+        <!-- ── Transparent Mic Permission Trampoline ──────────────────────────
+             Launched on demand from LekhaniInputMethodService when the user taps
+             the mic button without RECORD_AUDIO granted yet.
+        ─────────────────────────────────────────────────────────────────────── -->
+        <activity
+            android:name=".voice.MicPermissionActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:autoRemoveFromRecents="true"
+            android:finishOnTaskLaunch="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- ── Direct-Boot Multi-Process Preferences Bridge ───────────────────
              Owns lekhani_device_prefs inside the IME process so :settings writes
              live-sync directly to LekhaniInputMethodService with zero staleness.

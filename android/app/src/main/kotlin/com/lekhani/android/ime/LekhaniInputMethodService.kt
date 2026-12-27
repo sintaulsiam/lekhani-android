@@ -2546,11 +2546,20 @@ class LekhaniInputMethodService : InputMethodService() {
      */
     private fun startVoiceTyping() {
         if (!audioManager.hasRecordPermission()) {
-            Log.w(TAG, "RECORD_AUDIO permission not granted; cannot start voice typing")
+            Log.i(TAG, "RECORD_AUDIO not granted; launching native permission prompt")
             val isEnglish = keyboardPrefs.uiLanguage == "en"
-            val msg = if (isEnglish) "Microphone permission required for voice typing"
-                      else "ভয়েস টাইপিংয়ের জন্য মাইক্রোফোন অনুমতি প্রয়োজন"
+            val msg = if (isEnglish) "Allow microphone for voice typing"
+                      else "ভয়েস টাইপিংয়ের জন্য মাইক্রোফোন অনুমতি দিন"
             showNotice(msg, Icons.Filled.Mic)
+            com.lekhani.android.voice.MicPermissionActivity.launch(this) {
+                serviceScope.launch {
+                    withContext(Dispatchers.Main) {
+                        if (audioManager.hasRecordPermission()) {
+                            startVoiceTyping()
+                        }
+                    }
+                }
+            }
             return
         }
         voiceAsrEngine.languageTag = if (activeLayoutFast() == LekhaniLayoutType.ENGLISH) "en-US" else "bn-BD"
