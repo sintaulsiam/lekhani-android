@@ -2586,8 +2586,13 @@ fn test_lps_cache_and_avro_classic_parity() {
 
 #[test]
 fn test_bundled_gru_v2_matches_vocab_size() {
-    let assets_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../android/app/src/main/assets/dictionaries");
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let data_dir = manifest.join("../../data/dictionaries");
+    let assets_dir = if data_dir.join("bengali_gru_v2.bin").is_file() {
+        data_dir
+    } else {
+        manifest.join("../../android/app/src/main/assets/dictionaries")
+    };
     let gru_path = assets_dir.join("bengali_gru_v2.bin");
     let vocab_path = assets_dir.join("bengali_vocab_v2.json");
     assert!(gru_path.is_file(), "Missing bengali_gru_v2.bin");
