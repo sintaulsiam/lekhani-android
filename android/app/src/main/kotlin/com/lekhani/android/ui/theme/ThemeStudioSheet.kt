@@ -1369,7 +1369,9 @@ fun ThemeStudioSheet(
 
         if (showWallpaperPanel) {
             WallpaperStudioSheet(
-                theme = previewTheme ?: ThemeRegistry.resolveTheme(context, selectedThemeId),
+                theme = previewTheme
+                    ?: customThemes.firstOrNull { it.id == selectedThemeId }
+                    ?: ThemeRegistry.resolveTheme(context, selectedThemeId),
                 prefs = prefs,
                 wallpaperUri = wallpaperUri,
                 wallpaperThumb = wallpaperThumb,

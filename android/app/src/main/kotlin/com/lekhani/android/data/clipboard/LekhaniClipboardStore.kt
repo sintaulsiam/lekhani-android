@@ -553,6 +553,7 @@ class LekhaniClipboardStore(context: Context) {
      */
     fun detectSensitiveContent(text: String): Boolean {
         if (OTP_REGEX.matches(text)) return true
+        if (CONTEXTUAL_OTP_REGEX.containsMatchIn(text)) return true
         if (CARD_REGEX.matches(text)) return true
         return false
     }
@@ -578,6 +579,7 @@ class LekhaniClipboardStore(context: Context) {
         private const val MAX_CLIP_CHARS = 8_000
 
         private val OTP_REGEX = Regex("^\\b\\d{4,8}\\b$")
+        private val CONTEXTUAL_OTP_REGEX = Regex("(?i)(?:otp|code|pin|passcode|verification|কোড|পিন|ওটিপি)\\D{0,16}\\d{4,8}\\b")
         private val CARD_REGEX = Regex("^(?:\\d[ -]?){13,19}$")
 
         /**

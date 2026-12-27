@@ -19,7 +19,7 @@ Fast, offline Bengali keyboard for Android built with Kotlin, Jetpack Compose, a
   <img src="docs/screenshots/showcase_themes.png" alt="Lekhani Themes" width="100%" />
 </p>
 
-Includes **50+ curated presets** — from heritage textures like **Jamdani Muslin** and editorial **Sumi & Vermilion**, to industrial **Braun Studio**, **Blueprint Draft**, **Amber Phosphor**, **OLED Pure Black**, and live 120 FPS **Aurora Borealis** and **RGB Chroma Flow** themes. Customize colors, ripples, glass/artwork opacity, and global motion modes (`Auto` / `On` / `Off`) inside Theme Studio.
+Includes **130+ curated presets** — from heritage textures like **Jamdani Muslin** and editorial **Sumi & Vermilion**, to industrial **Braun Studio**, **Blueprint Draft**, **Amber Phosphor**, **OLED Pure Black**, and live 120 FPS **Aurora Borealis** and **RGB Chroma Flow** themes. Customize colors, ripples, glass/artwork opacity, and global motion modes (`Auto` / `On` / `Off`) inside Theme Studio.
 
 ## Layouts
 

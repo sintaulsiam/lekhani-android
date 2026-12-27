@@ -251,7 +251,12 @@ object ContributionHelper {
 
     fun buildGitHubIssueUrl(payloadJson: String): String {
         val title = URLEncoder.encode("[Dictionary Suggestion] Opt-in community overrides", "UTF-8")
-        val bodyText = "```json\n$payloadJson\n```"
+        val maxBodyChars = 5_500
+        val bodyText = if (payloadJson.length <= maxBodyChars) {
+            "```json\n$payloadJson\n```"
+        } else {
+            "Payload exceeded URL size limit — please paste the copied JSON below:\n\n```json\n\n```"
+        }
         val body = URLEncoder.encode(bodyText, "UTF-8")
         return "https://github.com/sintaulsiam/lekhani-engine/issues/new?title=$title&body=$body"
     }

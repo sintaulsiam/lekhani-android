@@ -154,8 +154,16 @@ object ProPackManager {
                 if (manifest.sizeBytes <= 0L || manifest.sizeBytes > MAX_MODEL_BYTES) {
                     throw IllegalStateException("Unexpected Pro Pack file size.")
                 }
-                if (manifest.modelFile.contains('/') || manifest.modelFile.contains("..")) {
+                if (manifest.modelFile.isBlank() ||
+                    manifest.modelFile == MANIFEST_FILE ||
+                    manifest.modelFile.contains('/') ||
+                    manifest.modelFile.contains('\\') ||
+                    manifest.modelFile.contains("..")
+                ) {
                     throw IllegalStateException("Unsafe model filename in manifest.")
+                }
+                if (!manifest.url.startsWith("https://", ignoreCase = true)) {
+                    throw SecurityException("Refusing non-HTTPS Pro Pack download URL.")
                 }
 
                 val dir = packDir(context)
@@ -261,11 +269,19 @@ object ProPackManager {
                 throw IllegalStateException("Manifest unavailable (HTTP $code).")
             }
             conn.inputStream.use { input ->
-                val data = input.readBytes()
-                if (data.size > maxBytes) {
-                    throw IllegalStateException("Manifest exceeded size limit.")
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(4096)
+                var total = 0
+                while (true) {
+                    val n = input.read(buf)
+                    if (n <= 0) break
+                    total += n
+                    if (total > maxBytes) {
+                        throw IllegalStateException("Manifest exceeded size limit.")
+                    }
+                    out.write(buf, 0, n)
                 }
-                data.toString(Charsets.UTF_8)
+                out.toString(Charsets.UTF_8.name())
             }
         } finally {
             conn.disconnect()

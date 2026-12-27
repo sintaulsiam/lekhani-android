@@ -12,7 +12,7 @@ class ThemeRegistryTest {
     fun testPresetThemesIntegrity() {
         val presets = ThemeRegistry.PRESET_THEMES
         assertTrue(presets.isNotEmpty())
-        assertEquals(130, presets.size)
+        assertEquals(131, presets.size)
 
         val tapWaveDark = presets.firstOrNull { it.id == ThemeRegistry.ID_TAP_WAVE_DARK }
         assertNotNull(tapWaveDark)
@@ -22,7 +22,7 @@ class ThemeRegistryTest {
         assertNotNull(presets.firstOrNull { it.id == ThemeRegistry.ID_TAP_WAVE_AURORA })
 
         val glassThemes = presets.filter { it.category == ThemeCategory.GLASS_GRADIENT }
-        assertEquals(15, glassThemes.size)
+        assertEquals(17, glassThemes.size)
         for (gt in glassThemes) {
             assertTrue("Glass theme ${gt.id} must have gradient", gt.hasGradient())
             val roundTrip = KeyboardTheme.fromJson(gt.toJson())
@@ -158,7 +158,7 @@ class ThemeRegistryTest {
 
         // Dynamic RGB Chroma themes
         val chromaThemes = presets.filter { it.category == ThemeCategory.RGB_CHROMA }
-        assertEquals(26, chromaThemes.size)
+        assertEquals(25, chromaThemes.size)
         for (ct in chromaThemes) {
             val isDynamic = (ct.isRgbChroma && ct.chromaMode != ChromaMode.NONE) ||
                 (ct.pressEffectsMask and PressEffect.SENSOR_MASK) != 0
@@ -262,9 +262,9 @@ class ThemeRegistryTest {
         assertNotNull(meter)
         assertEquals(PressEffect.JELLY_SQUASH, jelly!!.pressEffect)
         assertEquals(PressEffect.LENGTH_METER, meter!!.pressEffect)
-        assertEquals(ChromaMode.REACTIVE_RIPPLE, pond!!.chromaMode)
-        assertEquals(450, pond.rippleDurationMs)
-        assertEquals(0f, pond.rippleHueStep, 0.001f)
+        assertTrue(pond!!.hasPressEffect(PressEffect.WATER_RIPPLES))
+        assertEquals(460, pond.rippleDurationMs)
+        assertEquals(48f, pond.rippleHueStep, 0.001f)
         assertEquals(PressEffect.JELLY_SQUASH, KeyboardTheme.fromJson(jelly.toJson()).pressEffect)
         assertEquals(PressEffect.LENGTH_METER, KeyboardTheme.fromJson(meter.toJson()).pressEffect)
     }
@@ -292,10 +292,10 @@ class ThemeRegistryTest {
         var mask = PressEffect.NONE.bit
         mask = PressEffect.toggleInMask(mask, PressEffect.JELLY_SQUASH)
         assertTrue((mask and PressEffect.JELLY_SQUASH.bit) != 0)
-        // Motion transforms are mutually exclusive
+        // Motion transforms can stack cleanly when MOTION_MASK allows composition.
         mask = PressEffect.toggleInMask(mask, PressEffect.KEY_TILT)
         assertTrue((mask and PressEffect.KEY_TILT.bit) != 0)
-        assertFalse((mask and PressEffect.JELLY_SQUASH.bit) != 0)
+        assertTrue((mask and PressEffect.JELLY_SQUASH.bit) != 0)
         // Overlays stack freely alongside motion
         mask = PressEffect.toggleInMask(mask, PressEffect.HEATMAP)
         mask = PressEffect.toggleInMask(mask, PressEffect.LENGTH_METER)

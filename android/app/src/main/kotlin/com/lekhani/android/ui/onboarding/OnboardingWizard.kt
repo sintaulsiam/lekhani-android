@@ -96,9 +96,29 @@ fun OnboardingWizard(
     var isEnglish by remember { mutableStateOf(keyboardPrefs.uiLanguage == "en") }
     var imeStatus by remember { mutableStateOf(queryImeStatus(context)) }
 
-    var selectedPrimaryLayout by remember { mutableStateOf(LekhaniLayoutType.LPS_PHONETIC) }
-    var extraEnabledLayouts by remember { mutableStateOf(setOf(LekhaniLayoutType.ENGLISH)) }
-    var useClassicMode by remember { mutableStateOf(keyboardPrefs.isLowRamDevice) }
+    val dpsPrefsInit = remember(context) {
+        com.lekhani.android.data.settings.LekhaniPrefsProvider.getDevicePrefs(context)
+    }
+    val initialEnabledLayouts = remember(dpsPrefsInit) {
+        LayoutRegistry.parseEnabledLayouts(dpsPrefsInit.getString(LayoutRegistry.PREF_ENABLED_LAYOUTS, null))
+    }
+    val initialActiveLayout = remember(dpsPrefsInit, initialEnabledLayouts) {
+        dpsPrefsInit.getString(LayoutRegistry.PREF_ACTIVE_LAYOUT, null)
+            ?.let { runCatching { LekhaniLayoutType.valueOf(it) }.getOrNull() }
+            ?.takeIf { initialEnabledLayouts.contains(it) }
+            ?: initialEnabledLayouts.firstOrNull()
+            ?: LekhaniLayoutType.LPS_PHONETIC
+    }
+    var selectedPrimaryLayout by remember { mutableStateOf(initialActiveLayout) }
+    var extraEnabledLayouts by remember {
+        mutableStateOf(initialEnabledLayouts.filter { it != initialActiveLayout }.toSet())
+    }
+    var useClassicMode by remember {
+        mutableStateOf(
+            if (keyboardPrefs.hasCompletedOnboarding) keyboardPrefs.lpsClassicMode
+            else keyboardPrefs.isLowRamDevice
+        )
+    }
     var selectedThemeId by remember { mutableStateOf(keyboardPrefs.themeId) }
     var selectedHeightScale by remember { mutableStateOf(keyboardPrefs.heightScale) }
     var numberRow by remember { mutableStateOf(keyboardPrefs.showDedicatedNumberRow) }
@@ -175,14 +195,18 @@ fun OnboardingWizard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val bnStep = when (step) { 0 -> "১"; 1 -> "২"; 2 -> "৩"; else -> "৪" }
                 Text(
-                    text = if (isEnglish) "Step ${step + 1} of 4" else "ধাপ ${step + 1} / ৪",
+                    text = if (isEnglish) "Step ${step + 1} of 4" else "ধাপ $bnStep / ৪",
                     style = MaterialTheme.typography.labelLarge.copy(
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold
                     )
                 )
-                TextButton(onClick = { applyAndFinish() }) {
+                TextButton(onClick = {
+                    keyboardPrefs.hasCompletedOnboarding = true
+                    onFinish()
+                }) {
                     Text(text = if (isEnglish) "Skip" else "এড়িয়ে যান")
                 }
             }
@@ -403,7 +427,7 @@ private fun StepWelcome(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = if (isEnglish) "Interface Language" else "সেটিংস ভাষা",
+                text = if (isEnglish) "Interface Language" else "ইন্টারফেস ভাষা",
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
             )
             Row(

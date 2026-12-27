@@ -242,8 +242,11 @@ object AppUpdateManager {
             while (redirects < 5) {
                 coroutineContext.ensureActive()
                 val url = URL(currentUrl)
+                if (!url.protocol.equals("https", ignoreCase = true)) {
+                    throw SecurityException("Refusing non-HTTPS update URL")
+                }
                 connection = (url.openConnection() as HttpURLConnection).apply {
-                    instanceFollowRedirects = true
+                    instanceFollowRedirects = false
                     connectTimeout = CONNECT_TIMEOUT_MS
                     readTimeout = READ_TIMEOUT_MS
                     setRequestProperty("User-Agent", USER_AGENT)
@@ -256,7 +259,11 @@ object AppUpdateManager {
                     status == 307 || status == 308
                 ) {
                     val location = connection.getHeaderField("Location") ?: break
-                    currentUrl = if (location.startsWith("http")) location else URL(url, location).toString()
+                    val nextUrl = if (location.startsWith("http", ignoreCase = true)) location else URL(url, location).toString()
+                    if (!nextUrl.startsWith("https://", ignoreCase = true)) {
+                        throw SecurityException("Refusing HTTPS downgrade redirect")
+                    }
+                    currentUrl = nextUrl
                     connection.disconnect()
                     redirects++
                 } else {

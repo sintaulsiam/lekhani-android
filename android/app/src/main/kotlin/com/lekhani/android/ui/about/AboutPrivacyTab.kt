@@ -228,8 +228,8 @@ fun AboutPrivacyTab(
                 PrivacyFeatureItem(
                     icon = Icons.Filled.Security,
                     title = if (isEnglish) "No Analytics or Tracking" else "কোনো ট্র্যাকিং নেই",
-                    desc = if (isEnglish) "Network access is only used when you check for updates or download offline assets."
-                           else "ইন্টারনেট শুধুমাত্র আপনি আপডেট বা অফলাইন ফাইল ডাউনলোড করলে ব্যবহৃত হয়।"
+                    desc = if (isEnglish) "Network access is only used for opt-in updates, offline packs, or community word suggestions."
+                           else "ইন্টারনেট শুধুমাত্র আপনার সম্মতিতে আপডেট, অফলাইন প্যাক বা কমিউনিটি শব্দ প্রস্তাবে ব্যবহৃত হয়।"
                 )
                 PrivacyFeatureItem(
                     icon = Icons.Filled.Memory,

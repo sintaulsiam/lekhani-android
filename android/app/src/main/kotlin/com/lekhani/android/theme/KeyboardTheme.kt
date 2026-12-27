@@ -2859,7 +2859,7 @@ object ThemeRegistry {
         keyBorderColor = 0xAAFFFFFF.toInt(),
         labelColor = 0xFF0B2C3D.toInt(),
         labelDimColor = 0xFF28586E.toInt(),
-        accentColor = 0xFF0284C7.toInt(),
+        accentColor = 0xFF0369A1.toInt(),
         rippleColor = 0x44FFFFFF.toInt(),
         glideStrokeColor = 0xFFFFFFFF.toInt(),
         glideGlowColor = 0x440EA5E9.toInt(),
