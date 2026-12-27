@@ -170,7 +170,12 @@ fun ThemeStudioSheet(
     val context = LocalContext.current
     val view = LocalView.current
     val customThemeManager = remember { CustomThemeManager.get(context) }
-    var customThemes by remember { mutableStateOf(customThemeManager.getAllCustomThemes()) }
+    var customThemes by remember { mutableStateOf<List<KeyboardTheme>>(emptyList()) }
+    androidx.compose.runtime.LaunchedEffect(customThemeManager) {
+        customThemes = withContext(Dispatchers.IO) {
+            customThemeManager.getAllCustomThemes()
+        }
+    }
     var themeToEdit by remember { mutableStateOf<KeyboardTheme?>(null) }
     var showEditorDialog by remember { mutableStateOf(false) }
     var themeToShare by remember { mutableStateOf<KeyboardTheme?>(null) }
@@ -1121,13 +1126,18 @@ fun ThemeStudioSheet(
                                     } else null,
                                     onDelete = if (themeItem.isCustom) {
                                         {
-                                            customThemeManager.deleteCustomTheme(themeItem.id)
-                                            customThemes = customThemeManager.getAllCustomThemes()
-                                            if (selectedThemeId == themeItem.id) {
-                                                val fallback = ThemeRegistry.THEME_FLOW_TEAL.id
-                                                selectedThemeId = fallback
-                                                prefs.themeId = fallback
-                                                onThemeChanged?.invoke(fallback)
+                                            coroutineScope.launch {
+                                                val updated = withContext(Dispatchers.IO) {
+                                                    customThemeManager.deleteCustomTheme(themeItem.id)
+                                                    customThemeManager.getAllCustomThemes()
+                                                }
+                                                customThemes = updated
+                                                if (selectedThemeId == themeItem.id) {
+                                                    val fallback = ThemeRegistry.THEME_FLOW_TEAL.id
+                                                    selectedThemeId = fallback
+                                                    prefs.themeId = fallback
+                                                    onThemeChanged?.invoke(fallback)
+                                                }
                                             }
                                         }
                                     } else null
@@ -1298,13 +1308,18 @@ fun ThemeStudioSheet(
                     baseThemes = customThemes + allPresetThemes,
                     isEnglish = isEnglish,
                     onSave = { savedTheme ->
-                        val persisted = customThemeManager.saveCustomTheme(savedTheme)
-                        customThemes = customThemeManager.getAllCustomThemes()
-                        selectedThemeId = persisted.id
-                        prefs.themeId = persisted.id
-                        onThemeChanged?.invoke(persisted.id)
-                        showEditorDialog = false
-                        themeToEdit = null
+                        coroutineScope.launch {
+                            val (persisted, updated) = withContext(Dispatchers.IO) {
+                                val p = customThemeManager.saveCustomTheme(savedTheme)
+                                p to customThemeManager.getAllCustomThemes()
+                            }
+                            customThemes = updated
+                            selectedThemeId = persisted.id
+                            prefs.themeId = persisted.id
+                            onThemeChanged?.invoke(persisted.id)
+                            showEditorDialog = false
+                            themeToEdit = null
+                        }
                     },
                     onShare = { draftTheme ->
                         themeToShare = draftTheme
@@ -1342,23 +1357,28 @@ fun ThemeStudioSheet(
                     themeFilePickerLauncher.launch("*/*")
                 },
                 onImportThemes = { themesToImport, applyFirst ->
-                    val imported = customThemeManager.importThemes(themesToImport)
-                    customThemes = customThemeManager.getAllCustomThemes()
-                    if (applyFirst && imported.isNotEmpty()) {
-                        val first = imported.first()
-                        selectedThemeId = first.id
-                        prefs.themeId = first.id
-                        onThemeChanged?.invoke(first.id)
+                    coroutineScope.launch {
+                        val (imported, updated) = withContext(Dispatchers.IO) {
+                            val imp = customThemeManager.importThemes(themesToImport)
+                            imp to customThemeManager.getAllCustomThemes()
+                        }
+                        customThemes = updated
+                        if (applyFirst && imported.isNotEmpty()) {
+                            val first = imported.first()
+                            selectedThemeId = first.id
+                            prefs.themeId = first.id
+                            onThemeChanged?.invoke(first.id)
+                        }
+                        val count = imported.size
+                        android.widget.Toast.makeText(
+                            context,
+                            if (isEnglish) "Imported $count theme${if (count == 1) "" else "s"}"
+                            else "$count টি থিম ইমপোর্ট হয়েছে",
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                        showImportDialog = false
+                        importPayloadDraft = ""
                     }
-                    val count = imported.size
-                    android.widget.Toast.makeText(
-                        context,
-                        if (isEnglish) "Imported $count theme${if (count == 1) "" else "s"}"
-                        else "$count টি থিম ইমপোর্ট হয়েছে",
-                        android.widget.Toast.LENGTH_SHORT,
-                    ).show()
-                    showImportDialog = false
-                    importPayloadDraft = ""
                 },
                 onDismiss = {
                     showImportDialog = false

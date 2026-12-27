@@ -301,16 +301,18 @@ pub fn get_next_word_predictor() -> Arc<lekhani_ai::NextWordPredictor> {
             return Arc::clone(pred);
         }
     }
+    // Load context scorer and construct predictor off-lock so concurrent readers
+    // are never blocked during cold LM load.
+    let scorer = get_context_scorer();
+    let arc_pred = Arc::new(lekhani_ai::NextWordPredictor::with_language_model(
+        scorer.lm().clone(),
+    ));
     let mut guard = NEXT_WORD_PREDICTOR
         .write()
         .unwrap_or_else(|e| e.into_inner());
     if let Some(pred) = guard.as_ref() {
         return Arc::clone(pred);
     }
-    let scorer = get_context_scorer();
-    let arc_pred = Arc::new(lekhani_ai::NextWordPredictor::with_language_model(
-        scorer.lm().clone(),
-    ));
     *guard = Some(Arc::clone(&arc_pred));
     arc_pred
 }

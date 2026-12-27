@@ -22,6 +22,7 @@ object LekhaniAssetInstaller {
     private val BUNDLED_DICTIONARIES = listOf(
         // ── Core Bengali dictionary (binary primary) ─────────────────────────
         "dictionary.bin",       // 5.0 MB  – PrefixTrie; primary path, always used
+        "skeleton_index.bin",   // 2.0 MB  – Zero-copy mmap consonant skeleton index (LKSK v2)
         // ── Language models ──────────────────────────────────────────────────
         "bengali_lm.bin",       // 5.1 MB  – N-gram LM; required for scoring
         "english_lm.bin",       //  40 KB  – English N-gram LM

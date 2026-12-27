@@ -240,6 +240,7 @@ val engineDataDir = file("${rootDir.parentFile.parentFile}/lekhani-engine/data")
 /** Files loaded at runtime from the dictionaries/ asset folder. */
 val RUNTIME_DICTIONARIES = listOf(
     "dictionary.bin",          // 5.0 MB – PrefixTrie; primary path
+    "skeleton_index.bin",      // 2.0 MB – Zero-copy mmap consonant skeleton index (LKSK v2)
     "bengali_lm.bin",          // 5.1 MB – N-gram language model
     "english_lm.bin",          //  40 KB – English N-gram LM
     "bengali_gru_v2.bin",      // 592 KB – GRU neural predictor weights (v2, preferred)

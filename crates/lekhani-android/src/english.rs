@@ -7,76 +7,77 @@
 //! - Conversational next-word predictive bigrams
 
 use lekhani_core::trie::PrefixTrie;
-use std::sync::OnceLock;
+use std::sync::{Arc, RwLock};
 
-static ENGLISH_TRIE: OnceLock<PrefixTrie> = OnceLock::new();
-static ENGLISH_LM: OnceLock<lekhani_ai::LanguageModel> = OnceLock::new();
+static ENGLISH_TRIE: RwLock<Option<Arc<PrefixTrie>>> = RwLock::new(None);
+static ENGLISH_LM: RwLock<Option<Arc<lekhani_ai::LanguageModel>>> = RwLock::new(None);
 
-/// Explicitly loads an English PrefixTrie from a binary dictionary file path.
+/// Explicitly loads (or reloads) an English PrefixTrie from a binary dictionary file path.
 pub fn load_english_dictionary_from_path(path: &str) -> bool {
-    if ENGLISH_TRIE.get().is_some() {
+    if let Some(trie) = load_trie_prefer_mmap(std::path::Path::new(path)) {
+        let mut guard = ENGLISH_TRIE.write().unwrap_or_else(|e| e.into_inner());
+        *guard = Some(Arc::new(trie));
         return true;
     }
-    if let Ok(trie) = PrefixTrie::load_mmap(path) {
-        let _ = ENGLISH_TRIE.set(trie);
+    false
+}
+
+/// Explicitly loads (or reloads) an English Language Model from a binary file path.
+pub fn load_english_lm_from_path(path: &str) -> bool {
+    if let Ok(lm) = lekhani_ai::LanguageModel::from_binary_file(std::path::Path::new(path)) {
+        let mut guard = ENGLISH_LM.write().unwrap_or_else(|e| e.into_inner());
+        *guard = Some(Arc::new(lm));
         return true;
     }
-    if let Ok(bytes) = std::fs::read(path) {
-        if let Ok(trie) = PrefixTrie::from_binary(&bytes) {
-            let _ = ENGLISH_TRIE.set(trie);
-            return true;
+    false
+}
+
+/// Returns a handle to the global memory-resident English Language Model, if loaded.
+pub fn get_english_lm() -> Option<Arc<lekhani_ai::LanguageModel>> {
+    if let Ok(guard) = ENGLISH_LM.read() {
+        if let Some(lm) = guard.as_ref() {
+            return Some(Arc::clone(lm));
         }
     }
-    false
-}
-
-/// Explicitly loads an English Language Model from a binary file path.
-pub fn load_english_lm_from_path(path: &str) -> bool {
-    if ENGLISH_LM.get().is_some() {
-        return true;
-    }
-    if let Ok(lm) = lekhani_ai::LanguageModel::from_binary_file(std::path::Path::new(path)) {
-        let _ = ENGLISH_LM.set(lm);
-        return true;
-    }
-    false
-}
-
-/// Returns a reference to the global memory-resident English Language Model, if loaded.
-pub fn get_english_lm() -> Option<&'static lekhani_ai::LanguageModel> {
-    if let Some(lm) = ENGLISH_LM.get() {
-        return Some(lm);
-    }
+    // Load off-lock so concurrent readers are not blocked during cold LM load.
+    let mut loaded: Option<lekhani_ai::LanguageModel> = None;
     if let Some(custom_dir) = crate::session::get_custom_dict_dir() {
         let bin_path = std::path::Path::new(&custom_dir).join("english_lm.bin");
         if bin_path.exists() {
             if let Ok(lm) = lekhani_ai::LanguageModel::from_binary_file(&bin_path) {
-                let _ = ENGLISH_LM.set(lm);
-                return ENGLISH_LM.get();
+                loaded = Some(lm);
             }
         }
     }
-    let candidate_dirs = [
-        std::path::Path::new("/data/user_de/0/com.lekhani.android/files/dictionaries"),
-        std::path::Path::new("/data/user_de/0/com.lekhani.android.debug/files/dictionaries"),
-        std::path::Path::new("/data/user/0/com.lekhani.android/files/dictionaries"),
-        std::path::Path::new("/data/user/0/com.lekhani.android.debug/files/dictionaries"),
-        std::path::Path::new("/data/data/com.lekhani.android/files/dictionaries"),
-        std::path::Path::new("/data/data/com.lekhani.android.debug/files/dictionaries"),
-        std::path::Path::new("./data/dictionaries"),
-        std::path::Path::new("../data/dictionaries"),
-        std::path::Path::new("../../data/dictionaries"),
-    ];
-    for dir in candidate_dirs {
-        let bin_path = dir.join("english_lm.bin");
-        if bin_path.exists() {
-            if let Ok(lm) = lekhani_ai::LanguageModel::from_binary_file(&bin_path) {
-                let _ = ENGLISH_LM.set(lm);
-                return ENGLISH_LM.get();
+    if loaded.is_none() {
+        let candidate_dirs = [
+            std::path::Path::new("/data/user_de/0/com.lekhani.android/files/dictionaries"),
+            std::path::Path::new("/data/user_de/0/com.lekhani.android.debug/files/dictionaries"),
+            std::path::Path::new("/data/user/0/com.lekhani.android/files/dictionaries"),
+            std::path::Path::new("/data/user/0/com.lekhani.android.debug/files/dictionaries"),
+            std::path::Path::new("/data/data/com.lekhani.android/files/dictionaries"),
+            std::path::Path::new("/data/data/com.lekhani.android.debug/files/dictionaries"),
+            std::path::Path::new("./data/dictionaries"),
+            std::path::Path::new("../data/dictionaries"),
+            std::path::Path::new("../../data/dictionaries"),
+        ];
+        for dir in candidate_dirs {
+            let bin_path = dir.join("english_lm.bin");
+            if bin_path.exists() {
+                if let Ok(lm) = lekhani_ai::LanguageModel::from_binary_file(&bin_path) {
+                    loaded = Some(lm);
+                    break;
+                }
             }
         }
     }
-    None
+    let arc_lm = Arc::new(loaded?);
+    let mut guard = ENGLISH_LM.write().unwrap_or_else(|e| e.into_inner());
+    if let Some(existing) = guard.as_ref() {
+        return Some(Arc::clone(existing));
+    }
+    *guard = Some(Arc::clone(&arc_lm));
+    Some(arc_lm)
 }
 
 fn load_trie_prefer_mmap(path: &std::path::Path) -> Option<PrefixTrie> {
@@ -87,62 +88,74 @@ fn load_trie_prefer_mmap(path: &std::path::Path) -> Option<PrefixTrie> {
     PrefixTrie::from_binary(&bytes).ok()
 }
 
-/// Returns a reference to the global memory-resident English PrefixTrie, if loaded.
+/// Returns a handle to the global memory-resident English PrefixTrie, if loaded.
 /// Prefers zero-copy `mmap` backing to stay within the Android Private Dirty RAM budget.
-pub fn get_english_trie() -> Option<&'static PrefixTrie> {
-    if let Some(trie) = ENGLISH_TRIE.get() {
-        return Some(trie);
+pub fn get_english_trie() -> Option<Arc<PrefixTrie>> {
+    if let Ok(guard) = ENGLISH_TRIE.read() {
+        if let Some(trie) = guard.as_ref() {
+            return Some(Arc::clone(trie));
+        }
     }
+    // Load off-lock so concurrent readers are not blocked during cold trie mmap/load.
+    let mut loaded: Option<PrefixTrie> = None;
     if let Some(custom_dir) = crate::session::get_custom_dict_dir() {
         let bin_path = std::path::Path::new(&custom_dir).join("english_dict.bin");
         if bin_path.exists() {
-            if let Some(trie) = load_trie_prefer_mmap(&bin_path) {
-                let _ = ENGLISH_TRIE.set(trie);
-                return ENGLISH_TRIE.get();
-            }
+            loaded = load_trie_prefer_mmap(&bin_path);
         }
     }
-    let candidate_dirs = [
-        std::path::Path::new("/data/user_de/0/com.lekhani.android/files/dictionaries"),
-        std::path::Path::new("/data/user/0/com.lekhani.android/files/dictionaries"),
-        std::path::Path::new("/data/data/com.lekhani.android/files/dictionaries"),
-        std::path::Path::new("./data/dictionaries"),
-        std::path::Path::new("../data/dictionaries"),
-        std::path::Path::new("../../data/dictionaries"),
-    ];
-    for dir in candidate_dirs {
-        let candidate = dir.join("english_dict.bin");
-        if candidate.exists() {
-            if let Some(trie) = load_trie_prefer_mmap(&candidate) {
-                let _ = ENGLISH_TRIE.set(trie);
-                return ENGLISH_TRIE.get();
-            }
-        }
-    }
-    // Also check relative to CARGO_MANIFEST_DIR during testing
-    if let Ok(manifest_dir) = std::env::var("CARGO_MANIFEST_DIR") {
-        let manifest_path = std::path::PathBuf::from(manifest_dir);
-        let candidates = [
-            manifest_path.join("data/dictionaries/english_dict.bin"),
-            manifest_path.join("../data/dictionaries/english_dict.bin"),
-            manifest_path.join("../../data/dictionaries/english_dict.bin"),
+    if loaded.is_none() {
+        let candidate_dirs = [
+            std::path::Path::new("/data/user_de/0/com.lekhani.android/files/dictionaries"),
+            std::path::Path::new("/data/user/0/com.lekhani.android/files/dictionaries"),
+            std::path::Path::new("/data/data/com.lekhani.android/files/dictionaries"),
+            std::path::Path::new("./data/dictionaries"),
+            std::path::Path::new("../data/dictionaries"),
+            std::path::Path::new("../../data/dictionaries"),
         ];
-        for candidate in candidates {
+        for dir in candidate_dirs {
+            let candidate = dir.join("english_dict.bin");
             if candidate.exists() {
                 if let Some(trie) = load_trie_prefer_mmap(&candidate) {
-                    let _ = ENGLISH_TRIE.set(trie);
-                    return ENGLISH_TRIE.get();
+                    loaded = Some(trie);
+                    break;
                 }
             }
         }
     }
-    None
+    // Also check relative to CARGO_MANIFEST_DIR during testing
+    if loaded.is_none() {
+        if let Ok(manifest_dir) = std::env::var("CARGO_MANIFEST_DIR") {
+            let manifest_path = std::path::PathBuf::from(manifest_dir);
+            let candidates = [
+                manifest_path.join("data/dictionaries/english_dict.bin"),
+                manifest_path.join("../data/dictionaries/english_dict.bin"),
+                manifest_path.join("../../data/dictionaries/english_dict.bin"),
+            ];
+            for candidate in candidates {
+                if candidate.exists() {
+                    if let Some(trie) = load_trie_prefer_mmap(&candidate) {
+                        loaded = Some(trie);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    let arc_trie = Arc::new(loaded?);
+    let mut guard = ENGLISH_TRIE.write().unwrap_or_else(|e| e.into_inner());
+    if let Some(existing) = guard.as_ref() {
+        return Some(Arc::clone(existing));
+    }
+    *guard = Some(Arc::clone(&arc_trie));
+    Some(arc_trie)
 }
 
 /// Allows injecting an English trie instance (e.g. for isolated testing).
 #[cfg(test)]
 pub fn set_test_english_trie(trie: PrefixTrie) {
-    let _ = ENGLISH_TRIE.set(trie);
+    let mut guard = ENGLISH_TRIE.write().unwrap_or_else(|e| e.into_inner());
+    *guard = Some(Arc::new(trie));
 }
 
 pub const STATIC_SHORT_ENGLISH_WORDS: &[&str] = &[
@@ -500,7 +513,8 @@ pub fn get_english_candidates_with_context(
     context_words: &[&str],
     limit: usize,
 ) -> Vec<String> {
-    get_english_candidates_with_trie_and_context(buffer, get_english_trie(), context_words, limit)
+    let trie = get_english_trie();
+    get_english_candidates_with_trie_and_context(buffer, trie.as_deref(), context_words, limit)
 }
 
 /// Returns true if `lower` is a common Banglish (Romanized Bengali) word or maps
@@ -1021,7 +1035,8 @@ pub fn get_english_next_words(context: &[&str], limit: usize) -> Vec<String> {
 /// Uses start/end key bounding, QWERTY proximity tolerance, in-order subsequence verification,
 /// and trie frequency weighting.
 pub fn decode_english_glide(keys: &[String], limit: usize) -> Vec<String> {
-    decode_english_glide_with_trie(keys, get_english_trie(), limit)
+    let trie = get_english_trie();
+    decode_english_glide_with_trie(keys, trie.as_deref(), limit)
 }
 
 pub fn decode_english_glide_with_trie(

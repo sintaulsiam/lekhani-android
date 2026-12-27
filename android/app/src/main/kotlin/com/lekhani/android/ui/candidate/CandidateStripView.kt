@@ -74,9 +74,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.material3.Text
 import com.lekhani.android.ui.theme.iconVector
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -299,6 +301,7 @@ fun CandidateStripView(
                                         }
                                     },
                                     theme = theme,
+                                    isEnglish = isEnglish,
                                 )
                             }
                         }
@@ -310,6 +313,7 @@ fun CandidateStripView(
                                 onCandidateClick = onCandidateClick,
                                 onLpsChipClick = onLpsChipClick,
                                 theme = theme,
+                                isEnglish = isEnglish,
                             )
                         }
                     }
@@ -421,7 +425,7 @@ fun CandidateStripView(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = "Dismiss",
+                                contentDescription = if (isEnglish) "Dismiss" else "বাতিল করুন",
                                 tint = Color(theme.labelDimColor),
                                 modifier = Modifier.size(16.dp)
                             )
@@ -455,6 +459,7 @@ fun CandidateStripView(
                             chip = currentMode.chip,
                             onClick = currentMode.chip.onApply,
                             theme = theme,
+                            isEnglish = isEnglish,
                         )
                     }
                 }
@@ -626,6 +631,7 @@ private fun StripContent(
     onBlacklist: (String) -> Unit,
     onFlickUp: ((String) -> Unit)? = null,
     theme: KeyboardTheme,
+    isEnglish: Boolean = false,
 ) {
     val scrollState = rememberScrollState()
     // Only reset scroll when the PRIMARY candidate changes (new word being typed),
@@ -657,6 +663,7 @@ private fun StripContent(
                     onLongClick = { onBlacklist(item.text) },
                     onFlickUp = { onFlickUp?.invoke(item.text) },
                     theme = theme,
+                    isEnglish = isEnglish,
                 )
             }
         }
@@ -684,6 +691,7 @@ private fun CandidatePill(
     onLongClick: () -> Unit,
     onFlickUp: (() -> Unit)? = null,
     theme: KeyboardTheme,
+    isEnglish: Boolean = false,
 ) {
     var isFlashingBlacklist by remember { mutableStateOf(false) }
     val pillAlpha by animateFloatAsState(
@@ -694,16 +702,27 @@ private fun CandidatePill(
 
     val semanticDesc = buildString {
         append(item.text)
-        if (item.isPrimary) append(", primary suggestion")
-        if (item.homophones != null) append(", tap to distinguish from ${item.homophones}")
-        append(", long-press to remove from suggestions")
+        if (item.isPrimary) {
+            append(if (isEnglish) ", primary suggestion" else ", প্রধান পরামর্শ")
+        }
+        if (item.homophones != null) {
+            append(
+                if (isEnglish) ", tap to distinguish from ${item.homophones}"
+                else ", ${item.homophones} থেকে আলাদা করতে ট্যাপ করুন"
+            )
+        }
+        append(
+            if (isEnglish) ", long-press to remove from suggestions"
+            else ", পরামর্শ থেকে সরাতে চেপে ধরে রাখুন"
+        )
     }
 
     val isContinuousChroma = theme.isRgbChroma && theme.chromaMode != com.lekhani.android.theme.ChromaMode.REACTIVE_RIPPLE
-    val liveChromaColor = if (isContinuousChroma && item.isPrimary) {
+    val useChromaDraw = isContinuousChroma && item.isPrimary
+    val chromaPhaseState = if (useChromaDraw) {
         val duration = ThemeChromaUtils.getCycleDuration(theme.chromaMode).toInt()
         val infiniteTransition = rememberInfiniteTransition(label = "PillChroma")
-        val phase by infiniteTransition.animateFloat(
+        infiniteTransition.animateFloat(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
@@ -712,10 +731,9 @@ private fun CandidatePill(
             ),
             label = "PillChromaPhase"
         )
-        Color(ThemeChromaUtils.getColorAtPhase(theme.chromaMode, phase, 0.5f))
     } else null
 
-    val primaryBg = liveChromaColor ?: Color(theme.accentColor)
+    val primaryBg = Color(theme.accentColor)
     val lum = (primaryBg.red * 0.299f + primaryBg.green * 0.587f + primaryBg.blue * 0.114f)
     val primaryText = if (lum > 0.5f) Color(0xFF000000) else Color(0xFFFFFFFF)
 
@@ -724,19 +742,21 @@ private fun CandidatePill(
     val normalText = Color(theme.labelColor)
 
     val pillBorder = when {
+        useChromaDraw -> null
         item.isVerbatimPreview -> BorderStroke(1.dp, Color(theme.labelColor).copy(alpha = 0.28f))
-        isContinuousChroma && item.isPrimary -> BorderStroke(1.2.dp, primaryBg.copy(alpha = 0.85f))
         item.isPrimary -> BorderStroke(1.2.dp, primaryBg.copy(alpha = 0.80f))
         else -> null
     }
 
     val pillBg = when {
-        item.isPrimary -> if (isContinuousChroma) primaryBg else primaryBg.copy(alpha = 0.18f)
+        useChromaDraw -> Color.Transparent
+        item.isPrimary -> primaryBg.copy(alpha = 0.18f)
         else -> secondaryBg
     }
 
     val itemTextColor = when {
-        item.isPrimary -> if (isContinuousChroma) primaryText else if (theme.isDark) Color(0xFFFFFFFF) else Color(0xFF000000)
+        useChromaDraw -> if (theme.isDark) Color(0xFFFFFFFF) else Color(0xFF000000)
+        item.isPrimary -> if (theme.isDark) Color(0xFFFFFFFF) else Color(0xFF000000)
         item.isVerbatimPreview -> normalText.copy(alpha = 0.88f)
         else -> normalText
     }
@@ -748,9 +768,32 @@ private fun CandidatePill(
             .height(34.dp)
             .clip(RoundedCornerShape(17.dp))
             .then(
-                if (pillBorder != null) Modifier.border(pillBorder, RoundedCornerShape(17.dp)) else Modifier
+                if (chromaPhaseState != null) {
+                    Modifier.drawBehind {
+                        val liveColor = Color(
+                            ThemeChromaUtils.getColorAtPhase(
+                                theme.chromaMode,
+                                chromaPhaseState.value,
+                                0.5f,
+                            )
+                        )
+                        val radius = CornerRadius(17.dp.toPx(), 17.dp.toPx())
+                        drawRoundRect(color = liveColor, cornerRadius = radius)
+                        drawRoundRect(
+                            color = liveColor.copy(alpha = 0.85f),
+                            cornerRadius = radius,
+                            style = Stroke(width = 1.2.dp.toPx()),
+                        )
+                    }
+                } else {
+                    val borderMod = if (pillBorder != null) {
+                        Modifier.border(pillBorder, RoundedCornerShape(17.dp))
+                    } else {
+                        Modifier
+                    }
+                    borderMod.background(pillBg)
+                }
             )
-            .background(pillBg)
             .draggable(
                 state = rememberDraggableState { },
                 orientation = Orientation.Vertical,
@@ -821,8 +864,8 @@ private fun CandidatePill(
                 )
                 Icon(
                     imageVector = Icons.Filled.KeyboardArrowUp,
-                    contentDescription = "Verb honorific paradigm available on flick up",
-                    tint = if (item.isPrimary) primaryText.copy(alpha = 0.85f) else Color(theme.accentColor).copy(alpha = 0.90f),
+                    contentDescription = if (isEnglish) "Verb honorific paradigm available on flick up" else "উপরে স্লাইড করে ক্রিয়ার রূপ দেখুন",
+                    tint = if (useChromaDraw) itemTextColor.copy(alpha = 0.85f) else if (item.isPrimary) primaryText.copy(alpha = 0.85f) else Color(theme.accentColor).copy(alpha = 0.90f),
                     modifier = Modifier
                         .size(12.dp)
                         .graphicsLayer { translationY = bounceOffset.dp.toPx() }
@@ -887,6 +930,7 @@ private fun RetroCorrectionPill(
     chip: CandidateStripState.RetroCorrectionChip,
     onClick: () -> Unit,
     theme: KeyboardTheme,
+    isEnglish: Boolean = false,
 ) {
     val accentColor = Color(theme.accentColor)
     val keyBg = Color(theme.keyNormalColor)
@@ -908,7 +952,7 @@ private fun RetroCorrectionPill(
         ) {
             Icon(
                 imageVector = Icons.Filled.AutoAwesome,
-                contentDescription = "Retro Correction",
+                contentDescription = if (isEnglish) "Retro Correction" else "সংশোধন",
                 tint = accentColor,
                 modifier = Modifier.size(16.dp)
             )
@@ -935,7 +979,7 @@ private fun RetroCorrectionPill(
                 Spacer(Modifier.width(8.dp))
                 Icon(
                     imageVector = Icons.Filled.Close,
-                    contentDescription = "Dismiss",
+                    contentDescription = if (isEnglish) "Dismiss" else "বাতিল করুন",
                     tint = labelColor.copy(alpha = 0.5f),
                     modifier = Modifier
                         .size(16.dp)
@@ -1035,6 +1079,7 @@ private fun LpsChipsGroup(
     onLpsChipClick: ((Int, String) -> Unit)? = null,
     theme: KeyboardTheme,
     modifier: Modifier = Modifier,
+    isEnglish: Boolean = false,
 ) {
     val actionableChips = remember(chips) {
         chips.filter { c -> c.siblings.any { it != c.active } }.asReversed()
@@ -1096,7 +1141,7 @@ private fun LpsChipsGroup(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = "Next ambiguous letter",
+                            contentDescription = if (isEnglish) "Next ambiguous letter" else "পরবর্তী বিকল্প অক্ষর",
                             tint = accent,
                             modifier = Modifier.size(13.dp),
                         )
