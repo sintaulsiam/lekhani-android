@@ -97,6 +97,7 @@ fun BackupRestoreSheet(
     isEnglish: Boolean = false,
     onClose: () -> Unit
 ) {
+    androidx.activity.compose.BackHandler(onBack = onClose)
     val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) }
 

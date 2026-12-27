@@ -476,6 +476,9 @@ fun LekhaniSettingsScreen(
             onBack = { showLayoutFlowScreen = false }
         )
     } else {
+    BackHandler(enabled = selectedTab != 0) {
+        selectedTab = 0
+    }
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {

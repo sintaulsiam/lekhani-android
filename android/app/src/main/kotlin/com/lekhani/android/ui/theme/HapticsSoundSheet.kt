@@ -66,6 +66,7 @@ fun HapticsSoundSheet(
     onClose: () -> Unit,
     isEnglish: Boolean = false,
 ) {
+    androidx.activity.compose.BackHandler(onBack = onClose)
     val context = LocalContext.current
     val view = LocalView.current
     val feedbackManager = remember { LekhaniFeedbackManager(context) }

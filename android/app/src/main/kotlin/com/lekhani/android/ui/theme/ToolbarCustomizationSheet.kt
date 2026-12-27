@@ -61,6 +61,7 @@ fun ToolbarCustomizationSheet(
     isEnglish: Boolean = false,
     onClose: () -> Unit,
 ) {
+    androidx.activity.compose.BackHandler(onBack = onClose)
     val allTools = remember { KeyboardPreferences.ToolbarTool.entries }
     var activeTools by remember { mutableStateOf(prefs.getActiveToolbarTools()) }
     var vaultTools by remember {

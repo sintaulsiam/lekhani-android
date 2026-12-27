@@ -341,6 +341,9 @@ fun PreferencesTabContent(
 
         // ── Sub-page Back Header (clean drill-down navigation) ────────────────
         if (selectedCategory != PrefCategory.ALL && query.isBlank()) {
+            androidx.activity.compose.BackHandler {
+                selectedCategory = PrefCategory.ALL
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
