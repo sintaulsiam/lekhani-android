@@ -867,6 +867,9 @@ class KeyboardPreferences private constructor(context: Context) {
     }
 
     fun isAutocorrectActive(layout: LekhaniLayoutType): Boolean {
+        if (layout == LekhaniLayoutType.LPS_PHONETIC && !lpsSmartAutocorrect) {
+            return false
+        }
         return when (getAutocorrectOverride(layout)) {
             SettingOverride.ALWAYS_ON -> true
             SettingOverride.ALWAYS_OFF -> false
