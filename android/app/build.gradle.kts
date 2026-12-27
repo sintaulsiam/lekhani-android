@@ -7,6 +7,10 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+base {
+    archivesName.set("lekhani-v0.3.5")
+}
+
 android {
     namespace = "com.lekhani.android"
     compileSdk = 35
