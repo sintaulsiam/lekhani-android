@@ -4543,7 +4543,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = cornerRadiusPx
                 setColor(activeTheme.backgroundColor)
-                setStroke((1f * density).toInt(), androidx.core.graphics.ColorUtils.setAlphaComponent(activeTheme.labelColor, 0x33))
+                setStroke((1.25f * density).toInt().coerceAtLeast(1), androidx.core.graphics.ColorUtils.setAlphaComponent(activeTheme.labelColor, 0x4D))
             }
             card.background = shapeDrawable
             card.clipToOutline = true

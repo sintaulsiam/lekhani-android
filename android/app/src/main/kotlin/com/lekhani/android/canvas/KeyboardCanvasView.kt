@@ -985,21 +985,23 @@ class KeyboardCanvasView @JvmOverloads constructor(
         val hasExtraNumberRow = showDedicatedNumberRow && !isNumberSymbolsActive()
         val rowCount = (layout?.rows?.size ?: 3) + 1 + (if (hasExtraNumberRow) 1 else 0)
         val isSixRow = rowCount >= 6
+        val isFloating = formFactor == KeyboardPreferences.FormFactor.FLOATING
         val baseHeightDp = if (isLandscape) {
-            if (isSixRow) 145f else 125f
+            if (isSixRow) 184f else 168f
         } else {
-            when {
+            val portraitBase = when {
                 rowCount >= 6 -> 256f
                 rowCount == 5 -> 236f
                 else -> 218f
             }
+            if (isFloating) portraitBase * 0.88f else portraitBase
         }
-        val effectiveChinPx = if (isLandscape || formFactor == KeyboardPreferences.FormFactor.FLOATING) 0f else bottomChinPaddingDp * density
-        val effectiveNavInsetPx = if (formFactor == KeyboardPreferences.FormFactor.FLOATING) 0 else navBarBottomInsetPx.coerceAtLeast(0)
+        val effectiveChinPx = if (isLandscape || isFloating) 0f else bottomChinPaddingDp * density
+        val effectiveNavInsetPx = if (isFloating) 0 else navBarBottomInsetPx.coerceAtLeast(0)
         val defaultHeightDp = baseHeightDp * heightScale
         val rawDesiredHeight = (defaultHeightDp * density).toInt()
         val desiredBaseHeight = if (isLandscape) {
-            val maxLandscapeHeight = (resources.displayMetrics.heightPixels * 0.42f).toInt()
+            val maxLandscapeHeight = (resources.displayMetrics.heightPixels * 0.50f).toInt()
             minOf(rawDesiredHeight, maxLandscapeHeight)
         } else {
             rawDesiredHeight

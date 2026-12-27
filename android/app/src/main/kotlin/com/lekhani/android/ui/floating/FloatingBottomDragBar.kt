@@ -34,7 +34,7 @@ fun FloatingBottomDragBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(26.dp)
+            .height(18.dp)
             .background(barBg)
             .pointerInput(Unit) {
                 detectDragGestures(
@@ -47,15 +47,15 @@ fun FloatingBottomDragBar(
                     }
                 )
             }
-            .padding(bottom = 6.dp),
+            .padding(bottom = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         Box(
             modifier = Modifier
                 .width(48.dp)
-                .height(4.5.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .background(contentColor.copy(alpha = 0.35f))
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(contentColor.copy(alpha = 0.38f))
         )
     }
 }

@@ -49,12 +49,11 @@ fun FloatingHeaderView(
 ) {
     val barBg = Color(theme.backgroundColor)
     val contentColor = Color(theme.labelColor)
-    val accentColor = Color(theme.accentColor)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(34.dp)
+            .height(26.dp)
             .background(barBg)
             .pointerInput(Unit) {
                 detectDragGestures(
@@ -69,36 +68,14 @@ fun FloatingHeaderView(
             }
             .padding(horizontal = 8.dp),
     ) {
-        // Left badge / label
-        Row(
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .padding(start = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(accentColor)
-            )
-            Text(
-                text = if (isEnglish) "Floating" else "ভাসমান",
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = contentColor.copy(alpha = 0.75f)
-            )
-        }
-
-        // True-center drag handle pill
+        // Clean centered drag handle pill
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
                 .width(44.dp)
-                .height(4.5.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .background(contentColor.copy(alpha = 0.40f))
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(contentColor.copy(alpha = 0.42f))
         )
 
         // Right dock / fullscreen restore action (isolated from drag detector)
@@ -106,13 +83,13 @@ fun FloatingHeaderView(
             onClick = onDockToStandard,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .size(32.dp)
+                .size(26.dp)
         ) {
             Icon(
                 imageVector = Icons.Default.FitScreen,
                 contentDescription = if (isEnglish) "Dock Keyboard" else "কীবোর্ড ডক করুন",
-                tint = contentColor.copy(alpha = 0.85f),
-                modifier = Modifier.size(18.dp)
+                tint = contentColor.copy(alpha = 0.80f),
+                modifier = Modifier.size(16.dp)
             )
         }
     }

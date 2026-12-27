@@ -159,7 +159,17 @@ class KeyboardGeometryEngine {
             KeyboardPreferences.FormFactor.FLOATING,
             KeyboardPreferences.FormFactor.STANDARD -> {
                 onSideDockVisibilityChange(false)
-                layoutKeysStandard(params, 0f, w, availableH, resolvedKeys)
+                val sidePad = if (
+                    params.formFactor == KeyboardPreferences.FormFactor.STANDARD &&
+                    params.isLandscape &&
+                    params.density > 0f &&
+                    w / params.density >= 600f
+                ) {
+                    ((w - 640f * params.density) / 2f).coerceIn(0f, w * 0.06f)
+                } else {
+                    0f
+                }
+                layoutKeysStandard(params, sidePad, w - 2f * sidePad, availableH, resolvedKeys)
             }
             KeyboardPreferences.FormFactor.SPLIT -> {
                 onSideDockVisibilityChange(false)
