@@ -2,6 +2,7 @@ package com.lekhani.android.update
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -17,6 +18,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
+import java.security.MessageDigest
 import kotlin.coroutines.coroutineContext
 
 /**
@@ -31,7 +33,8 @@ data class ReleaseInfo(
     val downloadUrl: String,
     val fileName: String,
     val fileSize: Long,
-    val htmlUrl: String
+    val htmlUrl: String,
+    val expectedSha256: String? = null,
 )
 
 /**
@@ -130,8 +133,14 @@ object AppUpdateManager {
             var chosenUrl: String? = null
             var chosenName: String? = null
             var chosenSize: Long = 0L
+            var chosenSha256: String? = null
 
-            data class CandidateAsset(val name: String, val url: String, val size: Long)
+            data class CandidateAsset(
+                val name: String,
+                val url: String,
+                val size: Long,
+                val sha256: String?,
+            )
             val apkAssets = mutableListOf<CandidateAsset>()
 
             for (i in 0 until assetsArray.length()) {
@@ -139,8 +148,9 @@ object AppUpdateManager {
                 val name = assetObj.optString("name", "")
                 val url = assetObj.optString("browser_download_url", "")
                 val size = assetObj.optLong("size", 0L)
+                val sha256 = parseSha256Digest(assetObj.optString("digest", ""))
                 if (name.endsWith(".apk", ignoreCase = true) && url.isNotBlank()) {
-                    apkAssets.add(CandidateAsset(name, url, size))
+                    apkAssets.add(CandidateAsset(name, url, size, sha256))
                 }
             }
 
@@ -157,6 +167,7 @@ object AppUpdateManager {
                     chosenName = match.name
                     chosenUrl = match.url
                     chosenSize = match.size
+                    chosenSha256 = match.sha256
                     break
                 }
             }
@@ -171,6 +182,7 @@ object AppUpdateManager {
                     chosenName = universalMatch.name
                     chosenUrl = universalMatch.url
                     chosenSize = universalMatch.size
+                    chosenSha256 = universalMatch.sha256
                 }
             }
 
@@ -180,6 +192,7 @@ object AppUpdateManager {
                 chosenName = firstApk.name
                 chosenUrl = firstApk.url
                 chosenSize = firstApk.size
+                chosenSha256 = firstApk.sha256
             }
 
             Result.success(
@@ -192,7 +205,8 @@ object AppUpdateManager {
                     downloadUrl = chosenUrl!!,
                     fileName = chosenName ?: "Lekhani-Keyboard.apk",
                     fileSize = chosenSize,
-                    htmlUrl = htmlUrl
+                    htmlUrl = htmlUrl,
+                    expectedSha256 = chosenSha256,
                 )
             )
         } catch (e: Exception) {
@@ -273,6 +287,7 @@ object AppUpdateManager {
             inputStream = finalConn.inputStream
             outputStream = FileOutputStream(tempFile)
 
+            val digest = MessageDigest.getInstance("SHA-256")
             val buffer = ByteArray(32 * 1024)
             var totalRead = 0L
             var lastProgressTime = 0L
@@ -281,6 +296,7 @@ object AppUpdateManager {
                 coroutineContext.ensureActive()
                 val read = inputStream.read(buffer)
                 if (read == -1) break
+                digest.update(buffer, 0, read)
                 outputStream.write(buffer, 0, read)
                 totalRead += read
 
@@ -298,6 +314,15 @@ object AppUpdateManager {
             outputStream.close()
             outputStream = null
 
+            val actualSha256 = digest.digest().joinToString("") { "%02x".format(it) }
+            val expectedSha256 = info.expectedSha256
+            if (!expectedSha256.isNullOrEmpty() && !actualSha256.equals(expectedSha256, ignoreCase = true)) {
+                tempFile.delete()
+                return@withContext Result.failure(
+                    SecurityException("Security verification failed: APK SHA-256 mismatch.")
+                )
+            }
+
             // Atomically move temp file to target file
             if (targetFile.exists()) {
                 targetFile.delete()
@@ -307,9 +332,15 @@ object AppUpdateManager {
                 tempFile.delete()
             }
 
-            // Verify downloaded APK integrity
+            // Verify downloaded APK integrity and signing certificate match
             val pm = context.packageManager
-            val archiveInfo = pm.getPackageArchiveInfo(targetFile.absolutePath, 0)
+            @Suppress("DEPRECATION")
+            val sigFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageManager.GET_SIGNING_CERTIFICATES
+            } else {
+                PackageManager.GET_SIGNATURES
+            }
+            val archiveInfo = pm.getPackageArchiveInfo(targetFile.absolutePath, sigFlags)
             if (archiveInfo == null) {
                 targetFile.delete()
                 return@withContext Result.failure(
@@ -325,6 +356,16 @@ object AppUpdateManager {
                     "Security verification failed: package name ${archiveInfo.packageName} does not match ${context.packageName}"
                 }
                 return@withContext Result.failure(SecurityException(msg))
+            }
+
+            val installedInfo = pm.getPackageInfo(context.packageName, sigFlags)
+            val installedSigs = extractSigningCertSha256s(installedInfo)
+            val archiveSigs = extractSigningCertSha256s(archiveInfo)
+            if (installedSigs.isNotEmpty() && (archiveSigs.isEmpty() || installedSigs.intersect(archiveSigs).isEmpty())) {
+                targetFile.delete()
+                return@withContext Result.failure(
+                    SecurityException("Security verification failed: APK signing certificate does not match installed app.")
+                )
             }
 
             Result.success(targetFile)
@@ -359,6 +400,37 @@ object AppUpdateManager {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(intent)
+        }
+    }
+
+    internal fun parseSha256Digest(raw: String?): String? {
+        if (raw.isNullOrBlank()) return null
+        val trimmed = raw.trim()
+        val hex = if (trimmed.startsWith("sha256:", ignoreCase = true)) {
+            trimmed.substringAfter(':')
+        } else {
+            return null
+        }
+        if (hex.length != 64 || !hex.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) {
+            return null
+        }
+        return hex.lowercase()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun extractSigningCertSha256s(pkgInfo: android.content.pm.PackageInfo): Set<String> {
+        val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            pkgInfo.signingInfo?.let { info ->
+                if (info.hasMultipleSigners()) info.apkContentsSigners else info.signingCertificateHistory
+            }
+        } else {
+            pkgInfo.signatures
+        } ?: return emptySet()
+
+        val md = MessageDigest.getInstance("SHA-256")
+        return signatures.mapTo(mutableSetOf()) { sig ->
+            md.reset()
+            md.digest(sig.toByteArray()).joinToString("") { "%02x".format(it) }
         }
     }
 
