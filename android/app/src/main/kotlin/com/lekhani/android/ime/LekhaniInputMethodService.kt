@@ -424,6 +424,7 @@ class LekhaniInputMethodService : InputMethodService() {
             },
             onCommitCleanup = { refreshSurroundingContext() },
             isPrivateFieldProvider = { isCurrentFieldPrivate || isCurrentFieldLearningFrozen },
+            getCachedContext = { cachedSurroundingContext },
         )
     }
 
@@ -489,6 +490,7 @@ class LekhaniInputMethodService : InputMethodService() {
      * with a synchronous `getTextBeforeCursor()` Binder IPC call in [handleSwipeDelete].
      */
     @Volatile private var cachedSurroundingContext: String = ""
+    @Volatile private var cachedAfterContext: String = ""
 
     /**
      * Text immediately preceding the cursor captured at the moment a new composing
@@ -790,6 +792,7 @@ class LekhaniInputMethodService : InputMethodService() {
         preeditShadow = ""
         contextBeforeComposing = ""
         cachedSurroundingContext = ""
+        cachedAfterContext = ""
         composingCursorTrusted = false
         currentSelStart = -1
         currentSelEnd = -1
@@ -827,6 +830,7 @@ class LekhaniInputMethodService : InputMethodService() {
         preeditShadow = ""
         contextBeforeComposing = ""
         cachedSurroundingContext = ""
+        cachedAfterContext = ""
         composingCursorTrusted = false
         currentSelStart = -1
         currentSelEnd = -1
@@ -3092,17 +3096,20 @@ class LekhaniInputMethodService : InputMethodService() {
             session.getLayout() == LekhaniLayoutType.AVRO &&
             !isCurrentFieldPrivate && isAvroPhoneticKey(keyToken)
         ) {
-            val charAfter = try { ic.getTextAfterCursor(1, 0)?.toString()?.firstOrNull() } catch (_: Exception) { null }
+            val charAfter = cachedAfterContext.firstOrNull()
             if (charAfter != null && charAfter in BENGALI_VOWEL_KARS) {
             val mappedVowel = BENGALI_VOWEL_KARS[charAfter] ?: ""
             val isConsonant = keyToken.length == 1 && keyToken[0].lowercaseChar() !in listOf('a', 'e', 'i', 'o', 'u')
             if (mappedVowel.isNotEmpty() && isConsonant) {
                 ic.deleteSurroundingText(0, 1)
+                if (cachedAfterContext.isNotEmpty()) {
+                    cachedAfterContext = cachedAfterContext.substring(1)
+                }
                 rawInputBuffer.clear()
                 rawInputBuffer.append(keyToken).append(mappedVowel)
                 session.reset()
-                val immediateBefore = try { ic.getTextBeforeCursor(CONTEXT_CHAR_LIMIT, 0)?.toString() } catch (_: Exception) { null }
-                if (!immediateBefore.isNullOrEmpty()) {
+                val immediateBefore = cachedSurroundingContext
+                if (immediateBefore.isNotEmpty()) {
                     session.setContext(immediateBefore)
                 }
                 var result: com.lekhani.android.ffi.TypingResult? = null
@@ -3210,9 +3217,7 @@ class LekhaniInputMethodService : InputMethodService() {
 
         result.commitText?.let { rawText ->
             val textBefore = ComposingSessionHelper.safeTakeLastForFfi(
-                cachedSurroundingContext.ifEmpty {
-                    try { ic.getTextBeforeCursor(4, 0)?.toString() } catch (_: Exception) { null } ?: ""
-                },
+                cachedSurroundingContext,
                 4,
             )
             when (val punctResult = SmartPunctuationCoordinator.processCommit(
@@ -3227,6 +3232,7 @@ class LekhaniInputMethodService : InputMethodService() {
                         lastComposingMutationTimeMs = android.os.SystemClock.uptimeMillis()
                         ic.deleteSurroundingText(punctResult.deleteLength, 0)
                         ic.commitText(punctResult.textToCommit, 1)
+                        updateCachedContextAfterCommit(punctResult.textToCommit, deleteBefore = punctResult.deleteLength)
                         preeditShadow = ""
                         contextBeforeComposing = ""
                         rawInputBuffer.clear()
@@ -3249,6 +3255,10 @@ class LekhaniInputMethodService : InputMethodService() {
                             ic.deleteSurroundingText(1, 0)
                         }
                         ic.commitText(punctResult.finalText, 1)
+                        updateCachedContextAfterCommit(
+                            punctResult.finalText,
+                            deleteBefore = if (punctResult.shouldDeletePrecedingSpace) 1 else 0,
+                        )
                         preeditShadow = ""
                         contextBeforeComposing = ""
                         rawInputBuffer.clear()
@@ -3266,6 +3276,7 @@ class LekhaniInputMethodService : InputMethodService() {
                     try {
                         lastComposingMutationTimeMs = android.os.SystemClock.uptimeMillis()
                         ic.commitText(punctResult.text, 1)
+                        updateCachedContextAfterCommit(punctResult.text)
                         preeditShadow = ""
                         contextBeforeComposing = ""
                         rawInputBuffer.clear()
@@ -3412,10 +3423,8 @@ class LekhaniInputMethodService : InputMethodService() {
                 val rawToReopen = reopenPlan.rawToReopen
                 if (rawToReopen.isNotEmpty()) {
                     rawInputBuffer.append(rawToReopen)
-                    val immediateBefore = cachedSurroundingContext.ifEmpty {
-                        try { ic.getTextBeforeCursor(CONTEXT_CHAR_LIMIT, 0)?.toString() } catch (_: Exception) { null }
-                    }
-                    if (!immediateBefore.isNullOrEmpty()) {
+                    val immediateBefore = cachedSurroundingContext
+                    if (immediateBefore.isNotEmpty()) {
                         session.setContext(immediateBefore)
                     }
                     var result: com.lekhani.android.ffi.TypingResult? = null
@@ -3445,7 +3454,7 @@ class LekhaniInputMethodService : InputMethodService() {
             // 4. Script-aware character & emoji backspace (never destroys whole word or duplicates letters)
             handleScriptAwareBackspace(ic)
             if (session.getLayout() == LekhaniLayoutType.GBOARD) {
-                val before = try { ic.getTextBeforeCursor(2, 0)?.toString() } catch (_: Exception) { null }
+                val before = cachedSurroundingContext.dropLast(1).takeLast(2)
                 updateGboardDynamicRowOnBackspace(before)
             }
             val isPhoneticInspectable = (session.getLayout() == LekhaniLayoutType.AVRO || session.getLayout() == LekhaniLayoutType.LPS_PHONETIC) && !isCurrentFieldPrivate
@@ -3808,7 +3817,11 @@ class LekhaniInputMethodService : InputMethodService() {
 
         // 3a. Inspected word replacement (when user tapped candidate strip for a word at cursor)
         if (!session.isComposing()) {
-            val commitRes = avroInspectionCoordinator.commitCandidateForInspectedWord(actualCandidate, ic)
+            val commitRes = avroInspectionCoordinator.commitCandidateForInspectedWord(
+                actualCandidate,
+                ic,
+                cachedAfterContext = cachedAfterContext,
+            )
             if (commitRes != null) {
                 preeditShadow = ""
                 if (commitRes.textCommitted.endsWith(" ")) {
@@ -3832,7 +3845,7 @@ class LekhaniInputMethodService : InputMethodService() {
             return
         }
 
-        val charAfter = try { ic.getTextAfterCursor(1, 0)?.toString()?.firstOrNull() } catch (_: Exception) { null }
+        val charAfter = cachedAfterContext.firstOrNull()
         val shouldOmitTrailingSpace = keyboardPrefs.smartPunctuationSpacing && charAfter != null && charAfter in SMART_PUNCTUATION_CHARS
 
         result.commitText?.let { text ->
@@ -3849,7 +3862,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 ic.endBatchEdit()
             }
 
-            val currentBefore = try { ic.getTextBeforeCursor(CONTEXT_CHAR_LIMIT, 0)?.toString() } catch (_: Exception) { null } ?: ""
+            val currentBefore = updateCachedContextAfterCommit(finalText)
 
             if (result.candidates.isNotEmpty()) {
                 lastPredictedContext = currentBefore.trimEnd()
@@ -3908,7 +3921,11 @@ class LekhaniInputMethodService : InputMethodService() {
                     val updated = word.substring(0, startUtf16) +
                         replacement +
                         word.substring(endUtf16)
-                    val commitRes = avroInspectionCoordinator.commitCandidateForInspectedWord(updated, ic)
+                    val commitRes = avroInspectionCoordinator.commitCandidateForInspectedWord(
+                        updated,
+                        ic,
+                        cachedAfterContext = cachedAfterContext,
+                    )
                     if (commitRes != null) {
                         preeditShadow = ""
                         refreshSurroundingContext()
@@ -5125,6 +5142,17 @@ class LekhaniInputMethodService : InputMethodService() {
         }
     }
 
+    private fun updateCachedContextAfterCommit(committed: String, deleteBefore: Int = 0): String {
+        val base = if (deleteBefore > 0) {
+            cachedSurroundingContext.dropLast(deleteBefore.coerceAtMost(cachedSurroundingContext.length))
+        } else {
+            cachedSurroundingContext
+        }
+        val updated = ComposingSessionHelper.sanitizeUtf16((base + committed).takeLast(CONTEXT_CHAR_LIMIT))
+        cachedSurroundingContext = updated
+        return updated
+    }
+
     private fun refreshSurroundingContext() {
         if (isCurrentFieldPrivate || (currentMode != InputViewMode.KEYBOARD && currentMode != InputViewMode.EMOJI_SEARCH)) {
             if (isCurrentFieldPrivate) {
@@ -5166,6 +5194,7 @@ class LekhaniInputMethodService : InputMethodService() {
             val safeContextText = ComposingSessionHelper.sanitizeUtf16(contextText)
             val safeAfterText = ComposingSessionHelper.sanitizeUtf16(afterText)
             cachedSurroundingContext = safeContextText
+            cachedAfterContext = safeAfterText
             val effectiveContext = safeContextText
             val queryLayout = session.getLayout()
             withContext(Dispatchers.Default) {
@@ -5355,6 +5384,8 @@ class LekhaniInputMethodService : InputMethodService() {
             }
 
             if (avroGen != refreshContextGen.get()) return@launch
+            cachedSurroundingContext = ComposingSessionHelper.sanitizeUtf16(before)
+            cachedAfterContext = ComposingSessionHelper.sanitizeUtf16(after)
             val lastBeforeChar = before.lastOrNull()
             val cursorAtWordBoundary = before.isEmpty() ||
                 lastBeforeChar == null ||

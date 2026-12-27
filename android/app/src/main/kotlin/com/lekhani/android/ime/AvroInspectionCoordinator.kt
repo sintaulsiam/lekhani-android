@@ -424,6 +424,7 @@ class AvroInspectionCoordinator(
     fun commitCandidateForInspectedWord(
         actualCandidate: String,
         ic: InputConnection,
+        cachedAfterContext: String = "",
     ): InspectedCommitResult? {
         val inspected = activeInspectedWord ?: return null
         activeInspectedWord = null
@@ -434,7 +435,7 @@ class AvroInspectionCoordinator(
             if (inspected.charsBeforeCursor > 0 || inspected.charsAfterCursor > 0) {
                 ic.deleteSurroundingText(inspected.charsBeforeCursor, inspected.charsAfterCursor)
             }
-            val charAfter = try { ic.getTextAfterCursor(1, 0)?.toString()?.firstOrNull() } catch (_: Exception) { null }
+            val charAfter = cachedAfterContext.drop(inspected.charsAfterCursor).firstOrNull()
             val shouldOmitTrailingSpace = keyboardPrefs.smartPunctuationSpacing && charAfter != null && charAfter in SMART_PUNCTUATION_CHARS
             textCommitted = if (shouldOmitTrailingSpace || !inspected.hasTrailingSpace) actualCandidate else "$actualCandidate "
             ic.commitText(textCommitted, 1)

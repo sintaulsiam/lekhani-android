@@ -6,7 +6,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
 import android.os.PersistableBundle
-import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import com.lekhani.android.data.settings.KeyboardPreferences
 import com.lekhani.android.ui.candidate.CandidateStripState
@@ -30,6 +29,7 @@ internal class SwipeDeleteCoordinator(
     private val onWordDeletedWithUndo: (UndoInfo) -> Unit,
     private val onCommitCleanup: () -> Unit,
     private val isPrivateFieldProvider: () -> Boolean = { false },
+    private val getCachedContext: () -> String = { "" },
 ) {
     var isActive: Boolean = false
         private set
@@ -69,22 +69,8 @@ internal class SwipeDeleteCoordinator(
 
         if (!isActive) {
             isActive = true
-            val selEnd = getCurrentSelEnd()
-            anchorCursor = if (selEnd >= 0) {
-                selEnd
-            } else {
-                try {
-                    val extracted = ic?.getExtractedText(ExtractedTextRequest(), 0)
-                    if (extracted != null && extracted.selectionEnd >= 0) extracted.selectionEnd else -1
-                } catch (_: Exception) {
-                    -1
-                }
-            }
-            snapshotText = try {
-                ic?.getTextBeforeCursor(1024, 0)?.toString() ?: ""
-            } catch (_: Exception) {
-                ""
-            }
+            anchorCursor = getCurrentSelEnd()
+            snapshotText = getCachedContext()
             if (snapshotText.isEmpty() && getPreeditShadow().isEmpty()) {
                 reset()
                 cancelCanvasSwipeDelete()
