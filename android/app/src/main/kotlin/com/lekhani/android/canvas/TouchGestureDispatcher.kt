@@ -816,6 +816,58 @@ class TouchGestureDispatcher(
                         host.dismissAlternatePopup()
                         return true
                     }
+                    if (isSpaceCursorMoving) {
+                        isSpaceCursorMoving = false
+                        pressedKeyIndex = -1
+                        pressedPointerId = -1
+                        host.dismissKeyPreview()
+                        host.dismissAlternatePopup()
+                        host.invalidate()
+                        return true
+                    }
+                    if (isBackspaceSwiping || isSwipeDeleteGestureActive || isBackspaceDisarmed) {
+                        val count = backspaceDeletedWordCount
+                        val wasSwiping = isBackspaceSwiping
+                        val wasDisarmed = isBackspaceDisarmed
+                        isBackspaceSwiping = false
+                        isSwipeDeleteGestureActive = false
+                        isBackspaceDisarmed = false
+                        backspaceDeletedWordCount = 0
+                        if (wasSwiping && count > 0 && !wasDisarmed) {
+                            host.keyListener?.onSwipeDelete(count)
+                            host.feedbackManager?.onKeyFeedback(host.view)
+                                ?: host.view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        } else if (!wasDisarmed) {
+                            host.keyListener?.onSwipeDeletePreview(0)
+                        }
+                        pressedKeyIndex = -1
+                        pressedPointerId = -1
+                        host.dismissKeyPreview()
+                        host.dismissAlternatePopup()
+                        host.invalidate()
+                        return true
+                    }
+                    if (isGliding) {
+                        if (visitedGlideKeys.size >= 2) {
+                            host.keyListener?.onGlideGesture(visitedGlideKeys)
+                        } else if (visitedGlideKeys.size == 1 && pressedKeyIndex >= 0) {
+                            host.dispatchKey(host.resolvedKeys[pressedKeyIndex].key, touchStartX, touchStartY)
+                        }
+                        isGliding = false
+                        glidePointCount = 0
+                        visitedGlideKeys.clear()
+                        lastVisitedKeyIdx = -1
+                        pressedKeyIndex = -1
+                        pressedPointerId = -1
+                        isLongPressTriggered = false
+                        isFlickGestureActive = false
+                        isFlickDownActive = false
+                        resetSpaceCarouselState()
+                        host.dismissKeyPreview()
+                        host.dismissAlternatePopup()
+                        host.invalidate()
+                        return true
+                    }
                     val cancelReleaseAboveKeyboard = py < -40f * host.density
                     if (pressedKeyIndex in host.resolvedKeys.indices && !cancelReleaseAboveKeyboard &&
                         !isLongPressTriggered && !isSpaceSwiping &&
@@ -1003,6 +1055,7 @@ class TouchGestureDispatcher(
                 backspaceDeletedWordCount = 0
                 host.keyListener?.onSwipeDeletePreview(0)
                 resetSpaceCarouselState()
+                isLongPressTriggered = false
                 isFlickGestureActive = false
                 isFlickDownActive = false
                 pressedKeyIndex = -1
