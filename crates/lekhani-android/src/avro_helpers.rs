@@ -306,60 +306,9 @@ pub fn get_phonetic_equivalence_candidates(input: &str) -> Vec<String> {
     db.suggest_phonetic_equivalences(input, |k| get_avro_parser().convert(k), 16)
 }
 
-/// Determines if two Bengali words share a compatible phonetic root consonant or vowel,
-/// distinguishing authentic homophones (e.g. করি vs কড়ি, সকাল vs শকাল) from
-/// fat-finger QWERTY key substitutions (e.g. বান [typed 'b'] vs গান [typo 'g']).
-pub fn are_phonetically_compatible(w1: &str, w2: &str) -> bool {
-    let c1 = match w1.chars().next() {
-        Some(c) => c,
-        None => return true,
-    };
-    let c2 = match w2.chars().next() {
-        Some(c) => c,
-        None => return true,
-    };
-    if c1 == c2 {
-        return true;
-    }
-    let is_sibilant = |c| c == 'স' || c == 'শ' || c == 'ষ';
-    if is_sibilant(c1) && is_sibilant(c2) {
-        return true;
-    }
-    let is_rhotic = |c| c == 'র' || c == 'ড়' || c == 'ঢ়';
-    if is_rhotic(c1) && is_rhotic(c2) {
-        return true;
-    }
-    let is_nasal = |c| c == 'ন' || c == 'ণ' || c == 'ঙ' || c == 'ঞ' || c == 'ং';
-    if is_nasal(c1) && is_nasal(c2) {
-        return true;
-    }
-    let is_ja_ya = |c| c == 'জ' || c == 'য' || c == 'য়';
-    if is_ja_ya(c1) && is_ja_ya(c2) {
-        return true;
-    }
-    let is_dental_retroflex_t = |c| c == 'ত' || c == 'ট' || c == 'ৎ' || c == 'থ' || c == 'ঠ';
-    if is_dental_retroflex_t(c1) && is_dental_retroflex_t(c2) {
-        return true;
-    }
-    let is_dental_retroflex_d = |c| c == 'দ' || c == 'ড' || c == 'ধ' || c == 'ঢ';
-    if is_dental_retroflex_d(c1) && is_dental_retroflex_d(c2) {
-        return true;
-    }
-    let is_palatal = |c| c == 'চ' || c == 'ছ';
-    if is_palatal(c1) && is_palatal(c2) {
-        return true;
-    }
-    let is_velar = |c| c == 'ক' || c == 'খ' || c == 'গ' || c == 'ঘ';
-    if is_velar(c1) && is_velar(c2) {
-        return true;
-    }
-    let is_labial = |c| c == 'প' || c == 'ফ' || c == 'ব' || c == 'ভ';
-    if is_labial(c1) && is_labial(c2) {
-        return true;
-    }
-    let is_vowel = |c| "অআইঈউঊঋএঐওঔািীুূৃেৈোৌ".contains(c);
-    is_vowel(c1) && is_vowel(c2)
-}
+pub use lekhani_core::phonetic::{
+    are_phonetically_compatible, ascii_lower_cow, is_emoji_candidate,
+};
 
 /// Looks up offline supervised phonetic override candidates for a key (including inflected suffix peeling).
 pub fn get_override_words(key: &str) -> Option<Vec<String>> {
@@ -464,18 +413,6 @@ pub(crate) fn load_bigram_memory_beside(learner_path: &str) {
     bigram_memory_store().load_beside(learner_path);
 }
 
-/// Zero-copy lowercase helper: avoids allocating a new `String` when an ASCII string
-/// is already lowercase (the common case on ~95% of keystrokes).
-pub(crate) fn ascii_lower_cow(s: &str) -> std::borrow::Cow<'_, str> {
-    if s.is_ascii() && !s.bytes().any(|b| b.is_ascii_uppercase()) {
-        std::borrow::Cow::Borrowed(s)
-    } else if s.is_ascii() {
-        std::borrow::Cow::Owned(s.to_ascii_lowercase())
-    } else {
-        std::borrow::Cow::Owned(s.to_lowercase())
-    }
-}
-
 /// Bounded incremental prefix lookup combining a 64-entry ring cache with
 /// `IncrementalPrefixCursor` so extending a word narrows in RAM and Backspace pops in O(1).
 pub(crate) fn cached_prefix_entries(
@@ -528,15 +465,6 @@ pub(crate) fn lookup_bigram_memory(
 #[cfg(test)]
 pub(crate) fn clear_bigram_memory_for_test() {
     bigram_memory_store().clear();
-}
-
-/// Returns true if `s` looks like a pure emoji / symbol suggestion (non-alphanumeric, non-Bengali).
-pub(crate) fn is_emoji_candidate(s: &str) -> bool {
-    !s.is_empty()
-        && !s.is_ascii()
-        && !s
-            .chars()
-            .any(|c| ('\u{0980}'..='\u{09FF}').contains(&c) || c.is_alphanumeric())
 }
 
 /// Drops broken un-reduced double-consonant forms (e.g. `বিদদু` / `বিদদুত`) when they are NOT
@@ -622,28 +550,6 @@ pub(crate) fn apply_emoji_hint_hygiene(
     is_private: bool,
     candidates: &mut Vec<String>,
 ) {
-    let mut existing_emoji: Option<String> = None;
-    candidates.retain(|c| {
-        if is_emoji_candidate(c) {
-            if existing_emoji.is_none() {
-                existing_emoji = Some(c.clone());
-            }
-            false
-        } else {
-            true
-        }
-    });
-    if is_classic || is_private || get_input_tone() == InputTone::Formal {
-        return;
-    }
-    let emoji = existing_emoji.or_else(|| {
-        let top_bn = candidates.first().filter(|w| {
-            !w.is_ascii() && (db.is_exact_dictionary_word(w) || db.trie.contains_exact(w))
-        })?;
-        db.lookup_emoji_keywords(top_bn).into_iter().next()
-    });
-    if let Some(em) = emoji {
-        let target_idx = candidates.len().min(3);
-        candidates.insert(target_idx, em);
-    }
+    let allow_emoji = !is_classic && !is_private && get_input_tone() != InputTone::Formal;
+    lekhani_core::phonetic::apply_emoji_hint_hygiene(db, allow_emoji, candidates);
 }
