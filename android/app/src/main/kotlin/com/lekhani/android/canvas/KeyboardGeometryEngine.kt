@@ -179,7 +179,7 @@ class KeyboardGeometryEngine {
 
         // Notify updated key geometries for spatial Gaussian touch correction
         val configs = resolvedKeys.mapNotNull { rk ->
-            val charToken = (rk.key.action as? KeyAction.Character)?.token ?: rk.key.label
+            val charToken = (rk.key.action as? KeyAction.Character)?.token ?: return@mapNotNull null
             if (charToken.isNotEmpty()) {
                 KeyGeometryConfig(
                     label = charToken,
@@ -483,7 +483,7 @@ class KeyboardGeometryEngine {
         }
 
         val configs = resolvedKeys.mapNotNull { rk ->
-            val charToken = (rk.key.action as? KeyAction.Character)?.token ?: rk.key.label
+            val charToken = (rk.key.action as? KeyAction.Character)?.token ?: return@mapNotNull null
             if (charToken.isNotEmpty()) {
                 KeyGeometryConfig(
                     label = charToken,
