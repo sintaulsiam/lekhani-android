@@ -5,6 +5,7 @@ import android.util.Log
 import android.view.textservice.SuggestionsInfo
 import android.view.textservice.TextInfo
 import com.lekhani.android.data.avro.AvroReverseTransliterator
+import com.lekhani.android.data.dictionary.LekhaniDictionaryManager
 import com.lekhani.android.ffi.AndroidLekhaniSession
 import com.lekhani.android.ffi.LekhaniLayoutType
 
@@ -23,7 +24,7 @@ import com.lekhani.android.ffi.LekhaniLayoutType
 class LekhaniSpellCheckerService : SpellCheckerService() {
 
     override fun createSession(): Session {
-        return LekhaniSpellCheckerSession(applicationContext.filesDir)
+        return LekhaniSpellCheckerSession(LekhaniDictionaryManager.getStorageFilesDir(applicationContext))
     }
 
     private class LekhaniSpellCheckerSession(

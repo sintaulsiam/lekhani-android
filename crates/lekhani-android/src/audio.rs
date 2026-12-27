@@ -185,6 +185,22 @@ const INTERROGATIVES: &[&str] = &[
 /// Coordinating conjunctions that introduce clauses deserving a preceding comma.
 const CONJUNCTIONS: &[&str] = &["এবং", "কিন্তু", "অথবা", "তবে", "সুতরাং", "বরং", "নতুবা", "নচেৎ"];
 
+/// Conjunctions that require at least 3 preceding words before inserting a comma,
+/// so short noun pairs or phrases ("ভাত এবং মাছ", "চা অথবা কফি", "তুমি তবে যাও") stay clean.
+const SHORT_PHRASE_CONJUNCTIONS: &[&str] = &["এবং", "অথবা", "বরং", "তবে"];
+
+/// Indirect-question or exclamatory frames that contain an interrogative word
+/// but should end with Dari (`।`) rather than `?`.
+const NON_INTERROGATIVE_FRAMES: &[&str] = &[
+    "জানি না",
+    "জানা নেই",
+    "শুনিনি",
+    "মনে নেই",
+    "বুঝি না",
+    "কী সুন্দর",
+    "কত কষ্ট",
+];
+
 /// Restores Bengali punctuation to raw ASR transcript output.
 ///
 /// Rules:
@@ -213,8 +229,11 @@ pub fn restore_bengali_punctuation(text: &str) -> String {
     let mut result: Vec<String> = Vec::new();
     for (i, &word) in words.iter().enumerate() {
         // Add comma before clause-introducing conjunctions.
-        // For "এবং", require at least 3 preceding words so noun pairs ("ভাত এবং মাছ") stay clean.
-        let should_add_comma = i > 0 && CONJUNCTIONS.contains(&word) && (word != "এবং" || i >= 3);
+        // For short-phrase conjunctions, require at least 3 preceding words so pairs/phrases
+        // ("ভাত এবং মাছ", "চা অথবা কফি", "তুমি তবে যাও") stay clean.
+        let should_add_comma = i > 0
+            && CONJUNCTIONS.contains(&word)
+            && (!SHORT_PHRASE_CONJUNCTIONS.contains(&word) || i >= 3);
         if should_add_comma {
             if let Some(prev) = result.last_mut() {
                 let prev_str: &str = prev.as_str();
@@ -231,11 +250,15 @@ pub fn restore_bengali_punctuation(text: &str) -> String {
 
     // Do not force terminal punctuation on short 1-2 word fragments (e.g. dictating a name or phrase).
     if !already_punctuated && words.len() > 2 {
-        let is_question = words.iter().any(|&w| {
+        let has_interrogative = words.iter().any(|&w| {
             let stripped =
                 w.trim_matches(|c: char| c.is_ascii_punctuation() || c == '।' || c == ',');
             INTERROGATIVES.contains(&stripped)
         });
+        let is_non_interrogative_frame = NON_INTERROGATIVE_FRAMES
+            .iter()
+            .any(|frame| nfc.contains(frame));
+        let is_question = has_interrogative && !is_non_interrogative_frame;
 
         if is_question {
             joined.push('?');
@@ -346,5 +369,60 @@ mod tests {
     fn test_bengali_punctuation_noun_pairs_no_extra_comma() {
         assert_eq!(restore_bengali_punctuation("ভাত আর মাছ খাব"), "ভাত আর মাছ খাব।");
         assert_eq!(restore_bengali_punctuation("ভাত এবং মাছ খাব"), "ভাত এবং মাছ খাব।");
+    }
+
+    #[test]
+    fn test_bengali_punctuation_indirect_questions_and_exclamations() {
+        assert_eq!(
+            restore_bengali_punctuation("সে কেন গেল আমি জানি না"),
+            "সে কেন গেল আমি জানি না।"
+        );
+        assert_eq!(
+            restore_bengali_punctuation("কে এসেছে জানা নেই"),
+            "কে এসেছে জানা নেই।"
+        );
+        assert_eq!(
+            restore_bengali_punctuation("সে কী বলেছে শুনিনি"),
+            "সে কী বলেছে শুনিনি।"
+        );
+        assert_eq!(
+            restore_bengali_punctuation("কখন আসবে মনে নেই"),
+            "কখন আসবে মনে নেই।"
+        );
+        assert_eq!(
+            restore_bengali_punctuation("তুমি কী বলছ বুঝি না"),
+            "তুমি কী বলছ বুঝি না।"
+        );
+        assert_eq!(
+            restore_bengali_punctuation("কী সুন্দর একটি ফুল"),
+            "কী সুন্দর একটি ফুল।"
+        );
+        assert_eq!(
+            restore_bengali_punctuation("কত কষ্ট করে কাজটা করলাম"),
+            "কত কষ্ট করে কাজটা করলাম।"
+        );
+    }
+
+    #[test]
+    fn test_bengali_punctuation_short_phrase_conjunctions_no_extra_comma() {
+        assert_eq!(restore_bengali_punctuation("চা অথবা কফি খাব"), "চা অথবা কফি খাব।");
+        assert_eq!(restore_bengali_punctuation("তুমি তবে যাও"), "তুমি তবে যাও।");
+        assert_eq!(restore_bengali_punctuation("বই বরং ভালো"), "বই বরং ভালো।");
+    }
+
+    #[test]
+    fn test_bengali_punctuation_clause_conjunctions_with_comma() {
+        assert_eq!(
+            restore_bengali_punctuation("আমি চা খাব অথবা কফি নেব"),
+            "আমি চা খাব, অথবা কফি নেব।"
+        );
+        assert_eq!(
+            restore_bengali_punctuation("তুমি যদি যাও তবে আমি যাব"),
+            "তুমি যদি যাও, তবে আমি যাব।"
+        );
+        assert_eq!(
+            restore_bengali_punctuation("আমি বাড়ি যাব না বরং এখানে থাকব"),
+            "আমি বাড়ি যাব না, বরং এখানে থাকব।"
+        );
     }
 }

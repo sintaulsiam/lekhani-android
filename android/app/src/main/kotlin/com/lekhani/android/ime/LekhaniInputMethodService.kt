@@ -544,7 +544,7 @@ class LekhaniInputMethodService : InputMethodService() {
             val t0 = android.os.SystemClock.uptimeMillis()
             try {
                 LekhaniAssetInstaller.installAssetsIfNeeded(applicationContext)
-                val dictDir = File(filesDir, "dictionaries")
+                val dictDir = File(LekhaniDictionaryManager.getStorageFilesDir(applicationContext), "dictionaries")
                 if (dictDir.exists() && savedLayout != LekhaniLayoutType.ENGLISH) {
                     try {
                         com.lekhani.android.ffi.setDictionaryDirectory(dictDir.absolutePath)
@@ -4028,7 +4028,7 @@ class LekhaniInputMethodService : InputMethodService() {
             ensureEnglishDictionaryLoaded()
         } else {
             serviceScope.launch(Dispatchers.IO) {
-                val dictDir = File(filesDir, "dictionaries")
+                val dictDir = File(LekhaniDictionaryManager.getStorageFilesDir(applicationContext), "dictionaries")
                 if (dictDir.exists()) {
                     runCatching { com.lekhani.android.ffi.setDictionaryDirectory(dictDir.absolutePath) }
                 }

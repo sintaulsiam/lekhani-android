@@ -11,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.lekhani.android.data.settings.KeyboardPreferences
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * MicPermissionActivity
@@ -26,7 +27,7 @@ class MicPermissionActivity : ComponentActivity() {
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         if (granted) {
-            onGrantedCallback?.invoke()
+            consumeCallback()?.invoke()
         } else {
             val isEnglish = runCatching { KeyboardPreferences.get(this).uiLanguage == "en" }
                 .getOrDefault(true)
@@ -62,26 +63,34 @@ class MicPermissionActivity : ComponentActivity() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
         ) {
-            onGrantedCallback?.invoke()
+            consumeCallback()?.invoke()
             finishSilently()
             return
         }
         permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
     }
 
+    override fun onDestroy() {
+        if (!isChangingConfigurations) {
+            onGrantedCallback.set(null)
+        }
+        super.onDestroy()
+    }
+
     private fun finishSilently() {
-        onGrantedCallback = null
+        onGrantedCallback.set(null)
         finish()
         @Suppress("DEPRECATION")
         overridePendingTransition(0, 0)
     }
 
     companion object {
-        @Volatile
-        private var onGrantedCallback: (() -> Unit)? = null
+        private val onGrantedCallback = AtomicReference<(() -> Unit)?>(null)
+
+        private fun consumeCallback(): (() -> Unit)? = onGrantedCallback.getAndSet(null)
 
         fun launch(context: android.content.Context, onGranted: () -> Unit) {
-            onGrantedCallback = onGranted
+            onGrantedCallback.set(onGranted)
             val intent = Intent(context, MicPermissionActivity::class.java).apply {
                 addFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK or

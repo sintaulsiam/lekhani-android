@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import com.lekhani.android.data.dictionary.LekhaniDictionaryManager
 import java.io.File
 import java.io.FileOutputStream
 
@@ -23,7 +24,10 @@ object WallpaperImageHelper {
         val decoded = decodeDownsampledFromUri(appContext, sourceUri, DEFAULT_MAX_DIM) ?: return null
         return try {
             deleteStoredWallpaper(appContext)
-            val outFile = File(appContext.filesDir, "${WALLPAPER_PREFIX}${System.currentTimeMillis()}$WALLPAPER_EXT")
+            val outFile = File(
+                LekhaniDictionaryManager.getStorageFilesDir(appContext),
+                "${WALLPAPER_PREFIX}${System.currentTimeMillis()}$WALLPAPER_EXT",
+            )
             FileOutputStream(outFile).use { out ->
                 decoded.compress(Bitmap.CompressFormat.JPEG, 88, out)
             }
@@ -43,7 +47,7 @@ object WallpaperImageHelper {
         val appContext = context.applicationContext
         val decoded = decodeDownsampledFromUri(appContext, sourceUri, DEFAULT_MAX_DIM) ?: return null
         return try {
-            val dir = File(appContext.filesDir, "wallpapers").apply { mkdirs() }
+            val dir = File(LekhaniDictionaryManager.getStorageFilesDir(appContext), "wallpapers").apply { mkdirs() }
             val safe = themeKey.replace(Regex("[^a-zA-Z0-9_-]"), "_").take(32).ifBlank { "custom" }
             val outFile = File(dir, "wp_${safe}_${System.currentTimeMillis()}$WALLPAPER_EXT")
             FileOutputStream(outFile).use { out ->
@@ -70,7 +74,7 @@ object WallpaperImageHelper {
         val appContext = context.applicationContext
         runCatching {
             val file = File(Uri.parse(uriString).path ?: return)
-            val wpDir = File(appContext.filesDir, "wallpapers").canonicalPath
+            val wpDir = File(LekhaniDictionaryManager.getStorageFilesDir(appContext), "wallpapers").canonicalPath
             if (file.canonicalPath.startsWith(wpDir) && file.exists()) {
                 file.delete()
             }
@@ -80,7 +84,7 @@ object WallpaperImageHelper {
     fun deleteStoredWallpaper(context: Context) {
         val appContext = context.applicationContext
         runCatching {
-            appContext.filesDir.listFiles()?.forEach { file ->
+            LekhaniDictionaryManager.getStorageFilesDir(appContext).listFiles()?.forEach { file ->
                 if (file.name.startsWith(WALLPAPER_PREFIX) || file.name == "keyboard_wallpaper.jpg") {
                     file.delete()
                 }

@@ -346,7 +346,7 @@ class LekhaniDictionaryManager(
      */
     fun getSystemAutocorrectRules(context: Context): Map<String, String> {
         return try {
-            val file = java.io.File(context.filesDir, "dictionaries/autocorrect.json")
+            val file = java.io.File(getStorageFilesDir(context), "dictionaries/autocorrect.json")
             val content = if (file.exists()) {
                 file.readText(Charsets.UTF_8)
             } else {

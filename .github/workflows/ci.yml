@@ -7,9 +7,11 @@
 # protection rules — see AGENTS.md §5 "Git Workflow & Atomic Commit Policy").
 #
 # Jobs:
-#   1. rust-check   — clippy (warnings = errors) + rustfmt
-#   2. rust-test    — unit tests for all crates
-#   3. size-budget  — ensures lekhani_android.so stays < 4 MB per ABI
+#   1. rust-check         — clippy (warnings = errors) + rustfmt
+#   2. rust-test          — unit tests for all crates
+#   3. permission-audit   — manifest allowlist & analytics blocklist audit
+#   4. size-budget        — ensures lekhani_android.so stays < 8 MB per ABI
+#   5. android-build-test — Kotlin/Compose unit tests via Gradle
 # ──────────────────────────────────────────────────────────────────────────────
 
 name: CI
@@ -83,18 +85,21 @@ jobs:
       - name: Run all unit tests
         run: cargo test --all-targets --all-features
 
-  # ── 4. Zero-Permission Audit ────────────────────────────────────────────────
+  # ── 3. Permission Allowlist & Analytics Blocklist Audit ────────────────────
   #
-  # Enforces AGENTS.md §1.1: android.permission.INTERNET must NEVER appear
-  # in any AndroidManifest.xml in the project tree.
+  # Runs scripts/audit_permissions.sh in allowlist mode (per AGENTS.md §1.1):
+  #   - Every declared <uses-permission> must be in the explicit allowlist
+  #     (INTERNET is strictly for static offline assets, update checks, and
+  #     opt-in community dictionary suggestions).
+  #   - Blocks analytics / crash-reporting SDK patterns (Firebase, Crashlytics, AD_ID, etc.).
   permission-audit:
-    name: "Zero-Permission Audit"
+    name: "Permission Allowlist Audit"
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Run zero-permission audit
+      - name: Run permission allowlist audit
         run: |
           chmod +x scripts/audit_permissions.sh
           ./scripts/audit_permissions.sh
@@ -145,7 +150,7 @@ jobs:
         run: |
           cargo ndk \
             --target ${{ matrix.target }} \
-            --platform 29 \
+            --platform 24 \
             -- build --release -p lekhani-android
         env:
           ANDROID_NDK_ROOT: ${{ env.ANDROID_NDK_HOME }}
@@ -175,3 +180,32 @@ jobs:
           else
             echo "✅ PASS: ${SIZE_BYTES} bytes < 8 MB budget"
           fi
+
+  # ── 5. Android Unit Tests ──────────────────────────────────────────────────
+  android-build-test:
+    name: "Android Unit Tests"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: ${{ runner.os }}-gradle-
+
+      - name: Run Android debug unit tests
+        run: cd android && ./gradlew testDebugUnitTest --no-daemon
