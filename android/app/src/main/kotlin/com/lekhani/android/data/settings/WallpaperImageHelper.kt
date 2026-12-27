@@ -24,6 +24,7 @@ object WallpaperImageHelper {
         val decoded = decodeDownsampledFromUri(appContext, sourceUri, DEFAULT_MAX_DIM) ?: return null
         return try {
             deleteStoredWallpaper(appContext)
+            val accent = extractDominantAccent(decoded)
             val outFile = File(
                 LekhaniDictionaryManager.getStorageFilesDir(appContext),
                 "${WALLPAPER_PREFIX}${System.currentTimeMillis()}$WALLPAPER_EXT",
@@ -32,11 +33,50 @@ object WallpaperImageHelper {
                 decoded.compress(Bitmap.CompressFormat.JPEG, 88, out)
             }
             decoded.recycle()
+            if (accent != null) {
+                KeyboardPreferences.get(appContext).wallpaperAccentColor = accent
+            }
             Uri.fromFile(outFile).toString()
         } catch (_: Exception) {
             decoded.recycle()
             null
         }
+    }
+
+    /**
+     * Zero-dependency dominant accent extractor run off the hot path during wallpaper import.
+     * Downscales to 24x24 and averages pixels weighted by HSV saturation, ignoring near-black/white.
+     */
+    fun extractDominantAccent(bitmap: Bitmap): Int? {
+        return runCatching {
+            val tiny = Bitmap.createScaledBitmap(bitmap, 24, 24, true)
+            val hsv = FloatArray(3)
+            var rSum = 0f
+            var gSum = 0f
+            var bSum = 0f
+            var wSum = 0f
+            for (y in 0 until tiny.height) {
+                for (x in 0 until tiny.width) {
+                    val px = tiny.getPixel(x, y)
+                    android.graphics.Color.colorToHSV(px, hsv)
+                    val sat = hsv[1]
+                    val value = hsv[2]
+                    if (value < 0.15f || (value > 0.96f && sat < 0.1f)) continue
+                    val weight = (sat * 1.5f + 0.15f)
+                    rSum += android.graphics.Color.red(px) * weight
+                    gSum += android.graphics.Color.green(px) * weight
+                    bSum += android.graphics.Color.blue(px) * weight
+                    wSum += weight
+                }
+            }
+            if (tiny !== bitmap) tiny.recycle()
+            if (wSum <= 0.01f) null
+            else android.graphics.Color.rgb(
+                (rSum / wSum).toInt().coerceIn(0, 255),
+                (gSum / wSum).toInt().coerceIn(0, 255),
+                (bSum / wSum).toInt().coerceIn(0, 255),
+            )
+        }.getOrNull()
     }
 
     /**
@@ -89,6 +129,7 @@ object WallpaperImageHelper {
                     file.delete()
                 }
             }
+            KeyboardPreferences.get(appContext).wallpaperAccentColor = 0
         }
     }
 

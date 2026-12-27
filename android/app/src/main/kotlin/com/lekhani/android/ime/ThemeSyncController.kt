@@ -27,7 +27,9 @@ object ThemeSyncController {
             key == KeyboardPreferences.KEY_THEME_EFFECTS_OVERRIDES ||
             key == KeyboardPreferences.KEY_CUSTOM_WALLPAPER_URI ||
             key == KeyboardPreferences.KEY_WALLPAPER_OPACITY ||
-            key == KeyboardPreferences.KEY_WALLPAPER_DIM
+            key == KeyboardPreferences.KEY_WALLPAPER_DIM ||
+            key == KeyboardPreferences.KEY_WALLPAPER_MATCH_COLORS ||
+            key == KeyboardPreferences.KEY_WALLPAPER_ACCENT_COLOR
     }
 
     fun resolveActiveTheme(context: Context, prefs: KeyboardPreferences): KeyboardTheme {
@@ -77,6 +79,15 @@ object ThemeSyncController {
             "elevated" -> if (base.keyShadowDp < 1.2f) 1.5f else base.keyShadowDp
             else -> base.keyShadowDp
         }
+        val nextAccent = if (
+            prefs.wallpaperMatchColors &&
+            prefs.customWallpaperUri.isNotBlank() &&
+            prefs.wallpaperAccentColor != 0
+        ) {
+            prefs.wallpaperAccentColor
+        } else {
+            base.accentColor
+        }
         return if (
             nextSpeed == base.chromaSpeedScale &&
             nextGlow == base.glowIntensity &&
@@ -84,7 +95,8 @@ object ThemeSyncController {
             nextArt == base.artworkOpacity &&
             nextFlat == base.isFlat &&
             nextShadow == base.keyShadowDp &&
-            nextEffectsMask == base.pressEffectsMask
+            nextEffectsMask == base.pressEffectsMask &&
+            nextAccent == base.accentColor
         ) {
             base
         } else {
@@ -96,6 +108,7 @@ object ThemeSyncController {
                 isFlat = nextFlat,
                 keyShadowDp = nextShadow,
                 pressEffectsMask = nextEffectsMask,
+                accentColor = nextAccent,
             )
         }
     }

@@ -446,6 +446,10 @@ class KeyboardPreferences private constructor(context: Context) {
         get() = prefs.getBoolean(KEY_WALLPAPER_MATCH_COLORS, true)
         set(value) = prefs.edit().putBoolean(KEY_WALLPAPER_MATCH_COLORS, value).apply()
 
+    var wallpaperAccentColor: Int
+        get() = prefs.getInt(KEY_WALLPAPER_ACCENT_COLOR, 0)
+        set(value) = prefs.edit().putInt(KEY_WALLPAPER_ACCENT_COLOR, value).apply()
+
     var heightScale: Float
         get() = prefs.getFloat(KEY_HEIGHT_SCALE, 1.0f)
         set(value) = prefs.edit().putFloat(KEY_HEIGHT_SCALE, value).apply()
@@ -503,10 +507,6 @@ class KeyboardPreferences private constructor(context: Context) {
         AUTO_FALLBACK,
         SYSTEM_DEFAULT,
     }
-
-    var allowThemeTactileOverrides: Boolean
-        get() = prefs.getBoolean(KEY_ALLOW_THEME_TACTILE_OVERRIDES, false)
-        set(value) = prefs.edit().putBoolean(KEY_ALLOW_THEME_TACTILE_OVERRIDES, value).apply()
 
     var voiceRecognitionMode: VoiceRecognitionMode
         get() {
@@ -620,26 +620,7 @@ class KeyboardPreferences private constructor(context: Context) {
         else -> false
     }
 
-    // ── Probhat Layout Preferences (Legacy mappings) ─────────────────────────
-    var probhatHasantaConjuncts: Boolean
-        get() = isHasantaConjunctsActive(LekhaniLayoutType.PROBHAT)
-        set(value) = prefs.edit().putBoolean(KEY_PROBHAT_HASANTA_CONJUNCTS, value).apply()
-
-    var probhatSmartInitialKar: Boolean
-        get() = isSmartInitialKarActive(LekhaniLayoutType.PROBHAT)
-        set(value) = prefs.edit().putBoolean(KEY_PROBHAT_SMART_INITIAL_KAR, value).apply()
-
-    var probhatGeminateDoubleTap: Boolean
-        get() = isGeminateDoubleTapActive(LekhaniLayoutType.PROBHAT)
-        set(value) = prefs.edit().putBoolean(KEY_PROBHAT_GEMINATE_DOUBLE_TAP, value).apply()
-
-    var probhatDeadKeyHaptic: Boolean
-        get() = isHasantaHapticActive(LekhaniLayoutType.PROBHAT)
-        set(value) = prefs.edit().putBoolean(KEY_PROBHAT_DEAD_KEY_HAPTIC, value).apply()
-
-    var probhatRephHint: Boolean
-        get() = prefs.getBoolean(KEY_PROBHAT_REPH_HINT, true)
-        set(value) = prefs.edit().putBoolean(KEY_PROBHAT_REPH_HINT, value).apply()
+    // ── Probhat Layout Preferences (Legacy mappings pruned; override_* keys are authoritative) ──
 
     // ── National (BBS) Layout Preferences ─────────────────────────────────
     var nationalJuktobornoAssist: Boolean
@@ -1191,6 +1172,7 @@ class KeyboardPreferences private constructor(context: Context) {
         const val KEY_WALLPAPER_ENABLED = "custom_wallpaper_enabled"
         const val KEY_WALLPAPER_ZOOM = "custom_wallpaper_zoom"
         const val KEY_WALLPAPER_MATCH_COLORS = "custom_wallpaper_match_colors"
+        const val KEY_WALLPAPER_ACCENT_COLOR = "custom_wallpaper_accent_color"
 
         const val KEY_HEIGHT_SCALE = "keyboard_height_scale"
         const val KEY_HEIGHT_SCALE_LANDSCAPE = "keyboard_height_scale_landscape"
