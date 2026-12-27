@@ -37,8 +37,8 @@ fn colloquial_next_word_benchmark() {
         }
         for w in &preds {
             assert!(
-                !w.contains("য\u{09BC}") && !w.contains("ড\u{09BC}") && !w.contains("ঢ\u{09BC}"),
-                "Non-NFC decomposed Bengali char in prediction '{w}' for '{ctx}': {preds:?}",
+                !w.contains('\u{09DC}') && !w.contains('\u{09DD}') && !w.contains('\u{09DF}'),
+                "Non-NFC composition-excluded nukta char in prediction '{w}' for '{ctx}': {preds:?}",
                 ctx = p.context
             );
         }
