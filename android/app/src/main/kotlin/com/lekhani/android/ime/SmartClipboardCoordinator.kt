@@ -19,6 +19,7 @@ import com.lekhani.android.ui.candidate.CandidateStripState
 class SmartClipboardCoordinator(
     private val context: Context? = null,
     private val clipboardStore: LekhaniClipboardStore? = null,
+    private val isPrivateFieldProvider: () -> Boolean = { false },
     private val onNewClipDetected: () -> Unit = {},
 ) {
     companion object {
@@ -38,7 +39,7 @@ class SmartClipboardCoordinator(
     fun attach() {
         val sysClipboard = context?.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
         val listener = ClipboardManager.OnPrimaryClipChangedListener {
-            syncSystemClipboard(isPrivateField = false)
+            syncSystemClipboard(isPrivateField = isPrivateFieldProvider())
             onNewClipDetected()
         }
         clipboardListener = listener

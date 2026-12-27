@@ -66,7 +66,9 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -1307,23 +1309,28 @@ fun ThemeEditorScreen(
 
                         // Clean single-row Wallpaper summary → opens Wallpaper Studio & embeds config in theme
                         var showEditorWallpaperSheet by remember { mutableStateOf(false) }
+                        val editorWpScope = rememberCoroutineScope()
                         val editorWpLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
                             contract = androidx.activity.result.contract.ActivityResultContracts.GetContent(),
                         ) { pickedUri ->
                             if (pickedUri != null) {
-                                val copied = com.lekhani.android.data.settings.WallpaperImageHelper.savePickedWallpaperForTheme(
-                                    editorEffectsCtx,
-                                    pickedUri,
-                                    initialTheme.id.ifBlank { "editor" },
-                                )
-                                if (!copied.isNullOrBlank()) {
-                                    editorEffectsPrefs.customWallpaperUri = copied
-                                    editorEffectsPrefs.wallpaperEnabled = true
-                                    editorWallpaperUri = copied
-                                    editorWallpaperOpacity = editorEffectsPrefs.wallpaperOpacity
-                                    editorWallpaperDim = editorEffectsPrefs.wallpaperDim
-                                    editorWallpaperBlur = editorEffectsPrefs.wallpaperBlur
-                                    editorWallpaperZoom = editorEffectsPrefs.wallpaperZoom
+                                editorWpScope.launch {
+                                    val copied = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                        com.lekhani.android.data.settings.WallpaperImageHelper.savePickedWallpaperForTheme(
+                                            editorEffectsCtx,
+                                            pickedUri,
+                                            initialTheme.id.ifBlank { "editor" },
+                                        )
+                                    }
+                                    if (!copied.isNullOrBlank()) {
+                                        editorEffectsPrefs.customWallpaperUri = copied
+                                        editorEffectsPrefs.wallpaperEnabled = true
+                                        editorWallpaperUri = copied
+                                        editorWallpaperOpacity = editorEffectsPrefs.wallpaperOpacity
+                                        editorWallpaperDim = editorEffectsPrefs.wallpaperDim
+                                        editorWallpaperBlur = editorEffectsPrefs.wallpaperBlur
+                                        editorWallpaperZoom = editorEffectsPrefs.wallpaperZoom
+                                    }
                                 }
                             }
                         }

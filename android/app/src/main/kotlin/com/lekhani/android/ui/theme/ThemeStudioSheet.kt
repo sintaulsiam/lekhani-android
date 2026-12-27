@@ -222,10 +222,19 @@ fun ThemeStudioSheet(
     val searchFocusRequester = remember { FocusRequester() }
     val coroutineScope = rememberCoroutineScope()
 
-    val wallpaperThumb = remember(wallpaperUri, wallpaperBlur) {
-        if (wallpaperUri.isNotBlank()) {
-            WallpaperImageHelper.loadWallpaperBitmap(context, wallpaperUri, maxDim = 256, blurAmount = wallpaperBlur)?.asImageBitmap()
-        } else null
+    val wallpaperThumb by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(
+        initialValue = null,
+        wallpaperUri,
+        wallpaperBlur,
+    ) {
+        value = if (wallpaperUri.isNotBlank()) {
+            withContext(Dispatchers.IO) {
+                WallpaperImageHelper.loadWallpaperBitmap(context, wallpaperUri, maxDim = 256, blurAmount = wallpaperBlur)
+                    ?.asImageBitmap()
+            }
+        } else {
+            null
+        }
     }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
@@ -875,9 +884,10 @@ fun ThemeStudioSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    if (wallpaperThumb != null) {
+                    val wpThumb = wallpaperThumb
+                    if (wpThumb != null) {
                         Image(
-                            bitmap = wallpaperThumb,
+                            bitmap = wpThumb,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier

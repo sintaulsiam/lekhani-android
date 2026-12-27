@@ -99,37 +99,48 @@ pub fn set_dictionary_directory(path: String) {
             }
 
             if let Some(sugg_mutex) = PHONETIC_SUGGESTION.get() {
-                if let Ok(mut sugg) = sugg_mutex.lock() {
-                    sugg.database = (*arc_db).clone();
-                    sugg.ai_context = (*arc_scorer).clone();
-                    sugg.ai_predictor = (*arc_pred).clone();
-                    sugg.load_seq2seq_from_dir(&dir);
-                    let bundled_tr = dir.join("transformer_pro_int8.bin");
-                    if bundled_tr.is_file() {
-                        let _ = sugg.load_pro_transformer_from_path(&bundled_tr);
-                    }
-                    sugg.load_pragyan_from_dir(&dir);
-                    if let Some(parent) = dir.parent() {
-                        let layout_path = parent.join("layouts/avrophonetic.json");
-                        if layout_path.is_file() {
-                            if let Ok(content) = std::fs::read_to_string(&layout_path) {
-                                if let Ok(json) = serde_json::from_str(&content) {
-                                    sugg.set_layout(&json);
-                                }
+                // Load neural models & layout JSON off-lock so IME hot-path reads are never blocked.
+                let mut staged = lekhani_core::phonetic::PhoneticSuggestion::new();
+                staged.database = (*arc_db).clone();
+                staged.ai_context = (*arc_scorer).clone();
+                staged.ai_predictor = (*arc_pred).clone();
+                staged.config.enable_word_segmentation = true;
+                staged.load_seq2seq_from_dir(&dir);
+                let bundled_tr = dir.join("transformer_pro_int8.bin");
+                if bundled_tr.is_file() {
+                    let _ = staged.load_pro_transformer_from_path(&bundled_tr);
+                }
+                staged.load_pragyan_from_dir(&dir);
+                if let Some(parent) = dir.parent() {
+                    let layout_path = parent.join("layouts/avrophonetic.json");
+                    if layout_path.is_file() {
+                        if let Ok(content) = std::fs::read_to_string(&layout_path) {
+                            if let Ok(json) = serde_json::from_str(&content) {
+                                staged.set_layout(&json);
                             }
                         }
                     }
                 }
+                if let Ok(mut sugg) = sugg_mutex.lock() {
+                    staged.config = sugg.config;
+                    *sugg = staged;
+                }
             }
         } else if let Some(sugg_mutex) = PHONETIC_SUGGESTION.get() {
+            let mut staged = lekhani_core::phonetic::PhoneticSuggestion::new();
+            staged.database = (*arc_db).clone();
+            staged.config.enable_word_segmentation = true;
+            staged.load_seq2seq_from_dir(&dir);
+            let bundled_tr = dir.join("transformer_pro_int8.bin");
+            if bundled_tr.is_file() {
+                let _ = staged.load_pro_transformer_from_path(&bundled_tr);
+            }
+            staged.load_pragyan_from_dir(&dir);
             if let Ok(mut sugg) = sugg_mutex.lock() {
-                sugg.database = (*arc_db).clone();
-                sugg.load_seq2seq_from_dir(&dir);
-                let bundled_tr = dir.join("transformer_pro_int8.bin");
-                if bundled_tr.is_file() {
-                    let _ = sugg.load_pro_transformer_from_path(&bundled_tr);
-                }
-                sugg.load_pragyan_from_dir(&dir);
+                staged.ai_context = sugg.ai_context.clone();
+                staged.ai_predictor = sugg.ai_predictor.clone();
+                staged.config = sugg.config;
+                *sugg = staged;
             }
         }
 
@@ -212,10 +223,7 @@ pub fn get_core_database() -> Arc<PhoneticDatabase> {
             return Arc::clone(db);
         }
     }
-    let mut guard = CORE_DB.write().unwrap_or_else(|e| e.into_inner());
-    if let Some(db) = guard.as_ref() {
-        return Arc::clone(db);
-    }
+    // Load off-lock so concurrent readers are not blocked during cold disk I/O.
     let mut db = PhoneticDatabase::new();
     let mut loaded = false;
     if let Some(custom_dir) = get_custom_dict_dir() {
@@ -242,6 +250,10 @@ pub fn get_core_database() -> Arc<PhoneticDatabase> {
         }
     }
     let arc_db = Arc::new(db);
+    let mut guard = CORE_DB.write().unwrap_or_else(|e| e.into_inner());
+    if let Some(existing) = guard.as_ref() {
+        return Arc::clone(existing);
+    }
     *guard = Some(Arc::clone(&arc_db));
     arc_db
 }
@@ -252,10 +264,7 @@ pub fn get_context_scorer() -> Arc<lekhani_ai::ContextScorer> {
             return Arc::clone(scorer);
         }
     }
-    let mut guard = CONTEXT_SCORER.write().unwrap_or_else(|e| e.into_inner());
-    if let Some(scorer) = guard.as_ref() {
-        return Arc::clone(scorer);
-    }
+    // Load off-lock so concurrent readers are not blocked during cold LM mmap/load.
     let mut loaded_lm: Option<lekhani_ai::LanguageModel> = None;
     if let Some(custom_dir) = get_custom_dict_dir() {
         let path = std::path::Path::new(&custom_dir).join("bengali_lm.bin");
@@ -278,6 +287,10 @@ pub fn get_context_scorer() -> Arc<lekhani_ai::ContextScorer> {
     }
     let lm = loaded_lm.unwrap_or_default();
     let arc_scorer = Arc::new(lekhani_ai::ContextScorer::with_language_model(lm));
+    let mut guard = CONTEXT_SCORER.write().unwrap_or_else(|e| e.into_inner());
+    if let Some(existing) = guard.as_ref() {
+        return Arc::clone(existing);
+    }
     *guard = Some(Arc::clone(&arc_scorer));
     arc_scorer
 }
@@ -478,9 +491,17 @@ pub fn set_pro_pack_path(path: String) -> bool {
     if !p.is_file() {
         return false;
     }
+    // Load neural weights off-lock, then swap briefly under PHONETIC_SUGGESTION mutex.
+    let mut staged = lekhani_core::phonetic::PhoneticSuggestion::new();
+    if staged.load_pro_transformer_from_path(p).is_err() {
+        return false;
+    }
     let sugg_mutex = get_phonetic_suggestion();
     match sugg_mutex.lock() {
-        Ok(mut sugg) => sugg.load_pro_transformer_from_path(p).is_ok(),
+        Ok(mut sugg) => {
+            sugg.pro_transformer = staged.pro_transformer;
+            true
+        }
         Err(_) => false,
     }
 }

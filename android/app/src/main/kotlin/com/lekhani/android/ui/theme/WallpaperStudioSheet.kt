@@ -55,6 +55,7 @@ import com.lekhani.android.data.settings.KeyboardPreferences
 import com.lekhani.android.data.settings.WallpaperImageHelper
 import com.lekhani.android.theme.CustomThemeManager
 import com.lekhani.android.theme.KeyboardTheme
+import kotlinx.coroutines.launch
 
 /**
  * Full-screen flat Wallpaper Studio page directly on [MaterialTheme.colorScheme.surface]
@@ -224,10 +225,12 @@ internal fun WallpaperStudioSheet(
                             IconButton(
                                 onClick = {
                                     prefs.customWallpaperUri = ""
-                                    WallpaperImageHelper.deleteStoredWallpaper(context)
                                     wallpaperVersion++
                                     onWallpaperRemoved()
                                     onChanged()
+                                    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                                        WallpaperImageHelper.deleteStoredWallpaper(context)
+                                    }
                                 },
                             ) {
                                 Icon(

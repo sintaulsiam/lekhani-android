@@ -61,7 +61,8 @@ object LekhaniAssetInstaller {
         val currentStamp = computeInstallStamp(context)
         val markerFile = File(context.filesDir, "dictionaries/dictionary.bin")
         val stampPrefs = try {
-            context.getSharedPreferences("lekhani_asset_stamp", Context.MODE_PRIVATE)
+            val dpsContext = context.createDeviceProtectedStorageContext()
+            dpsContext.getSharedPreferences("lekhani_asset_stamp", Context.MODE_PRIVATE)
         } catch (_: Exception) {
             null
         }

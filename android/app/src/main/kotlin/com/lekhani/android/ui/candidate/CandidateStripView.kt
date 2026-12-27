@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -824,7 +825,7 @@ private fun CandidatePill(
                     tint = if (item.isPrimary) primaryText.copy(alpha = 0.85f) else Color(theme.accentColor).copy(alpha = 0.90f),
                     modifier = Modifier
                         .size(12.dp)
-                        .offset(y = bounceOffset.dp)
+                        .graphicsLayer { translationY = bounceOffset.dp.toPx() }
                 )
             }
         }

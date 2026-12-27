@@ -226,7 +226,9 @@ class LekhaniSettingsActivity : ComponentActivity() {
             val keyboardPrefs = remember { KeyboardPreferences.get(context) }
             var currentThemeId by remember { mutableStateOf(keyboardPrefs.themeId) }
             var currentAppThemeMode by remember { mutableStateOf(keyboardPrefs.appThemeMode) }
-            val activeTheme = remember(currentThemeId) { ThemeRegistry.resolveTheme(context, currentThemeId) }
+            val activeTheme = remember(currentThemeId) {
+                com.lekhani.android.ime.ThemeSyncController.resolveActiveTheme(context, keyboardPrefs)
+            }
 
             LekhaniAppTheme(theme = activeTheme, appThemeMode = currentAppThemeMode) {
                 val isLightSurface = MaterialTheme.colorScheme.background.luminance() > 0.5f
@@ -733,9 +735,13 @@ fun LekhaniSettingsScreen(
                         )
                         IconButton(
                             onClick = { showTestTypingDialog = false },
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
-                            Icon(Icons.Filled.Clear, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(
+                                Icons.Filled.Clear,
+                                contentDescription = if (isEnglish) "Close" else "বন্ধ করুন",
+                                modifier = Modifier.size(20.dp),
+                            )
                         }
                     }
                     OutlinedTextField(
@@ -989,7 +995,9 @@ private fun SettingsHomeHub(
     val activeLayoutName = remember(activeLayout, isEnglish) {
         if (isEnglish) LayoutRegistry.getEnglishName(activeLayout) else LayoutRegistry.getBengaliName(activeLayout)
     }
-    val activeTheme = remember(keyboardPrefs.themeId) { ThemeRegistry.resolveTheme(context, keyboardPrefs.themeId) }
+    val activeTheme = remember(keyboardPrefs.themeId) {
+        com.lekhani.android.ime.ThemeSyncController.resolveActiveTheme(context, keyboardPrefs)
+    }
     val activeThemeName = if (isEnglish) activeTheme.nameEnglish else activeTheme.nameBengali
     val supportsPhoneticModes = activeLayout == LekhaniLayoutType.AVRO || activeLayout == LekhaniLayoutType.LPS_PHONETIC
 

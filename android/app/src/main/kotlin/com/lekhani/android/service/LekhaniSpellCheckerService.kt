@@ -23,15 +23,29 @@ import com.lekhani.android.ffi.LekhaniLayoutType
 class LekhaniSpellCheckerService : SpellCheckerService() {
 
     override fun createSession(): Session {
-        return LekhaniSpellCheckerSession()
+        return LekhaniSpellCheckerSession(applicationContext.filesDir)
     }
 
-    private class LekhaniSpellCheckerSession : Session() {
+    private class LekhaniSpellCheckerSession(
+        private val filesDir: java.io.File,
+    ) : Session() {
 
-        private val session = AndroidLekhaniSession()
+        private var session: AndroidLekhaniSession? = null
 
         override fun onCreate() {
-            // Session initialized
+            val s = AndroidLekhaniSession()
+            val dictDir = java.io.File(filesDir, "dictionaries")
+            if (dictDir.exists()) {
+                runCatching { com.lekhani.android.ffi.setDictionaryDirectory(dictDir.absolutePath) }
+            }
+            session = s
+        }
+
+        override fun onClose() {
+            super.onClose()
+            val s = session
+            session = null
+            runCatching { s?.destroy() }
         }
 
         override fun onGetSuggestions(textInfo: TextInfo?, suggestionsLimit: Int): SuggestionsInfo {
@@ -67,34 +81,36 @@ class LekhaniSpellCheckerService : SpellCheckerService() {
         }
 
         private fun checkBengaliWord(word: String, limit: Int): SuggestionsInfo {
+            val s = session ?: return SuggestionsInfo(SuggestionsInfo.RESULT_ATTR_IN_THE_DICTIONARY, emptyArray())
             // 1. Check if word is already a known user word
-            val userWords = session.getUserWords()
+            val userWords = s.getUserWords()
             if (userWords.contains(word)) {
                 return SuggestionsInfo(SuggestionsInfo.RESULT_ATTR_IN_THE_DICTIONARY, emptyArray())
             }
 
             // 2. Check custom user autocorrect rules
-            val userAutocorrect = session.getAutocorrectRules()
+            val userAutocorrect = s.getAutocorrectRules()
             if (userAutocorrect.containsKey(word)) {
                 val replacement = userAutocorrect[word]
                 val suggestions = if (!replacement.isNullOrEmpty()) arrayOf(replacement) else emptyArray()
                 return SuggestionsInfo(SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_TYPO, suggestions)
             }
 
-            // 3. Transliterate via Avro phonetic reverse-lookup to verify if recognized
+            // 3. Transliterate via Avro phonetic reverse-lookup, feeding key-by-key
             val avroKey = AvroReverseTransliterator.bengaliToAvro(word)
-            session.reset()
-            session.setLayout(LekhaniLayoutType.AVRO)
-            val result = session.processKey(avroKey)
+            s.reset()
+            s.setLayout(LekhaniLayoutType.AVRO)
+            var result: com.lekhani.android.ffi.TypingResult? = null
+            for (ch in avroKey) {
+                result = s.processKey(ch.toString())
+            }
 
-            if (result.candidates.isNotEmpty()) {
+            if (result != null && result.candidates.isNotEmpty()) {
                 val topMatch = result.candidates.first()
                 if (topMatch == word) {
-                    // Exact match: word is valid in lexicon
                     return SuggestionsInfo(SuggestionsInfo.RESULT_ATTR_IN_THE_DICTIONARY, emptyArray())
                 }
 
-                // Misspelled: return top alternative suggestions
                 val suggestions = result.candidates
                     .filter { it != word }
                     .take(limit)
@@ -103,16 +119,19 @@ class LekhaniSpellCheckerService : SpellCheckerService() {
                 return SuggestionsInfo(SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_TYPO, suggestions)
             }
 
-            // Unknown / unmatched Bengali word
             return SuggestionsInfo(SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_TYPO, emptyArray())
         }
 
         private fun checkEnglishWord(word: String, limit: Int): SuggestionsInfo {
-            session.reset()
-            session.setLayout(LekhaniLayoutType.ENGLISH)
-            val result = session.processKey(word)
+            val s = session ?: return SuggestionsInfo(SuggestionsInfo.RESULT_ATTR_IN_THE_DICTIONARY, emptyArray())
+            s.reset()
+            s.setLayout(LekhaniLayoutType.ENGLISH)
+            var result: com.lekhani.android.ffi.TypingResult? = null
+            for (ch in word) {
+                result = s.processKey(ch.toString())
+            }
 
-            if (result.candidates.isNotEmpty()) {
+            if (result != null && result.candidates.isNotEmpty()) {
                 val topMatch = result.candidates.first()
                 if (topMatch.equals(word, ignoreCase = true)) {
                     return SuggestionsInfo(SuggestionsInfo.RESULT_ATTR_IN_THE_DICTIONARY, emptyArray())

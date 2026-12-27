@@ -121,7 +121,7 @@ internal fun EmojiSearchStrip(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp)
                 ) {
-                    items(emojis) { emoji ->
+                    items(emojis, key = { it }) { emoji ->
                         Box(
                             modifier = Modifier
                                 .size(38.dp)

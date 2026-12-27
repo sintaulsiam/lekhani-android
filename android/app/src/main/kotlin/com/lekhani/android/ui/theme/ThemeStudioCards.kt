@@ -818,22 +818,22 @@ internal fun ThemeGridThumbnailCard(
                 if (onEdit != null || onDelete != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (onEdit != null) {
-                            IconButton(onClick = onEdit, modifier = Modifier.size(20.dp)) {
+                            IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
                                 Icon(
                                     imageVector = Icons.Default.Edit,
-                                    contentDescription = null,
+                                    contentDescription = if (isEnglish) "Edit theme" else "থিম সম্পাদনা",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(12.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                         }
                         if (onDelete != null) {
-                            IconButton(onClick = onDelete, modifier = Modifier.size(20.dp)) {
+                            IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
                                 Icon(
                                     imageVector = Icons.Default.Delete,
-                                    contentDescription = null,
+                                    contentDescription = if (isEnglish) "Delete theme" else "থিম মুছুন",
                                     tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(12.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                         }

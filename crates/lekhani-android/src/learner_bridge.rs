@@ -94,29 +94,31 @@ pub(crate) fn load_user_learned(path: &str) -> Result<bool, LekhaniError> {
     if !path_ref.exists() {
         return Ok(false);
     }
+    // Perform disk I/O and weight loading off-lock so typing reads are never blocked.
+    let mut loaded = lekhani_core::phonetic::AutonomousLearner::load_from_path(path_ref);
+    let warm_candidates = [
+        std::path::Path::new(
+            "/data/data/com.lekhani.android/files/dictionaries/rank_weights_v2.json",
+        ),
+        std::path::Path::new(
+            "/data/data/com.lekhani.android.debug/files/dictionaries/rank_weights_v2.json",
+        ),
+        std::path::Path::new(
+            "/data/user/0/com.lekhani.android/files/dictionaries/rank_weights_v2.json",
+        ),
+        std::path::Path::new("./data/dictionaries/rank_weights_v2.json"),
+        std::path::Path::new("../data/dictionaries/rank_weights_v2.json"),
+        std::path::Path::new("../../data/dictionaries/rank_weights_v2.json"),
+    ];
+    for p in warm_candidates {
+        if p.exists() {
+            loaded.load_pretrained_rank_weights(p);
+            break;
+        }
+    }
     let db = get_core_database();
     if let Ok(mut learner) = db.learner.write() {
-        *learner = lekhani_core::phonetic::AutonomousLearner::load_from_path(path_ref);
-        let warm_candidates = [
-            std::path::Path::new(
-                "/data/data/com.lekhani.android/files/dictionaries/rank_weights_v2.json",
-            ),
-            std::path::Path::new(
-                "/data/data/com.lekhani.android.debug/files/dictionaries/rank_weights_v2.json",
-            ),
-            std::path::Path::new(
-                "/data/user/0/com.lekhani.android/files/dictionaries/rank_weights_v2.json",
-            ),
-            std::path::Path::new("./data/dictionaries/rank_weights_v2.json"),
-            std::path::Path::new("../data/dictionaries/rank_weights_v2.json"),
-            std::path::Path::new("../../data/dictionaries/rank_weights_v2.json"),
-        ];
-        for p in warm_candidates {
-            if p.exists() {
-                learner.load_pretrained_rank_weights(p);
-                break;
-            }
-        }
+        *learner = loaded;
     }
     crate::avro_helpers::load_bigram_memory_beside(path);
     Ok(true)

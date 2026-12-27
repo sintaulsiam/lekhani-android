@@ -230,10 +230,9 @@ class AudioStreamingManager(
         _voiceState.value = VoiceTypingState.Idle
     }
 
-    /** Releases all audio resources and cancels background coroutines on IME destroy. */
+    /** Releases all audio resources without cancelling an externally owned coroutine scope. */
     override fun release() {
         cancelStreaming()
-        coroutineScope.cancel()
     }
 
     companion object {

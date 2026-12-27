@@ -79,7 +79,16 @@ pub fn get_english_lm() -> Option<&'static lekhani_ai::LanguageModel> {
     None
 }
 
+fn load_trie_prefer_mmap(path: &std::path::Path) -> Option<PrefixTrie> {
+    if let Ok(trie) = PrefixTrie::load_mmap(path) {
+        return Some(trie);
+    }
+    let bytes = std::fs::read(path).ok()?;
+    PrefixTrie::from_binary(&bytes).ok()
+}
+
 /// Returns a reference to the global memory-resident English PrefixTrie, if loaded.
+/// Prefers zero-copy `mmap` backing to stay within the Android Private Dirty RAM budget.
 pub fn get_english_trie() -> Option<&'static PrefixTrie> {
     if let Some(trie) = ENGLISH_TRIE.get() {
         return Some(trie);
@@ -87,11 +96,9 @@ pub fn get_english_trie() -> Option<&'static PrefixTrie> {
     if let Some(custom_dir) = crate::session::get_custom_dict_dir() {
         let bin_path = std::path::Path::new(&custom_dir).join("english_dict.bin");
         if bin_path.exists() {
-            if let Ok(bytes) = std::fs::read(&bin_path) {
-                if let Ok(trie) = PrefixTrie::from_binary(&bytes) {
-                    let _ = ENGLISH_TRIE.set(trie);
-                    return ENGLISH_TRIE.get();
-                }
+            if let Some(trie) = load_trie_prefer_mmap(&bin_path) {
+                let _ = ENGLISH_TRIE.set(trie);
+                return ENGLISH_TRIE.get();
             }
         }
     }
@@ -106,11 +113,9 @@ pub fn get_english_trie() -> Option<&'static PrefixTrie> {
     for dir in candidate_dirs {
         let candidate = dir.join("english_dict.bin");
         if candidate.exists() {
-            if let Ok(bytes) = std::fs::read(&candidate) {
-                if let Ok(trie) = PrefixTrie::from_binary(&bytes) {
-                    let _ = ENGLISH_TRIE.set(trie);
-                    return ENGLISH_TRIE.get();
-                }
+            if let Some(trie) = load_trie_prefer_mmap(&candidate) {
+                let _ = ENGLISH_TRIE.set(trie);
+                return ENGLISH_TRIE.get();
             }
         }
     }
@@ -124,11 +129,9 @@ pub fn get_english_trie() -> Option<&'static PrefixTrie> {
         ];
         for candidate in candidates {
             if candidate.exists() {
-                if let Ok(bytes) = std::fs::read(&candidate) {
-                    if let Ok(trie) = PrefixTrie::from_binary(&bytes) {
-                        let _ = ENGLISH_TRIE.set(trie);
-                        return ENGLISH_TRIE.get();
-                    }
+                if let Some(trie) = load_trie_prefer_mmap(&candidate) {
+                    let _ = ENGLISH_TRIE.set(trie);
+                    return ENGLISH_TRIE.get();
                 }
             }
         }

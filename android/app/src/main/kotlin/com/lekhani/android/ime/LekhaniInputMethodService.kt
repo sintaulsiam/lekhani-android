@@ -254,11 +254,12 @@ class LekhaniInputMethodService : InputMethodService() {
     /** Persists long-press blacklisted candidates to Device Protected Storage. */
     private val blacklist: CandidateBlacklist by lazy { CandidateBlacklist(this) }
 
-    /** Audio streaming manager for permission check / legacy PCM utilities. */
-    private val audioManager: AudioStreamingManager by lazy { AudioStreamingManager(this, coroutineScope = serviceScope) }
+    /** Audio streaming manager for legacy PCM utilities (avoid eager native init). */
+    private val audioManagerLazy = lazy { AudioStreamingManager(this, coroutineScope = serviceScope) }
+    private val audioManager: AudioStreamingManager by audioManagerLazy
 
-    /** On-device System Voice ASR engine (API 31+ strictly on-device, API < 31 offline-preferred). */
-    private val voiceAsrEngine: com.lekhani.android.voice.SystemVoiceAsrEngine by lazy {
+    /** On-device System Voice ASR engine (avoid eager native init until mic is tapped). */
+    private val voiceAsrEngineLazy = lazy {
         com.lekhani.android.voice.SystemVoiceAsrEngine(
             context = this,
             languageTag = if (activeLayoutFast() == LekhaniLayoutType.ENGLISH) "en-US" else "bn-BD",
@@ -270,6 +271,7 @@ class LekhaniInputMethodService : InputMethodService() {
             },
         )
     }
+    private val voiceAsrEngine: com.lekhani.android.voice.SystemVoiceAsrEngine by voiceAsrEngineLazy
 
     private val _isVoiceOverlayVisibleFlow = MutableStateFlow(false)
 
@@ -368,6 +370,7 @@ class LekhaniInputMethodService : InputMethodService() {
         SmartClipboardCoordinator(
             context = this,
             clipboardStore = clipboardStore,
+            isPrivateFieldProvider = { isCurrentFieldPrivate || isCurrentFieldLearningFrozen },
             onNewClipDetected = { checkAndShowQuickChip() }
         )
     }
@@ -743,8 +746,8 @@ class LekhaniInputMethodService : InputMethodService() {
             } catch (_: Exception) {}
         }
         imeLifecycleOwner.onDestroy()
-        voiceAsrEngine.release()
-        audioManager.release()
+        if (voiceAsrEngineLazy.isInitialized()) voiceAsrEngine.release()
+        if (audioManagerLazy.isInitialized()) audioManager.release()
         feedbackManager.release()
         clipboardView = null
         emojiPickerView = null
@@ -810,7 +813,7 @@ class LekhaniInputMethodService : InputMethodService() {
         candidateStripController.cancelPending()
         clearUndo()
         rawInputBuffer.clear()
-        audioManager.cancelStreaming()
+        if (audioManagerLazy.isInitialized()) audioManager.cancelStreaming()
         if (isEngineReady) {
             session.reset()
         }
@@ -963,8 +966,8 @@ class LekhaniInputMethodService : InputMethodService() {
         // 1. Immediately terminate hardware microphone recording and speech streams.
         // Leaving an active AudioRecord stream while the IME window is hidden causes
         // Android 11+ background privacy monitors and OEM battery keepers to kill the process.
-        voiceAsrEngine.cancel()
-        audioManager.cancelStreaming()
+        if (voiceAsrEngineLazy.isInitialized()) voiceAsrEngine.cancel()
+        if (audioManagerLazy.isInitialized()) audioManager.cancelStreaming()
 
         // 2. Flush learned vocabulary/stats to DPS so Settings (:settings) sees fresh data.
         persistUserLearnedAsync()
@@ -1003,8 +1006,8 @@ class LekhaniInputMethodService : InputMethodService() {
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
             // High memory pressure and IME is backgrounded.
             // Drop heavy transient objects and let the runtime reclaim memory naturally.
-            voiceAsrEngine.cancel()
-            audioManager.cancelStreaming()
+            if (voiceAsrEngineLazy.isInitialized()) voiceAsrEngine.cancel()
+            if (audioManagerLazy.isInitialized()) audioManager.cancelStreaming()
             destroyEmojiSearchSession()
             _candidateState.value = CandidateStripState.Empty
             runCatching { com.lekhani.android.ffi.trimNativeCaches() }
@@ -2400,20 +2403,24 @@ class LekhaniInputMethodService : InputMethodService() {
         avroStripJob = null
         persistUserLearnedAsync()
         keyboardView?.persistHeatmapIfDirty(keyboardPrefs)
-        try {
-            val spatialJson = session.exportSpatialCalibration()
-            if (spatialJson.isNotBlank() && spatialJson != "{}") {
-                keyboardPrefs.spatialCalibrationJson = spatialJson
-            }
-        } catch (_: Exception) {}
+        serviceScope.launch(Dispatchers.IO) {
+            try {
+                val spatialJson = session.exportSpatialCalibration()
+                if (spatialJson.isNotBlank() && spatialJson != "{}") {
+                    keyboardPrefs.spatialCalibrationJson = spatialJson
+                }
+            } catch (_: Exception) {}
+        }
     }
 
 
     private fun updateCandidatesVisibility() {
         val isSymbols = isNumericMode || isMoreSymbolsMode
-        val isVoiceActive = voiceAsrEngine.state.value is VoiceTypingState.Listening ||
-            voiceAsrEngine.state.value is VoiceTypingState.Processing ||
-            voiceAsrEngine.state.value is VoiceTypingState.Error
+        val isVoiceActive = voiceAsrEngineLazy.isInitialized() && (
+            voiceAsrEngine.state.value is VoiceTypingState.Listening ||
+                voiceAsrEngine.state.value is VoiceTypingState.Processing ||
+                voiceAsrEngine.state.value is VoiceTypingState.Error
+            )
         val isStripActive = keyboardPrefs.isCandidateStripActive(activeLayoutFast())
         val show = isVoiceActive ||
                    ((currentMode == InputViewMode.KEYBOARD && !isSymbols && isStripActive) ||
