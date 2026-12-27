@@ -284,19 +284,17 @@ fn test_glide_decoding() {
 #[serial]
 fn test_dictionary_management_session() {
     let session = AndroidLekhaniSession::new();
+    let canonical = lekhani_core::chars::canonicalize("টেস্টওয়ার্ড");
     session.add_user_word("টেস্টওয়ার্ড".into()).unwrap();
     let words = session.get_user_words().unwrap();
-    assert!(words.contains(&"টেস্টওয়ার্ড".to_string()));
+    assert!(words.contains(&canonical));
 
     let json = session.export_dictionary_json().unwrap();
-    assert!(json.contains("টেস্টওয়ার্ড"));
+    assert!(json.contains(&canonical));
 
     let deleted = session.delete_user_word("টেস্টওয়ার্ড".into()).unwrap();
     assert!(deleted);
-    assert!(!session
-        .get_user_words()
-        .unwrap()
-        .contains(&"টেস্টওয়ার্ড".to_string()));
+    assert!(!session.get_user_words().unwrap().contains(&canonical));
 
     let imported = session
         .import_raw_words(vec!["শব্দএক".into(), "শব্দদুই".into()])
