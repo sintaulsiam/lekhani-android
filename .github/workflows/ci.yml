@@ -210,4 +210,4 @@ jobs:
           restore-keys: ${{ runner.os }}-gradle-
 
       - name: Run Android debug unit tests
-        run: cd android && ./gradlew testDebugUnitTest --no-daemon
+        run: cd android && ./gradlew testDebugUnitTest -x :app:cargoBuild --no-daemon
