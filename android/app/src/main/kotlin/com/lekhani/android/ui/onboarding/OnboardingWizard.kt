@@ -1019,6 +1019,33 @@ private fun StepPersonalize(
             }
         }
     }
+
+    var testTyping by remember { mutableStateOf("") }
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = if (isEnglish) "Try your keyboard" else "কীবোর্ড পরীক্ষা করুন",
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+            )
+            androidx.compose.material3.OutlinedTextField(
+                value = testTyping,
+                onValueChange = { testTyping = it },
+                placeholder = {
+                    Text(
+                        if (isEnglish) "Tap here and type a word..."
+                        else "এখানে ট্যাপ করে লিখে দেখুন..."
+                    )
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
 }
 
 private fun queryImeStatus(context: Context): Pair<Boolean, Boolean> {
