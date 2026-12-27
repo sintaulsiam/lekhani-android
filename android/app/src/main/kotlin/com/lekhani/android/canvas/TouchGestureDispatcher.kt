@@ -297,6 +297,39 @@ class TouchGestureDispatcher(
         host.dispatchKey(key, touchStartX, touchStartY)
     }
 
+    private fun resetSpaceCarouselState() {
+        isSpaceSwiping = false
+        isSpaceLayoutCarouselActive = false
+        spaceHoldLayoutUnlocked = false
+        cursorEmaVelocity = 0f
+        cursorLastMoveTimeMs = 0L
+        spaceLayoutDragOffsetPx = 0f
+        spaceLayoutStepIndex = 0
+    }
+
+    private fun finishSpaceSwipeIfActive(): Boolean {
+        if (!isSpaceSwiping && !isSpaceLayoutCarouselActive) return false
+        val wasCarousel = isSpaceLayoutCarouselActive
+        val dxFinal = spaceLayoutDragOffsetPx
+        val flickCommitPx = SPACE_CAROUSEL_FLICK_COMMIT_DP * host.density
+        val commitStep = when {
+            !wasCarousel -> 0
+            dxFinal <= -flickCommitPx -> 1
+            dxFinal >= flickCommitPx -> -1
+            else -> 0
+        }
+        resetSpaceCarouselState()
+        pressedKeyIndex = -1
+        pressedPointerId = -1
+        if (wasCarousel && commitStep != 0) {
+            host.feedbackManager?.onKeyFeedback(host.view)
+                ?: host.view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            host.keyListener?.onSpaceSwipe(commitStep)
+        }
+        host.invalidate()
+        return true
+    }
+
     fun resetTouchState() {
         host.view.removeCallbacks(longPressRunnable)
         host.view.removeCallbacks(backspaceRepeatRunnable)
@@ -305,11 +338,8 @@ class TouchGestureDispatcher(
         isLongPressTriggered = false
         isFlickGestureActive = false
         isFlickDownActive = false
-        isSpaceSwiping = false
         isSpaceCursorMoving = false
-        spaceHoldLayoutUnlocked = false
-        cursorEmaVelocity = 0f
-        cursorLastMoveTimeMs = 0L
+        resetSpaceCarouselState()
         isGliding = false
         glidePointCount = 0
         visitedGlideKeys.clear()
@@ -781,6 +811,11 @@ class TouchGestureDispatcher(
                 if (pointerId == pressedPointerId) {
                     host.view.removeCallbacks(longPressRunnable)
                     host.view.removeCallbacks(backspaceRepeatRunnable)
+                    if (finishSpaceSwipeIfActive()) {
+                        host.dismissKeyPreview()
+                        host.dismissAlternatePopup()
+                        return true
+                    }
                     val cancelReleaseAboveKeyboard = py < -40f * host.density
                     if (pressedKeyIndex in host.resolvedKeys.indices && !cancelReleaseAboveKeyboard &&
                         !isLongPressTriggered && !isSpaceSwiping &&
@@ -793,7 +828,7 @@ class TouchGestureDispatcher(
                     isLongPressTriggered = false
                     isFlickGestureActive = false
                     isFlickDownActive = false
-                    isSpaceSwiping = false
+                    resetSpaceCarouselState()
                     host.dismissKeyPreview()
                     host.dismissAlternatePopup()
                     host.invalidate()
@@ -815,37 +850,14 @@ class TouchGestureDispatcher(
                         host.resetOneShotShift()
                         host.feedbackManager?.onKeyFeedback(host.view)
                     }
+                    resetSpaceCarouselState()
                     pressedKeyIndex = -1
                     pressedPointerId = -1
                     host.invalidate()
                     return true
                 }
 
-                if (isSpaceSwiping) {
-                    val wasCarousel = isSpaceLayoutCarouselActive
-                    val dxFinal = spaceLayoutDragOffsetPx
-                    val flickCommitPx = SPACE_CAROUSEL_FLICK_COMMIT_DP * host.density
-                    val commitStep = when {
-                        !wasCarousel -> 0
-                        dxFinal <= -flickCommitPx -> 1
-                        dxFinal >= flickCommitPx -> -1
-                        else -> 0
-                    }
-                    isSpaceSwiping = false
-                    isSpaceLayoutCarouselActive = false
-                    spaceHoldLayoutUnlocked = false
-                    cursorEmaVelocity = 0f
-                    cursorLastMoveTimeMs = 0L
-                    spaceLayoutDragOffsetPx = 0f
-                    spaceLayoutStepIndex = 0
-                    pressedKeyIndex = -1
-                    pressedPointerId = -1
-                    if (wasCarousel && commitStep != 0) {
-                        host.feedbackManager?.onKeyFeedback(host.view)
-                            ?: host.view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                        host.keyListener?.onSpaceSwipe(commitStep)
-                    }
-                    host.invalidate()
+                if (finishSpaceSwipeIfActive()) {
                     return true
                 }
 
@@ -990,14 +1002,7 @@ class TouchGestureDispatcher(
                 isBackspaceDisarmed = false
                 backspaceDeletedWordCount = 0
                 host.keyListener?.onSwipeDeletePreview(0)
-                isSpaceCursorMoving = false
-                isSpaceSwiping = false
-                isSpaceLayoutCarouselActive = false
-                spaceHoldLayoutUnlocked = false
-                cursorEmaVelocity = 0f
-                cursorLastMoveTimeMs = 0L
-                spaceLayoutDragOffsetPx = 0f
-                spaceLayoutStepIndex = 0
+                resetSpaceCarouselState()
                 isFlickGestureActive = false
                 isFlickDownActive = false
                 pressedKeyIndex = -1
