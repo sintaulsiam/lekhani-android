@@ -64,7 +64,7 @@ pub struct LpsLetterChipItem {
 /// Project "পশ্চাৎ-শোধন" (Retro-Correction) Suggestion.
 ///
 /// Surfaces a discrete, 1-tap contextual fix chip when a grammatical agreement
-/// clash (e.g. আপনি + আছো -> আছেন) or homophone error (e.g. বই পরা -> পড়া)
+/// clash (e.g. আপনি + আছো -> আছেন) or homophone error (e.g. বই পরা -> পড়া)
 /// is detected in the surrounding sentence context.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct RetroCorrection {
@@ -91,7 +91,7 @@ pub struct TopicDisambiguationResult {
     pub runner_up: String,
     /// Confidence margin between winner and runner-up in [-1.0, 1.0]
     pub confidence: f32,
-    /// Semantic domain hint in Bengali (e.g. "পড়ালেখা", "পোশাক", "আদালত", "নদী/তীর")
+    /// Semantic domain hint in Bengali (e.g. "পড়ালেখা", "পোশাক", "আদালত", "নদী/তীর")
     pub domain_hint: Option<String>,
 }
 
@@ -100,9 +100,9 @@ pub struct TopicDisambiguationResult {
 pub struct CandidateTopicAnnotation {
     /// The candidate word
     pub candidate: String,
-    /// Contrasting homophone partner word (e.g. "পরা" for candidate "পড়া")
+    /// Contrasting homophone partner word (e.g. "পরা" for candidate "পড়া")
     pub homophone_partner: Option<String>,
-    /// Inferred semantic domain hint (e.g. "পড়ালেখা", "পোশাক", "আদালত")
+    /// Inferred semantic domain hint (e.g. "পড়ালেখা", "পোশাক", "আদালত")
     pub domain_hint: Option<String>,
     /// True if this candidate is the disambiguated winner under active topic context
     pub is_topic_winner: bool,

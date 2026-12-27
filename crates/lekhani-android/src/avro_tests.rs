@@ -98,14 +98,14 @@ fn test_user_reported_avro_words() {
     assert_eq!(shirt, "শার্ট");
 
     let (password, _) = transliterate_avro("password");
-    assert_eq!(password, "পাসওয়ার্ড");
+    assert_eq!(password, "পাসওয়ার্ড");
 
     let (copy, _) = transliterate_avro("copy");
     assert_eq!(copy, "কপি");
 
     let (_, cands_pora) = transliterate_avro("pora");
     assert!(cands_pora.contains(&"পরা".to_string()));
-    assert!(cands_pora.contains(&"পড়া".to_string()));
+    assert!(cands_pora.contains(&"পড়া".to_string()));
 }
 
 #[test]
@@ -179,8 +179,8 @@ fn test_avro_complex_and_common_fidelity() {
     );
     let (shobcheye, _) = transliterate_avro("shobcheye");
     assert!(
-        shobcheye == "সবচেয়ে" || shobcheye == "সবচেয়ে",
-        "shobcheye should transliterate to সবচেয়ে"
+        shobcheye == "সবচেয়ে" || shobcheye == "সবচেয়ে",
+        "shobcheye should transliterate to সবচেয়ে"
     );
     let (chikitshok, _) = transliterate_avro("chikitshok");
     assert_eq!(
@@ -260,7 +260,7 @@ fn test_advanced_phonetic_expansion() {
     assert_eq!(daktar, "ডাক্তার", "daktar should produce ডাক্তার");
     assert!(daktar_cands.contains(&"ডাক্তার".to_string()));
 
-    // 2. Strict uppercase Avro muscle memory: "Daktar" -> "ডাক্তার", "poRa" -> "পড়া"
+    // 2. Strict uppercase Avro muscle memory: "Daktar" -> "ডাক্তার", "poRa" -> "পড়া"
     let (d_aktar, _) = transliterate_avro("Daktar");
     assert_eq!(
         d_aktar, "ডাক্তার",
@@ -268,7 +268,7 @@ fn test_advanced_phonetic_expansion() {
     );
 
     let (pora_upper, _) = transliterate_avro("poRa");
-    assert_eq!(pora_upper, "পড়া", "poRa with capital R must prioritize পড়া");
+    assert_eq!(pora_upper, "পড়া", "poRa with capital R must prioritize পড়া");
 
     // 3. Agglutinative morphological suffixing: "bristite" -> "বৃষ্টিতে", "deshgulor" -> "দেশগুলোর"
     let (bristite, bristite_cands) = transliterate_avro("bristite");
@@ -403,7 +403,7 @@ fn test_loanwords_and_casual_slang_expansions() {
     assert_eq!(table, "টেবিল");
 
     let (chair, _) = transliterate_avro("chair");
-    assert_eq!(chair, "চেয়ার");
+    assert_eq!(chair, "চেয়ার");
 
     let (doctor, _) = transliterate_avro("doctor");
     assert_eq!(doctor, "ডাক্তার");
@@ -434,7 +434,7 @@ fn test_loanwords_and_casual_slang_expansions() {
     assert_eq!(tableta, "টেবিলটা");
 
     let (chaire, _) = transliterate_avro("chaire");
-    assert_eq!(chaire, "চেয়ারে");
+    assert_eq!(chaire, "চেয়ারে");
 
     let (hospitaler, _) = transliterate_avro("hospitaler");
     assert_eq!(hospitaler, "হাসপাতালের");
@@ -556,15 +556,15 @@ fn test_digit_units_quantifiers_and_ordinals() {
     let (gm_res, _) = transliterate_avro("500gm");
     assert_eq!(gm_res, "৫০০ গ্রাম");
 
-    // 4. Ordinals: "1st" -> "১ম", "2nd" -> "২য়", "3rd" -> "৩য়", "4th" -> "৪র্থ"
+    // 4. Ordinals: "1st" -> "১ম", "2nd" -> "২য়", "3rd" -> "৩য়", "4th" -> "৪র্থ"
     let (st1, _) = transliterate_avro("1st");
     assert_eq!(st1, "১ম");
 
     let (nd2, _) = transliterate_avro("2nd");
-    assert_eq!(nd2, "২য়");
+    assert_eq!(nd2, "২য়");
 
     let (rd3, _) = transliterate_avro("3rd");
-    assert_eq!(rd3, "৩য়");
+    assert_eq!(rd3, "৩য়");
 
     let (th4, _) = transliterate_avro("4th");
     assert_eq!(th4, "৪র্থ");
@@ -572,10 +572,10 @@ fn test_digit_units_quantifiers_and_ordinals() {
 
 #[test]
 fn test_social_mentions_and_hashtags() {
-    // 1. Mentions: "@siam" -> verbatim "@siam" primary, offers "@সিয়াম"
+    // 1. Mentions: "@siam" -> verbatim "@siam" primary, offers "@সিয়াম"
     let (mention_res, mention_cands) = transliterate_avro("@siam");
     assert_eq!(mention_res, "@siam");
-    assert!(mention_cands.contains(&"@সিয়াম".to_string()));
+    assert!(mention_cands.contains(&"@সিয়াম".to_string()));
 
     // 2. Hashtags: "#dhaka" -> verbatim "#dhaka" primary, offers "#ঢাকা"
     let (tag_res, tag_cands) = transliterate_avro("#dhaka");
@@ -611,22 +611,22 @@ fn test_bilingual_hyphen_clitics() {
 #[serial_test::serial]
 fn test_unhyphenated_bilingual_sandhi_clitics() {
     set_bilingual_clitic_enabled(true);
-    // 1. WhatsAppe -> "WhatsApp-এ", surfaces "হোয়াটসঅ্যাপে" and "WhatsAppe"
+    // 1. WhatsAppe -> "WhatsApp-এ", surfaces "হোয়াটসঅ্যাপে" and "WhatsAppe"
     let (wa_res, wa_cands) = transliterate_avro("WhatsAppe");
     assert_eq!(wa_res, "WhatsApp-এ");
     assert!(wa_cands.contains(&"WhatsAppe".to_string()));
-    assert!(wa_cands.contains(&"হোয়াটসঅ্যাপে".to_string()));
+    assert!(wa_cands.contains(&"হোয়াটসঅ্যাপে".to_string()));
 
     // 2. WhatsApper -> "WhatsApp-এর"
     let (wa_er_res, wa_er_cands) = transliterate_avro("WhatsApper");
     assert_eq!(wa_er_res, "WhatsApp-এর");
     assert!(wa_er_cands.contains(&"WhatsApper".to_string()));
 
-    // 3. Meetinger -> "Meeting-এর", surfaces "মিটিংয়ের"
+    // 3. Meetinger -> "Meeting-এর", surfaces "মিটিংয়ের"
     let (meet_res, meet_cands) = transliterate_avro("Meetinger");
     assert_eq!(meet_res, "Meeting-এর");
     assert!(meet_cands.contains(&"Meetinger".to_string()));
-    assert!(meet_cands.contains(&"মিটিংয়ের".to_string()));
+    assert!(meet_cands.contains(&"মিটিংয়ের".to_string()));
 
     // 4. APIgulor -> "API-গুলোর"
     let (api_res, api_cands) = transliterate_avro("APIgulor");
@@ -876,10 +876,10 @@ fn test_explicit_avro_rule_intent_detection() {
     assert_eq!(cad, "চাঁদ", "ca^d must lock to 'চাঁদ'");
 
     let (par, _) = transliterate_avro("paR");
-    assert_eq!(par, "পাড়", "paR must lock to 'পাড়'");
+    assert_eq!(par, "পাড়", "paR must lock to 'পাড়'");
 
     let (por, _) = transliterate_avro("poR");
-    assert_eq!(por, "পড়", "poR must lock to 'পড়'");
+    assert_eq!(por, "পড়", "poR must lock to 'পড়'");
 
     let (dukho, _) = transliterate_avro("du:kho");
     assert_eq!(dukho, "দুঃখ", "du:kho must lock to 'দুঃখ'");
@@ -895,7 +895,7 @@ fn test_explicit_avro_rule_intent_detection() {
 
     // 5. Explicit Avro intent must NOT starve vocabulary prefix completions
     let (bari, bari_cands) = transliterate_avro("baRi");
-    assert_eq!(bari, "বাড়ি", "baRi must lock Slot 0 to 'বাড়ি'");
+    assert_eq!(bari, "বাড়ি", "baRi must lock Slot 0 to 'বাড়ি'");
     assert!(
         bari_cands.len() > 2,
         "baRi must include Trie prefix completions, not just raw def"
@@ -903,8 +903,8 @@ fn test_explicit_avro_rule_intent_detection() {
     assert!(
         bari_cands
             .iter()
-            .any(|c| c.starts_with("বাড়ি") && c != "বাড়ি"),
-        "baRi candidates must include prefix expansions like বাড়িতে/বাড়ির"
+            .any(|c| c.starts_with("বাড়ি") && c != "বাড়ি"),
+        "baRi candidates must include prefix expansions like বাড়িতে/বাড়ির"
     );
 }
 
@@ -923,7 +923,7 @@ fn test_universal_morpheme_snapping_and_soft_hyphen_compounding() {
     assert_eq!(
         res_univ_hyphen,
         crate::probaho::nfc_normalize("বিশ্ববিদ্যালয়গুলোতে"),
-        "bishwobiddaloy-gulote must compound to NFC 'বিশ্ববিদ্যালয়গুলোতে'"
+        "bishwobiddaloy-gulote must compound to NFC 'বিশ্ববিদ্যালয়গুলোতে'"
     );
 
     // 2. Continuous unhyphenated compound snapping for complex long words
@@ -1009,8 +1009,8 @@ fn test_sristikari_and_dialect_resolution() {
     for (input, expected) in [
         ("sristikari", "সৃষ্টিকারী"),
         ("srishtikari", "সৃষ্টিকারী"),
-        ("shomoybihin", "সময়বিহীন"),
-        ("niyomonujayi", "নিয়মানুযায়ী"),
+        ("shomoybihin", "সময়বিহীন"),
+        ("niyomonujayi", "নিয়মানুযায়ী"),
         ("kothata", "কথাটা"),
         ("boigular", "বইগুলার"),
         ("phoneta", "ফোনটা"),

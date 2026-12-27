@@ -11,42 +11,14 @@
 /// when the input is not already NFC — the common case during normal typing
 /// produces zero allocations.
 pub fn nfc_normalize_cow(text: &str) -> std::borrow::Cow<'_, str> {
-    if !text.contains('\u{09BC}') {
+    if lekhani_core::chars::is_canonical(text) {
         return std::borrow::Cow::Borrowed(text);
     }
-    std::borrow::Cow::Owned(nfc_normalize(text))
+    std::borrow::Cow::Owned(lekhani_core::chars::canonicalize(text))
 }
 
 pub fn nfc_normalize(text: &str) -> String {
-    if !text.contains('\u{09BC}') {
-        return text.to_string();
-    }
-    let mut out = String::with_capacity(text.len());
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        if chars.peek() == Some(&'\u{09BC}') {
-            match c {
-                'ড' => {
-                    chars.next();
-                    out.push('ড়');
-                }
-                'ঢ' => {
-                    chars.next();
-                    out.push('ঢ়');
-                }
-                'য' => {
-                    chars.next();
-                    out.push('য়');
-                }
-                _ => {
-                    out.push(c);
-                }
-            }
-        } else {
-            out.push(c);
-        }
-    }
-    out
+    lekhani_core::chars::canonicalize(text)
 }
 
 pub use lekhani_core::probaho::{

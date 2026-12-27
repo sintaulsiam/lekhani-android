@@ -136,17 +136,17 @@ fn test_avro_homophone_context_disambiguation() {
     let session = AndroidLekhaniSession::new();
     session.set_layout(LekhaniLayoutType::Avro);
 
-    // 1. Context: "আমি বই " -> typing "pora" should rank "পড়া" first
+    // 1. Context: "আমি বই " -> typing "pora" should rank "পড়া" first
     session.set_context("আমি বই".into());
     let _ = session.process_key("p".into()).unwrap();
     let _ = session.process_key("o".into()).unwrap();
     let _ = session.process_key("r".into()).unwrap();
     let res_book = session.process_key("a".into()).unwrap();
     // WYSIWYG Invariant: in-flight preedit strictly synchronizes with candidates[0]
-    assert_eq!(res_book.preedit, "পড়া");
-    assert_eq!(res_book.candidates.first().map(|s| s.as_str()), Some("পড়া"));
+    assert_eq!(res_book.preedit, "পড়া");
+    assert_eq!(res_book.candidates.first().map(|s| s.as_str()), Some("পড়া"));
     let commit_book = session.handle_space().unwrap();
-    assert_eq!(commit_book.commit_text, Some("পড়া ".into()));
+    assert_eq!(commit_book.commit_text, Some("পড়া ".into()));
 
     // 2. Context: "নতুন শার্ট " -> typing "pora" should rank "পরা" first
     session.set_context("নতুন শার্ট".into());
@@ -176,10 +176,10 @@ fn test_avro_homophone_context_disambiguation() {
         res_cont.preedit, res_cont.candidates
     );
     // WYSIWYG Invariant: in-flight preedit strictly synchronizes with candidates[0]
-    assert_eq!(res_cont.preedit, "পড়া");
-    assert_eq!(res_cont.candidates.first().map(|s| s.as_str()), Some("পড়া"));
+    assert_eq!(res_cont.preedit, "পড়া");
+    assert_eq!(res_cont.candidates.first().map(|s| s.as_str()), Some("পড়া"));
     let commit_cont = session2.handle_space().unwrap();
-    assert_eq!(commit_cont.commit_text, Some("পড়া ".into()));
+    assert_eq!(commit_cont.commit_text, Some("পড়া ".into()));
 
     // 4. Continuous typing: "shirt" -> [space] -> "pora"
     let session3 = AndroidLekhaniSession::new();
@@ -236,7 +236,7 @@ fn test_avro_digit_units_mentions_and_bilingual_clitics() {
     session.process_key("a".into()).unwrap();
     let res_mention = session.process_key("m".into()).unwrap();
     assert_eq!(res_mention.preedit, "@siam");
-    assert!(res_mention.candidates.contains(&"@সিয়াম".into()));
+    assert!(res_mention.candidates.contains(&"@সিয়াম".into()));
     let space_mention = session.handle_space().unwrap();
     assert_eq!(space_mention.commit_text, Some("@siam ".into()));
 
@@ -284,15 +284,15 @@ fn test_glide_decoding() {
 #[serial]
 fn test_dictionary_management_session() {
     let session = AndroidLekhaniSession::new();
-    let canonical = lekhani_core::chars::canonicalize("টেস্টওয়ার্ড");
-    session.add_user_word("টেস্টওয়ার্ড".into()).unwrap();
+    let canonical = lekhani_core::chars::canonicalize("টেস্টওয়ার্ড");
+    session.add_user_word("টেস্টওয়ার্ড".into()).unwrap();
     let words = session.get_user_words().unwrap();
     assert!(words.contains(&canonical));
 
     let json = session.export_dictionary_json().unwrap();
     assert!(json.contains(&canonical));
 
-    let deleted = session.delete_user_word("টেস্টওয়ার্ড".into()).unwrap();
+    let deleted = session.delete_user_word("টেস্টওয়ার্ড".into()).unwrap();
     assert!(deleted);
     assert!(!session.get_user_words().unwrap().contains(&canonical));
 
@@ -617,7 +617,7 @@ fn test_predict_next_words_async_helper() {
     );
     assert!(bn_preds
         .iter()
-        .any(|w| w == "খাচ্ছি" || w == "খাব" || w == "খেয়েছি" || w == "খেতে"));
+        .any(|w| w == "খাচ্ছি" || w == "খাব" || w == "খেয়েছি" || w == "খেতে"));
 }
 
 #[test]
@@ -1525,11 +1525,11 @@ fn test_retro_correction_honorific_and_homophone() {
     assert_eq!(corr_tui.replacement_word, "আছিস");
     assert_eq!(corr_tui.chip_label, "আছিস");
 
-    // 3. Homophone mismatch: "আমি বই পরা শুরু করলাম" -> proposes "পড়া"
+    // 3. Homophone mismatch: "আমি বই পরা শুরু করলাম" -> proposes "পড়া"
     let corr_homo =
         evaluate_retro_correction("আমি বই পরা শুরু").expect("Should detect homophone clash");
     assert_eq!(corr_homo.original_word, "পরা");
-    assert_eq!(corr_homo.replacement_word, "পড়া");
+    assert_eq!(corr_homo.replacement_word, "পড়া");
 
     // 4. Session application test
     let session = AndroidLekhaniSession::new();
@@ -1713,7 +1713,7 @@ fn test_lps_phonetic_session_and_letter_chips() {
     assert_eq!(session.exact_form("কলম".into()), "k-l-m");
     assert_eq!(session.exact_form("বই".into()), "b-i");
 
-    // Context-aware ranking test for "তুমি ছাড়া"
+    // Context-aware ranking test for "তুমি ছাড়া"
     let session2 = AndroidLekhaniSession::new();
     session2.set_layout(LekhaniLayoutType::LpsPhonetic);
     session2.set_context("তুমি".to_string());
@@ -1722,7 +1722,7 @@ fn test_lps_phonetic_session_and_letter_chips() {
         chhara_res = Some(session2.process_key(ch.to_string()).unwrap());
     }
     let res2 = chhara_res.unwrap();
-    let chhara_nfc = crate::probaho::nfc_normalize("ছাড়া");
+    let chhara_nfc = crate::probaho::nfc_normalize("ছাড়া");
     assert!(res2.candidates.contains(&"ছারা".to_string()));
     assert!(res2
         .candidates
@@ -1831,7 +1831,7 @@ fn test_lps_vowel_separation_with_hyphen_and_committed_word_chips() {
         assert_eq!(last.unwrap().preedit, expected);
     }
 
-    // Committed word chips: "তারা" -> chips should surface "ট" for 'ত' or "ড়" for 'র'
+    // Committed word chips: "তারা" -> chips should surface "ট" for 'ত' or "ড়" for 'র'
     let chips = session.get_lps_letter_chips_for_word("তারা".to_string());
     assert!(
         !chips.is_empty(),
@@ -1908,13 +1908,13 @@ fn test_lps_shift_shortcuts_in_classic_and_smart() {
     session.set_layout(LekhaniLayoutType::LpsPhonetic);
     session.set_phonetic_mode(PhoneticEngineMode::Classic);
 
-    // Classic Mode: lowercase "to" -> "তো", Shift "Too" -> "টো", "Taka" -> "টাকা", "Dhaka" -> "ঢাকা", "baRi" -> "বাড়ি"
+    // Classic Mode: lowercase "to" -> "তো", Shift "Too" -> "টো", "Taka" -> "টাকা", "Dhaka" -> "ঢাকা", "baRi" -> "বাড়ি"
     for (input, expected) in [
         ("to", "তো"),
         ("Too", "টো"),
         ("Taka", "টাকা"),
         ("Dhaka", "ঢাকা"),
-        ("baRi", "বাড়ি"),
+        ("baRi", "বাড়ি"),
     ] {
         session.reset();
         session.set_layout(LekhaniLayoutType::LpsPhonetic);
@@ -1989,8 +1989,8 @@ fn test_lps_smart_ranking_clitics_and_overrides() {
     let session = AndroidLekhaniSession::new();
     for (input, expected_top) in [
         ("ami", "আমি"),
-        ("bari", "বাড়ি"),
-        ("shomoy", "সময়"),
+        ("bari", "বাড়ি"),
+        ("shomoy", "সময়"),
         ("bhalobashi", "ভালোবাসি"),
         ("chinho", "চিহ্ন"),
         ("akram", "আকরাম"),
@@ -2054,7 +2054,7 @@ fn test_lps_typo_recovery_prefix_punct_and_backspace() {
         pref.candidates
     );
 
-    // 3. Backspace preserves smart LPS ranking ("baria" + backspace -> "বাড়ি")
+    // 3. Backspace preserves smart LPS ranking ("baria" + backspace -> "বাড়ি")
     session.reset();
     session.set_layout(LekhaniLayoutType::LpsPhonetic);
     for ch in "baria".chars() {
@@ -2063,20 +2063,20 @@ fn test_lps_typo_recovery_prefix_punct_and_backspace() {
     let bs = session.handle_backspace().unwrap();
     assert_eq!(
         crate::probaho::nfc_normalize(&bs.preedit),
-        crate::probaho::nfc_normalize("বাড়ি"),
+        crate::probaho::nfc_normalize("বাড়ি"),
         "LPS backspace should preserve smart ranking for 'bari', got '{}'",
         bs.preedit
     );
 
-    // 4. Punctuation flush preserves smart LPS ranking ("bari." -> "বাড়ি।")
+    // 4. Punctuation flush preserves smart LPS ranking ("bari." -> "বাড়ি।")
     let punct = session.process_key(".".to_string()).unwrap();
     assert_eq!(
         punct
             .commit_text
             .as_deref()
             .map(crate::probaho::nfc_normalize),
-        Some(crate::probaho::nfc_normalize("বাড়ি।")),
-        "LPS punctuation flush should commit smart ranked 'বাড়ি।'"
+        Some(crate::probaho::nfc_normalize("বাড়ি।")),
+        "LPS punctuation flush should commit smart ranked 'বাড়ি।'"
     );
 
     // 5. LPS v2 compression & consonant-skeleton shorthand
@@ -2245,37 +2245,37 @@ fn test_homophone_topic_disambiguation_and_candidate_annotations() {
     let session = AndroidLekhaniSession::new();
 
     // Set education context
-    session.set_context("আমি প্রতিদিন অনেক বই পড়তে পছন্দ করি".to_string());
+    session.set_context("আমি প্রতিদিন অনেক বই পড়তে পছন্দ করি".to_string());
 
     // 1. Direct homophone disambiguation
-    let result = session.disambiguate_homophone("পরা".to_string(), "পড়া".to_string());
+    let result = session.disambiguate_homophone("পরা".to_string(), "পড়া".to_string());
     assert!(
         result.is_some(),
         "Should disambiguate homophones with context"
     );
     let res = result.unwrap();
     assert_eq!(
-        res.winner, "পড়া",
-        "Education context should favor পড়া over পরা"
+        res.winner, "পড়া",
+        "Education context should favor পড়া over পরা"
     );
     assert_eq!(res.runner_up, "পরা");
     assert!(res.confidence > 0.0);
-    assert_eq!(res.domain_hint.as_deref(), Some("পড়ালেখা"));
+    assert_eq!(res.domain_hint.as_deref(), Some("পড়ালেখা"));
 
     // 2. Candidate topic annotations
-    let candidates = vec!["পড়া".to_string(), "পরা".to_string(), "করছি".to_string()];
+    let candidates = vec!["পড়া".to_string(), "পরা".to_string(), "করছি".to_string()];
     let annotations = session.annotate_candidate_topics(candidates);
     assert_eq!(annotations.len(), 3);
 
     let ann_pora_da = &annotations[0];
-    assert_eq!(ann_pora_da.candidate, "পড়া");
+    assert_eq!(ann_pora_da.candidate, "পড়া");
     assert_eq!(ann_pora_da.homophone_partner.as_deref(), Some("পরা"));
-    assert_eq!(ann_pora_da.domain_hint.as_deref(), Some("পড়ালেখা"));
+    assert_eq!(ann_pora_da.domain_hint.as_deref(), Some("পড়ালেখা"));
     assert!(ann_pora_da.is_topic_winner);
 
     let ann_pora_ra = &annotations[1];
     assert_eq!(ann_pora_ra.candidate, "পরা");
-    assert_eq!(ann_pora_ra.homophone_partner.as_deref(), Some("পড়া"));
+    assert_eq!(ann_pora_ra.homophone_partner.as_deref(), Some("পড়া"));
     assert_eq!(ann_pora_ra.domain_hint.as_deref(), Some("পোশাক"));
     assert!(!ann_pora_ra.is_topic_winner);
 

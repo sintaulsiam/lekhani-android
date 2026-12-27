@@ -384,7 +384,7 @@ pub(crate) fn get_bengali_next_words(context: &str, right_context: Option<&str>)
     } else {
         ngram_results
     };
-    // Enforce canonical NFC and deduplicate (prevents NFD/NFC pairs like "যায়" vs "যায়").
+    // Enforce canonical NFC and deduplicate (prevents NFD/NFC pairs like "যায়" vs "যায়").
     let mut seen_nfc = std::collections::HashSet::with_capacity(out.len());
     let mut deduped = Vec::with_capacity(out.len());
     for word in out.drain(..) {
@@ -584,10 +584,10 @@ fn build_lps_chips_from_parsed(
                 || next_ch.is_none()
                 || (next_ch == Some('ো') && idx + 2 == base_chars.len()));
         // Extra disambiguation chips surfaced by real-world rare/proper-noun audits:
-        // - `ই` <-> `য়` (rescues `alamai`, `kalamai`, `nabilai` -> `আলামাই`, `কালামাই`, `নাবিলাই`)
-        // - `ঢ়` -> `রহ` (rescues `farhanur` / `farhana` -> `ফারহানুর` / `ফারহানা`)
+        // - `ই` <-> `য়` (rescues `alamai`, `kalamai`, `nabilai` -> `আলামাই`, `কালামাই`, `নাবিলাই`)
+        // - `ঢ়` -> `রহ` (rescues `farhanur` / `farhana` -> `ফারহানুর` / `ফারহানা`)
         let extra_alt: Option<&str> = match ch {
-            'ই' => Some("য়"),
+            'ই' => Some("য়"),
             'য়' => Some("ই"),
             'ঢ়' => Some("রহ"),
             _ => None,
@@ -2765,9 +2765,9 @@ pub fn evaluate_retro_correction(surrounding_context: &str) -> Option<RetroCorre
                 };
 
                 let text_to_commit = if offset_from_end == 0 {
-                    "পড়া".to_string()
+                    "পড়া".to_string()
                 } else {
-                    let mut text = "পড়া".to_string();
+                    let mut text = "পড়া".to_string();
                     for t in &tokens[target_idx + 1..] {
                         text.push(' ');
                         text.push_str(t);
@@ -2777,28 +2777,28 @@ pub fn evaluate_retro_correction(surrounding_context: &str) -> Option<RetroCorre
 
                 return Some(RetroCorrection {
                     original_word: "পরা".to_string(),
-                    replacement_word: "পড়া".to_string(),
-                    reason: "বই পড়ার সাথে সঙ্গতিপূর্ণ বানান".to_string(),
-                    chip_label: "পড়া".to_string(),
+                    replacement_word: "পড়া".to_string(),
+                    reason: "বই পড়ার সাথে সঙ্গতিপূর্ণ বানান".to_string(),
+                    chip_label: "পড়া".to_string(),
                     chars_to_backspace,
                     text_to_commit,
                 });
             }
 
-            // Case B: [শার্ট, পড়া] or [পড়া, শার্ট]
-            if (matches!(t1, "শার্ট" | "প্যান্ট" | "জামা" | "কাপড়" | "জুতো" | "ঘড়ি") && t2 == "পড়া")
-                || (t1 == "পড়া"
+            // Case B: [শার্ট, পড়া] or [পড়া, শার্ট]
+            if (matches!(t1, "শার্ট" | "প্যান্ট" | "জামা" | "কাপড়" | "জুতো" | "ঘড়ি") && t2 == "পড়া")
+                || (t1 == "পড়া"
                     && matches!(
                         t2,
                         "শার্ট"
                             | "প্যান্ট"
                             | "জামা"
-                            | "কাপড়"
+                            | "কাপড়"
                             | "জুতো"
-                            | "ঘড়ি"
+                            | "ঘড়ি"
                     ))
             {
-                let target_idx = if t2 == "পড়া" { idx + 1 } else { idx };
+                let target_idx = if t2 == "পড়া" { idx + 1 } else { idx };
                 let offset_from_end = token_count - 1 - target_idx;
                 let chars_to_backspace = if offset_from_end == 0 {
                     t2.chars().count() as u32
@@ -2819,7 +2819,7 @@ pub fn evaluate_retro_correction(surrounding_context: &str) -> Option<RetroCorre
                 };
 
                 return Some(RetroCorrection {
-                    original_word: "পড়া".to_string(),
+                    original_word: "পড়া".to_string(),
                     replacement_word: "পরা".to_string(),
                     reason: "পোশাক পরার সাথে সঙ্গতিপূর্ণ বানান".to_string(),
                     chip_label: "পরা".to_string(),

@@ -212,7 +212,7 @@ fn is_bengali_consonant(ch: char) -> bool {
 }
 
 /// Fast zero-parse orthographic disambiguation against `db.trie`:
-/// resolves `ি/ী`, `ু/ূ`, `ন/ণ`, `ত/ট/ৎ`, `থ/ঠ`, `দ/ড`, `শ/ষ/স`, `র/ড়`, `ৃ/্রি`, `ন্দ/ণ্ড`, and `ো` in microseconds.
+/// resolves `ি/ী`, `ু/ূ`, `ন/ণ`, `ত/ট/ৎ`, `থ/ঠ`, `দ/ড`, `শ/ষ/স`, `র/ড়`, `ৃ/্রি`, `ন্দ/ণ্ড`, and `ো` in microseconds.
 fn recover_lps_orthographic_dict_hits(
     db: &lekhani_core::PhoneticDatabase,
     candidates: &mut Vec<String>,
@@ -478,7 +478,7 @@ fn recover_lps_orthographic_dict_hits(
             "দের",
             "টার",
             "টির",
-            "টায়",
+            "টায়",
             "টিতে",
             "তে",
             "কে",
@@ -486,7 +486,7 @@ fn recover_lps_orthographic_dict_hits(
             "টা",
             "টি",
             "রা",
-            "য়",
+            "য়",
             "ে",
         ];
         let bases: Vec<String> = candidates
@@ -598,7 +598,7 @@ fn recover_lps_orthographic_dict_hits(
 /// Zero-parse trie-guided backtracking DFS for orthographic recovery.
 /// Unlike fixed 1-flip/2-flip loops, pruning against `db.trie.has_prefix` finds
 /// valid dictionary words with 3-6 simultaneous ambiguous characters (`ি/ী`, `ু/ূ`,
-/// `ন/ণ`, `ত/ট/ৎ`, `থ/ঠ`, `দ/ড`, `ধ/ঢ`, `শ/ষ/স`, `র/ড়`, `জ/য`, `হ/ঃ`, `ৃ/্রি`,
+/// `ন/ণ`, `ত/ট/ৎ`, `থ/ঠ`, `দ/ড`, `ধ/ঢ`, `শ/ষ/স`, `র/ড়`, `জ/য`, `হ/ঃ`, `ৃ/্রি`,
 /// `উ/ৌ`, `ঙ্গ/ংগ`, and missing `ো`-kar) in microseconds.
 fn recover_lps_trie_ortho_hits(
     input_lower: &str,
@@ -667,7 +667,7 @@ fn recover_lps_trie_ortho_hits(
             return;
         }
 
-        // 2. Single-char orthographic siblings (ি/ী, ু/ূ, ন/ণ, ত/ট/ৎ, থ/ঠ, দ/ড, ধ/ঢ, শ/ষ/স, র/ড়, জ/য, ং/ঙ).
+        // 2. Single-char orthographic siblings (ি/ী, ু/ূ, ন/ণ, ত/ট/ৎ, থ/ঠ, দ/ড, ধ/ঢ, শ/ষ/স, র/ড়, জ/য, ং/ঙ).
         for &alt in lps_ortho_alts(ch) {
             buf.push(alt);
             dfs(ctx, chars, idx + 1, flips + 1, buf);
@@ -763,10 +763,10 @@ fn recover_lps_trie_ortho_hits(
             buf.truncate(saved);
         }
 
-        // 3c. '্য' + '্য' -> "্যয়" (e.g. অধ্য্যন -> অধ্যয়ন, অত্য্য -> অত্যয়).
+        // 3c. '্য' + '্য' -> "্যয়" (e.g. অধ্য্যন -> অধ্যয়ন, অত্য্য -> অত্যয়).
         if ch == '্' && next == Some('য') && after == Some('্') && chars.get(idx + 3) == Some(&'য')
         {
-            buf.push_str("্যয়");
+            buf.push_str("্যয়");
             dfs(ctx, chars, idx + 4, flips + 1, buf);
             buf.truncate(saved);
         }
@@ -1443,7 +1443,7 @@ pub(crate) fn resolve_lps_candidates_detailed(
                 b'v' => "ভি",
                 b'w' => "ডব্লিউ",
                 b'x' => "এক্স",
-                b'y' => "ওয়াই",
+                b'y' => "ওয়াই",
                 b'z' => "জেড",
                 _ => {
                     ok = false;
@@ -1710,7 +1710,7 @@ pub(crate) fn resolve_lps_candidates_detailed(
         )
     });
     // Keep the literal deterministic parse reachable in Slot 1 whenever Smart mode
-    // rewrites the word into a shorter vowel-dropped form (e.g. `kalamai` -> `কলমায়` vs `কালামাই`).
+    // rewrites the word into a shorter vowel-dropped form (e.g. `kalamai` -> `কলমায়` vs `কালামাই`).
     if !is_classic && !has_explicit_operator && !state.lps_buffer_from_chip {
         let classic_raw = crate::avro::get_avro_parser().convert(parse_input);
         let classic_norm = crate::probaho::nfc_normalize(&classic_raw);

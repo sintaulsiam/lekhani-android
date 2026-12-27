@@ -11,7 +11,7 @@ pub fn resolve_social_mention_or_hashtag(input: &str) -> Option<(String, Vec<Str
 }
 
 /// Returns true when a Bengali stem ends in a vowel sign, independent vowel, or anusvara
-/// so `-e`/`-er` enclitics select the euphonic `য়`-glide (`য়ে`/`য়ের`).
+/// so `-e`/`-er` enclitics select the euphonic `য়`-glide (`য়ে`/`য়ের`).
 #[inline]
 fn ends_with_bengali_vowel_or_anusvara(s: &str) -> bool {
     s.chars().last().is_some_and(|c| {
@@ -128,14 +128,14 @@ pub fn resolve_bilingual_hyphen_clitic(input: &str) -> Option<(String, Vec<Strin
         let unified_clitic = match lower_suffix.as_str() {
             "e" => {
                 if ends_with_bengali_vowel_or_anusvara(&effective_base_bn) {
-                    "য়ে"
+                    "য়ে"
                 } else {
                     "ে"
                 }
             }
             "er" => {
                 if ends_with_bengali_vowel_or_anusvara(&effective_base_bn) {
-                    "য়ের"
+                    "য়ের"
                 } else {
                     "ের"
                 }
@@ -358,14 +358,14 @@ pub fn resolve_unhyphenated_bilingual_clitic(input: &str) -> Option<(String, Vec
                     let unified_clitic = match suf {
                         "e" => {
                             if ends_with_bengali_vowel_or_anusvara(bn_loan) {
-                                "য়ে"
+                                "য়ে"
                             } else {
                                 "ে"
                             }
                         }
                         "er" => {
                             if ends_with_bengali_vowel_or_anusvara(bn_loan) {
-                                "য়ের"
+                                "য়ের"
                             } else {
                                 "ের"
                             }

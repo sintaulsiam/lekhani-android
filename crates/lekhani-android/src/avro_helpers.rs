@@ -120,7 +120,7 @@ pub fn prioritize_common_or_override_candidate_with_context(
         });
     let mut inserted_idx = 0;
     if let Some(overrides) = override_opt {
-        // Multi-homophone list (e.g. "pora" -> ["পরা", "পড়া"], "ki" -> ["কি", "কী"]):
+        // Multi-homophone list (e.g. "pora" -> ["পরা", "পড়া"], "ki" -> ["কি", "কী"]):
         // If the top candidate is ALREADY in the overrides list with equal/higher score, keep it at position 0!
         // Never keep a lower-scoring override or titlecase retroflex at position 0.
         let top_override_score = overrides.first().map(|(_, s)| *s).unwrap_or(0.0);
