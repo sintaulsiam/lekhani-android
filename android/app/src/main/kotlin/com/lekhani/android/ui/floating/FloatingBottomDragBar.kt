@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.lekhani.android.theme.KeyboardTheme
@@ -29,7 +30,10 @@ fun FloatingBottomDragBar(
     modifier: Modifier = Modifier
 ) {
     val barBg = Color(theme.backgroundColor)
-    val contentColor = Color(theme.labelColor)
+    val contentColor = if (barBg.luminance() > 0.5f) Color(0xFF1F242D) else Color(0xFFF3F5F8)
+    val accentColor = Color(theme.accentColor)
+    val view = androidx.compose.ui.platform.LocalView.current
+    val isDragging = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
 
     Box(
         modifier = modifier
@@ -38,9 +42,18 @@ fun FloatingBottomDragBar(
             .background(barBg)
             .pointerInput(Unit) {
                 detectDragGestures(
-                    onDragStart = { },
-                    onDragEnd = { onDragEnd() },
-                    onDragCancel = { onDragEnd() },
+                    onDragStart = {
+                        isDragging.value = true
+                        view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                    },
+                    onDragEnd = {
+                        isDragging.value = false
+                        onDragEnd()
+                    },
+                    onDragCancel = {
+                        isDragging.value = false
+                        onDragEnd()
+                    },
                     onDrag = { change, dragAmount ->
                         change.consume()
                         onDragDelta(dragAmount.x, dragAmount.y)
@@ -52,10 +65,10 @@ fun FloatingBottomDragBar(
     ) {
         Box(
             modifier = Modifier
-                .width(48.dp)
+                .width(if (isDragging.value) 56.dp else 48.dp)
                 .height(4.dp)
                 .clip(RoundedCornerShape(2.dp))
-                .background(contentColor.copy(alpha = 0.38f))
+                .background(if (isDragging.value) accentColor else contentColor.copy(alpha = 0.44f))
         )
     }
 }
