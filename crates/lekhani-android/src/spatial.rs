@@ -58,6 +58,10 @@ impl SpatialTouchModel {
             .update_geometry(configs.into_iter().map(Into::into).collect());
     }
 
+    pub fn set_profile(&mut self, profile: impl Into<String>) {
+        self.inner.set_profile(profile);
+    }
+
     pub fn export_calibration_json(&self) -> String {
         self.inner.export_calibration_json()
     }

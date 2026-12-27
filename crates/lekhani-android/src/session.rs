@@ -94,8 +94,10 @@ pub(crate) struct SessionState {
     /// Bivariate Gaussian spatial touch model for fat-finger correction
     pub(crate) spatial_model: crate::spatial::SpatialTouchModel,
     /// Uncommitted per-tap touch coordinates `(key, x, y)` for the active word.
-    /// Calibrated into `spatial_model` ONLY after a clean commit (never on typos).
+    /// Calibrated into `spatial_model` ONLY after a clean commit (never on typos or backspaced words).
     pub(crate) pending_touch_samples: Vec<(String, f32, f32)>,
+    pub(crate) had_backspace_in_word: bool,
+    pub(crate) spatial_aspect_bucket: &'static str,
     /// Whether initial Kar auto-promotion and post-consonant demotion is enabled
     pub(crate) smart_initial_kar_enabled: bool,
     /// Whether geminate consonant double-tap shortcut is enabled
@@ -815,6 +817,8 @@ impl AndroidLekhaniSession {
                 last_commit_action: None,
                 spatial_model: crate::spatial::SpatialTouchModel::new(),
                 pending_touch_samples: Vec::with_capacity(16),
+                had_backspace_in_word: false,
+                spatial_aspect_bucket: "port",
                 smart_initial_kar_enabled: true,
                 geminate_double_tap_enabled: false,
                 hasanta_conjuncts_enabled: true,
@@ -843,6 +847,9 @@ impl AndroidLekhaniSession {
             state.lps_buffer_from_chip = false;
             state.pending_retype_correction = None;
             state.pending_touch_samples.clear();
+            state.had_backspace_in_word = false;
+            let profile = format!("{:?}_{}", state.layout, state.spatial_aspect_bucket);
+            state.spatial_model.set_profile(profile);
             state.last_consonant_tap = None;
             state.lps_cache = None;
         }
@@ -1193,6 +1200,17 @@ impl AndroidLekhaniSession {
     /// Called from Android when onSizeChanged() or layout switch occurs.
     pub fn update_keyboard_geometry(&self, configs: Vec<crate::spatial::KeyGeometryConfig>) {
         if let Ok(mut state) = self.state.lock() {
+            let mut max_x: f32 = 0.0;
+            let mut max_y: f32 = 0.0;
+            for c in &configs {
+                max_x = max_x.max(c.center_x + c.width * 0.5);
+                max_y = max_y.max(c.center_y + c.height * 0.5);
+            }
+            if max_y > 0.0 {
+                state.spatial_aspect_bucket = if max_x / max_y > 2.8 { "land" } else { "port" };
+            }
+            let profile = format!("{:?}_{}", state.layout, state.spatial_aspect_bucket);
+            state.spatial_model.set_profile(profile);
             state.spatial_model.update_geometry(configs);
         }
     }
@@ -1269,6 +1287,9 @@ impl AndroidLekhaniSession {
 
         if result.commit_text.is_some() || state.composing_buffer.is_empty() {
             state.pending_touch_samples.clear();
+            state.had_backspace_in_word = false;
+            let profile = format!("{:?}_{}", state.layout, state.spatial_aspect_bucket);
+            state.spatial_model.set_profile(profile);
             return Ok(result);
         }
 
@@ -1849,6 +1870,7 @@ impl AndroidLekhaniSession {
 
         if !state.composing_buffer.is_empty() {
             state.pending_touch_samples.pop();
+            state.had_backspace_in_word = true;
             if state.layout == LekhaniLayoutType::Avro {
                 // Grapheme-safe removal: pop the last Unicode grapheme cluster,
                 // not just the last char code-point. Safe for any future Unicode
@@ -2079,7 +2101,9 @@ impl AndroidLekhaniSession {
             state.pinned_lps_positions.clear();
             state.lps_buffer_from_chip = false;
             let pending_taps = std::mem::take(&mut state.pending_touch_samples);
+            let had_backspace = std::mem::take(&mut state.had_backspace_in_word);
             if chosen_candidate.is_none()
+                && !had_backspace
                 && !state.is_private_field
                 && state.auto_learn_enabled
                 && !state.is_classic_mode()
@@ -2430,6 +2454,9 @@ impl AndroidLekhaniSession {
         if let Ok(mut state) = self.state.lock() {
             state.composing_buffer.clear();
             state.pending_touch_samples.clear();
+            state.had_backspace_in_word = false;
+            let profile = format!("{:?}_{}", state.layout, state.spatial_aspect_bucket);
+            state.spatial_model.set_profile(profile);
             state.surrounding_context.clear();
             state.surrounding_context_len = 0;
             state.context_word_spans.clear();
