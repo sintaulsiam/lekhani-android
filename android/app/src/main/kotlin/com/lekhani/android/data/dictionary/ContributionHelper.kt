@@ -1,5 +1,6 @@
 package com.lekhani.android.data.dictionary
 
+import com.lekhani.android.net.SafeHttpsClient
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
@@ -22,6 +23,7 @@ object ContributionHelper {
     private const val MAX_ITEMS_PER_BUCKET = 50
     private const val MAX_ITEMS_PER_BATCH = 100
     private const val MAX_BATCH_UTF8_BYTES = 14_000
+    private const val MAX_RESPONSE_BYTES = 16 * 1024
 
     data class BatchSubmissionResult(
         val acceptedCount: Int,
@@ -345,8 +347,10 @@ object ContributionHelper {
         payloadJson: String,
         endpointUrl: String = CONTRIBUTE_ENDPOINT_URL,
     ): Result<Int> = runCatching {
-        val conn = (java.net.URL(endpointUrl).openConnection() as java.net.HttpURLConnection).apply {
+        val url = SafeHttpsClient.validateHttpsUrl(endpointUrl)
+        val conn = (url.openConnection() as java.net.HttpURLConnection).apply {
             requestMethod = "POST"
+            instanceFollowRedirects = false
             connectTimeout = 8_000
             readTimeout = 8_000
             doOutput = true
@@ -358,7 +362,7 @@ object ContributionHelper {
             conn.outputStream.use { it.write(bytes) }
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val body = stream?.use { SafeHttpsClient.readTextBounded(it, MAX_RESPONSE_BYTES) }.orEmpty()
             if (code !in 200..299) {
                 throw IllegalStateException("HTTP $code: $body")
             }

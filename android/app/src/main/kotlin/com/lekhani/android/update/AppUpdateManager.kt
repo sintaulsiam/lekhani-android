@@ -7,7 +7,9 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.lekhani.android.BuildConfig
+import com.lekhani.android.net.SafeHttpsClient
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -15,7 +17,6 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
-import java.net.URL
 import kotlin.coroutines.coroutineContext
 
 /**
@@ -66,6 +67,13 @@ object AppUpdateManager {
     private const val USER_AGENT = "Lekhani-Android-Updater"
     private const val CONNECT_TIMEOUT_MS = 15_000
     private const val READ_TIMEOUT_MS = 30_000
+    private const val MAX_API_RESPONSE_BYTES = 1024 * 1024
+    private const val MAX_REDIRECTS = 5
+    private val GITHUB_ALLOWED_HOSTS = setOf(
+        "github.com",
+        "api.github.com",
+        ".githubusercontent.com",
+    )
 
     /**
      * Checks GitHub API for the latest release on Dispatchers.IO.
@@ -73,15 +81,18 @@ object AppUpdateManager {
     suspend fun fetchLatestRelease(): Result<ReleaseInfo> = withContext(Dispatchers.IO) {
         var connection: HttpURLConnection? = null
         try {
-            val url = URL(GITHUB_REPO_API)
-            connection = (url.openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = CONNECT_TIMEOUT_MS
-                readTimeout = READ_TIMEOUT_MS
-                setRequestProperty("User-Agent", USER_AGENT)
-                setRequestProperty("Accept", "application/vnd.github.v3+json")
-                instanceFollowRedirects = true
-            }
+            connection = SafeHttpsClient.openFollowingRedirects(
+                initialUrl = GITHUB_REPO_API,
+                method = "GET",
+                connectTimeoutMs = CONNECT_TIMEOUT_MS,
+                readTimeoutMs = READ_TIMEOUT_MS,
+                headers = mapOf(
+                    "User-Agent" to USER_AGENT,
+                    "Accept" to "application/vnd.github.v3+json",
+                ),
+                allowedHosts = GITHUB_ALLOWED_HOSTS,
+                maxRedirects = MAX_REDIRECTS,
+            )
 
             val responseCode = connection.responseCode
             if (responseCode == HttpURLConnection.HTTP_FORBIDDEN) {
@@ -95,7 +106,9 @@ object AppUpdateManager {
                 )
             }
 
-            val responseBody = connection.inputStream.bufferedReader().use { it.readText() }
+            val responseBody = connection.inputStream.use {
+                SafeHttpsClient.readTextBounded(it, MAX_API_RESPONSE_BYTES)
+            }
             val json = JSONObject(responseBody)
 
             val tagName = json.optString("tag_name", "").trim()
@@ -232,48 +245,23 @@ object AppUpdateManager {
             tempFile.delete()
         }
 
-        var currentUrl = info.downloadUrl
         var connection: HttpURLConnection? = null
         var inputStream: InputStream? = null
         var outputStream: FileOutputStream? = null
 
         try {
-            var redirects = 0
-            while (redirects < 5) {
-                coroutineContext.ensureActive()
-                val url = URL(currentUrl)
-                if (!url.protocol.equals("https", ignoreCase = true)) {
-                    throw SecurityException("Refusing non-HTTPS update URL")
-                }
-                connection = (url.openConnection() as HttpURLConnection).apply {
-                    instanceFollowRedirects = false
-                    connectTimeout = CONNECT_TIMEOUT_MS
-                    readTimeout = READ_TIMEOUT_MS
-                    setRequestProperty("User-Agent", USER_AGENT)
-                }
-
-                val status = connection.responseCode
-                if (status == HttpURLConnection.HTTP_MOVED_PERM ||
-                    status == HttpURLConnection.HTTP_MOVED_TEMP ||
-                    status == HttpURLConnection.HTTP_SEE_OTHER ||
-                    status == 307 || status == 308
-                ) {
-                    val location = connection.getHeaderField("Location") ?: break
-                    val nextUrl = if (location.startsWith("http", ignoreCase = true)) location else URL(url, location).toString()
-                    if (!nextUrl.startsWith("https://", ignoreCase = true)) {
-                        throw SecurityException("Refusing HTTPS downgrade redirect")
-                    }
-                    currentUrl = nextUrl
-                    connection.disconnect()
-                    redirects++
-                } else {
-                    break
-                }
-            }
-
-            val finalConn = connection ?: return@withContext Result.failure(
-                IllegalStateException("Failed to establish download connection")
+            val currentJob = coroutineContext[Job]
+            val finalConn = SafeHttpsClient.openFollowingRedirects(
+                initialUrl = info.downloadUrl,
+                method = "GET",
+                connectTimeoutMs = CONNECT_TIMEOUT_MS,
+                readTimeoutMs = READ_TIMEOUT_MS,
+                headers = mapOf("User-Agent" to USER_AGENT),
+                allowedHosts = GITHUB_ALLOWED_HOSTS,
+                maxRedirects = MAX_REDIRECTS,
+                checkActive = { currentJob?.ensureActive() },
             )
+            connection = finalConn
             val downloadStatus = finalConn.responseCode
             if (downloadStatus != HttpURLConnection.HTTP_OK) {
                 return@withContext Result.failure(

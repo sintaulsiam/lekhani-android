@@ -7,3 +7,11 @@ preview_urls = false
 binding = "DB"
 database_name = "lekhani-suggestions"
 database_id = "6e9deb96-b91c-4ef8-96ae-692b08f9b943"
+
+# Optional Cloudflare Workers Rate Limiting binding example.
+# Left commented until provisioned in Cloudflare Dashboard/Wrangler so
+# `wrangler deploy` does not fail on an unprovisioned binding.
+# [[ratelimits]]
+# name = "CONTRIBUTE_RATE_LIMITER"
+# namespace_id = "1001"
+# simple = { limit = 20, period = 60 }

@@ -3,6 +3,7 @@ package com.lekhani.android.data.dictionary
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
+import com.lekhani.android.net.SafeHttpsClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -10,8 +11,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.MessageDigest
 
 /**
@@ -175,12 +174,12 @@ object ProPackManager {
                 val digest = MessageDigest.getInstance("SHA-256")
                 var bytesRead = 0L
 
-                val conn = (URL(manifest.url).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = CONNECT_TIMEOUT_MS
-                    readTimeout = READ_TIMEOUT_MS
-                    instanceFollowRedirects = true
-                    requestMethod = "GET"
-                }
+                val conn = SafeHttpsClient.openFollowingRedirects(
+                    initialUrl = manifest.url,
+                    method = "GET",
+                    connectTimeoutMs = CONNECT_TIMEOUT_MS,
+                    readTimeoutMs = READ_TIMEOUT_MS,
+                )
                 try {
                     val code = conn.responseCode
                     if (code !in 200..299) {
@@ -257,31 +256,19 @@ object ProPackManager {
     }
 
     private fun fetchText(url: String, maxBytes: Int): String {
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            instanceFollowRedirects = true
-            requestMethod = "GET"
-        }
+        val conn = SafeHttpsClient.openFollowingRedirects(
+            initialUrl = url,
+            method = "GET",
+            connectTimeoutMs = CONNECT_TIMEOUT_MS,
+            readTimeoutMs = READ_TIMEOUT_MS,
+        )
         return try {
             val code = conn.responseCode
             if (code !in 200..299) {
                 throw IllegalStateException("Manifest unavailable (HTTP $code).")
             }
             conn.inputStream.use { input ->
-                val out = java.io.ByteArrayOutputStream()
-                val buf = ByteArray(4096)
-                var total = 0
-                while (true) {
-                    val n = input.read(buf)
-                    if (n <= 0) break
-                    total += n
-                    if (total > maxBytes) {
-                        throw IllegalStateException("Manifest exceeded size limit.")
-                    }
-                    out.write(buf, 0, n)
-                }
-                out.toString(Charsets.UTF_8.name())
+                SafeHttpsClient.readTextBounded(input, maxBytes)
             }
         } finally {
             conn.disconnect()
