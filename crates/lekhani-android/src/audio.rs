@@ -183,16 +183,7 @@ const INTERROGATIVES: &[&str] = &[
 ];
 
 /// Coordinating conjunctions that introduce clauses deserving a preceding comma.
-const CONJUNCTIONS: &[&str] = &[
-    "এবং",
-    "কিন্তু",
-    "অথবা",
-    "তবে",
-    "সুতরাং",
-    "বরং",
-    "নতুবা",
-    "নচেৎ",
-];
+const CONJUNCTIONS: &[&str] = &["এবং", "কিন্তু", "অথবা", "তবে", "সুতরাং", "বরং", "নতুবা", "নচেৎ"];
 
 /// Restores Bengali punctuation to raw ASR transcript output.
 ///
@@ -223,9 +214,7 @@ pub fn restore_bengali_punctuation(text: &str) -> String {
     for (i, &word) in words.iter().enumerate() {
         // Add comma before clause-introducing conjunctions.
         // For "এবং", require at least 3 preceding words so noun pairs ("ভাত এবং মাছ") stay clean.
-        let should_add_comma = i > 0
-            && CONJUNCTIONS.contains(&word)
-            && (word != "এবং" || i >= 3);
+        let should_add_comma = i > 0 && CONJUNCTIONS.contains(&word) && (word != "এবং" || i >= 3);
         if should_add_comma {
             if let Some(prev) = result.last_mut() {
                 let prev_str: &str = prev.as_str();
@@ -355,13 +344,7 @@ mod tests {
 
     #[test]
     fn test_bengali_punctuation_noun_pairs_no_extra_comma() {
-        assert_eq!(
-            restore_bengali_punctuation("ভাত আর মাছ খাব"),
-            "ভাত আর মাছ খাব।"
-        );
-        assert_eq!(
-            restore_bengali_punctuation("ভাত এবং মাছ খাব"),
-            "ভাত এবং মাছ খাব।"
-        );
+        assert_eq!(restore_bengali_punctuation("ভাত আর মাছ খাব"), "ভাত আর মাছ খাব।");
+        assert_eq!(restore_bengali_punctuation("ভাত এবং মাছ খাব"), "ভাত এবং মাছ খাব।");
     }
 }
