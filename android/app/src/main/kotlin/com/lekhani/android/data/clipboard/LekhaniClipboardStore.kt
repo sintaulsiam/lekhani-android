@@ -85,9 +85,12 @@ enum class RetentionPeriod(val minutes: Int, val labelBengali: String, val label
  */
 class LekhaniClipboardStore(context: Context) {
 
-    private val prefs = context
-        .createDeviceProtectedStorageContext()
-        .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val deviceContext = context.createDeviceProtectedStorageContext()
+    private val prefs = deviceContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val clipsFile = java.io.File(deviceContext.filesDir, "clipboard_clips.json")
+    private val snapshotsFile = java.io.File(deviceContext.filesDir, "clipboard_snapshots.json")
+    @Volatile private var cachedClipsLastModified: Long = -1L
+    @Volatile private var cachedSnapshotsLastModified: Long = -1L
 
     private val idCounter = java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis())
 
@@ -99,10 +102,43 @@ class LekhaniClipboardStore(context: Context) {
     }
 
     private val _clips = MutableStateFlow<List<ClipItem>>(emptyList())
-    val clips: StateFlow<List<ClipItem>> = _clips.asStateFlow()
+    val clips: StateFlow<List<ClipItem>>
+        get() {
+            refreshFromDiskIfModified()
+            return _clips.asStateFlow()
+        }
 
     private val _snapshots = MutableStateFlow<List<ClipboardSnapshot>>(emptyList())
-    val snapshots: StateFlow<List<ClipboardSnapshot>> = _snapshots.asStateFlow()
+    val snapshots: StateFlow<List<ClipboardSnapshot>>
+        get() {
+            refreshFromDiskIfModified()
+            return _snapshots.asStateFlow()
+        }
+
+    /**
+     * Cross-process safe reload: refreshes in-memory StateFlows whenever :settings or IME
+     * has modified the backing JSON files on disk (mirrors CustomThemeManager pattern).
+     */
+    fun refreshFromDiskIfModified() {
+        val clipsMod = if (clipsFile.exists()) clipsFile.lastModified() else 0L
+        val snapsMod = if (snapshotsFile.exists()) snapshotsFile.lastModified() else 0L
+        if (clipsMod != cachedClipsLastModified && clipsMod > 0L) {
+            ioExecutor.execute { loadClips() }
+        }
+        if (snapsMod != cachedSnapshotsLastModified && snapsMod > 0L) {
+            ioExecutor.execute { loadSnapshots() }
+        }
+    }
+
+    private fun writeFileAtomic(target: java.io.File, content: String) {
+        target.parentFile?.mkdirs()
+        val tmp = java.io.File(target.parentFile, ".${target.name}.${android.os.Process.myPid()}.tmp")
+        tmp.writeText(content, Charsets.UTF_8)
+        if (!tmp.renameTo(target)) {
+            target.writeText(content, Charsets.UTF_8)
+            tmp.delete()
+        }
+    }
 
     private val ioExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
         Thread(r, "LekhaniClipboardIO").apply { isDaemon = true }
@@ -127,7 +163,14 @@ class LekhaniClipboardStore(context: Context) {
 
     @Synchronized
     private fun loadClips() {
-        val rawJson = prefs.getString(KEY_CLIPS, "[]") ?: "[]"
+        val rawJson = if (clipsFile.exists()) {
+            runCatching { clipsFile.readText(Charsets.UTF_8) }.getOrNull()
+        } else {
+            // One-time migration from legacy MODE_PRIVATE SharedPreferences (stale across processes).
+            prefs.getString(KEY_CLIPS, null)?.also { legacy ->
+                runCatching { writeFileAtomic(clipsFile, legacy) }
+            }
+        } ?: "[]"
         val list = mutableListOf<ClipItem>()
         val seenIds = mutableSetOf<Long>()
         try {
@@ -155,13 +198,15 @@ class LekhaniClipboardStore(context: Context) {
                 )
             }
         } catch (_: Exception) {}
+        val isInitialLoad = cachedClipsLastModified < 0L
         val pending = _clips.value
-        _clips.value = if (pending.isEmpty()) {
+        _clips.value = if (!isInitialLoad || pending.isEmpty()) {
             list
         } else {
             val pendingTexts = pending.mapTo(HashSet()) { it.text }
             pending + list.filterNot { it.text in pendingTexts }
         }
+        cachedClipsLastModified = if (clipsFile.exists()) clipsFile.lastModified() else 0L
     }
 
     private fun saveClips(list: List<ClipItem>) {
@@ -183,14 +228,21 @@ class LekhaniClipboardStore(context: Context) {
                     }
                     arr.put(obj)
                 }
-                prefs.edit { putString(KEY_CLIPS, arr.toString()) }
+                writeFileAtomic(clipsFile, arr.toString())
+                cachedClipsLastModified = clipsFile.lastModified()
             } catch (_: Exception) {}
         }
     }
 
     @Synchronized
     private fun loadSnapshots() {
-        val rawJson = prefs.getString(KEY_SNAPSHOTS, "[]") ?: "[]"
+        val rawJson = if (snapshotsFile.exists()) {
+            runCatching { snapshotsFile.readText(Charsets.UTF_8) }.getOrNull()
+        } else {
+            prefs.getString(KEY_SNAPSHOTS, null)?.also { legacy ->
+                runCatching { writeFileAtomic(snapshotsFile, legacy) }
+            }
+        } ?: "[]"
         val list = mutableListOf<ClipboardSnapshot>()
         val seenSnapIds = mutableSetOf<Long>()
         try {
@@ -234,6 +286,7 @@ class LekhaniClipboardStore(context: Context) {
             }
         } catch (_: Exception) {}
         _snapshots.value = list
+        cachedSnapshotsLastModified = if (snapshotsFile.exists()) snapshotsFile.lastModified() else 0L
     }
 
     private fun saveSnapshots(list: List<ClipboardSnapshot>) {
@@ -265,7 +318,8 @@ class LekhaniClipboardStore(context: Context) {
                     }
                     arr.put(snapObj)
                 }
-                prefs.edit { putString(KEY_SNAPSHOTS, arr.toString()) }
+                writeFileAtomic(snapshotsFile, arr.toString())
+                cachedSnapshotsLastModified = snapshotsFile.lastModified()
             } catch (_: Exception) {}
         }
     }
