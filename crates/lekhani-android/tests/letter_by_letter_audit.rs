@@ -634,10 +634,12 @@ fn letter_by_letter_audit_classic_operators_and_multichip() {
             let _ = session.process_key(ch.to_string()).unwrap();
         }
         let mut cur_pre = String::new();
+        let mut last_cands: Vec<String> = Vec::new();
         let mut ok = true;
         if steps.is_empty() {
             let cands = session.process_key("".into()).unwrap();
             cur_pre = cands.preedit;
+            last_cands = cands.candidates;
         }
         for &(from_ch, to_str) in steps {
             let chips = session.get_lps_letter_chips();
@@ -650,6 +652,7 @@ fn letter_by_letter_audit_classic_operators_and_multichip() {
                     .apply_lps_letter_chip(chip.char_index, to_str.to_string())
                     .unwrap();
                 cur_pre = res.preedit;
+                last_cands = res.candidates.clone();
                 if res
                     .candidates
                     .iter()
@@ -668,9 +671,11 @@ fn letter_by_letter_audit_classic_operators_and_multichip() {
                 break;
             }
         }
-        if ok && cur_pre != expected {
+        // Per 3579d28, explicit chip picks stay verbatim at Slot 0 (preedit), while valid
+        // dictionary conjunct variants (e.g. কাণড -> কাণ্ড) are offered in candidates.
+        if ok && cur_pre != expected && !last_cands.iter().any(|c| c == expected) {
             issues.push(format!(
-                "[MULTICHIP-TARGET] '{word}': got '{cur_pre}', expected '{expected}'"
+                "[MULTICHIP-TARGET] '{word}': got '{cur_pre}' (cands={last_cands:?}), expected '{expected}'"
             ));
         }
     }
