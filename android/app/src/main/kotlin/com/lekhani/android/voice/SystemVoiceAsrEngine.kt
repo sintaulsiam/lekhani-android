@@ -52,7 +52,23 @@ class SystemVoiceAsrEngine(
     private var lastPartialTranscript: String = ""
     private var usingFallbackThisSession: Boolean = false
     private var hasFinalizedThisSession: Boolean = false
+    private var userRequestedStop: Boolean = false
+    private var lastSpeechActivityMs: Long = 0L
+    private var consecutiveSilentRetries: Int = 0
     private var sessionGen: Long = 0L
+
+    private val restartRunnable = Runnable {
+        if (userRequestedStop) return@Runnable
+        if (!isModelReady()) {
+            _state.value = VoiceTypingState.Idle
+            return@Runnable
+        }
+        val preferOnDevice = mode != VoiceRecognitionMode.SYSTEM_DEFAULT && isOnDeviceAvailable()
+        startInternal(
+            useOnDevice = preferOnDevice && !usingFallbackThisSession,
+            preferOffline = mode == VoiceRecognitionMode.ON_DEVICE_ONLY,
+        )
+    }
 
     private val finalizingWatchdog = Runnable {
         if (hasFinalizedThisSession) return@Runnable
@@ -100,8 +116,39 @@ class SystemVoiceAsrEngine(
                 return@post
             }
             usingFallbackThisSession = false
+            userRequestedStop = false
+            lastSpeechActivityMs = System.currentTimeMillis()
+            consecutiveSilentRetries = 0
             val preferOnDevice = mode != VoiceRecognitionMode.SYSTEM_DEFAULT && isOnDeviceAvailable()
             startInternal(useOnDevice = preferOnDevice, preferOffline = mode == VoiceRecognitionMode.ON_DEVICE_ONLY)
+        }
+    }
+
+    /** Switches dictation language mid-session without closing the voice bar. */
+    fun switchLanguage(newLanguageTag: String) {
+        mainHandler.post {
+            val previousTag = languageTag
+            languageTag = newLanguageTag
+            if (userRequestedStop || _state.value is VoiceTypingState.Idle) return@post
+            // Commit any partial utterance before switching language
+            val pending = lastPartialTranscript.trim()
+            if (pending.isNotEmpty()) {
+                val out = if (autoPunctuation && previousTag.startsWith("bn")) {
+                    runCatching { audioProcessor.restorePunctuation(pending) }.getOrDefault(pending)
+                } else {
+                    pending
+                }
+                onResult?.invoke(out)
+            }
+            lastPartialTranscript = ""
+            consecutiveSilentRetries = 0
+            lastSpeechActivityMs = System.currentTimeMillis()
+            mainHandler.removeCallbacks(restartRunnable)
+            val preferOnDevice = mode != VoiceRecognitionMode.SYSTEM_DEFAULT && isOnDeviceAvailable()
+            startInternal(
+                useOnDevice = preferOnDevice,
+                preferOffline = mode == VoiceRecognitionMode.ON_DEVICE_ONLY,
+            )
         }
     }
 
@@ -153,9 +200,13 @@ class SystemVoiceAsrEngine(
 
     override fun stopListening(): String {
         mainHandler.post {
+            userRequestedStop = true
+            mainHandler.removeCallbacks(restartRunnable)
             val sr = recognizer ?: run {
                 if (!hasFinalizedThisSession && lastPartialTranscript.isNotBlank()) {
                     finalizeSession(lastPartialTranscript)
+                } else {
+                    _state.value = VoiceTypingState.Idle
                 }
                 return@post
             }
@@ -166,6 +217,9 @@ class SystemVoiceAsrEngine(
                 } catch (_: Exception) {
                     finalizeSession(lastPartialTranscript)
                 }
+            } else {
+                cancelInternal()
+                _state.value = VoiceTypingState.Idle
             }
         }
         // Always deliver the final transcript asynchronously via onResult to prevent double commits.
@@ -174,9 +228,11 @@ class SystemVoiceAsrEngine(
 
     override fun cancel() {
         mainHandler.post {
+            userRequestedStop = true
             usingFallbackThisSession = false
             hasFinalizedThisSession = true
             sessionGen += 1L
+            mainHandler.removeCallbacks(restartRunnable)
             cancelInternal()
             lastPartialTranscript = ""
             _state.value = VoiceTypingState.Idle
@@ -185,9 +241,11 @@ class SystemVoiceAsrEngine(
 
     override fun release() {
         mainHandler.post {
+            userRequestedStop = true
             usingFallbackThisSession = false
             hasFinalizedThisSession = true
             sessionGen += 1L
+            mainHandler.removeCallbacks(restartRunnable)
             cancelInternal()
             lastPartialTranscript = ""
             _state.value = VoiceTypingState.Idle
@@ -197,6 +255,7 @@ class SystemVoiceAsrEngine(
     private fun clearWatchdogs() {
         mainHandler.removeCallbacks(finalizingWatchdog)
         mainHandler.removeCallbacks(maxSessionWatchdog)
+        mainHandler.removeCallbacks(restartRunnable)
     }
 
     private fun beginProcessingAndArmWatchdog() {
@@ -222,12 +281,19 @@ class SystemVoiceAsrEngine(
         }
         lastTranscript = finalOutput
         lastPartialTranscript = ""
-        usingFallbackThisSession = false
         cancelInternal()
         if (finalOutput.isNotEmpty()) {
+            lastSpeechActivityMs = System.currentTimeMillis()
+            consecutiveSilentRetries = 0
             onResult?.invoke(finalOutput)
         }
-        _state.value = VoiceTypingState.Idle
+        if (!userRequestedStop) {
+            _state.value = VoiceTypingState.Listening(rmsLevel = 0f, partialTranscript = "")
+            mainHandler.postDelayed(restartRunnable, CONTINUOUS_RESTART_DELAY_MS)
+        } else {
+            usingFallbackThisSession = false
+            _state.value = VoiceTypingState.Idle
+        }
     }
 
     private fun cancelInternal() {
@@ -254,7 +320,11 @@ class SystemVoiceAsrEngine(
         private fun isStale(): Boolean = gen != sessionGen || hasFinalizedThisSession
 
         override fun onReadyForSpeech(params: Bundle?) = Unit
-        override fun onBeginningOfSpeech() = Unit
+        override fun onBeginningOfSpeech() {
+            if (isStale()) return
+            lastSpeechActivityMs = System.currentTimeMillis()
+            consecutiveSilentRetries = 0
+        }
 
         override fun onRmsChanged(rmsdB: Float) {
             if (isStale()) return
@@ -338,6 +408,18 @@ class SystemVoiceAsrEngine(
             sessionGen += 1L
             lastPartialTranscript = ""
             cancelInternal()
+            val isSilentTimeout = error == SpeechRecognizer.ERROR_NO_MATCH ||
+                error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+            if (isSilentTimeout &&
+                !userRequestedStop &&
+                (System.currentTimeMillis() - lastSpeechActivityMs) < CONTINUOUS_IDLE_TIMEOUT_MS &&
+                consecutiveSilentRetries < MAX_SILENT_RETRIES
+            ) {
+                consecutiveSilentRetries += 1
+                _state.value = VoiceTypingState.Listening(rmsLevel = 0f, partialTranscript = "")
+                mainHandler.postDelayed(restartRunnable, SILENT_RETRY_DELAY_MS)
+                return
+            }
             _state.value = if (msg.isEmpty()) VoiceTypingState.Idle else VoiceTypingState.Error(msg)
         }
 
@@ -359,6 +441,8 @@ class SystemVoiceAsrEngine(
                 ?.trim()
                 .orEmpty()
             if (partial.isNotEmpty()) {
+                lastSpeechActivityMs = System.currentTimeMillis()
+                consecutiveSilentRetries = 0
                 lastPartialTranscript = partial
                 val cur = _state.value
                 when (cur) {
@@ -378,6 +462,10 @@ class SystemVoiceAsrEngine(
         const val MIN_SPEECH_LENGTH_MS = 1000L
         const val FINALIZING_WATCHDOG_MS = 2500L
         const val MAX_SESSION_MS = 45_000L
+        const val CONTINUOUS_RESTART_DELAY_MS = 180L
+        const val SILENT_RETRY_DELAY_MS = 260L
+        const val CONTINUOUS_IDLE_TIMEOUT_MS = 40_000L
+        const val MAX_SILENT_RETRIES = 8
 
         fun triggerOfflineModelDownload(context: Context, languageTag: String): Boolean {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&

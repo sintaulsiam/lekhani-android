@@ -274,6 +274,7 @@ class LekhaniInputMethodService : InputMethodService() {
     private val voiceAsrEngine: com.lekhani.android.voice.SystemVoiceAsrEngine by voiceAsrEngineLazy
 
     private val _isVoiceOverlayVisibleFlow = MutableStateFlow(false)
+    private val _voiceLangBadgeFlow = MutableStateFlow("BN")
 
     private fun observeVoiceAsrState() {
         serviceScope.launch {
@@ -1344,7 +1345,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 val isPhoneticClassic by _phoneticClassicFlow.collectAsState()
                 val isPhoneticApplicable by _phoneticModeApplicableFlow.collectAsState()
                 val isVoiceOverlayVisible by _isVoiceOverlayVisibleFlow.collectAsState()
-                val voiceLangBadge = if (voiceAsrEngine.languageTag.startsWith("en")) "EN" else "BN"
+                val voiceLangBadge by _voiceLangBadgeFlow.collectAsState()
                 Box {
                     if (!isVoiceOverlayVisible) {
                     CandidateStripView(
@@ -1436,6 +1437,11 @@ class LekhaniInputMethodService : InputMethodService() {
                         },
                         onRetry = {
                             startVoiceTyping()
+                        },
+                        onLanguageToggle = {
+                            val nextTag = if (voiceAsrEngine.languageTag.startsWith("en")) "bn-BD" else "en-US"
+                            _voiceLangBadgeFlow.value = if (nextTag.startsWith("en")) "EN" else "BN"
+                            voiceAsrEngine.switchLanguage(nextTag)
                         },
                         onDownloadPack = {
                             val ok = com.lekhani.android.voice.SystemVoiceAsrEngine.triggerOfflineModelDownload(
@@ -2603,6 +2609,7 @@ class LekhaniInputMethodService : InputMethodService() {
         }
         finalizeComposingTextBeforeOverlay()
         voiceAsrEngine.languageTag = if (activeLayoutFast() == LekhaniLayoutType.ENGLISH) "en-US" else "bn-BD"
+        _voiceLangBadgeFlow.value = if (voiceAsrEngine.languageTag.startsWith("en")) "EN" else "BN"
         voiceAsrEngine.mode = keyboardPrefs.voiceRecognitionMode
         voiceAsrEngine.autoPunctuation = keyboardPrefs.voiceAutoPunctuation
         voiceAsrEngine.isEnglishUi = keyboardPrefs.uiLanguage == "en"

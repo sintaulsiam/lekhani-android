@@ -45,7 +45,6 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -54,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lekhani.android.theme.KeyboardTheme
+import com.lekhani.android.theme.ThemeContrastUtils
 import com.lekhani.android.voice.VoiceTypingState
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.PI
@@ -77,6 +77,7 @@ fun VoiceWaveformOverlay(
     theme: KeyboardTheme? = null,
     onRetry: (() -> Unit)? = null,
     onDownloadPack: (() -> Unit)? = null,
+    onLanguageToggle: (() -> Unit)? = null,
 ) {
     val state by voiceStateFlow.collectAsState()
     val visible = state is VoiceTypingState.Listening ||
@@ -88,7 +89,7 @@ fun VoiceWaveformOverlay(
     val textPrimary = theme?.let { Color(it.labelColor) } ?: Color(0xFFF0F6FC)
     val textSecondary = theme?.let { Color(it.labelDimColor) } ?: Color(0xFF8B949E)
     val buttonBg = theme?.let { Color(it.keyShiftColor) } ?: Color(0xFF21262D)
-    val onAccent = if (theme != null && !theme.isDark) Color.White else Color(0xFF090B0E)
+    val onAccent = ThemeContrastUtils.bestForeground(accentColor)
 
     AnimatedVisibility(
         visible = visible,
@@ -150,21 +151,20 @@ fun VoiceWaveformOverlay(
                         )
                     }
 
-                    // Breathing live pill
+                    // Breathing live pill (smooth flat tint — avoids harsh 8-bit gradient banding)
+                    val pillFillColor = Color(
+                        androidx.core.graphics.ColorUtils.blendARGB(
+                            theme?.keyShiftColor ?: 0xFF21262D.toInt(),
+                            theme?.accentColor ?: 0xFF00D4A0.toInt(),
+                            0.12f,
+                        )
+                    )
                     Row(
                         modifier = Modifier
                             .weight(1f)
                             .height(34.dp)
                             .clip(RoundedCornerShape(17.dp))
-                            .background(
-                                Brush.horizontalGradient(
-                                    colors = listOf(
-                                        accentColor.copy(alpha = 0.14f),
-                                        buttonBg.copy(alpha = 0.78f),
-                                        accentColor.copy(alpha = 0.10f),
-                                    )
-                                )
-                            )
+                            .background(pillFillColor)
                             .border(
                                 width = 1.2.dp,
                                 color = accentColor.copy(alpha = glowAlpha),
@@ -177,6 +177,15 @@ fun VoiceWaveformOverlay(
                         Surface(
                             shape = RoundedCornerShape(6.dp),
                             color = accentColor.copy(alpha = 0.22f),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .then(
+                                    if (onLanguageToggle != null) {
+                                        Modifier.clickable { onLanguageToggle() }
+                                    } else {
+                                        Modifier
+                                    }
+                                ),
                         ) {
                             Text(
                                 text = languageBadge,
