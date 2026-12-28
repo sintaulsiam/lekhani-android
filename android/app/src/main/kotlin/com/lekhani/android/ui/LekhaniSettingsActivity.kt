@@ -1516,9 +1516,11 @@ private fun LayoutsTabContent(
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
                         )
                         Text(
-                            text = if (isEnglish) "Add separate Avro Classic / Lekhani Classic to spacebar switcher" else "স্পেসবার সুইচারে আলাদা অভ্র/লেখনী ক্লাসিক যোগ করুন",
+                            text = if (isEnglish) "Add Avro / Lekhani Classic to spacebar switcher" else "স্পেসবার সুইচারে অভ্র/লেখনী ক্লাসিক যোগ করুন",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     Icon(

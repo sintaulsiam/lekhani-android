@@ -106,7 +106,7 @@ private data class LayoutCardStyle(
 private fun layoutCardStyle(type: LekhaniLayoutType): LayoutCardStyle = when (type) {
     LekhaniLayoutType.PROBAHO      -> LayoutCardStyle(Color(0xFF4527A0), Color(0xFF7B1FA2), "প্র",  "FLOW")
     LekhaniLayoutType.AVRO         -> LayoutCardStyle(Color(0xFFBF360C), Color(0xFFFF8F00), "a→আ", "PHONETIC")
-    LekhaniLayoutType.LPS_PHONETIC -> LayoutCardStyle(Color(0xFFD84315), Color(0xFFFF6F00), "লে",  "LPS v1")
+    LekhaniLayoutType.LPS_PHONETIC -> LayoutCardStyle(Color(0xFF00695C), Color(0xFF00A878), "লে",  "LPS v1")
     LekhaniLayoutType.NATIONAL     -> LayoutCardStyle(Color(0xFF0D47A1), Color(0xFF0288D1), "ক খ",  "BBS")
     LekhaniLayoutType.PROBHAT      -> LayoutCardStyle(Color(0xFF1B5E20), Color(0xFF43A047), "অ আ", "FIXED")
     LekhaniLayoutType.GBOARD       -> LayoutCardStyle(Color(0xFF263238), Color(0xFF546E7A), "বাং",  "GBOARD")
