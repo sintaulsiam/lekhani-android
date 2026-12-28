@@ -42,7 +42,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -59,8 +58,6 @@ import com.lekhani.android.voice.VoiceTypingState
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.PI
 import kotlin.math.sin
-
-private val RecordingRed = Color(0xFFFF453A)
 
 /**
  * Alive, theme-matched inline Voice Typing bar rendered inside the 44dp toolbar/candidate strip.
@@ -225,6 +222,13 @@ fun VoiceWaveformOverlay(
             }
 
             is VoiceTypingState.Processing -> {
+                val pillFillColor = Color(
+                    androidx.core.graphics.ColorUtils.blendARGB(
+                        theme?.keyShiftColor ?: 0xFF21262D.toInt(),
+                        theme?.accentColor ?: 0xFF00D4A0.toInt(),
+                        0.12f,
+                    )
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -237,45 +241,41 @@ fun VoiceWaveformOverlay(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(buttonBg)
-                            .clickable { onCancel() }
-                            .semantics {
-                                contentDescription = if (isEnglish) "Cancel voice typing" else "বাতিল করুন"
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = null,
-                            tint = textSecondary,
-                            modifier = Modifier.size(17.dp),
-                        )
-                    }
+                    // Keep the exact same pill geometry + right Mic button as Listening so pauses never jump.
                     Row(
                         modifier = Modifier
                             .weight(1f)
                             .height(34.dp)
                             .clip(RoundedCornerShape(17.dp))
-                            .background(buttonBg.copy(alpha = 0.78f))
+                            .background(pillFillColor)
                             .border(
-                                width = 1.dp,
-                                color = accentColor.copy(alpha = 0.45f),
+                                width = 1.2.dp,
+                                color = accentColor.copy(alpha = 0.5f),
                                 shape = RoundedCornerShape(17.dp),
                             )
                             .padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = accentColor.copy(alpha = 0.22f),
+                        ) {
+                            Text(
+                                text = languageBadge,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = accentColor,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
                         CircularProgressIndicator(
                             modifier = Modifier.size(14.dp),
                             strokeWidth = 2.dp,
                             color = accentColor,
                             trackColor = accentColor.copy(alpha = 0.18f),
                         )
+                        Spacer(Modifier.width(1.dp))
                         Text(
                             text = if (current.partialTranscript.isNotBlank()) {
                                 current.partialTranscript
@@ -288,6 +288,25 @@ fun VoiceWaveformOverlay(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(accentColor)
+                            .clickable { onCancel() }
+                            .semantics {
+                                contentDescription = if (isEnglish) "Stop voice typing" else "ভয়েস টাইপিং বন্ধ করুন"
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Mic,
+                            contentDescription = null,
+                            tint = onAccent,
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }
@@ -395,28 +414,6 @@ fun VoiceWaveformOverlay(
             else -> Unit
         }
     }
-}
-
-@Composable
-private fun PulsingRecordingDot() {
-    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-    val scale by infiniteTransition.animateFloat(
-        initialValue = 0.8f,
-        targetValue = 1.3f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(550, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "pulseScale",
-    )
-
-    Box(
-        modifier = Modifier
-            .size(7.dp)
-            .scale(scale)
-            .clip(CircleShape)
-            .background(RecordingRed),
-    )
 }
 
 @Composable
