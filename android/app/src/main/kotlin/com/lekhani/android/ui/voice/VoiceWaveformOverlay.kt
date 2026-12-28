@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
@@ -131,27 +132,7 @@ fun VoiceWaveformOverlay(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    // Cancel
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(buttonBg)
-                            .clickable { onCancel() }
-                            .semantics {
-                                contentDescription = if (isEnglish) "Cancel voice typing" else "বাতিল করুন"
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = null,
-                            tint = textSecondary,
-                            modifier = Modifier.size(17.dp),
-                        )
-                    }
-
-                    // Breathing live pill (smooth flat tint — avoids harsh 8-bit gradient banding)
+                    // Single-button breathing live pill (smooth flat tint — avoids harsh 8-bit gradient banding)
                     val pillFillColor = Color(
                         androidx.core.graphics.ColorUtils.blendARGB(
                             theme?.keyShiftColor ?: 0xFF21262D.toInt(),
@@ -172,7 +153,7 @@ fun VoiceWaveformOverlay(
                             )
                             .padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
@@ -192,10 +173,9 @@ fun VoiceWaveformOverlay(
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = accentColor,
-                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                             )
                         }
-                        PulsingRecordingDot()
                         AudioWaveformBars(
                             rmsLevel = current.rmsLevel,
                             wavePhase = wavePhase,
@@ -217,23 +197,28 @@ fun VoiceWaveformOverlay(
                         )
                     }
 
-                    // Done / commit
+                    // Single glowing Voice / Mic button — tap to stop & commit
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(34.dp)
                             .clip(CircleShape)
                             .background(accentColor)
+                            .border(
+                                width = 1.5.dp,
+                                color = accentColor.copy(alpha = (glowAlpha * 0.65f).coerceIn(0.2f, 0.7f)),
+                                shape = CircleShape,
+                            )
                             .clickable { onDone() }
                             .semantics {
-                                contentDescription = if (isEnglish) "Done voice typing" else "সম্পন্ন করুন"
+                                contentDescription = if (isEnglish) "Stop voice typing" else "ভয়েস টাইপিং বন্ধ করুন"
                             },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Check,
+                            imageVector = Icons.Rounded.Mic,
                             contentDescription = null,
                             tint = onAccent,
-                            modifier = Modifier.size(17.dp),
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }
