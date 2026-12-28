@@ -166,6 +166,9 @@ object ThemeSchema {
             if (!theme.stripShowDividers) {
                 put("stripShowDividers", false)
             }
+            if (theme.stripShowHairline) {
+                put("stripShowHairline", true)
+            }
             put("glassOpacity", theme.glassOpacity.toDouble())
             if (theme.pressEffect != PressEffect.NONE) {
                 put("pressEffect", theme.pressEffect.name)
@@ -685,6 +688,8 @@ object ThemeSchema {
         }
         val stripShowDividers = styleObj?.optBoolean("stripShowDividers", obj.optBoolean("stripShowDividers", true))
             ?: obj.optBoolean("stripShowDividers", true)
+        val stripShowHairline = styleObj?.optBoolean("stripShowHairline", obj.optBoolean("stripShowHairline", false))
+            ?: obj.optBoolean("stripShowHairline", false)
         val glassOpacity = (styleObj?.optDouble("glassOpacity", obj.optDouble("glassOpacity", 1.0)) ?: 1.0)
             .toFloat()
             .let { if (it.isFinite()) it.coerceIn(0.4f, 1.4f) else 1.0f }
@@ -770,6 +775,7 @@ object ThemeSchema {
             stripAccentColor = stripAccentColor,
             stripStyle = stripStyle,
             stripShowDividers = stripShowDividers,
+            stripShowHairline = stripShowHairline,
             glassOpacity = glassOpacity,
             pressEffect = pressEffect,
             pressEffectsMask = pressEffectsMask,

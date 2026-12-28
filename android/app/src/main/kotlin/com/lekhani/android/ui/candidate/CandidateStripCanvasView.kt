@@ -57,6 +57,7 @@ class CandidateStripCanvasView(context: Context) : View(context) {
     private var activeTheme: KeyboardTheme = ThemeRegistry.THEME_FLOW_TEAL
     private var activeStripStyle: StripStyle = StripStyle.PILL
     private var activeShowDividers: Boolean = true
+    private var activeShowHairline: Boolean = false
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val primaryPillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val primaryPillBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -166,6 +167,7 @@ class CandidateStripCanvasView(context: Context) : View(context) {
         activeTheme = theme
         activeStripStyle = theme.stripStyle
         activeShowDividers = theme.stripShowDividers
+        activeShowHairline = theme.stripShowHairline
         val baseStripColor = theme.resolvedStripBgColor()
         val stripTextColor = theme.resolvedStripTextColor()
         val stripAccentColor = theme.resolvedStripAccentColor()
@@ -431,7 +433,7 @@ class CandidateStripCanvasView(context: Context) : View(context) {
         canvas.drawRect(0f, 0f, w, h, bgPaint)
         // Subtle bottom hairline separates the strip from flat/OLED/neumorphic keyboards
         // without altering pure black OLED pixels.
-        if (bgPaint.color != android.graphics.Color.TRANSPARENT) {
+        if (activeShowHairline && bgPaint.color != android.graphics.Color.TRANSPARENT) {
             val lineY = h - hairlinePaint.strokeWidth * 0.5f
             canvas.drawLine(0f, lineY, w, lineY, hairlinePaint)
         }

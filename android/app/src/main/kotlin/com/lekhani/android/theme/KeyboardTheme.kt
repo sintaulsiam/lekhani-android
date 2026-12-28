@@ -246,6 +246,7 @@ data class KeyboardTheme(
     val stripAccentColor: Int = 0,
     val stripStyle: StripStyle = StripStyle.PILL,
     val stripShowDividers: Boolean = true,
+    val stripShowHairline: Boolean = false,
 ) {
     /** True when the theme has [effect] active (zero-alloc bitwise check). */
     fun hasPressEffect(effect: PressEffect): Boolean =
@@ -526,6 +527,7 @@ object ThemeRegistry {
         glideGlowColor = 0x4000E676.toInt(),
         isDark = true,
         category = ThemeCategory.CLASSIC,
+        stripShowHairline = true,
     )
 
     val THEME_AVRO_BLUE = KeyboardTheme(
@@ -1612,6 +1614,7 @@ object ThemeRegistry {
         stripBgColor = 0xFFDCE1EA.toInt(),
         stripTextColor = 0xFF2B313C.toInt(),
         stripAccentColor = 0xFF2563EB.toInt(),
+        stripShowHairline = true,
     )
 
     val THEME_NEUMORPHIC_DARK = KeyboardTheme(
@@ -1638,6 +1641,7 @@ object ThemeRegistry {
         stripBgColor = 0xFF1B1E25.toInt(),
         stripTextColor = 0xFFE4E8F0.toInt(),
         stripAccentColor = 0xFF38BDF8.toInt(),
+        stripShowHairline = true,
     )
 
     val THEME_CERAMIC_IVORY = KeyboardTheme(
@@ -1840,6 +1844,7 @@ object ThemeRegistry {
         glideGlowColor = 0x50FFD600.toInt(),
         isDark = true,
         category = ThemeCategory.CONTRAST_NATURE,
+        stripShowHairline = true,
     )
 
     val THEME_FOREST_EMERALD = KeyboardTheme(
@@ -2695,6 +2700,7 @@ object ThemeRegistry {
         chromaStyle = ChromaStyle.LABEL_WAVE,
         category = ThemeCategory.RGB_CHROMA,
         isFlat = true,
+        stripShowHairline = true,
     )
 
     val THEME_BORDER_WAVE_LIGHT = KeyboardTheme(
@@ -2773,6 +2779,7 @@ object ThemeRegistry {
         rippleHueStep = 48f,
         isFlat = true,
         category = ThemeCategory.RGB_CHROMA,
+        stripShowHairline = true,
     )
 
     val THEME_TAP_WAVE_LIGHT = KeyboardTheme(
@@ -2802,6 +2809,7 @@ object ThemeRegistry {
         rippleHueStep = 44f,
         isFlat = true,
         category = ThemeCategory.RGB_CHROMA,
+        stripShowHairline = true,
     )
 
     val THEME_TAP_WAVE_AURORA = KeyboardTheme(

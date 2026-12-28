@@ -233,6 +233,7 @@ fun ThemeEditorScreen(
     var stripAccentColor by remember { mutableIntStateOf(initialTheme.stripAccentColor) }
     var stripStyle by remember { mutableStateOf(initialTheme.stripStyle) }
     var stripShowDividers by remember { mutableStateOf(initialTheme.stripShowDividers) }
+    var stripShowHairline by remember { mutableStateOf(initialTheme.stripShowHairline) }
 
     var lastTappedXRatio by remember { mutableFloatStateOf(-1f) }
     var tapCount by remember { mutableIntStateOf(0) }
@@ -289,6 +290,7 @@ fun ThemeEditorScreen(
         stripAccentColor = source.stripAccentColor
         stripStyle = source.stripStyle
         stripShowDividers = source.stripShowDividers
+        stripShowHairline = source.stripShowHairline
         surfaceStyle = source.surfaceStyle
         cornerRadiusScale = source.cornerRadiusScale
         borderWidthDp = source.borderWidthDp
@@ -390,6 +392,7 @@ fun ThemeEditorScreen(
             stripAccentColor = stripAccentColor,
             stripStyle = stripStyle,
             stripShowDividers = stripShowDividers,
+            stripShowHairline = stripShowHairline,
         )
     }
 
@@ -432,6 +435,7 @@ fun ThemeEditorScreen(
         stripAccentColor != initialTheme.stripAccentColor ||
         stripStyle != initialTheme.stripStyle ||
         stripShowDividers != initialTheme.stripShowDividers ||
+        stripShowHairline != initialTheme.stripShowHairline ||
         nameEnglish.trim() != initialTheme.nameEnglish.trim() ||
         nameBengali.trim() != initialTheme.nameBengali.trim() ||
         author.trim() != initialTheme.author.trim() ||
@@ -555,7 +559,7 @@ fun ThemeEditorScreen(
         pressEffectsMask, isFlat, keyShadowDp, bgGradStart, bgGradEnd, bgGradAngle,
         chromaSpeedScale, glowIntensity, artworkOpacity, glassOpacity,
         editorWallpaperUri, editorWallpaperOpacity, editorWallpaperDim, editorWallpaperBlur, editorWallpaperZoom,
-        stripBgColor, stripTextColor, stripAccentColor, stripStyle, stripShowDividers,
+        stripBgColor, stripTextColor, stripAccentColor, stripStyle, stripShowDividers, stripShowHairline,
         nameEnglish, nameBengali, author, description, tagsRaw,
     ) {
         buildCurrentTheme()
@@ -1340,7 +1344,8 @@ fun ThemeEditorScreen(
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             val hasStripOverride = stripBgColor != 0 || stripTextColor != 0 ||
-                                stripAccentColor != 0 || stripStyle != StripStyle.PILL || !stripShowDividers
+                                stripAccentColor != 0 || stripStyle != StripStyle.PILL ||
+                                !stripShowDividers || stripShowHairline
                             if (hasStripOverride) {
                                 Text(
                                     text = if (isEnglish) "Auto" else "অটো",
@@ -1356,6 +1361,7 @@ fun ThemeEditorScreen(
                                             stripAccentColor = 0
                                             stripStyle = StripStyle.PILL
                                             stripShowDividers = true
+                                            stripShowHairline = false
                                         }
                                         .padding(horizontal = 8.dp, vertical = 4.dp),
                                 )
@@ -1407,6 +1413,24 @@ fun ThemeEditorScreen(
                                 onCheckedChange = {
                                     pushUndoSnapshot(previewThemeSnapshot)
                                     stripShowDividers = it
+                                },
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = if (isEnglish) "Bottom hairline" else "নিচের চিকন রেখা",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Switch(
+                                checked = stripShowHairline,
+                                onCheckedChange = {
+                                    pushUndoSnapshot(previewThemeSnapshot)
+                                    stripShowHairline = it
                                 },
                             )
                         }

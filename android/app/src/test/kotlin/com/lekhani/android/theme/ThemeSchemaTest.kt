@@ -204,6 +204,7 @@ class ThemeSchemaTest {
         assertEquals(base.accentColor, base.resolvedStripAccentColor())
         assertEquals(StripStyle.PILL, base.stripStyle)
         assertTrue(base.stripShowDividers)
+        assertFalse(base.stripShowHairline)
 
         val baseParsed = ThemeSchema.parseThemeObject(baseJson).theme
         assertEquals(0, baseParsed.stripBgColor)
@@ -211,6 +212,7 @@ class ThemeSchemaTest {
         assertEquals(0, baseParsed.stripAccentColor)
         assertEquals(StripStyle.PILL, baseParsed.stripStyle)
         assertTrue(baseParsed.stripShowDividers)
+        assertFalse(baseParsed.stripShowHairline)
 
         // Custom strip values round-trip cleanly through ThemeSchema JSON
         val custom = base.copy(
@@ -221,6 +223,7 @@ class ThemeSchemaTest {
             stripAccentColor = 0xFFFF8800.toInt(),
             stripStyle = StripStyle.UNDERLINE,
             stripShowDividers = false,
+            stripShowHairline = true,
         )
         val encoded = ThemeSchema.encodeThemeObject(custom)
         val decoded = ThemeSchema.parseThemeObject(encoded).theme
@@ -229,6 +232,7 @@ class ThemeSchemaTest {
         assertEquals(0xFFFF8800.toInt(), decoded.stripAccentColor)
         assertEquals(StripStyle.UNDERLINE, decoded.stripStyle)
         assertFalse(decoded.stripShowDividers)
+        assertTrue(decoded.stripShowHairline)
         assertEquals(0xFF102030.toInt(), decoded.resolvedStripBgColor())
         assertEquals(0xFFEEFFDD.toInt(), decoded.resolvedStripTextColor())
         assertEquals(0xFFFF8800.toInt(), decoded.resolvedStripAccentColor())

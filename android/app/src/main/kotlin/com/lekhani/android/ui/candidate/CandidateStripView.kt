@@ -204,6 +204,7 @@ fun CandidateStripView(
             .height(animatedStripHeight)
             .background(stripBgColor)
             .drawBehind {
+                if (!theme.stripShowHairline) return@drawBehind
                 val stroke = (0.75.dp.toPx()).coerceAtLeast(1f)
                 val y = size.height - stroke * 0.5f
                 drawLine(

@@ -67,6 +67,8 @@ sealed class UpdateState {
 object AppUpdateManager {
 
     private const val GITHUB_REPO_API = "https://api.github.com/repos/sintaulsiam/lekhani-android/releases/latest"
+    private const val GITHUB_LATEST_WEB_URL = "https://github.com/sintaulsiam/lekhani-android/releases/latest"
+    private const val GITHUB_DOWNLOAD_BASE = "https://github.com/sintaulsiam/lekhani-android/releases/download"
     private const val USER_AGENT = "Lekhani-Android-Updater"
     private const val CONNECT_TIMEOUT_MS = 15_000
     private const val READ_TIMEOUT_MS = 30_000
@@ -78,30 +80,53 @@ object AppUpdateManager {
         ".githubusercontent.com",
     )
 
+    @Volatile
+    private var cachedEtag: String? = null
+    @Volatile
+    private var cachedReleaseInfo: ReleaseInfo? = null
+
     /**
      * Checks GitHub API for the latest release on Dispatchers.IO.
+     * Uses ETag conditional requests (304 Not Modified burns zero quota) and
+     * automatically falls back to the non-API `releases/latest` redirect when
+     * the unauthenticated GitHub REST API is rate-limited (HTTP 403/429).
      */
     suspend fun fetchLatestRelease(): Result<ReleaseInfo> = withContext(Dispatchers.IO) {
         var connection: HttpURLConnection? = null
         try {
+            val headers = mutableMapOf(
+                "User-Agent" to USER_AGENT,
+                "Accept" to "application/vnd.github.v3+json",
+            )
+            val etag = cachedEtag
+            val prevCached = cachedReleaseInfo
+            if (!etag.isNullOrBlank() && prevCached != null) {
+                headers["If-None-Match"] = etag
+            }
+
             connection = SafeHttpsClient.openFollowingRedirects(
                 initialUrl = GITHUB_REPO_API,
                 method = "GET",
                 connectTimeoutMs = CONNECT_TIMEOUT_MS,
                 readTimeoutMs = READ_TIMEOUT_MS,
-                headers = mapOf(
-                    "User-Agent" to USER_AGENT,
-                    "Accept" to "application/vnd.github.v3+json",
-                ),
+                headers = headers,
                 allowedHosts = GITHUB_ALLOWED_HOSTS,
                 maxRedirects = MAX_REDIRECTS,
             )
 
             val responseCode = connection.responseCode
-            if (responseCode == HttpURLConnection.HTTP_FORBIDDEN) {
-                return@withContext Result.failure(
-                    IllegalStateException("GitHub API rate limit reached (HTTP 403). Try again later or open Releases in browser.")
-                )
+            if (responseCode == HttpURLConnection.HTTP_NOT_MODIFIED && prevCached != null) {
+                return@withContext Result.success(prevCached)
+            }
+
+            val rateRemaining = connection.getHeaderField("X-RateLimit-Remaining")?.trim()
+            val isRateLimited = responseCode == 429 ||
+                (responseCode == HttpURLConnection.HTTP_FORBIDDEN &&
+                    (rateRemaining == "0" || rateRemaining == null))
+            if (isRateLimited) {
+                connection.disconnect()
+                connection = null
+                return@withContext fetchLatestViaWebRedirect()
             }
             if (responseCode != HttpURLConnection.HTTP_OK) {
                 return@withContext Result.failure(
@@ -112,6 +137,7 @@ object AppUpdateManager {
             val responseBody = connection.inputStream.use {
                 SafeHttpsClient.readTextBounded(it, MAX_API_RESPONSE_BYTES)
             }
+            val newEtag = connection.getHeaderField("ETag")?.trim()
             val json = JSONObject(responseBody)
 
             val tagName = json.optString("tag_name", "").trim()
@@ -160,7 +186,7 @@ object AppUpdateManager {
                 )
             }
 
-            // Priority 1: Match device primary ABI (e.g. app-arm64-v8a-release.apk)
+            // Priority 1: Match device primary ABI (e.g. lekhani-v0.3.7-arm64-v8a.apk)
             for (abi in supportedAbis) {
                 val match = apkAssets.firstOrNull { it.name.contains(abi, ignoreCase = true) }
                 if (match != null) {
@@ -195,24 +221,84 @@ object AppUpdateManager {
                 chosenSha256 = firstApk.sha256
             }
 
-            Result.success(
-                ReleaseInfo(
-                    tagName = tagName,
-                    versionName = versionName,
-                    title = title,
-                    notes = notes,
-                    publishedAt = publishedAt,
-                    downloadUrl = chosenUrl!!,
-                    fileName = chosenName ?: "Lekhani-Keyboard.apk",
-                    fileSize = chosenSize,
-                    htmlUrl = htmlUrl,
-                    expectedSha256 = chosenSha256,
-                )
+            val info = ReleaseInfo(
+                tagName = tagName,
+                versionName = versionName,
+                title = title,
+                notes = notes,
+                publishedAt = publishedAt,
+                downloadUrl = chosenUrl!!,
+                fileName = chosenName ?: "Lekhani-Keyboard.apk",
+                fileSize = chosenSize,
+                htmlUrl = htmlUrl,
+                expectedSha256 = chosenSha256,
             )
+            if (!newEtag.isNullOrBlank()) {
+                cachedEtag = newEtag
+                cachedReleaseInfo = info
+            }
+            Result.success(info)
         } catch (e: Exception) {
             Result.failure(e)
         } finally {
             connection?.disconnect()
+        }
+    }
+
+    /**
+     * Fallback update check using `github.com/.../releases/latest`, which redirects
+     * to `.../releases/tag/<tag>` without consuming the 60/hr GitHub REST API quota.
+     */
+    private fun fetchLatestViaWebRedirect(): Result<ReleaseInfo> {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = SafeHttpsClient.openFollowingRedirects(
+                initialUrl = GITHUB_LATEST_WEB_URL,
+                method = "HEAD",
+                connectTimeoutMs = CONNECT_TIMEOUT_MS,
+                readTimeoutMs = READ_TIMEOUT_MS,
+                headers = mapOf("User-Agent" to USER_AGENT),
+                allowedHosts = GITHUB_ALLOWED_HOSTS,
+                maxRedirects = MAX_REDIRECTS,
+            )
+            val resolvedUrl = conn.url?.toString().orEmpty()
+            val marker = "/releases/tag/"
+            val tagName = if (resolvedUrl.contains(marker)) {
+                resolvedUrl.substringAfter(marker).substringBefore('?').substringBefore('#').trim()
+            } else {
+                ""
+            }
+            if (tagName.isBlank()) {
+                return Result.failure(
+                    IllegalStateException("GitHub API rate limit reached (HTTP 403). Try again later or open Releases in browser.")
+                )
+            }
+            val versionName = tagName.removePrefix("v").removePrefix("V").trim()
+            val primaryAbi = (Build.SUPPORTED_ABIS ?: emptyArray())
+                .firstOrNull { it in setOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+                ?: "universal"
+            val fileName = "lekhani-$tagName-$primaryAbi.apk"
+            val downloadUrl = "$GITHUB_DOWNLOAD_BASE/$tagName/$fileName"
+            Result.success(
+                ReleaseInfo(
+                    tagName = tagName,
+                    versionName = versionName,
+                    title = "Lekhani Android $tagName",
+                    notes = "",
+                    publishedAt = "",
+                    downloadUrl = downloadUrl,
+                    fileName = fileName,
+                    fileSize = 0L,
+                    htmlUrl = resolvedUrl,
+                    expectedSha256 = null,
+                )
+            )
+        } catch (_: Exception) {
+            Result.failure(
+                IllegalStateException("GitHub API rate limit reached (HTTP 403). Try again later or open Releases in browser.")
+            )
+        } finally {
+            conn?.disconnect()
         }
     }
 
