@@ -71,6 +71,7 @@ internal object ImeSheetOverlayHost {
         attachLifecycle: (View) -> Unit,
         themeFlow: StateFlow<KeyboardTheme>,
         paletteHeightDp: StateFlow<Dp>,
+        openEpochFlow: StateFlow<Int>,
         recentsManager: EmojiRecentsManager,
         keyboardPrefs: KeyboardPreferences,
         feedbackManager: LekhaniFeedbackManager,
@@ -83,11 +84,13 @@ internal object ImeSheetOverlayHost {
     ): ComposeView = ensureOverlayView(context, container, existing, attachLifecycle) {
         val theme by themeFlow.collectAsState()
         val heightDp by paletteHeightDp.collectAsState()
+        val openEpoch by openEpochFlow.collectAsState()
         EmojiPickerView(
             recentsManager = recentsManager,
             theme = theme,
             isEnglish = (keyboardPrefs.uiLanguage == "en"),
             paletteHeight = heightDp,
+            openEpoch = openEpoch,
             onEmojiSelected = { emoji ->
                 existing?.let { feedbackManager.onKeyFeedback(it) }
                 onBeforeEmojiCommit()

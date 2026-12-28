@@ -122,6 +122,7 @@ fun EmojiPickerView(
     isEnglish: Boolean = false,
     theme: KeyboardTheme = ThemeRegistry.THEME_FLOW_TEAL,
     paletteHeight: Dp = 304.dp,
+    openEpoch: Int = 0,
     modifier: Modifier = Modifier,
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -135,9 +136,9 @@ fun EmojiPickerView(
     var sectionIndexToTab by remember { mutableStateOf<List<Int>>(emptyList()) }
     var tabToSectionIndex by remember { mutableStateOf<Map<Int, Int>>(emptyMap()) }
 
-    // Snapshot recents once per picker open so committing an emoji from Recents persists MRU
-    // immediately without shifting the visible grid under the user's thumb (Gboard/iOS behavior).
-    var recents by remember { mutableStateOf(recentsManager.recentsFlow.value) }
+    // Snapshot recents once per picker open (keyed by openEpoch) so committing an emoji from Recents
+    // persists MRU immediately without shifting the visible grid under the user's thumb (Gboard/iOS behavior).
+    var recents by remember(openEpoch) { mutableStateOf(recentsManager.recentsFlow.value) }
     val favorites by recentsManager.favoritesFlow.collectAsState()
     val catalogVersion by EmojiData.catalogVersion.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current

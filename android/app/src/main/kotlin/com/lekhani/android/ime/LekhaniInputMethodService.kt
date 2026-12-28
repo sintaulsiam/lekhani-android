@@ -318,6 +318,7 @@ class LekhaniInputMethodService : InputMethodService() {
     private var quickLayoutPickerComposeView: ComposeView? = null
     private val _showQuickLayoutPickerFlow = MutableStateFlow(false)
     private val _paletteHeightDp = MutableStateFlow(304.dp)
+    private val _emojiOpenEpoch = MutableStateFlow(0)
     private var isCurrentFieldPrivate: Boolean = false
     private var isCurrentFieldFormalApp: Boolean = false
     @Volatile
@@ -2067,6 +2068,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 emojiSearchQuery = ""
                 emojiSearchRawQuery = ""
                 destroyEmojiSearchSession()
+                _emojiOpenEpoch.value++
 
                 emojiPickerView = ImeSheetOverlayHost.ensureEmojiPicker(
                     context = this,
@@ -2075,6 +2077,7 @@ class LekhaniInputMethodService : InputMethodService() {
                     attachLifecycle = ::attachLifecycleOwner,
                     themeFlow = _themeFlow,
                     paletteHeightDp = _paletteHeightDp,
+                    openEpochFlow = _emojiOpenEpoch,
                     recentsManager = recentsManager,
                     keyboardPrefs = keyboardPrefs,
                     feedbackManager = feedbackManager,
