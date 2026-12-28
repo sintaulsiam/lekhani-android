@@ -735,26 +735,33 @@ fun ThemeEditorScreen(
                         .clickable { showBasePicker = true },
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        modifier = Modifier.padding(
+                            horizontal = if (isContrastOk) 10.dp else 8.dp,
+                            vertical = 5.dp,
+                        ),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Palette,
-                            contentDescription = null,
+                            contentDescription = if (isEnglish) "Change base theme" else "বেস থিম বদলান",
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(13.dp),
                         )
-                        Text(
-                            text = if (isEnglish) baseLabelEn else baseLabelBn,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        if (isContrastOk) {
+                            Text(
+                                text = if (isEnglish) baseLabelEn else baseLabelBn,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
+
+                Spacer(modifier = Modifier.weight(1f))
 
                 // Live BN / EN preview toggle
                 Surface(
@@ -825,7 +832,9 @@ fun ThemeEditorScreen(
                             modifier = Modifier.size(11.dp),
                         )
                         Text(
-                            text = if (isEditingStrip) {
+                            text = if (!isContrastOk) {
+                                "${String.format(Locale.US, "%.1f", contrast)}:1"
+                            } else if (isEditingStrip) {
                                 "${if (isEnglish) "Strip" else "স্ট্রিপ"} ${String.format(Locale.US, "%.1f", contrast)}:1"
                             } else {
                                 "${if (isEnglish) "Keys" else "কী"} ${String.format(Locale.US, "%.1f", contrast)}:1"
