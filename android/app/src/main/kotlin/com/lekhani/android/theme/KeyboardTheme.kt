@@ -1446,6 +1446,7 @@ object ThemeRegistry {
         rippleDurationMs = 480,
         rippleHueStep = 0f,
         rippleStyle = RippleStyle.KEY_FADE,
+        stripShowHairline = true,
     )
 
     val THEME_EMERALD_SONAR = KeyboardTheme(
@@ -2839,6 +2840,7 @@ object ThemeRegistry {
         rippleHueStep = 56f,
         isFlat = true,
         category = ThemeCategory.RGB_CHROMA,
+        stripShowHairline = true,
     )
 
     // ── Balanced Light & Solid Classics ───────────────────────────────────────
@@ -3411,6 +3413,7 @@ object ThemeRegistry {
         pressEffectsMask = PressEffect.PRISM_FOIL.bit or PressEffect.GLASS_GLINT.bit,
         borderWidthDp = 0.9f,
         category = ThemeCategory.RGB_CHROMA,
+        stripShowHairline = true,
     )
 
     val THEME_SUNLIT_PRISM = KeyboardTheme(
@@ -3629,6 +3632,7 @@ object ThemeRegistry {
         pressEffectsMask = PressEffect.FOCUS_LAMP.bit,
         hapticDurationMs = 7,
         category = ThemeCategory.AESTHETIC,
+        stripShowHairline = true,
     )
 
     val THEME_RAINY_WINDOW = KeyboardTheme(
@@ -3799,6 +3803,7 @@ object ThemeRegistry {
         borderWidthDp = 0.8f,
         category = ThemeCategory.BENGALI_HERITAGE,
         keyShadowDp = 0.9f,
+        stripShowHairline = true,
     )
 
     val THEME_FERROFLUID = KeyboardTheme(
@@ -4008,6 +4013,7 @@ object ThemeRegistry {
         borderWidthDp = 1.0f,
         category = ThemeCategory.CONTRAST_NATURE,
         keyShadowDp = 0f,
+        stripShowHairline = true,
     )
 
     val THEME_AMOLED_EMBER = KeyboardTheme(
@@ -4035,6 +4041,7 @@ object ThemeRegistry {
         borderWidthDp = 0.65f,
         category = ThemeCategory.CONTRAST_NATURE,
         keyShadowDp = 0f,
+        stripShowHairline = true,
     )
 
     val PRESET_THEMES: List<KeyboardTheme> = listOf(

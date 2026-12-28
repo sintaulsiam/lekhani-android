@@ -2187,26 +2187,6 @@ private fun PinnedKeyboardPreview(
                 },
             )
         }
-
-        // Floating fading indicator badge naming the exact token being edited
-        if (highlightAlpha > 0.01f) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.88f * highlightAlpha),
-                shadowElevation = 2.dp,
-                modifier = Modifier
-                    .align(if (isStripToken) Alignment.BottomCenter else Alignment.TopCenter)
-                    .padding(vertical = 8.dp),
-            ) {
-                Text(
-                    text = if (isEnglish) "Editing: ${activeToken.labelEn}" else "সম্পাদনা: ${activeToken.labelBn}",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = highlightAlpha),
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                )
-            }
-        }
     }
 }
 
