@@ -37,6 +37,8 @@ import com.lekhani.android.model.EnglishQwertyLayout
 import com.lekhani.android.model.Key
 import com.lekhani.android.model.KeyAction
 import com.lekhani.android.theme.KeyboardTheme
+import com.lekhani.android.ui.candidate.CandidateItem
+import com.lekhani.android.ui.candidate.CandidateStripCanvasView
 
 /**
  * Pixel-accurate Theme Studio preview powered by the real hardware-accelerated
@@ -172,11 +174,50 @@ internal fun LiveKeyboardMiniPreview(
                 }
             }
 
+            // Real hardware-accelerated CandidateStripCanvasView (shows custom strip colors, hairline & style)
+            val previewCandidates = remember(previewEnglish) {
+                if (previewEnglish) {
+                    listOf(
+                        CandidateItem(text = "lekhani", isPrimary = true),
+                        CandidateItem(text = "bengali"),
+                        CandidateItem(text = "typing"),
+                        CandidateItem(text = "smart"),
+                    )
+                } else {
+                    listOf(
+                        CandidateItem(text = "লেখনী", isPrimary = true),
+                        CandidateItem(text = "বাংলা"),
+                        CandidateItem(text = "টাইপিং"),
+                        CandidateItem(text = "স্মার্ট"),
+                    )
+                }
+            }
+            AndroidView(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(40.dp),
+                factory = { ctx ->
+                    CandidateStripCanvasView(ctx).apply {
+                        applyTheme(theme)
+                        setCandidates(previewCandidates)
+                        onCandidateClick = { item ->
+                            userInteracted = true
+                            testInput = (if (testInput.isEmpty()) item.text else "$testInput ${item.text}").takeLast(32)
+                        }
+                    }
+                },
+                update = { strip ->
+                    strip.applyTheme(theme)
+                    strip.setCandidates(previewCandidates)
+                    strip.invalidate()
+                },
+            )
+
             // Real hardware-accelerated KeyboardCanvasView preview (pixel-identical to IME)
             AndroidView(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(200.dp)
+                    .height(184.dp)
                     .padding(horizontal = 4.dp, vertical = 4.dp)
                     .clip(RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp)),
                 factory = { ctx ->
