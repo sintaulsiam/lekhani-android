@@ -59,6 +59,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.PI
 import kotlin.math.sin
 
+private val RecordingRed = Color(0xFFFF453A)
+
 /**
  * Alive, theme-matched inline Voice Typing bar rendered inside the 44dp toolbar/candidate strip.
  * Features a breathing accent glow border, 9-bar staggered equalizer with subtle idle motion,
