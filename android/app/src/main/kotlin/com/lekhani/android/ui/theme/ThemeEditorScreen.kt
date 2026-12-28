@@ -379,8 +379,12 @@ fun ThemeEditorScreen(
         (lightChoice != LightModeChoice.STATIC) != initialTheme.isRgbChroma
 
     val resolvedStripBg = if (stripBgColor != 0) stripBgColor else if (bgGradStart != 0 && bgGradEnd != 0) bgGradStart else bgColor
-    val resolvedStripText = if (stripTextColor != 0) stripTextColor else labelColor
-    val resolvedStripAccent = if (stripAccentColor != 0) stripAccentColor else accentColor
+    val resolvedStripText = if (stripTextColor != 0) stripTextColor
+        else if (ThemeContrastUtils.contrastRatio(labelColor, resolvedStripBg) >= 4.5) labelColor
+        else ThemeContrastUtils.bestForegroundArgb(resolvedStripBg)
+    val resolvedStripAccent = if (stripAccentColor != 0) stripAccentColor
+        else if (ThemeContrastUtils.contrastRatio(accentColor, resolvedStripBg) >= 3.0) accentColor
+        else resolvedStripText
 
     val activeColorInt = when (activeToken) {
         ColorToken.BACKGROUND -> bgColor
@@ -467,8 +471,17 @@ fun ThemeEditorScreen(
         label = "EditorPhase"
     )
 
-    val contrast = remember(labelColor, keyColor) {
-        ThemeContrastUtils.contrastRatio(labelColor, keyColor)
+    val isEditingStrip = activeToken == ColorToken.STRIP_BG ||
+        activeToken == ColorToken.STRIP_TEXT ||
+        activeToken == ColorToken.STRIP_ACCENT
+    val contrast = remember(
+        isEditingStrip, labelColor, keyColor, resolvedStripText, resolvedStripBg,
+    ) {
+        if (isEditingStrip) {
+            ThemeContrastUtils.contrastRatio(resolvedStripText, resolvedStripBg)
+        } else {
+            ThemeContrastUtils.contrastRatio(labelColor, keyColor)
+        }
     }
     val isContrastOk = contrast >= 4.5
     val previewThemeSnapshot = remember(
@@ -770,7 +783,17 @@ fun ThemeEditorScreen(
                         Surface(
                             onClick = {
                                 pushUndoSnapshot(previewThemeSnapshot)
-                                labelColor = ThemeHarmonyGenerator.ensureReadableLabel(keyColor, preferLight = previewThemeSnapshot.isDark)
+                                if (isEditingStrip) {
+                                    stripTextColor = ThemeHarmonyGenerator.ensureReadableLabel(
+                                        resolvedStripBg,
+                                        preferLight = ThemeContrastUtils.isDarkColor(resolvedStripBg),
+                                    )
+                                } else {
+                                    labelColor = ThemeHarmonyGenerator.ensureReadableLabel(
+                                        keyColor,
+                                        preferLight = previewThemeSnapshot.isDark,
+                                    )
+                                }
                             },
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.primaryContainer,
@@ -909,12 +932,20 @@ fun ThemeEditorScreen(
                             }
                         }
 
-                        // Token strip with subtle edge fade
+                        // Token strip with auto-scroll to active token & subtle edge fade
+                        val tokenScrollState = rememberScrollState()
+                        LaunchedEffect(activeToken) {
+                            val idx = ColorToken.values().indexOf(activeToken)
+                            if (idx >= 0) {
+                                val targetPx = ((idx * 78) - 80).coerceAtLeast(0)
+                                tokenScrollState.animateScrollTo(targetPx)
+                            }
+                        }
                         Box(modifier = Modifier.fillMaxWidth()) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState())
+                                    .horizontalScroll(tokenScrollState)
                                     .padding(end = 18.dp),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
@@ -1099,7 +1130,7 @@ fun ThemeEditorScreen(
                                 }
                             }
                         }
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(24.dp))
                     }
 
                     EditorTab.SHAPE -> {

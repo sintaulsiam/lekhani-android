@@ -259,13 +259,27 @@ data class KeyboardTheme(
         if (stripBgColor != 0) stripBgColor
         else if (hasGradient()) bgGradStart else backgroundColor
 
-    /** Resolved suggestion strip text/icon color (falls back to key label color). */
-    fun resolvedStripTextColor(): Int =
-        if (stripTextColor != 0) stripTextColor else labelColor
+    /** Resolved suggestion strip text/icon color (auto-protects contrast when unset). */
+    fun resolvedStripTextColor(): Int {
+        if (stripTextColor != 0) return stripTextColor
+        val bg = resolvedStripBgColor()
+        return if (ThemeContrastUtils.contrastRatio(labelColor, bg) >= 4.5) {
+            labelColor
+        } else {
+            ThemeContrastUtils.bestForegroundArgb(bg)
+        }
+    }
 
-    /** Resolved suggestion strip accent color (falls back to keyboard accent color). */
-    fun resolvedStripAccentColor(): Int =
-        if (stripAccentColor != 0) stripAccentColor else accentColor
+    /** Resolved suggestion strip accent color (auto-protects >= 3:1 contrast when unset). */
+    fun resolvedStripAccentColor(): Int {
+        if (stripAccentColor != 0) return stripAccentColor
+        val bg = resolvedStripBgColor()
+        return if (ThemeContrastUtils.contrastRatio(accentColor, bg) >= 3.0) {
+            accentColor
+        } else {
+            resolvedStripTextColor()
+        }
+    }
 
     fun toJson(): org.json.JSONObject = ThemeSchema.encodeThemeObject(this)
 
