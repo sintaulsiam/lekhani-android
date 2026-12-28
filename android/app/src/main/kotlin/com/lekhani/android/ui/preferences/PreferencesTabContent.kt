@@ -293,7 +293,7 @@ fun PreferencesTabContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(44.dp),
-            shape = RoundedCornerShape(12.dp),
+            shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Row(

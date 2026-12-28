@@ -197,8 +197,8 @@ fun SettingsActionRow(
         }
         FilledTonalButton(
             onClick = onClick,
-            shape = RoundedCornerShape(10.dp),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+            shape = CircleShape,
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
         ) {
             Text(actionLabel)
         }

@@ -440,7 +440,7 @@ internal fun PreferencesAudioAndMiscSection(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Switch(
+                    LekhaniSwitch(
                         checked = voiceAutoPunctuation,
                         onCheckedChange = {
                             voiceAutoPunctuation = it
