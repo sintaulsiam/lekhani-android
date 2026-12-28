@@ -135,7 +135,9 @@ fun EmojiPickerView(
     var sectionIndexToTab by remember { mutableStateOf<List<Int>>(emptyList()) }
     var tabToSectionIndex by remember { mutableStateOf<Map<Int, Int>>(emptyMap()) }
 
-    val recents by recentsManager.recentsFlow.collectAsState()
+    // Snapshot recents once per picker open so committing an emoji from Recents persists MRU
+    // immediately without shifting the visible grid under the user's thumb (Gboard/iOS behavior).
+    var recents by remember { mutableStateOf(recentsManager.recentsFlow.value) }
     val favorites by recentsManager.favoritesFlow.collectAsState()
     val catalogVersion by EmojiData.catalogVersion.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -536,6 +538,7 @@ fun EmojiPickerView(
                                     .clickable {
                                         onTapFeedback()
                                         recentsManager.removeRecent(popup.emoji)
+                                        recents = recents.filterNot { it == popup.emoji }
                                         actionPopup = null
                                     }
                                     .semantics {
@@ -636,6 +639,7 @@ fun EmojiPickerView(
                         .clickable {
                             onTapFeedback()
                             recentsManager.clearRecents()
+                            recents = emptyList()
                         }
                         .semantics {
                             contentDescription = if (isEnglish) "Clear recent emojis" else "সাম্প্রতিক ইমোজি মুছুন"
