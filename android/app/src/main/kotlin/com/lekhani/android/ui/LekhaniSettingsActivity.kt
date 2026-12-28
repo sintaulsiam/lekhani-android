@@ -1472,24 +1472,6 @@ private fun LayoutsTabContent(
             list = disabledSorted
         )
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            TextButton(onClick = { showResetLayoutsDialog = true }) {
-                Icon(
-                    imageVector = Icons.Filled.RestartAlt,
-                    contentDescription = null,
-                    modifier = Modifier.size(15.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = if (isEnglish) "Reset layout order" else "লেআউট ক্রম রিসেট করুন",
-                    fontSize = 12.sp,
-                )
-            }
-        }
-
         // Collapsible Optional Classic Slots
         val kbPrefs = remember { KeyboardPreferences.get(context) }
         var showClassicSlots by remember { mutableStateOf(kbPrefs.avroClassicLayoutEnabled || kbPrefs.lpsClassicLayoutEnabled) }
@@ -1576,6 +1558,35 @@ private fun LayoutsTabContent(
                         }
                     }
                 }
+            }
+        }
+
+        // Calm tonal footer action (matches Home footer style)
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .clickable { showResetLayoutsDialog = true }
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.RestartAlt,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (isEnglish) "Reset layout order" else "লেআউট ক্রম রিসেট করুন",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
 
