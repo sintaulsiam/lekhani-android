@@ -73,7 +73,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.viewinterop.AndroidView
+import com.lekhani.android.canvas.KeyboardCanvasView
+import com.lekhani.android.data.settings.KeyboardPreferences
+import com.lekhani.android.ffi.LekhaniLayoutType
+import com.lekhani.android.model.AvroPhoneticLayout
+import com.lekhani.android.model.EnglishQwertyLayout
+import com.lekhani.android.model.Key
+import com.lekhani.android.model.KeyAction
+import com.lekhani.android.ui.candidate.CandidateItem
+import com.lekhani.android.ui.candidate.CandidateStripCanvasView
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -651,48 +660,19 @@ fun ThemeEditorScreen(
                     )
                 }
             }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-            ) {
-                listOf(
-                    0 to (if (isEnglish) "Keys" else "কী"),
-                    1 to (if (isEnglish) "Carousel" else "ক্যারোসেল"),
-                    2 to (if (isEnglish) "Voice" else "ভয়েস"),
-                ).forEach { (idx, label) ->
-                    val sel = previewMode == idx
-                    Surface(
-                        onClick = { previewMode = idx },
-                        shape = CircleShape,
-                        color = if (sel) MaterialTheme.colorScheme.primaryContainer
-                        else MaterialTheme.colorScheme.surfaceContainerLow,
-                    ) {
-                        Text(
-                            text = label,
-                            fontSize = 10.5.sp,
-                            fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium,
-                            color = if (sel) MaterialTheme.colorScheme.onPrimaryContainer
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                        )
-                    }
-                }
-            }
-
-            // ── Base Switcher Chip + Live Contrast Pill ────────────────────
+            // ── Merged Compact Bar: Base Switcher + Mode Toggle + Contrast ─
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Surface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier
+                        .weight(1f, fill = false)
                         .clip(CircleShape)
                         .clickable { showBasePicker = true },
                 ) {
@@ -708,7 +688,7 @@ fun ThemeEditorScreen(
                             modifier = Modifier.size(13.dp),
                         )
                         Text(
-                            text = if (isEnglish) "Base: $baseLabelEn" else "বেস: $baseLabelBn",
+                            text = if (isEnglish) baseLabelEn else baseLabelBn,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -718,16 +698,52 @@ fun ThemeEditorScreen(
                     }
                 }
 
+                Spacer(modifier = Modifier.weight(1f))
+
+                // Compact preview mode segmented pill
+                Row(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .padding(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    listOf(
+                        0 to (if (isEnglish) "Keys" else "কী"),
+                        1 to (if (isEnglish) "Bar" else "বার"),
+                        2 to (if (isEnglish) "Mic" else "মাইক"),
+                    ).forEach { (idx, label) ->
+                        val sel = previewMode == idx
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(if (sel) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                                .clickable { previewMode = idx }
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 10.sp,
+                                fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (sel) MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
                 val badgeColor = if (isContrastOk) Color(0xFF15803D) else Color(0xFFC2410C)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Row(
                         modifier = Modifier
                             .clip(CircleShape)
                             .background(badgeColor.copy(alpha = 0.12f))
-                            .padding(horizontal = 9.dp, vertical = 4.dp),
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
@@ -735,11 +751,11 @@ fun ThemeEditorScreen(
                             imageVector = if (isContrastOk) Icons.Filled.Check else Icons.Filled.Warning,
                             contentDescription = null,
                             tint = badgeColor,
-                            modifier = Modifier.size(12.dp),
+                            modifier = Modifier.size(11.dp),
                         )
                         Text(
                             text = "${String.format(Locale.US, "%.1f", contrast)}:1",
-                            fontSize = 11.sp,
+                            fontSize = 10.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = badgeColor,
                         )
@@ -754,12 +770,12 @@ fun ThemeEditorScreen(
                             color = MaterialTheme.colorScheme.primaryContainer,
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
-                                Icon(Icons.Filled.Bolt, contentDescription = null, modifier = Modifier.size(12.dp))
-                                Text(if (isEnglish) "Fix" else "ঠিক", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                Icon(Icons.Filled.Bolt, contentDescription = null, modifier = Modifier.size(11.dp))
+                                Text(if (isEnglish) "Fix" else "ঠিক", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -1807,236 +1823,102 @@ private fun PinnedKeyboardPreview(
     onTokenTap: (ColorToken, Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val baseCorner = previewKeyCorner(theme.surfaceStyle, 6.dp)
-    val keyCorner = (baseCorner.value * cornerRadiusScale).coerceIn(2f, 13f).dp
-    val borderDp = borderWidthDp.coerceIn(0f, 3f).dp
-    val shape = RoundedCornerShape(keyCorner)
-    val rippleHue = (185f + tapCount * rippleHueStep) % 360f
-
-    fun keyBorder(xRatio: Float, isSpace: Boolean = false, isAction: Boolean = false): Modifier {
-        return when (lightChoice) {
-            LightModeChoice.STATIC -> {
-                val styleBorder = previewKeyBorder(theme, isSpace = isSpace, isAction = isAction)
-                when {
-                    theme.surfaceStyle == KeySurfaceStyle.NEUMORPHIC -> Modifier
-                    borderDp > 0.dp -> Modifier.border(borderDp, styleBorder?.brush ?: androidx.compose.ui.graphics.SolidColor(Color(theme.keyBorderColor)), shape)
-                    else -> Modifier
-                }
-            }
-            LightModeChoice.REACTIVE -> {
-                val active = tapXRatio >= 0f && abs(xRatio - tapXRatio) < 0.22f
-                if (active) {
-                    val waveColor = if (rippleHueStep <= 0.01f) Color(theme.accentColor)
-                    else Color.hsv(rippleHue, 0.85f, 0.96f)
-                    Modifier.border(1.5.dp, waveColor, shape)
-                } else if (borderDp > 0.dp) {
-                    Modifier.border(borderDp, Color(theme.keyBorderColor), shape)
-                } else Modifier
-            }
-            LightModeChoice.AMBIENT -> {
-                if (chromaStyle == ChromaStyle.CLEAN_MINIMAL || chromaStyle == ChromaStyle.LABEL_WAVE) {
-                    if (borderDp > 0.dp && chromaStyle != ChromaStyle.LABEL_WAVE) {
-                        Modifier.border(borderDp, Color(theme.keyBorderColor).copy(alpha = 0.5f), shape)
-                    } else Modifier
-                } else {
-                    val w = if (chromaStyle == ChromaStyle.AMBIENT_BREATHE) 0.9.dp else 1.4.dp
-                    Modifier.border(w, Color(ThemeChromaUtils.getColorAtPhase(chromaMode, phase, xRatio)), shape)
-                }
-            }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember(ctx) { KeyboardPreferences.get(ctx) }
+    val previewLayoutType = if (isEnglish) LekhaniLayoutType.ENGLISH else LekhaniLayoutType.AVRO
+    val previewLayout = remember(isEnglish) {
+        if (isEnglish) EnglishQwertyLayout.layout else AvroPhoneticLayout.layout
+    }
+    val sampleCandidates = remember(isEnglish) {
+        if (isEnglish) {
+            listOf(
+                CandidateItem(text = "lekhani", isPrimary = true),
+                CandidateItem(text = "bengali"),
+                CandidateItem(text = "typing"),
+                CandidateItem(text = "smart"),
+            )
+        } else {
+            listOf(
+                CandidateItem(text = "লেখনী", isPrimary = true),
+                CandidateItem(text = "বাংলা"),
+                CandidateItem(text = "টাইপিং"),
+                CandidateItem(text = "স্মার্ট"),
+            )
         }
     }
 
-    val r1 = if (isEnglish) listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p")
-    else listOf("দ", "ূ", "ী", "র", "ট", "এ", "ু", "ি", "ও", "প")
-    val r2 = if (isEnglish) listOf("a", "s", "d", "f", "g", "h", "j", "k", "l")
-    else listOf("া", "স", "ড", "ত", "গ", "হ", "জ", "ক", "ল")
-
-    Box(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(Color(theme.backgroundColor))
             .border(
                 width = 1.dp,
-                color = if (lightChoice == LightModeChoice.AMBIENT) {
-                    Color(ThemeChromaUtils.getColorAtPhase(chromaMode, phase, 0.5f)).copy(alpha = 0.55f)
-                } else {
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                },
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
                 shape = RoundedCornerShape(16.dp),
-            )
-            .clickable { onTokenTap(ColorToken.BACKGROUND, 0.5f) },
+            ),
     ) {
-        ThemeBackdropPreviewLayer(
-            theme = theme,
-            cornerRadius = 16.dp,
-            modifier = Modifier.matchParentSize(),
-        )
-        Column(
+        // Real hardware-accelerated CandidateStripCanvasView (pixel-identical to IME)
+        AndroidView(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            // Live Suggestion Strip Preview (tap to edit Strip BG)
-            val pStripBg = Color(theme.resolvedStripBgColor())
-            val pStripText = Color(theme.resolvedStripTextColor())
-            val pStripAccent = Color(theme.resolvedStripAccentColor())
-            val pWords = if (isEnglish) listOf("hello", "world", "lekhani") else listOf("বাংলা", "লেখা", "লেখনী")
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(28.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(pStripBg)
-                    .clickable { onTokenTap(ColorToken.STRIP_BG, 0.5f) }
-                    .padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                pWords.forEachIndexed { idx, word ->
-                    if (idx > 1 && theme.stripShowDividers) {
-                        Box(
-                            modifier = Modifier
-                                .width(1.dp)
-                                .height(12.dp)
-                                .background(pStripText.copy(alpha = 0.2f))
-                        )
-                    }
-                    val isPrimary = idx == 0
-                    val primaryPillMod = if (isPrimary) {
-                        when (theme.stripStyle) {
-                            StripStyle.PILL -> Modifier
-                                .clip(CircleShape)
-                                .background(pStripAccent.copy(alpha = 0.20f))
-                                .border(1.dp, pStripAccent.copy(alpha = 0.7f), CircleShape)
-                                .padding(horizontal = 10.dp, vertical = 2.dp)
-                            StripStyle.OUTLINE -> Modifier
-                                .clip(CircleShape)
-                                .border(1.dp, pStripAccent.copy(alpha = 0.75f), CircleShape)
-                                .padding(horizontal = 10.dp, vertical = 2.dp)
-                            StripStyle.UNDERLINE -> Modifier
-                                .drawBehind {
-                                    val barW = size.width * 0.72f
-                                    val barH = 2.dp.toPx()
-                                    drawRoundRect(
-                                        color = pStripAccent,
-                                        topLeft = Offset((size.width - barW) * 0.5f, size.height - barH),
-                                        size = androidx.compose.ui.geometry.Size(barW, barH),
-                                        cornerRadius = CornerRadius(barH * 0.5f, barH * 0.5f),
-                                    )
-                                }
-                                .padding(horizontal = 8.dp, vertical = 2.dp)
-                            StripStyle.FLAT -> Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                .height(44.dp),
+            factory = { viewCtx ->
+                CandidateStripCanvasView(viewCtx).apply {
+                    applyTheme(theme)
+                    setCandidates(sampleCandidates)
+                    onCandidateClick = { onTokenTap(ColorToken.STRIP_BG, 0.5f) }
+                    onShowToolbarClick = { onTokenTap(ColorToken.STRIP_BG, 0.5f) }
+                }
+            },
+            update = { strip ->
+                strip.applyTheme(theme)
+                strip.setCandidates(sampleCandidates)
+            },
+        )
+
+        // Real hardware-accelerated KeyboardCanvasView (pixel-identical to IME)
+        AndroidView(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(172.dp),
+            factory = { viewCtx ->
+                KeyboardCanvasView(viewCtx).apply {
+                    setNavBarBottomInsetPx(0)
+                    setLiveBottomChin(0f)
+                    setLiveHeightScale(0.76f)
+                    applyPreferences(prefs)
+                    applyTheme(theme)
+                    setMotionDemoPreview(true)
+                    setLayout(previewLayout, previewLayoutType, false)
+                    keyListener = object : KeyboardCanvasView.KeyListener {
+                        override fun onKey(key: Key, action: KeyAction) {
+                            when (action) {
+                                is KeyAction.Shift -> onTokenTap(ColorToken.SHIFT, 0.08f)
+                                is KeyAction.Space -> onTokenTap(ColorToken.SPACE, 0.5f)
+                                is KeyAction.Enter -> onTokenTap(ColorToken.ACCENT, 0.92f)
+                                is KeyAction.Backspace -> onTokenTap(ColorToken.SPECIAL, 0.88f)
+                                else -> onTokenTap(ColorToken.KEY, 0.5f)
+                            }
                         }
-                    } else {
-                        Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                    }
-                    Box(modifier = primaryPillMod, contentAlignment = Alignment.Center) {
-                        Text(
-                            text = word,
-                            color = if (isPrimary && theme.stripStyle == StripStyle.PILL) pStripAccent else pStripText,
-                            fontSize = 11.sp,
-                            fontWeight = if (isPrimary) FontWeight.SemiBold else FontWeight.Normal,
-                            maxLines = 1,
-                        )
+                        override fun onSpaceSwipe(direction: Int) {}
+                        override fun onSpaceLongPress() {}
+                        override fun onGlideGesture(keys: List<String>) {}
+                        override fun onCursorMove(deltaChars: Int) {}
+                        override fun onSwipeDelete(wordCount: Int) {}
+                        override fun onSwipeDeletePreview(wordCount: Int) {}
+                        override fun onFormFactorChange(newFormFactor: KeyboardPreferences.FormFactor) {}
                     }
                 }
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                r1.forEachIndexed { idx, ch ->
-                    val x = idx.toFloat() / (r1.size - 1).coerceAtLeast(1)
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(34.dp)
-                            .clip(shape)
-                            .background(previewKeyBrush(theme, Color(theme.keyNormalColor)))
-                            .then(keyBorder(x))
-                            .clickable { onTokenTap(ColorToken.KEY, x) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(ch, color = Color(theme.labelColor), fontSize = 13.sp)
-                    }
-                }
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                r2.forEachIndexed { idx, ch ->
-                    val x = idx.toFloat() / (r2.size - 1).coerceAtLeast(1)
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(34.dp)
-                            .clip(shape)
-                            .background(previewKeyBrush(theme, Color(theme.keyNormalColor)))
-                            .then(keyBorder(x))
-                            .clickable { onTokenTap(ColorToken.KEY, x) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(ch, color = Color(theme.labelColor), fontSize = 13.sp)
-                    }
-                }
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(
-                    modifier = Modifier
-                        .weight(1.4f)
-                        .height(34.dp)
-                        .clip(shape)
-                        .background(previewKeyBrush(theme, Color(theme.keyShiftColor)))
-                        .then(keyBorder(0.05f, isAction = true))
-                        .clickable { onTokenTap(ColorToken.SHIFT, 0.05f) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("?123", color = Color(theme.labelDimColor), fontSize = 10.5.sp)
-                }
-                Box(
-                    modifier = Modifier
-                        .weight(3.8f)
-                        .height(34.dp)
-                        .clip(shape)
-                        .background(previewKeyBrush(theme, Color(theme.keySpaceColor)))
-                        .then(keyBorder(0.5f, isSpace = true))
-                        .clickable { onTokenTap(ColorToken.SPACE, 0.5f) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(if (isEnglish) "Space" else "স্পেস", color = Color(theme.labelColor), fontSize = 11.sp)
-                }
-                Box(
-                    modifier = Modifier
-                        .weight(1.0f)
-                        .height(34.dp)
-                        .clip(shape)
-                        .background(previewKeyBrush(theme, Color(theme.keyHasantaColor)))
-                        .then(keyBorder(0.8f))
-                        .clickable { onTokenTap(ColorToken.SPECIAL, 0.8f) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(if (isEnglish) "." else "।", color = Color(theme.accentColor), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                }
-                Box(
-                    modifier = Modifier
-                        .weight(1.4f)
-                        .height(34.dp)
-                        .clip(shape)
-                        .background(previewKeyBrush(theme, Color(theme.accentColor)))
-                        .clickable { onTokenTap(ColorToken.ACCENT, 0.95f) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "↵",
-                        color = ThemeContrastUtils.bestForeground(Color(theme.accentColor)),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
-        }
+            },
+            update = { kb ->
+                kb.setNavBarBottomInsetPx(0)
+                kb.setLiveBottomChin(0f)
+                kb.applyPreferences(prefs)
+                kb.applyTheme(theme)
+                kb.setLayout(previewLayout, previewLayoutType, false)
+            },
+        )
     }
 }
 
