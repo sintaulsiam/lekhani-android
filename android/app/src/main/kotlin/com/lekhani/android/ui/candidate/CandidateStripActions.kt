@@ -1,8 +1,6 @@
 package com.lekhani.android.ui.candidate
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -121,10 +119,9 @@ internal fun CandidateSelectionStrip(
         modifier = Modifier
             .fillMaxWidth()
             .height(StripHeight)
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 6.dp),
+            .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         SelectionActionButton(
             icon = Icons.Filled.ContentCut,
@@ -144,25 +141,53 @@ internal fun CandidateSelectionStrip(
             theme = theme,
             onClick = state.onPaste,
         )
-        SelectionActionButton(
+        Spacer(modifier = Modifier.weight(1f))
+        SelectionIconButton(
             icon = Icons.Filled.SelectAll,
-            label = if (isEnglish) "Select All" else "সব নির্বাচন",
+            contentDescription = if (isEnglish) "Select All" else "সব নির্বাচন",
             theme = theme,
             onClick = state.onSelectAll,
         )
-        SelectionActionButton(
+        SelectionIconButton(
             icon = Icons.Filled.Delete,
-            label = if (isEnglish) "Delete" else "মুছুন",
+            contentDescription = if (isEnglish) "Delete" else "মুছুন",
             theme = theme,
             isDestructive = true,
             onClick = state.onDelete,
         )
-        SelectionActionButton(
+        SelectionIconButton(
             icon = Icons.Filled.Close,
-            label = if (isEnglish) "Deselect" else "বাতিল",
+            contentDescription = if (isEnglish) "Deselect" else "বাতিল",
             theme = theme,
             onClick = state.onDeselect,
         )
+    }
+}
+
+@Composable
+private fun SelectionIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    theme: KeyboardTheme,
+    onClick: () -> Unit,
+    isDestructive: Boolean = false,
+) {
+    val activeColor = if (isDestructive) Color(0xFFFF5252) else Color(theme.accentColor)
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(10.dp),
+        color = Color(theme.keyNormalColor),
+        border = BorderStroke(1.dp, activeColor.copy(alpha = 0.25f)),
+        modifier = Modifier.size(32.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = activeColor,
+                modifier = Modifier.size(16.dp),
+            )
+        }
     }
 }
 
