@@ -1,7 +1,11 @@
 package com.lekhani.android.ui
 
+import android.app.Activity
 import android.os.Build
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -10,12 +14,106 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.WindowCompat
-import android.app.Activity
 import com.lekhani.android.data.settings.KeyboardPreferences
 import com.lekhani.android.theme.KeyboardTheme
+
+/**
+ * Derive a harmonious tonal accent by shifting the HSV hue of [seedArgb]
+ * while keeping saturation and value within a calm, legible range.
+ */
+private fun deriveHarmoniousAccent(
+    seedArgb: Int,
+    hueShiftDegrees: Float,
+    isDark: Boolean,
+): Color {
+    val hsl = FloatArray(3)
+    ColorUtils.colorToHSL(seedArgb, hsl)
+    hsl[0] = (hsl[0] + hueShiftDegrees + 360f) % 360f
+    // Keep neutral/monochrome themes calm instead of injecting arbitrary saturated hues
+    if (hsl[1] < 0.08f) {
+        hsl[1] = 0.08f
+    } else {
+        hsl[1] = hsl[1].coerceIn(0.32f, 0.72f)
+    }
+    hsl[2] = if (isDark) hsl[2].coerceIn(0.68f, 0.78f) else hsl[2].coerceIn(0.34f, 0.44f)
+    return Color(ColorUtils.HSLToColor(hsl))
+}
+
+/**
+ * Bengali-safe Material 3 typography with generous line heights so
+ * vowel signs (কার), ref (রেফ), and conjunct ascenders/descenders never clip.
+ */
+private val LekhaniTypography = Typography(
+    headlineSmall = TextStyle(
+        fontSize = 24.sp,
+        lineHeight = 34.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = (-0.2).sp,
+    ),
+    titleLarge = TextStyle(
+        fontSize = 20.sp,
+        lineHeight = 30.sp,
+        fontWeight = FontWeight.SemiBold,
+    ),
+    titleMedium = TextStyle(
+        fontSize = 16.sp,
+        lineHeight = 25.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.1.sp,
+    ),
+    titleSmall = TextStyle(
+        fontSize = 14.sp,
+        lineHeight = 22.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.1.sp,
+    ),
+    bodyLarge = TextStyle(
+        fontSize = 16.sp,
+        lineHeight = 25.sp,
+        fontWeight = FontWeight.Normal,
+    ),
+    bodyMedium = TextStyle(
+        fontSize = 14.sp,
+        lineHeight = 22.sp,
+        fontWeight = FontWeight.Normal,
+    ),
+    bodySmall = TextStyle(
+        fontSize = 12.sp,
+        lineHeight = 19.sp,
+        fontWeight = FontWeight.Normal,
+    ),
+    labelLarge = TextStyle(
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        fontWeight = FontWeight.Medium,
+    ),
+    labelMedium = TextStyle(
+        fontSize = 12.sp,
+        lineHeight = 18.sp,
+        fontWeight = FontWeight.Medium,
+    ),
+    labelSmall = TextStyle(
+        fontSize = 11.sp,
+        lineHeight = 16.sp,
+        fontWeight = FontWeight.Medium,
+    ),
+)
+
+private val LekhaniShapes = Shapes(
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp),
+)
 
 @Composable
 fun LekhaniAppTheme(
@@ -45,25 +143,33 @@ fun LekhaniAppTheme(
             )
             val isAccentLight = onPrimaryColor != Color.White
 
+            val secondaryAccent = deriveHarmoniousAccent(theme.accentColor, 34f, isDark = shouldUseDark)
+            val tertiaryAccent = deriveHarmoniousAccent(theme.accentColor, -34f, isDark = shouldUseDark)
+
             if (shouldUseDark) {
                 val baseBg = Color(0xFF0B0D11)
                 val solidPrimaryContainer = Color(
-                    androidx.core.graphics.ColorUtils.blendARGB(0xFF12151B.toInt(), theme.accentColor, 0.22f)
+                    ColorUtils.blendARGB(0xFF12151B.toInt(), theme.accentColor, 0.22f)
                 )
-                val secondaryAccent = Color(0xFF38BDF8)
+                val solidSecondaryContainer = Color(
+                    ColorUtils.blendARGB(0xFF12151B.toInt(), secondaryAccent.toArgb(), 0.20f)
+                )
+                val solidTertiaryContainer = Color(
+                    ColorUtils.blendARGB(0xFF12151B.toInt(), tertiaryAccent.toArgb(), 0.20f)
+                )
                 darkColorScheme(
                     primary = primaryColor,
                     onPrimary = onPrimaryColor,
                     primaryContainer = solidPrimaryContainer,
                     onPrimaryContainer = if (isAccentLight) Color(0xFFF1F5F9) else primaryColor,
                     secondary = secondaryAccent,
-                    onSecondary = Color(0xFF052436),
-                    secondaryContainer = Color(0xFF142A3A),
-                    onSecondaryContainer = Color(0xFFBAE6FD),
-                    tertiary = Color(0xFFA78BFA),
-                    onTertiary = Color(0xFF251247),
-                    tertiaryContainer = Color(0xFF2A1D47),
-                    onTertiaryContainer = Color(0xFFDDD6FE),
+                    onSecondary = Color(0xFF071A24),
+                    secondaryContainer = solidSecondaryContainer,
+                    onSecondaryContainer = Color(0xFFE6F0F8),
+                    tertiary = tertiaryAccent,
+                    onTertiary = Color(0xFF1D1029),
+                    tertiaryContainer = solidTertiaryContainer,
+                    onTertiaryContainer = Color(0xFFEDE8F8),
                     error = Color(0xFFF87171),
                     onError = Color(0xFF450A0A),
                     errorContainer = Color(0xFF3B1518),
@@ -83,23 +189,49 @@ fun LekhaniAppTheme(
                     outlineVariant = Color(0xFF252C38),
                 )
             } else {
+                val baseCanvas = Color(ColorUtils.blendARGB(0xFFF4F6F5.toInt(), theme.accentColor, 0.03f))
+                val solidPrimaryContainer = Color(
+                    ColorUtils.blendARGB(0xFFFFFFFF.toInt(), theme.accentColor, 0.14f)
+                )
+                val solidSecondaryContainer = Color(
+                    ColorUtils.blendARGB(0xFFFFFFFF.toInt(), secondaryAccent.toArgb(), 0.13f)
+                )
+                val solidTertiaryContainer = Color(
+                    ColorUtils.blendARGB(0xFFFFFFFF.toInt(), tertiaryAccent.toArgb(), 0.13f)
+                )
+                val onContainerInk = Color(
+                    ColorUtils.blendARGB(0xFF0F172A.toInt(), theme.accentColor, 0.45f)
+                )
                 lightColorScheme(
                     primary = primaryColor,
                     onPrimary = onPrimaryColor,
-                    primaryContainer = primaryColor.copy(alpha = 0.14f),
-                    onPrimaryContainer = if (isAccentLight) Color(0xFF0F172A) else primaryColor,
-                    secondary = Color(0xFF0284C7),
+                    primaryContainer = solidPrimaryContainer,
+                    onPrimaryContainer = if (isAccentLight) Color(0xFF0F172A) else onContainerInk,
+                    secondary = secondaryAccent,
                     onSecondary = Color.White,
-                    secondaryContainer = Color(0xFFE0F2FE),
-                    onSecondaryContainer = Color(0xFF034466),
-                    surface = Color(0xFFFFFFFF),
+                    secondaryContainer = solidSecondaryContainer,
+                    onSecondaryContainer = Color(0xFF0F172A),
+                    tertiary = tertiaryAccent,
+                    onTertiary = Color.White,
+                    tertiaryContainer = solidTertiaryContainer,
+                    onTertiaryContainer = Color(0xFF0F172A),
+                    error = Color(0xFFDC2626),
+                    onError = Color.White,
+                    errorContainer = Color(0xFFFEE2E2),
+                    onErrorContainer = Color(0xFF7F1D1D),
+                    surface = baseCanvas,
                     onSurface = Color(0xFF0F172A),
-                    background = Color(0xFFFFFFFF),
+                    background = baseCanvas,
                     onBackground = Color(0xFF0F172A),
+                    surfaceContainerLowest = Color(0xFFFFFFFF),
+                    surfaceContainerLow = Color(0xFFFFFFFF),
+                    surfaceContainer = Color(ColorUtils.blendARGB(0xFFEEF2F0.toInt(), theme.accentColor, 0.03f)),
+                    surfaceContainerHigh = Color(ColorUtils.blendARGB(0xFFE6ECE9.toInt(), theme.accentColor, 0.04f)),
+                    surfaceContainerHighest = Color(ColorUtils.blendARGB(0xFFDBE3DF.toInt(), theme.accentColor, 0.05f)),
                     surfaceVariant = Color(0xFFF1F5F9),
                     onSurfaceVariant = Color(0xFF475569),
                     outline = Color(0xFFE2E8F0),
-                    outlineVariant = Color(0xFFEEF2F6)
+                    outlineVariant = Color(0xFFD5DDD9),
                 )
             }
         } else if (appThemeMode == KeyboardPreferences.AppThemeMode.DYNAMIC
@@ -180,6 +312,8 @@ fun LekhaniAppTheme(
 
     MaterialTheme(
         colorScheme = colorScheme,
+        typography = LekhaniTypography,
+        shapes = LekhaniShapes,
         content = content
     )
 }
