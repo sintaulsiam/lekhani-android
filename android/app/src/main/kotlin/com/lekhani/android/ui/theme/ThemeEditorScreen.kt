@@ -236,6 +236,29 @@ fun ThemeEditorScreen(
 
     var lastTappedXRatio by remember { mutableFloatStateOf(-1f) }
     var tapCount by remember { mutableIntStateOf(0) }
+    val editorCtx = androidx.compose.ui.platform.LocalContext.current
+    val globalPrefsForSnapshot = remember(editorCtx) { KeyboardPreferences.get(editorCtx) }
+    val origWallpaperEnabled = remember { globalPrefsForSnapshot.wallpaperEnabled }
+    val origWallpaperUri = remember { globalPrefsForSnapshot.customWallpaperUri }
+    val origWallpaperOpacity = remember { globalPrefsForSnapshot.wallpaperOpacity }
+    val origWallpaperDim = remember { globalPrefsForSnapshot.wallpaperDim }
+    val origWallpaperBlur = remember { globalPrefsForSnapshot.wallpaperBlur }
+    val origWallpaperZoom = remember { globalPrefsForSnapshot.wallpaperZoom }
+    var editorWallpaperDirty by remember { mutableStateOf(false) }
+    var editorDidSave by remember { mutableStateOf(false) }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            if (!editorDidSave && editorWallpaperDirty) {
+                globalPrefsForSnapshot.wallpaperEnabled = origWallpaperEnabled
+                globalPrefsForSnapshot.customWallpaperUri = origWallpaperUri
+                globalPrefsForSnapshot.wallpaperOpacity = origWallpaperOpacity
+                globalPrefsForSnapshot.wallpaperDim = origWallpaperDim
+                globalPrefsForSnapshot.wallpaperBlur = origWallpaperBlur
+                globalPrefsForSnapshot.wallpaperZoom = origWallpaperZoom
+            }
+        }
+    }
+
     var previewMode by remember { mutableIntStateOf(0) } // 0 = Keyboard, 1 = Carousel, 2 = Voice
     var previewEnglish by remember(isEnglish) { mutableStateOf(isEnglish) }
     val undoStack = remember { androidx.compose.runtime.mutableStateListOf<KeyboardTheme>() }
@@ -413,6 +436,7 @@ fun ThemeEditorScreen(
         nameBengali.trim() != initialTheme.nameBengali.trim() ||
         author.trim() != initialTheme.author.trim() ||
         description.trim() != initialTheme.description.trim() ||
+        tagsRaw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.take(8) != initialTheme.tags ||
         (lightChoice != LightModeChoice.STATIC) != initialTheme.isRgbChroma ||
         (lightChoice == LightModeChoice.AMBIENT && chromaMode != initialTheme.chromaMode) ||
         (lightChoice == LightModeChoice.AMBIENT && chromaStyle != initialTheme.chromaStyle)
@@ -599,7 +623,10 @@ fun ThemeEditorScreen(
                     }
                     Spacer(modifier = Modifier.width(2.dp))
                     Button(
-                        onClick = { onSave(previewThemeSnapshot) },
+                        onClick = {
+                            editorDidSave = true
+                            onSave(previewThemeSnapshot)
+                        },
                         shape = CircleShape,
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
                         modifier = Modifier.height(34.dp),
@@ -1590,7 +1617,7 @@ fun ThemeEditorScreen(
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                         if (showEditorEffectsSheet) {
                             EffectsPickerSheet(
-                                theme = buildCurrentTheme(),
+                                theme = previewThemeSnapshot,
                                 prefs = editorEffectsPrefs,
                                 selectedEffectsMask = pressEffectsMask,
                                 isEnglish = isEnglish,
@@ -1615,6 +1642,7 @@ fun ThemeEditorScreen(
                                         )
                                     }
                                     if (!copied.isNullOrBlank()) {
+                                        editorWallpaperDirty = true
                                         editorEffectsPrefs.customWallpaperUri = copied
                                         editorEffectsPrefs.wallpaperEnabled = true
                                         editorWallpaperUri = copied
@@ -1672,9 +1700,11 @@ fun ThemeEditorScreen(
                                 isEnglish = isEnglish,
                                 onPickImage = { editorWpLauncher.launch("image/*") },
                                 onWallpaperRemoved = {
+                                    editorWallpaperDirty = true
                                     editorWallpaperUri = ""
                                 },
                                 onChanged = {
+                                    editorWallpaperDirty = true
                                     if (editorEffectsPrefs.wallpaperEnabled && editorEffectsPrefs.customWallpaperUri.isNotBlank()) {
                                         editorWallpaperUri = editorEffectsPrefs.customWallpaperUri
                                         editorWallpaperOpacity = editorEffectsPrefs.wallpaperOpacity
@@ -1811,32 +1841,6 @@ fun ThemeEditorScreen(
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(12.dp),
                             )
-                            val canResetStripToken = (activeToken == ColorToken.STRIP_BG && stripBgColor != 0) ||
-                                (activeToken == ColorToken.STRIP_TEXT && stripTextColor != 0) ||
-                                (activeToken == ColorToken.STRIP_ACCENT && stripAccentColor != 0)
-                            if (canResetStripToken) {
-                                Surface(
-                                    onClick = {
-                                        pushUndoSnapshot(previewThemeSnapshot)
-                                        when (activeToken) {
-                                            ColorToken.STRIP_BG -> stripBgColor = 0
-                                            ColorToken.STRIP_TEXT -> stripTextColor = 0
-                                            ColorToken.STRIP_ACCENT -> stripAccentColor = 0
-                                            else -> Unit
-                                        }
-                                    },
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                ) {
-                                    Text(
-                                        text = if (isEnglish) "Auto" else "অটো",
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                                    )
-                                }
-                            }
                         }
                         OutlinedTextField(
                             value = description,
