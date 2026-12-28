@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    res/xml/ime_method.xml — Universal Single-Subtype IME Metadata
+    res/xml/ime_method.xml — Explicit Bilingual IME Subtype Metadata
 
-    Declares a single locale-less keyboard subtype with overridesImplicitlyEnabledSubtype="true"
-    so stock Android and OEM skins (Pixel, Samsung One UI, Xiaomi HyperOS/MIUI, OnePlus OxygenOS)
-    consistently display one clean Lekhani entry regardless of system language.
-    All 7 Bengali/English layouts are managed internally by Lekhani's switcher.
+    Declares explicit en_US and bn_BD keyboard subtypes with overridesImplicitlyEnabledSubtype="false"
+    so stock Android and OEM skins (including Xiaomi HyperOS/MIUI "Choose input method" picker,
+    Samsung One UI, Pixel, and OxygenOS) always list Lekhani alongside Gboard and Borno.
+    All 7 Bengali/English layouts remain managed internally by Lekhani's switcher.
     LekhaniSpellCheckerService declares its own locale metadata in @xml/spellchecker.
 -->
 <input-method
@@ -16,10 +16,21 @@
     android:isVrOnly="false">
 
     <subtype
-        android:label="@string/subtype_bilingual"
+        android:label="@string/subtype_english"
+        android:imeSubtypeLocale="en_US"
+        android:languageTag="en-US"
         android:imeSubtypeMode="keyboard"
         android:isAsciiCapable="true"
         android:isAuxiliary="false"
-        android:overridesImplicitlyEnabledSubtype="true" />
+        android:overridesImplicitlyEnabledSubtype="false" />
+
+    <subtype
+        android:label="@string/subtype_bengali"
+        android:imeSubtypeLocale="bn_BD"
+        android:languageTag="bn-BD"
+        android:imeSubtypeMode="keyboard"
+        android:isAsciiCapable="false"
+        android:isAuxiliary="false"
+        android:overridesImplicitlyEnabledSubtype="false" />
 
 </input-method>
