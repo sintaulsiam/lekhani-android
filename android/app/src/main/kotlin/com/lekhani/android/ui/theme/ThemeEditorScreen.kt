@@ -473,8 +473,14 @@ fun ThemeEditorScreen(
     val isContrastOk = contrast >= 4.5
     val previewThemeSnapshot = remember(
         bgColor, keyColor, shiftColor, spaceColor, specialColor, borderColor,
-        labelColor, labelDimColor, accentColor, surfaceStyle, lightChoice, chromaMode, chromaStyle,
-        cornerRadiusScale, borderWidthDp, rippleHueStep, rippleStyle,
+        labelColor, labelDimColor, accentColor, rippleColor, glideStrokeColor, glideGlowColor,
+        surfaceStyle, lightChoice, chromaMode, chromaStyle,
+        cornerRadiusScale, borderWidthDp, rippleRadiusScale, rippleDurationMs, rippleHueStep, rippleStyle,
+        pressEffectsMask, isFlat, keyShadowDp, bgGradStart, bgGradEnd, bgGradAngle,
+        chromaSpeedScale, glowIntensity, artworkOpacity, glassOpacity,
+        editorWallpaperUri, editorWallpaperOpacity, editorWallpaperDim, editorWallpaperBlur, editorWallpaperZoom,
+        stripBgColor, stripTextColor, stripAccentColor, stripStyle, stripShowDividers,
+        nameEnglish, nameBengali, author, description, tagsRaw,
     ) {
         buildCurrentTheme()
     }
@@ -1874,6 +1880,7 @@ private fun PinnedKeyboardPreview(
             update = { strip ->
                 strip.applyTheme(theme)
                 strip.setCandidates(sampleCandidates)
+                strip.invalidate()
             },
         )
 
@@ -1914,9 +1921,8 @@ private fun PinnedKeyboardPreview(
             update = { kb ->
                 kb.setNavBarBottomInsetPx(0)
                 kb.setLiveBottomChin(0f)
-                kb.applyPreferences(prefs)
                 kb.applyTheme(theme)
-                kb.setLayout(previewLayout, previewLayoutType, false)
+                kb.invalidate()
             },
         )
     }
