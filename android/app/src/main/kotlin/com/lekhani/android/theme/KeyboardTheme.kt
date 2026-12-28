@@ -1609,6 +1609,9 @@ object ThemeRegistry {
         surfaceStyle = KeySurfaceStyle.NEUMORPHIC,
         cornerRadiusScale = 1.2f,
         borderWidthDp = 0f,
+        stripBgColor = 0xFFDCE1EA.toInt(),
+        stripTextColor = 0xFF2B313C.toInt(),
+        stripAccentColor = 0xFF2563EB.toInt(),
     )
 
     val THEME_NEUMORPHIC_DARK = KeyboardTheme(
@@ -1632,6 +1635,9 @@ object ThemeRegistry {
         surfaceStyle = KeySurfaceStyle.NEUMORPHIC,
         cornerRadiusScale = 1.2f,
         borderWidthDp = 0f,
+        stripBgColor = 0xFF1B1E25.toInt(),
+        stripTextColor = 0xFFE4E8F0.toInt(),
+        stripAccentColor = 0xFF38BDF8.toInt(),
     )
 
     val THEME_CERAMIC_IVORY = KeyboardTheme(
@@ -2045,6 +2051,9 @@ object ThemeRegistry {
         isDark = false,
         category = ThemeCategory.MATERIALS,
         surfaceStyle = KeySurfaceStyle.CLAYMORPHIC,
+        stripBgColor = 0xFFF4DAC7.toInt(),
+        stripTextColor = 0xFF4A2B1E.toInt(),
+        stripAccentColor = 0xFFC2410C.toInt(),
     )
 
     val THEME_GUMDROP = KeyboardTheme(
@@ -2088,6 +2097,9 @@ object ThemeRegistry {
         borderWidthDp = 0.7f,
         category = ThemeCategory.MATERIALS,
         surfaceStyle = KeySurfaceStyle.TYPEWRITER,
+        stripBgColor = 0xFFBFB7A5.toInt(),
+        stripTextColor = 0xFF1C1C1C.toInt(),
+        stripAccentColor = 0xFF8B6508.toInt(),
     )
 
     val THEME_ART_DECO = KeyboardTheme(
@@ -2151,6 +2163,9 @@ object ThemeRegistry {
         isDark = true,
         category = ThemeCategory.AESTHETIC,
         surfaceStyle = KeySurfaceStyle.ART_DECO,
+        stripBgColor = 0xFF132A45.toInt(),
+        stripTextColor = 0xFFF8F0D8.toInt(),
+        stripAccentColor = 0xFFE3B83B.toInt(),
     )
 
     val THEME_MIDNIGHT_RUNE = KeyboardTheme(
@@ -2839,6 +2854,9 @@ object ThemeRegistry {
         isDark = false,
         category = ThemeCategory.CLASSIC,
         keyShadowDp = 2f,
+        stripBgColor = 0xFFDFE5EA.toInt(),
+        stripTextColor = 0xFF0F172A.toInt(),
+        stripAccentColor = 0xFF0F766E.toInt(),
     )
 
     val THEME_CUPERTINO_SLATE = KeyboardTheme(
@@ -3238,6 +3256,9 @@ object ThemeRegistry {
         isDark = false,
         category = ThemeCategory.CONTRAST_NATURE,
         keyShadowDp = 2f,
+        stripBgColor = 0xFFEEF2F6.toInt(),
+        stripTextColor = 0xFF13161E.toInt(),
+        stripAccentColor = 0xFF334155.toInt(),
     )
 
     val THEME_BLUE_HYDRANGEA = KeyboardTheme(
@@ -3688,6 +3709,9 @@ object ThemeRegistry {
         borderWidthDp = 1.1f,
         category = ThemeCategory.BENGALI_HERITAGE,
         keyShadowDp = 1.6f,
+        stripBgColor = 0xFF065F46.toInt(),
+        stripTextColor = 0xFFFFFBEB.toInt(),
+        stripAccentColor = 0xFFFBBF24.toInt(),
     )
 
     val THEME_MONSOON_SHRABAN = KeyboardTheme(

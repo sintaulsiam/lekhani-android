@@ -197,11 +197,22 @@ fun CandidateStripView(
     )
 
     val stripBgColor = Color(theme.resolvedStripBgColor())
+    val stripHairlineColor = Color(theme.resolvedStripTextColor()).copy(alpha = 0.14f)
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(animatedStripHeight)
-            .background(stripBgColor),
+            .background(stripBgColor)
+            .drawBehind {
+                val stroke = (0.75.dp.toPx()).coerceAtLeast(1f)
+                val y = size.height - stroke * 0.5f
+                drawLine(
+                    color = stripHairlineColor,
+                    start = androidx.compose.ui.geometry.Offset(0f, y),
+                    end = androidx.compose.ui.geometry.Offset(size.width, y),
+                    strokeWidth = stroke,
+                )
+            },
     ) {
         val mode = CandidateStripMode.resolve(
             state = state,

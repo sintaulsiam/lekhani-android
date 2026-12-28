@@ -68,6 +68,9 @@ class CandidateStripCanvasView(context: Context) : View(context) {
     private val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeWidth = 1f * density
     }
+    private val hairlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        strokeWidth = (0.75f * density).coerceAtLeast(1f)
+    }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
         textAlign = Paint.Align.CENTER
         textSize = 15.5f * density
@@ -174,6 +177,7 @@ class CandidateStripCanvasView(context: Context) : View(context) {
         primaryUnderlinePaint.color = stripAccentColor
         pressedPillPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(stripTextColor, 0x1A)
         dividerPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(stripTextColor, 0x18)
+        hairlinePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(stripTextColor, 0x24)
         textPaint.color = stripTextColor
         primaryTextPaint.color = when (activeStripStyle) {
             StripStyle.PILL -> {
@@ -425,6 +429,12 @@ class CandidateStripCanvasView(context: Context) : View(context) {
         val w = width.toFloat()
         val h = height.toFloat()
         canvas.drawRect(0f, 0f, w, h, bgPaint)
+        // Subtle bottom hairline separates the strip from flat/OLED/neumorphic keyboards
+        // without altering pure black OLED pixels.
+        if (bgPaint.color != android.graphics.Color.TRANSPARENT) {
+            val lineY = h - hairlinePaint.strokeWidth * 0.5f
+            canvas.drawLine(0f, lineY, w, lineY, hairlinePaint)
+        }
 
         if (slotCount == 0) return
 
