@@ -1,6 +1,8 @@
 package com.lekhani.android.ui.candidate
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -119,9 +121,10 @@ internal fun CandidateSelectionStrip(
         modifier = Modifier
             .fillMaxWidth()
             .height(StripHeight)
-            .padding(horizontal = 4.dp),
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceEvenly,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         SelectionActionButton(
             icon = Icons.Filled.ContentCut,
@@ -198,6 +201,9 @@ private fun SelectionActionButton(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color(theme.labelColor),
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
