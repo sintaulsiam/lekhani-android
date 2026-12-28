@@ -237,6 +237,7 @@ fun ThemeEditorScreen(
     var lastTappedXRatio by remember { mutableFloatStateOf(-1f) }
     var tapCount by remember { mutableIntStateOf(0) }
     var previewMode by remember { mutableIntStateOf(0) } // 0 = Keyboard, 1 = Carousel, 2 = Voice
+    var previewEnglish by remember(isEnglish) { mutableStateOf(isEnglish) }
     val undoStack = remember { androidx.compose.runtime.mutableStateListOf<KeyboardTheme>() }
 
     fun pushUndoSnapshot(snapshot: KeyboardTheme) {
@@ -273,6 +274,20 @@ fun ThemeEditorScreen(
         rippleHueStep = source.rippleHueStep
         rippleStyle = source.rippleStyle
         pressEffectsMask = source.pressEffectsMask
+        isFlat = source.isFlat
+        keyShadowDp = source.keyShadowDp
+        bgGradStart = source.bgGradStart
+        bgGradEnd = source.bgGradEnd
+        bgGradAngle = source.bgGradAngle
+        chromaSpeedScale = source.chromaSpeedScale
+        glowIntensity = source.glowIntensity
+        artworkOpacity = source.artworkOpacity
+        glassOpacity = source.glassOpacity
+        editorWallpaperUri = source.wallpaperUri
+        editorWallpaperOpacity = source.wallpaperOpacity
+        editorWallpaperDim = source.wallpaperDim
+        editorWallpaperBlur = source.wallpaperBlur
+        editorWallpaperZoom = source.wallpaperZoom
         lightChoice = when {
             !source.isRgbChroma -> LightModeChoice.STATIC
             source.chromaMode == ChromaMode.REACTIVE_RIPPLE -> LightModeChoice.REACTIVE
@@ -370,13 +385,37 @@ fun ThemeEditorScreen(
         surfaceStyle != initialTheme.surfaceStyle ||
         abs(cornerRadiusScale - initialTheme.cornerRadiusScale) > 0.01f ||
         abs(borderWidthDp - initialTheme.borderWidthDp) > 0.01f ||
+        abs(rippleRadiusScale - initialTheme.rippleRadiusScale) > 0.01f ||
+        rippleDurationMs != initialTheme.rippleDurationMs ||
+        abs(rippleHueStep - initialTheme.rippleHueStep) > 0.1f ||
+        rippleStyle != initialTheme.rippleStyle ||
         pressEffectsMask != initialTheme.pressEffectsMask ||
+        isFlat != initialTheme.isFlat ||
+        abs(keyShadowDp - initialTheme.keyShadowDp) > 0.05f ||
+        bgGradStart != initialTheme.bgGradStart ||
+        bgGradEnd != initialTheme.bgGradEnd ||
+        abs(bgGradAngle - initialTheme.bgGradAngle) > 0.5f ||
+        abs(chromaSpeedScale - initialTheme.chromaSpeedScale) > 0.01f ||
+        abs(glowIntensity - initialTheme.glowIntensity) > 0.01f ||
+        abs(artworkOpacity - initialTheme.artworkOpacity) > 0.01f ||
+        abs(glassOpacity - initialTheme.glassOpacity) > 0.01f ||
+        editorWallpaperUri != initialTheme.wallpaperUri ||
+        abs(editorWallpaperOpacity - initialTheme.wallpaperOpacity) > 0.01f ||
+        abs(editorWallpaperDim - initialTheme.wallpaperDim) > 0.01f ||
+        abs(editorWallpaperBlur - initialTheme.wallpaperBlur) > 0.01f ||
+        abs(editorWallpaperZoom - initialTheme.wallpaperZoom) > 0.01f ||
         stripBgColor != initialTheme.stripBgColor ||
         stripTextColor != initialTheme.stripTextColor ||
         stripAccentColor != initialTheme.stripAccentColor ||
         stripStyle != initialTheme.stripStyle ||
         stripShowDividers != initialTheme.stripShowDividers ||
-        (lightChoice != LightModeChoice.STATIC) != initialTheme.isRgbChroma
+        nameEnglish.trim() != initialTheme.nameEnglish.trim() ||
+        nameBengali.trim() != initialTheme.nameBengali.trim() ||
+        author.trim() != initialTheme.author.trim() ||
+        description.trim() != initialTheme.description.trim() ||
+        (lightChoice != LightModeChoice.STATIC) != initialTheme.isRgbChroma ||
+        (lightChoice == LightModeChoice.AMBIENT && chromaMode != initialTheme.chromaMode) ||
+        (lightChoice == LightModeChoice.AMBIENT && chromaStyle != initialTheme.chromaStyle)
 
     val resolvedStripBg = if (stripBgColor != 0) stripBgColor else if (bgGradStart != 0 && bgGradEnd != 0) bgGradStart else bgColor
     val resolvedStripText = if (stripTextColor != 0) stripTextColor
@@ -666,7 +705,7 @@ fun ThemeEditorScreen(
                         phase = phase,
                         tapXRatio = lastTappedXRatio,
                         tapCount = tapCount,
-                        isEnglish = isEnglish,
+                        isEnglish = previewEnglish,
                         onTokenTap = { token, xRatio ->
                             if (activeTab == EditorTab.COLORS) {
                                 activeToken = token
@@ -717,7 +756,20 @@ fun ThemeEditorScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.weight(1f))
+                // Live BN / EN preview toggle
+                Surface(
+                    onClick = { previewEnglish = !previewEnglish },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    Text(
+                        text = if (previewEnglish) "EN" else "বাং",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
 
                 // Compact preview mode segmented pill
                 Row(
@@ -773,7 +825,11 @@ fun ThemeEditorScreen(
                             modifier = Modifier.size(11.dp),
                         )
                         Text(
-                            text = "${String.format(Locale.US, "%.1f", contrast)}:1",
+                            text = if (isEditingStrip) {
+                                "${if (isEnglish) "Strip" else "স্ট্রিপ"} ${String.format(Locale.US, "%.1f", contrast)}:1"
+                            } else {
+                                "${if (isEnglish) "Keys" else "কী"} ${String.format(Locale.US, "%.1f", contrast)}:1"
+                            },
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = badgeColor,
@@ -949,7 +1005,17 @@ fun ThemeEditorScreen(
                                     .padding(end = 18.dp),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                ColorToken.values().forEach { token ->
+                                ColorToken.values().forEachIndexed { idx, token ->
+                                    // Subtle visual dividers between Keys / Effects / Strip groups
+                                    if (token == ColorToken.ACCENT || token == ColorToken.STRIP_BG) {
+                                        Box(
+                                            modifier = Modifier
+                                                .width(1.dp)
+                                                .height(18.dp)
+                                                .align(Alignment.CenterVertically)
+                                                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                        )
+                                    }
                                     val selected = activeToken == token
                                     val tokColor = Color(
                                         when (token) {
@@ -1087,6 +1153,32 @@ fun ThemeEditorScreen(
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(12.dp),
                             )
+                            val canResetStripToken = (activeToken == ColorToken.STRIP_BG && stripBgColor != 0) ||
+                                (activeToken == ColorToken.STRIP_TEXT && stripTextColor != 0) ||
+                                (activeToken == ColorToken.STRIP_ACCENT && stripAccentColor != 0)
+                            if (canResetStripToken) {
+                                Surface(
+                                    onClick = {
+                                        pushUndoSnapshot(previewThemeSnapshot)
+                                        when (activeToken) {
+                                            ColorToken.STRIP_BG -> stripBgColor = 0
+                                            ColorToken.STRIP_TEXT -> stripTextColor = 0
+                                            ColorToken.STRIP_ACCENT -> stripAccentColor = 0
+                                            else -> Unit
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                ) {
+                                    Text(
+                                        text = if (isEnglish) "Auto" else "অটো",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                    )
+                                }
+                            }
                         }
 
                         // Curated 2-Row Swatches
@@ -1114,7 +1206,10 @@ fun ThemeEditorScreen(
                                                     color = if (chosen) MaterialTheme.colorScheme.primary else Color.Gray.copy(alpha = 0.35f),
                                                     shape = CircleShape,
                                                 )
-                                                .clickable { updateActiveColor(col) },
+                                                .clickable {
+                                                    pushUndoSnapshot(previewThemeSnapshot)
+                                                    updateActiveColor(col)
+                                                },
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             if (chosen) {
@@ -1236,7 +1331,10 @@ fun ThemeEditorScreen(
                                     border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
                                     modifier = Modifier
                                         .clip(CircleShape)
-                                        .clickable { stripStyle = style },
+                                        .clickable {
+                                            pushUndoSnapshot(previewThemeSnapshot)
+                                            stripStyle = style
+                                        },
                                 ) {
                                     Text(
                                         text = if (isEnglish) style.titleEnglish else style.titleBengali,
@@ -1261,7 +1359,10 @@ fun ThemeEditorScreen(
                             )
                             Switch(
                                 checked = stripShowDividers,
-                                onCheckedChange = { stripShowDividers = it },
+                                onCheckedChange = {
+                                    pushUndoSnapshot(previewThemeSnapshot)
+                                    stripShowDividers = it
+                                },
                             )
                         }
                     }
@@ -1546,7 +1647,7 @@ fun ThemeEditorScreen(
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                         if (showEditorWallpaperSheet) {
                             WallpaperStudioSheet(
-                                theme = buildCurrentTheme(),
+                                theme = previewThemeSnapshot,
                                 prefs = editorEffectsPrefs,
                                 wallpaperUri = editorWallpaperUri.ifBlank { editorEffectsPrefs.customWallpaperUri },
                                 wallpaperThumb = null,
@@ -1692,6 +1793,32 @@ fun ThemeEditorScreen(
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(12.dp),
                             )
+                            val canResetStripToken = (activeToken == ColorToken.STRIP_BG && stripBgColor != 0) ||
+                                (activeToken == ColorToken.STRIP_TEXT && stripTextColor != 0) ||
+                                (activeToken == ColorToken.STRIP_ACCENT && stripAccentColor != 0)
+                            if (canResetStripToken) {
+                                Surface(
+                                    onClick = {
+                                        pushUndoSnapshot(previewThemeSnapshot)
+                                        when (activeToken) {
+                                            ColorToken.STRIP_BG -> stripBgColor = 0
+                                            ColorToken.STRIP_TEXT -> stripTextColor = 0
+                                            ColorToken.STRIP_ACCENT -> stripAccentColor = 0
+                                            else -> Unit
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                ) {
+                                    Text(
+                                        text = if (isEnglish) "Auto" else "অটো",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                    )
+                                }
+                            }
                         }
                         OutlinedTextField(
                             value = description,
@@ -1928,6 +2055,7 @@ private fun PinnedKeyboardPreview(
                     applyPreferences(prefs)
                     applyTheme(theme)
                     setMotionDemoPreview(true)
+                    tag = previewLayoutType
                     setLayout(previewLayout, previewLayoutType, false)
                     keyListener = object : KeyboardCanvasView.KeyListener {
                         override fun onKey(key: Key, action: KeyAction) {
@@ -1952,6 +2080,10 @@ private fun PinnedKeyboardPreview(
             update = { kb ->
                 kb.setNavBarBottomInsetPx(0)
                 kb.setLiveBottomChin(0f)
+                if (kb.tag != previewLayoutType) {
+                    kb.tag = previewLayoutType
+                    kb.setLayout(previewLayout, previewLayoutType, false)
+                }
                 kb.applyTheme(theme)
                 kb.invalidate()
             },
