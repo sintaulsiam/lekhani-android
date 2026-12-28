@@ -260,22 +260,12 @@ fun LayoutFlowScreen(
                         .padding(horizontal = 20.dp, vertical = 6.dp),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // Leading dot
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .clip(CircleShape)
-                                .background(activeStyle.gradientStart),
-                        )
-
                         // Name + subtitle (fill remaining space, push pill to right)
                         Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(start = 10.dp),
+                            modifier = Modifier.weight(1f),
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -295,25 +285,25 @@ fun LayoutFlowScreen(
                                     )
                                 }
                                 Surface(
-                                    shape = RoundedCornerShape(4.dp),
-                                    color = activeStyle.gradientStart.copy(alpha = 0.22f),
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = activeStyle.gradientStart.copy(alpha = 0.14f),
                                 ) {
                                     Text(
                                         text = activeStyle.typeLabel,
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 8.5.sp,
-                                            letterSpacing = 0.5.sp,
+                                            fontSize = 9.5.sp,
+                                            letterSpacing = 0.4.sp,
                                         ),
-                                        color = Color.White.copy(alpha = 0.9f),
-                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                        color = activeStyle.gradientStart,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                     )
                                 }
                             }
                             Text(
-                                text = if (isEnglish) "Active · swipe spacebar to switch" else "চালু · স্পেসবারে সোয়াইপ করে পরিবর্তন করুন",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                text = if (isEnglish) "Swipe spacebar to switch" else "স্পেসবারে সোয়াইপ করে পরিবর্তন করুন",
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -385,14 +375,6 @@ fun LayoutFlowScreen(
                         onActiveLayoutChanged(type)
                     },
                     onReordered  = onLayoutsReordered,
-                )
-
-                Spacer(Modifier.height(20.dp))
-
-                // ── Optional Pro Bengali Language Pack ────────────────────────
-                com.lekhani.android.ui.dictionary.ProLanguagePackCard(
-                    isEnglish = isEnglish,
-                    modifier = Modifier.padding(horizontal = 20.dp),
                 )
 
                 Spacer(Modifier.height(20.dp))
