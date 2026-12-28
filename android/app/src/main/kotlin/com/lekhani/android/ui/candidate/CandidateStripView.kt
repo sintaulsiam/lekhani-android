@@ -196,7 +196,7 @@ fun CandidateStripView(
         label = "StripHeightAnim"
     )
 
-    val stripBgColor = Color(if (theme.hasGradient()) theme.bgGradStart else theme.backgroundColor)
+    val stripBgColor = Color(theme.resolvedStripBgColor())
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -641,11 +641,12 @@ private fun StripContent(
         scrollState.scrollTo(0)
     }
 
+    val stripBg = Color(theme.resolvedStripBgColor())
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(StripHeight)
-            .background(Color(theme.backgroundColor)),
+            .background(stripBg),
     ) {
         Row(
             modifier = Modifier
@@ -656,7 +657,15 @@ private fun StripContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(ItemSpacing),
         ) {
-            items.forEach { item ->
+            items.forEachIndexed { idx, item ->
+                if (idx > 0 && theme.stripShowDividers && !item.isPrimary && !items[idx - 1].isPrimary) {
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(18.dp)
+                            .background(Color(theme.resolvedStripTextColor()).copy(alpha = 0.14f))
+                    )
+                }
                 CandidatePill(
                     item = item,
                     onClick = { onCandidateClick(item.text) },
@@ -676,7 +685,7 @@ private fun StripContent(
                 .height(StripHeight)
                 .background(
                     Brush.horizontalGradient(
-                        colors = listOf(Color.Transparent, Color(theme.backgroundColor))
+                        colors = listOf(Color.Transparent, stripBg)
                     )
                 )
         )
@@ -733,30 +742,42 @@ private fun CandidatePill(
         )
     } else null
 
-    val primaryBg = Color(theme.accentColor)
-    val lum = (primaryBg.red * 0.299f + primaryBg.green * 0.587f + primaryBg.blue * 0.114f)
-    val primaryText = if (lum > 0.5f) Color(0xFF000000) else Color(0xFFFFFFFF)
+    val primaryBg = Color(theme.resolvedStripAccentColor())
+    val stripBgResolved = Color(theme.resolvedStripBgColor())
+    val stripBgLum = (stripBgResolved.red * 0.299f + stripBgResolved.green * 0.587f + stripBgResolved.blue * 0.114f)
+    val stripStyle = theme.stripStyle
 
     // Blend secondary pills with keycap background of active theme
-    val secondaryBg = Color(theme.keyNormalColor)
-    val normalText = Color(theme.labelColor)
+    val secondaryBg = if (stripStyle == com.lekhani.android.theme.StripStyle.FLAT ||
+        stripStyle == com.lekhani.android.theme.StripStyle.UNDERLINE
+    ) {
+        Color.Transparent
+    } else {
+        Color(theme.keyNormalColor)
+    }
+    val normalText = Color(theme.resolvedStripTextColor())
 
     val pillBorder = when {
         useChromaDraw -> null
-        item.isVerbatimPreview -> BorderStroke(1.dp, Color(theme.labelColor).copy(alpha = 0.28f))
-        item.isPrimary -> BorderStroke(1.2.dp, primaryBg.copy(alpha = 0.80f))
+        item.isVerbatimPreview -> BorderStroke(1.dp, normalText.copy(alpha = 0.28f))
+        item.isPrimary && (stripStyle == com.lekhani.android.theme.StripStyle.PILL ||
+            stripStyle == com.lekhani.android.theme.StripStyle.OUTLINE) ->
+            BorderStroke(1.2.dp, primaryBg.copy(alpha = 0.80f))
         else -> null
     }
 
     val pillBg = when {
         useChromaDraw -> Color.Transparent
-        item.isPrimary -> primaryBg.copy(alpha = 0.18f)
+        item.isPrimary && stripStyle == com.lekhani.android.theme.StripStyle.PILL -> primaryBg.copy(alpha = 0.18f)
+        item.isPrimary -> Color.Transparent
         else -> secondaryBg
     }
 
     val itemTextColor = when {
-        useChromaDraw -> if (theme.isDark) Color(0xFFFFFFFF) else Color(0xFF000000)
-        item.isPrimary -> if (theme.isDark) Color(0xFFFFFFFF) else Color(0xFF000000)
+        useChromaDraw -> if (stripBgLum < 0.5f) Color(0xFFFFFFFF) else Color(0xFF000000)
+        item.isPrimary && stripStyle == com.lekhani.android.theme.StripStyle.PILL ->
+            if (stripBgLum < 0.5f) Color(0xFFFFFFFF) else Color(0xFF000000)
+        item.isPrimary -> normalText
         item.isVerbatimPreview -> normalText.copy(alpha = 0.88f)
         else -> normalText
     }
@@ -767,6 +788,21 @@ private fun CandidatePill(
             .alpha(pillAlpha)
             .height(34.dp)
             .clip(RoundedCornerShape(17.dp))
+            .then(
+                if (item.isPrimary && !useChromaDraw && stripStyle == com.lekhani.android.theme.StripStyle.UNDERLINE) {
+                    Modifier.drawBehind {
+                        val barW = size.width * 0.62f
+                        val barH = 2.5.dp.toPx()
+                        val left = (size.width - barW) * 0.5f
+                        drawRoundRect(
+                            color = primaryBg,
+                            topLeft = androidx.compose.ui.geometry.Offset(left, size.height - barH - 2.dp.toPx()),
+                            size = androidx.compose.ui.geometry.Size(barW, barH),
+                            cornerRadius = CornerRadius(barH * 0.5f, barH * 0.5f),
+                        )
+                    }
+                } else Modifier
+            )
             .then(
                 if (chromaPhaseState != null) {
                     Modifier.drawBehind {
@@ -865,7 +901,7 @@ private fun CandidatePill(
                 Icon(
                     imageVector = Icons.Filled.KeyboardArrowUp,
                     contentDescription = if (isEnglish) "Verb honorific paradigm available on flick up" else "উপরে স্লাইড করে ক্রিয়ার রূপ দেখুন",
-                    tint = if (useChromaDraw) itemTextColor.copy(alpha = 0.85f) else if (item.isPrimary) primaryText.copy(alpha = 0.85f) else Color(theme.accentColor).copy(alpha = 0.90f),
+                    tint = if (useChromaDraw || item.isPrimary) itemTextColor.copy(alpha = 0.85f) else primaryBg.copy(alpha = 0.90f),
                     modifier = Modifier
                         .size(12.dp)
                         .graphicsLayer { translationY = bounceOffset.dp.toPx() }

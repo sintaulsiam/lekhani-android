@@ -168,6 +168,17 @@ enum class KeySurfaceStyle(val titleBengali: String, val titleEnglish: String) {
 }
 
 /**
+ * StripStyle
+ * Visual presentation style for the candidate suggestion strip.
+ */
+enum class StripStyle(val titleBengali: String, val titleEnglish: String) {
+    PILL("পিল", "Pill"),
+    UNDERLINE("আন্ডারলাইন", "Underline"),
+    FLAT("ফ্ল্যাট", "Flat"),
+    OUTLINE("আউটলাইন", "Outline"),
+}
+
+/**
  * KeyboardTheme
  * Immutable definition of color tokens used by [KeyboardCanvasView],
  * [CandidateStripView], and the keyboard toolbar.
@@ -229,6 +240,12 @@ data class KeyboardTheme(
     val wallpaperDim: Float = 0.25f,
     val wallpaperBlur: Float = 0f,
     val wallpaperZoom: Float = 1.0f,
+    // Optional suggestion strip customization (0 / defaults = auto-derived from theme).
+    val stripBgColor: Int = 0,
+    val stripTextColor: Int = 0,
+    val stripAccentColor: Int = 0,
+    val stripStyle: StripStyle = StripStyle.PILL,
+    val stripShowDividers: Boolean = true,
 ) {
     /** True when the theme has [effect] active (zero-alloc bitwise check). */
     fun hasPressEffect(effect: PressEffect): Boolean =
@@ -236,6 +253,19 @@ data class KeyboardTheme(
 
     /** True when the theme defines a static two-stop background gradient. */
     fun hasGradient(): Boolean = bgGradStart != 0 && bgGradEnd != 0
+
+    /** Resolved suggestion strip background color (falls back to gradient start or keyboard background). */
+    fun resolvedStripBgColor(): Int =
+        if (stripBgColor != 0) stripBgColor
+        else if (hasGradient()) bgGradStart else backgroundColor
+
+    /** Resolved suggestion strip text/icon color (falls back to key label color). */
+    fun resolvedStripTextColor(): Int =
+        if (stripTextColor != 0) stripTextColor else labelColor
+
+    /** Resolved suggestion strip accent color (falls back to keyboard accent color). */
+    fun resolvedStripAccentColor(): Int =
+        if (stripAccentColor != 0) stripAccentColor else accentColor
 
     fun toJson(): org.json.JSONObject = ThemeSchema.encodeThemeObject(this)
 

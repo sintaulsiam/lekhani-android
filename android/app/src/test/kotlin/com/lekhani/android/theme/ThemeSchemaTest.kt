@@ -193,4 +193,50 @@ class ThemeSchemaTest {
         assertTrue(parsed.isSuccess)
         assertEquals(2, parsed.entries.size)
     }
+
+    @Test
+    fun testStripCustomizationRoundTripAndDefaults() {
+        // Default preset keeps auto-derived strip values and emits no extra strip fields
+        val base = ThemeRegistry.THEME_FLOW_TEAL
+        val baseJson = ThemeSchema.encodeThemeObject(base)
+        assertEquals(base.backgroundColor, base.resolvedStripBgColor())
+        assertEquals(base.labelColor, base.resolvedStripTextColor())
+        assertEquals(base.accentColor, base.resolvedStripAccentColor())
+        assertEquals(StripStyle.PILL, base.stripStyle)
+        assertTrue(base.stripShowDividers)
+
+        val baseParsed = ThemeSchema.parseThemeObject(baseJson).theme
+        assertEquals(0, baseParsed.stripBgColor)
+        assertEquals(0, baseParsed.stripTextColor)
+        assertEquals(0, baseParsed.stripAccentColor)
+        assertEquals(StripStyle.PILL, baseParsed.stripStyle)
+        assertTrue(baseParsed.stripShowDividers)
+
+        // Custom strip values round-trip cleanly through ThemeSchema JSON
+        val custom = base.copy(
+            id = "custom_strip_test",
+            isCustom = true,
+            stripBgColor = 0xFF102030.toInt(),
+            stripTextColor = 0xFFEEFFDD.toInt(),
+            stripAccentColor = 0xFFFF8800.toInt(),
+            stripStyle = StripStyle.UNDERLINE,
+            stripShowDividers = false,
+        )
+        val encoded = ThemeSchema.encodeThemeObject(custom)
+        val decoded = ThemeSchema.parseThemeObject(encoded).theme
+        assertEquals(0xFF102030.toInt(), decoded.stripBgColor)
+        assertEquals(0xFFEEFFDD.toInt(), decoded.stripTextColor)
+        assertEquals(0xFFFF8800.toInt(), decoded.stripAccentColor)
+        assertEquals(StripStyle.UNDERLINE, decoded.stripStyle)
+        assertFalse(decoded.stripShowDividers)
+        assertEquals(0xFF102030.toInt(), decoded.resolvedStripBgColor())
+        assertEquals(0xFFEEFFDD.toInt(), decoded.resolvedStripTextColor())
+        assertEquals(0xFFFF8800.toInt(), decoded.resolvedStripAccentColor())
+
+        // Unknown stripStyle degrades safely to PILL with a warning
+        encoded.getJSONObject("style").put("stripStyle", "NON_EXISTENT")
+        val fallback = ThemeSchema.parseThemeObject(encoded)
+        assertEquals(StripStyle.PILL, fallback.theme.stripStyle)
+        assertTrue(fallback.warnings.any { it.contains("stripStyle") })
+    }
 }

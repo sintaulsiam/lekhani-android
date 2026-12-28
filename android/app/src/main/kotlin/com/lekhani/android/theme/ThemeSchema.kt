@@ -151,6 +151,21 @@ object ThemeSchema {
                 put("wallpaperBlur", theme.wallpaperBlur.toDouble())
                 put("wallpaperZoom", theme.wallpaperZoom.toDouble())
             }
+            if (theme.stripBgColor != 0) {
+                put("stripBgColor", formatColorHex(theme.stripBgColor))
+            }
+            if (theme.stripTextColor != 0) {
+                put("stripTextColor", formatColorHex(theme.stripTextColor))
+            }
+            if (theme.stripAccentColor != 0) {
+                put("stripAccentColor", formatColorHex(theme.stripAccentColor))
+            }
+            if (theme.stripStyle != StripStyle.PILL) {
+                put("stripStyle", theme.stripStyle.name)
+            }
+            if (!theme.stripShowDividers) {
+                put("stripShowDividers", false)
+            }
             put("glassOpacity", theme.glassOpacity.toDouble())
             if (theme.pressEffect != PressEffect.NONE) {
                 put("pressEffect", theme.pressEffect.name)
@@ -651,6 +666,25 @@ object ThemeSchema {
             .toFloat().let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0f }
         val wallpaperZoom = (styleObj?.optDouble("wallpaperZoom", obj.optDouble("wallpaperZoom", 1.0)) ?: 1.0)
             .toFloat().let { if (it.isFinite()) it.coerceIn(1f, 2.5f) else 1.0f }
+        val stripBgRaw = (styleObj?.optString("stripBgColor", "") ?: "").ifBlank { obj.optString("stripBgColor", "") }
+        val stripBgColor = if (stripBgRaw.isNotBlank()) parseColorHex(stripBgRaw) ?: 0 else 0
+        val stripTextRaw = (styleObj?.optString("stripTextColor", "") ?: "").ifBlank { obj.optString("stripTextColor", "") }
+        val stripTextColor = if (stripTextRaw.isNotBlank()) parseColorHex(stripTextRaw) ?: 0 else 0
+        val stripAccentRaw = (styleObj?.optString("stripAccentColor", "") ?: "").ifBlank { obj.optString("stripAccentColor", "") }
+        val stripAccentColor = if (stripAccentRaw.isNotBlank()) parseColorHex(stripAccentRaw) ?: 0 else 0
+        val rawStripStyle = (styleObj?.optString("stripStyle", "") ?: obj.optString("stripStyle", "")).trim()
+        val stripStyle = if (rawStripStyle.isEmpty()) {
+            StripStyle.PILL
+        } else {
+            try {
+                StripStyle.valueOf(rawStripStyle)
+            } catch (_: Exception) {
+                warnings.add("Unknown stripStyle '$rawStripStyle', used PILL")
+                StripStyle.PILL
+            }
+        }
+        val stripShowDividers = styleObj?.optBoolean("stripShowDividers", obj.optBoolean("stripShowDividers", true))
+            ?: obj.optBoolean("stripShowDividers", true)
         val glassOpacity = (styleObj?.optDouble("glassOpacity", obj.optDouble("glassOpacity", 1.0)) ?: 1.0)
             .toFloat()
             .let { if (it.isFinite()) it.coerceIn(0.4f, 1.4f) else 1.0f }
@@ -731,6 +765,11 @@ object ThemeSchema {
             wallpaperDim = wallpaperDim,
             wallpaperBlur = wallpaperBlur,
             wallpaperZoom = wallpaperZoom,
+            stripBgColor = stripBgColor,
+            stripTextColor = stripTextColor,
+            stripAccentColor = stripAccentColor,
+            stripStyle = stripStyle,
+            stripShowDividers = stripShowDividers,
             glassOpacity = glassOpacity,
             pressEffect = pressEffect,
             pressEffectsMask = pressEffectsMask,

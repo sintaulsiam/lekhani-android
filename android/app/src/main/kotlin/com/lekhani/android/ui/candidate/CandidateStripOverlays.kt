@@ -421,9 +421,9 @@ internal fun ToolbarContent(
  * with dark keys and light key labels.
  */
 internal fun stripForegroundColor(theme: KeyboardTheme): Color {
-    val bgLum = Color(theme.backgroundColor).luminance()
-    val labelColor = Color(theme.labelColor)
-    if (bgLum > 0.45f && labelColor.luminance() > 0.45f) {
+    val bgLum = Color(theme.resolvedStripBgColor()).luminance()
+    val labelColor = Color(theme.resolvedStripTextColor())
+    if (theme.stripTextColor == 0 && bgLum > 0.45f && labelColor.luminance() > 0.45f) {
         val keyColor = Color(theme.keyNormalColor)
         return if (keyColor.luminance() < 0.35f) keyColor else Color(0xFF1F2937)
     }
@@ -432,11 +432,11 @@ internal fun stripForegroundColor(theme: KeyboardTheme): Color {
 
 /**
  * Ensures accent-tinted strip icons (e.g. tools grid, back arrow) maintain >= 3:1 contrast
- * against [KeyboardTheme.backgroundColor].
+ * against [KeyboardTheme.resolvedStripBgColor].
  */
 internal fun stripAccentColor(theme: KeyboardTheme): Color {
-    val bgLum = Color(theme.backgroundColor).luminance()
-    val accent = Color(theme.accentColor)
+    val bgLum = Color(theme.resolvedStripBgColor()).luminance()
+    val accent = Color(theme.resolvedStripAccentColor())
     val accLum = accent.luminance()
     val ratio = (maxOf(bgLum, accLum) + 0.05f) / (minOf(bgLum, accLum) + 0.05f)
     return if (ratio >= 3.0f) accent else stripForegroundColor(theme)

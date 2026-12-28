@@ -11,6 +11,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.widget.OverScroller
 import com.lekhani.android.theme.KeyboardTheme
+import com.lekhani.android.theme.StripStyle
 import com.lekhani.android.theme.ThemeContrastUtils
 import com.lekhani.android.theme.ThemeRegistry
 import kotlin.math.abs
@@ -54,12 +55,15 @@ class CandidateStripCanvasView(context: Context) : View(context) {
     }
 
     private var activeTheme: KeyboardTheme = ThemeRegistry.THEME_FLOW_TEAL
+    private var activeStripStyle: StripStyle = StripStyle.PILL
+    private var activeShowDividers: Boolean = true
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val primaryPillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val primaryPillBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 1.2f * density
     }
+    private val primaryUnderlinePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val pressedPillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeWidth = 1f * density
@@ -157,26 +161,36 @@ class CandidateStripCanvasView(context: Context) : View(context) {
 
     fun applyTheme(theme: KeyboardTheme, transparentBackground: Boolean = false) {
         activeTheme = theme
-        val baseStripColor = if (theme.hasGradient()) theme.bgGradStart else theme.backgroundColor
+        activeStripStyle = theme.stripStyle
+        activeShowDividers = theme.stripShowDividers
+        val baseStripColor = theme.resolvedStripBgColor()
+        val stripTextColor = theme.resolvedStripTextColor()
+        val stripAccentColor = theme.resolvedStripAccentColor()
         // Only go transparent in floating mode; on docked keyboards (including FROSTED_GLASS
         // and Tap Wave presets) always fill the strip so candidate labels stay crisp over any app.
         bgPaint.color = if (transparentBackground) android.graphics.Color.TRANSPARENT else baseStripColor
-        primaryPillPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.accentColor, 0x2E)
-        primaryPillBorderPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.accentColor, 0xAA)
-        pressedPillPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.labelColor, 0x1A)
-        dividerPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.labelColor, 0x18)
-        textPaint.color = theme.labelColor
-        val primaryBg = androidx.core.graphics.ColorUtils.compositeColors(primaryPillPaint.color, baseStripColor)
-        primaryTextPaint.color = ThemeContrastUtils.bestForegroundArgb(primaryBg)
-        subLabelPaint.color = theme.accentColor
-        subPillPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.accentColor, 0x24)
-        toolbarBgPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.labelColor, 0x14)
-        chevronPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.labelColor, 0xDF)
-        lpsChipPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.accentColor, 0x29)
-        lpsBadgeBorderPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.accentColor, 0x7A)
-        activeLetterUnderlinePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(theme.accentColor, 0xB8)
-        lpsChipTextPaint.color = theme.accentColor
-        dotPaint.color = theme.accentColor
+        primaryPillPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(stripAccentColor, 0x2E)
+        primaryPillBorderPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(stripAccentColor, 0xAA)
+        primaryUnderlinePaint.color = stripAccentColor
+        pressedPillPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(stripTextColor, 0x1A)
+        dividerPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(stripTextColor, 0x18)
+        textPaint.color = stripTextColor
+        primaryTextPaint.color = when (activeStripStyle) {
+            StripStyle.PILL -> {
+                val primaryBg = androidx.core.graphics.ColorUtils.compositeColors(primaryPillPaint.color, baseStripColor)
+                ThemeContrastUtils.bestForegroundArgb(primaryBg)
+            }
+            StripStyle.UNDERLINE, StripStyle.FLAT, StripStyle.OUTLINE -> stripTextColor
+        }
+        subLabelPaint.color = stripAccentColor
+        subPillPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(stripAccentColor, 0x24)
+        toolbarBgPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(stripTextColor, 0x14)
+        chevronPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(stripTextColor, 0xDF)
+        lpsChipPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(stripAccentColor, 0x29)
+        lpsBadgeBorderPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(stripAccentColor, 0x7A)
+        activeLetterUnderlinePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(stripAccentColor, 0xB8)
+        lpsChipTextPaint.color = stripAccentColor
+        dotPaint.color = stripAccentColor
         invalidate()
     }
 
@@ -461,11 +475,37 @@ class CandidateStripCanvasView(context: Context) : View(context) {
                     h - pillInsetV,
                 )
                 val r = (h - pillInsetV * 2f) * 0.5f
-                canvas.drawRoundRect(scratchRect, r, r, primaryPillPaint)
-                if (i == pressedIndex) {
-                    canvas.drawRoundRect(scratchRect, r, r, pressedPillPaint)
+                when (activeStripStyle) {
+                    StripStyle.PILL -> {
+                        canvas.drawRoundRect(scratchRect, r, r, primaryPillPaint)
+                        if (i == pressedIndex) {
+                            canvas.drawRoundRect(scratchRect, r, r, pressedPillPaint)
+                        }
+                        canvas.drawRoundRect(scratchRect, r, r, primaryPillBorderPaint)
+                    }
+                    StripStyle.OUTLINE -> {
+                        if (i == pressedIndex) {
+                            canvas.drawRoundRect(scratchRect, r, r, pressedPillPaint)
+                        }
+                        canvas.drawRoundRect(scratchRect, r, r, primaryPillBorderPaint)
+                    }
+                    StripStyle.UNDERLINE -> {
+                        if (i == pressedIndex) {
+                            canvas.drawRoundRect(scratchRect, pillCorner, pillCorner, pressedPillPaint)
+                        }
+                        val barW = (rect.width() - pillInsetH * 2f) * 0.62f
+                        val barH = 2.5f * density
+                        val barLeft = rect.centerX() - barW * 0.5f
+                        val barTop = h - pillInsetV - barH
+                        scratchRect.set(barLeft, barTop, barLeft + barW, barTop + barH)
+                        canvas.drawRoundRect(scratchRect, barH * 0.5f, barH * 0.5f, primaryUnderlinePaint)
+                    }
+                    StripStyle.FLAT -> {
+                        if (i == pressedIndex) {
+                            canvas.drawRoundRect(scratchRect, pillCorner, pillCorner, pressedPillPaint)
+                        }
+                    }
                 }
-                canvas.drawRoundRect(scratchRect, r, r, primaryPillBorderPaint)
             } else if (i == pressedIndex) {
                 scratchRect.set(
                     rect.left + pillInsetH,
@@ -476,7 +516,7 @@ class CandidateStripCanvasView(context: Context) : View(context) {
                 canvas.drawRoundRect(scratchRect, pillCorner, pillCorner, pressedPillPaint)
             }
 
-            if (i > 0 && !item.isPrimary && slotItems[i - 1]?.isPrimary != true) {
+            if (activeShowDividers && i > 0 && !item.isPrimary && slotItems[i - 1]?.isPrimary != true) {
                 canvas.drawLine(rect.left, h * 0.28f, rect.left, h * 0.72f, dividerPaint)
             }
 

@@ -73,6 +73,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -91,7 +92,9 @@ import com.lekhani.android.theme.ChromaStyle
 import com.lekhani.android.theme.KeySurfaceStyle
 import com.lekhani.android.theme.KeyboardTheme
 import com.lekhani.android.theme.PressEffect
+import androidx.compose.material3.Switch
 import com.lekhani.android.theme.RippleStyle
+import com.lekhani.android.theme.StripStyle
 import com.lekhani.android.theme.ThemeCategory
 import com.lekhani.android.theme.ThemeChromaUtils
 import com.lekhani.android.theme.ThemeContrastUtils
@@ -121,6 +124,9 @@ private enum class ColorToken(val labelEn: String, val labelBn: String) {
     RIPPLE("Ripple", "রিপল"),
     GLIDE("Glide", "গ্লাইড"),
     GLOW("Glow", "গ্লো"),
+    STRIP_BG("Strip BG", "স্ট্রিপ BG"),
+    STRIP_TEXT("Strip Text", "স্ট্রিপ টেক্সট"),
+    STRIP_ACCENT("Strip Accent", "স্ট্রিপ অ্যাকসেন্ট"),
 }
 
 private enum class LightModeChoice(val labelEn: String, val labelBn: String) {
@@ -213,6 +219,11 @@ fun ThemeEditorScreen(
     var editorWallpaperDim by remember { mutableFloatStateOf(initialTheme.wallpaperDim) }
     var editorWallpaperBlur by remember { mutableFloatStateOf(initialTheme.wallpaperBlur) }
     var editorWallpaperZoom by remember { mutableFloatStateOf(initialTheme.wallpaperZoom) }
+    var stripBgColor by remember { mutableIntStateOf(initialTheme.stripBgColor) }
+    var stripTextColor by remember { mutableIntStateOf(initialTheme.stripTextColor) }
+    var stripAccentColor by remember { mutableIntStateOf(initialTheme.stripAccentColor) }
+    var stripStyle by remember { mutableStateOf(initialTheme.stripStyle) }
+    var stripShowDividers by remember { mutableStateOf(initialTheme.stripShowDividers) }
 
     var lastTappedXRatio by remember { mutableFloatStateOf(-1f) }
     var tapCount by remember { mutableIntStateOf(0) }
@@ -240,6 +251,11 @@ fun ThemeEditorScreen(
         rippleColor = source.rippleColor
         glideStrokeColor = source.glideStrokeColor
         glideGlowColor = source.glideGlowColor
+        stripBgColor = source.stripBgColor
+        stripTextColor = source.stripTextColor
+        stripAccentColor = source.stripAccentColor
+        stripStyle = source.stripStyle
+        stripShowDividers = source.stripShowDividers
         surfaceStyle = source.surfaceStyle
         cornerRadiusScale = source.cornerRadiusScale
         borderWidthDp = source.borderWidthDp
@@ -322,6 +338,11 @@ fun ThemeEditorScreen(
             wallpaperDim = editorWallpaperDim,
             wallpaperBlur = editorWallpaperBlur,
             wallpaperZoom = editorWallpaperZoom,
+            stripBgColor = stripBgColor,
+            stripTextColor = stripTextColor,
+            stripAccentColor = stripAccentColor,
+            stripStyle = stripStyle,
+            stripShowDividers = stripShowDividers,
         )
     }
 
@@ -341,7 +362,16 @@ fun ThemeEditorScreen(
         abs(cornerRadiusScale - initialTheme.cornerRadiusScale) > 0.01f ||
         abs(borderWidthDp - initialTheme.borderWidthDp) > 0.01f ||
         pressEffectsMask != initialTheme.pressEffectsMask ||
+        stripBgColor != initialTheme.stripBgColor ||
+        stripTextColor != initialTheme.stripTextColor ||
+        stripAccentColor != initialTheme.stripAccentColor ||
+        stripStyle != initialTheme.stripStyle ||
+        stripShowDividers != initialTheme.stripShowDividers ||
         (lightChoice != LightModeChoice.STATIC) != initialTheme.isRgbChroma
+
+    val resolvedStripBg = if (stripBgColor != 0) stripBgColor else if (bgGradStart != 0 && bgGradEnd != 0) bgGradStart else bgColor
+    val resolvedStripText = if (stripTextColor != 0) stripTextColor else labelColor
+    val resolvedStripAccent = if (stripAccentColor != 0) stripAccentColor else accentColor
 
     val activeColorInt = when (activeToken) {
         ColorToken.BACKGROUND -> bgColor
@@ -356,6 +386,9 @@ fun ThemeEditorScreen(
         ColorToken.RIPPLE -> rippleColor
         ColorToken.GLIDE -> glideStrokeColor
         ColorToken.GLOW -> glideGlowColor
+        ColorToken.STRIP_BG -> resolvedStripBg
+        ColorToken.STRIP_TEXT -> resolvedStripText
+        ColorToken.STRIP_ACCENT -> resolvedStripAccent
     }
 
     fun updateActiveColor(c: Int) {
@@ -372,6 +405,9 @@ fun ThemeEditorScreen(
             ColorToken.RIPPLE -> rippleColor = c
             ColorToken.GLIDE -> glideStrokeColor = c
             ColorToken.GLOW -> glideGlowColor = c
+            ColorToken.STRIP_BG -> stripBgColor = c
+            ColorToken.STRIP_TEXT -> stripTextColor = c
+            ColorToken.STRIP_ACCENT -> stripAccentColor = c
         }
     }
 
@@ -876,6 +912,9 @@ fun ThemeEditorScreen(
                                             ColorToken.RIPPLE -> rippleColor
                                             ColorToken.GLIDE -> glideStrokeColor
                                             ColorToken.GLOW -> glideGlowColor
+                                            ColorToken.STRIP_BG -> resolvedStripBg
+                                            ColorToken.STRIP_TEXT -> resolvedStripText
+                                            ColorToken.STRIP_ACCENT -> resolvedStripAccent
                                         }
                                     )
                                     Surface(
@@ -1091,6 +1130,87 @@ fun ThemeEditorScreen(
                             range = 0f..3.0f,
                             onChange = { borderWidthDp = it },
                         )
+
+                        // ── Suggestion Strip Customization ──────────────────
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                            modifier = Modifier.padding(vertical = 4.dp),
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = if (isEnglish) "Suggestion Strip" else "সাজেশন স্ট্রিপ",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            val hasStripOverride = stripBgColor != 0 || stripTextColor != 0 ||
+                                stripAccentColor != 0 || stripStyle != StripStyle.PILL || !stripShowDividers
+                            if (hasStripOverride) {
+                                Text(
+                                    text = if (isEnglish) "Auto" else "অটো",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .clickable {
+                                            pushUndoSnapshot(previewThemeSnapshot)
+                                            stripBgColor = 0
+                                            stripTextColor = 0
+                                            stripAccentColor = 0
+                                            stripStyle = StripStyle.PILL
+                                            stripShowDividers = true
+                                        }
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
+                        @OptIn(ExperimentalLayoutApi::class)
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            StripStyle.values().forEach { style ->
+                                val selected = stripStyle == style
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .clickable { stripStyle = style },
+                                ) {
+                                    Text(
+                                        text = if (isEnglish) style.titleEnglish else style.titleBengali,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    )
+                                }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = if (isEnglish) "Show dividers" else "বিভাজক দেখান",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Switch(
+                                checked = stripShowDividers,
+                                onCheckedChange = { stripShowDividers = it },
+                            )
+                        }
                     }
 
                     EditorTab.LIGHT -> {
@@ -1755,9 +1875,74 @@ private fun PinnedKeyboardPreview(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 12.dp),
+                .padding(horizontal = 10.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            // Live Suggestion Strip Preview (tap to edit Strip BG)
+            val pStripBg = Color(theme.resolvedStripBgColor())
+            val pStripText = Color(theme.resolvedStripTextColor())
+            val pStripAccent = Color(theme.resolvedStripAccentColor())
+            val pWords = if (isEnglish) listOf("hello", "world", "lekhani") else listOf("বাংলা", "লেখা", "লেখনী")
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(28.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(pStripBg)
+                    .clickable { onTokenTap(ColorToken.STRIP_BG, 0.5f) }
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                pWords.forEachIndexed { idx, word ->
+                    if (idx > 1 && theme.stripShowDividers) {
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(12.dp)
+                                .background(pStripText.copy(alpha = 0.2f))
+                        )
+                    }
+                    val isPrimary = idx == 0
+                    val primaryPillMod = if (isPrimary) {
+                        when (theme.stripStyle) {
+                            StripStyle.PILL -> Modifier
+                                .clip(CircleShape)
+                                .background(pStripAccent.copy(alpha = 0.20f))
+                                .border(1.dp, pStripAccent.copy(alpha = 0.7f), CircleShape)
+                                .padding(horizontal = 10.dp, vertical = 2.dp)
+                            StripStyle.OUTLINE -> Modifier
+                                .clip(CircleShape)
+                                .border(1.dp, pStripAccent.copy(alpha = 0.75f), CircleShape)
+                                .padding(horizontal = 10.dp, vertical = 2.dp)
+                            StripStyle.UNDERLINE -> Modifier
+                                .drawBehind {
+                                    val barW = size.width * 0.72f
+                                    val barH = 2.dp.toPx()
+                                    drawRoundRect(
+                                        color = pStripAccent,
+                                        topLeft = Offset((size.width - barW) * 0.5f, size.height - barH),
+                                        size = androidx.compose.ui.geometry.Size(barW, barH),
+                                        cornerRadius = CornerRadius(barH * 0.5f, barH * 0.5f),
+                                    )
+                                }
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                            StripStyle.FLAT -> Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        }
+                    } else {
+                        Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    }
+                    Box(modifier = primaryPillMod, contentAlignment = Alignment.Center) {
+                        Text(
+                            text = word,
+                            color = if (isPrimary && theme.stripStyle == StripStyle.PILL) pStripAccent else pStripText,
+                            fontSize = 11.sp,
+                            fontWeight = if (isPrimary) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 r1.forEachIndexed { idx, ch ->
                     val x = idx.toFloat() / (r1.size - 1).coerceAtLeast(1)
