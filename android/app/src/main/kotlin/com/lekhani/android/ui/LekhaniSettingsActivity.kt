@@ -81,6 +81,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -652,6 +653,7 @@ fun LekhaniSettingsScreen(
                     context = context,
                     prefs = prefs,
                     keyboardPrefs = keyboardPrefs,
+                    dictManager = dictManager,
                     isEnglish = isEnglish,
                     onOpenImeSettings = onOpenImeSettings,
                     onOpenImePicker = onOpenImePicker,
@@ -659,6 +661,11 @@ fun LekhaniSettingsScreen(
                         if (tab != 3) prefsInitialSearch = ""
                         if (tab == 3) prefsInitialCategory = 0
                         selectedTab = tab
+                    },
+                    onOpenPrefCategory = { categoryIdx ->
+                        prefsInitialSearch = ""
+                        prefsInitialCategory = categoryIdx
+                        selectedTab = 3
                     },
                     onSearchInPreferences = { q ->
                         prefsInitialSearch = q
@@ -978,10 +985,12 @@ private fun SettingsHomeHub(
     context: Context,
     prefs: SharedPreferences,
     keyboardPrefs: KeyboardPreferences,
+    dictManager: com.lekhani.android.data.dictionary.LekhaniDictionaryManager,
     isEnglish: Boolean,
     onOpenImeSettings: () -> Unit,
     onOpenImePicker: () -> Unit,
     onNavigateTab: (Int) -> Unit,
+    onOpenPrefCategory: (Int) -> Unit,
     onSearchInPreferences: (String) -> Unit,
     onOpenTestTyping: () -> Unit,
     onOpenClipboard: () -> Unit,
@@ -995,6 +1004,9 @@ private fun SettingsHomeHub(
 
     var query by remember { mutableStateOf("") }
     val activeLayout = remember(prefs) { resolveSavedActiveLayout(prefs) }
+    val enabledLayoutsCount = remember(prefs) {
+        LayoutRegistry.parseEnabledLayouts(prefs.getString(LayoutRegistry.PREF_ENABLED_LAYOUTS, null)).size
+    }
     val activeLayoutName = remember(activeLayout, isEnglish) {
         if (isEnglish) LayoutRegistry.getEnglishName(activeLayout) else LayoutRegistry.getBengaliName(activeLayout)
     }
@@ -1002,6 +1014,36 @@ private fun SettingsHomeHub(
         com.lekhani.android.ime.ThemeSyncController.resolveActiveTheme(context, keyboardPrefs)
     }
     val activeThemeName = if (isEnglish) activeTheme.nameEnglish else activeTheme.nameBengali
+    val appThemeModeLabel = when (keyboardPrefs.appThemeMode) {
+        KeyboardPreferences.AppThemeMode.LIGHT -> if (isEnglish) "Light" else "লাইট"
+        KeyboardPreferences.AppThemeMode.DARK -> if (isEnglish) "Dark" else "ডার্ক"
+        KeyboardPreferences.AppThemeMode.DYNAMIC -> if (isEnglish) "Dynamic" else "ডায়নামিক"
+        KeyboardPreferences.AppThemeMode.MATCH_KEYBOARD -> if (isEnglish) "Sync" else "সিঙ্ক"
+        KeyboardPreferences.AppThemeMode.SYSTEM -> if (isEnglish) "System" else "সিস্টেম"
+    }
+    val hapticsBadge = remember(keyboardPrefs.hapticEnabled, keyboardPrefs.soundEnabled, isEnglish) {
+        val vib = keyboardPrefs.hapticEnabled
+        val snd = keyboardPrefs.soundEnabled
+        when {
+            vib && snd -> if (isEnglish) "On" else "চালু"
+            vib -> if (isEnglish) "Vibrate" else "কম্পন"
+            snd -> if (isEnglish) "Sound" else "সাউন্ড"
+            else -> if (isEnglish) "Silent" else "নীরব"
+        }
+    }
+    val dictWordCount by androidx.compose.runtime.produceState(initialValue = -1, dictManager) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { dictManager.getUserWords().size }.getOrDefault(0)
+        }
+    }
+    val clipboardRetentionLabel = remember(keyboardPrefs.clipboardRetentionMinutes, isEnglish) {
+        val mins = keyboardPrefs.clipboardRetentionMinutes
+        when {
+            mins <= 0 -> if (isEnglish) "Forever" else "স্থায়ী"
+            mins >= 60 && mins % 60 == 0 -> if (isEnglish) "${mins / 60}h" else "${mins / 60}ঘ"
+            else -> if (isEnglish) "${mins}m" else "${mins}মি"
+        }
+    }
     val supportsPhoneticModes = activeLayout == LekhaniLayoutType.AVRO || activeLayout == LekhaniLayoutType.LPS_PHONETIC
 
     data class HubItem(
@@ -1009,77 +1051,108 @@ private fun SettingsHomeHub(
         val subtitle: String,
         val icon: ImageVector,
         val keywords: String,
+        val badge: String? = null,
         val onClick: () -> Unit,
     )
 
-    val items = listOf(
-        HubItem(
-            title = if (isEnglish) "Languages & Layouts" else "ভাষা ও লেআউট",
-            subtitle = if (supportsPhoneticModes) {
-                if (isEnglish) "Active: $activeLayoutName · Smart / Classic" else "সক্রিয়: $activeLayoutName · স্মার্ট / ক্লাসিক"
-            } else {
-                if (isEnglish) "Active: $activeLayoutName" else "সক্রিয়: $activeLayoutName"
-            },
-            icon = Icons.Filled.Keyboard,
-            keywords = "layout language avro lps classic smart probaho national probhat gboard",
-            onClick = { onNavigateTab(1) }
-        ),
-        HubItem(
-            title = if (isEnglish) "Theme Studio" else "থিম স্টুডিও",
-            subtitle = if (isEnglish) "Active: $activeThemeName" else "সক্রিয়: $activeThemeName",
-            icon = Icons.Filled.Palette,
-            keywords = "theme color dark light material you rgb",
-            onClick = { onNavigateTab(2) }
-        ),
-        HubItem(
-            title = if (isEnglish) "Typing, Gestures & Haptics" else "টাইপিং, জেশ্চার ও কম্পন",
-            subtitle = if (isEnglish) "Autocorrect, height, swipe, sound & vibration" else "অটো-কারেক্ট, উচ্চতা, সোয়াইপ, সাউন্ড ও ভাইব্রেশন",
-            icon = Icons.Filled.Tune,
-            keywords = "typing autocorrect height swipe gesture haptic vibration sound number row",
-            onClick = { onNavigateTab(3) }
-        ),
-        HubItem(
-            title = if (isEnglish) "Clipboard Manager" else "ক্লিপবোর্ড ম্যানেজার",
-            subtitle = if (isEnglish) "Pinned clips, history & retention" else "পিন করা ক্লিপ, ইতিহাস ও সময়সীমা",
-            icon = Icons.AutoMirrored.Filled.Assignment,
-            keywords = "clipboard paste pin history",
-            onClick = onOpenClipboard
-        ),
-        HubItem(
-            title = if (isEnglish) "Toolbar & Quick Tools" else "টুলবার ও কুইক টুলস",
-            subtitle = if (isEnglish) "Customize top strip shortcuts" else "কীবোর্ডের উপরের শর্টকাট সাজান",
-            icon = Icons.Filled.Edit,
-            keywords = "toolbar tools shortcuts",
-            onClick = onOpenToolbarCustomizer
-        ),
-        HubItem(
-            title = if (isEnglish) "Personal Dictionary" else "ব্যক্তিগত শব্দকোষ",
-            subtitle = if (isEnglish) "Custom words & text shortcuts" else "নিজস্ব শব্দ ও টেক্সট শর্টকাট",
-            icon = Icons.AutoMirrored.Filled.MenuBook,
-            keywords = "dictionary words shortcuts custom",
-            onClick = onOpenDictionaryManager
-        ),
-        HubItem(
-            title = if (isEnglish) "Backup & Restore" else "ব্যাকআপ ও রিস্টোর",
-            subtitle = if (isEnglish) "Save or restore settings and learned memory" else "সেটিংস ও শেখা শব্দ ব্যাকআপ বা রিস্টোর করুন",
-            icon = Icons.Filled.ContentCopy,
-            keywords = "backup restore export import",
-            onClick = onOpenBackupRestore
-        ),
-        HubItem(
-            title = if (isEnglish) "Setup Wizard" else "সেটআপ উইজার্ড",
-            subtitle = if (isEnglish) "Re-run initial keyboard & theme setup" else "প্রাথমিক কীবোর্ড ও থিম সেটআপ আবার চালান",
-            icon = Icons.Filled.AutoAwesome,
-            keywords = "wizard setup onboarding personalize",
-            onClick = onRunWizard
-        ),
+    data class HubSection(
+        val label: String,
+        val items: List<HubItem>,
     )
 
+    val typingSection = HubSection(
+        label = if (isEnglish) "Typing" else "টাইপিং",
+        items = listOf(
+            HubItem(
+                title = if (isEnglish) "Languages & Layouts" else "ভাষা ও লেআউট",
+                subtitle = if (supportsPhoneticModes) {
+                    if (isEnglish) "$activeLayoutName · Smart / Classic" else "$activeLayoutName · স্মার্ট / ক্লাসিক"
+                } else {
+                    if (isEnglish) "Active: $activeLayoutName" else "সক্রিয়: $activeLayoutName"
+                },
+                icon = Icons.Filled.Keyboard,
+                keywords = "layout language avro lps classic smart probaho national probhat gboard",
+                badge = if (isEnglish) "$enabledLayoutsCount active" else "$enabledLayoutsCount টি",
+                onClick = { onNavigateTab(1) }
+            ),
+            HubItem(
+                title = if (isEnglish) "Smart Input & Gestures" else "স্মার্ট ইনপুট ও জেশ্চার",
+                subtitle = if (isEnglish) "Autocorrect, height, swipe & number row" else "অটো-কারেক্ট, উচ্চতা, সোয়াইপ ও সংখ্যা সারি",
+                icon = Icons.Filled.Tune,
+                keywords = "typing autocorrect height swipe gesture number row smart input",
+                onClick = { onNavigateTab(3) }
+            ),
+            HubItem(
+                title = if (isEnglish) "Toolbar & Quick Tools" else "টুলবার ও কুইক টুলস",
+                subtitle = if (isEnglish) "Customize top strip shortcuts" else "কীবোর্ডের উপরের শর্টকাট সাজান",
+                icon = Icons.Filled.Edit,
+                keywords = "toolbar tools shortcuts",
+                onClick = onOpenToolbarCustomizer
+            ),
+        )
+    )
+
+    val lookAndFeelSection = HubSection(
+        label = if (isEnglish) "Look & Feel" else "লুক ও অনুভূতি",
+        items = listOf(
+            HubItem(
+                title = if (isEnglish) "Theme Studio" else "থিম স্টুডিও",
+                subtitle = if (isEnglish) "Active: $activeThemeName" else "সক্রিয়: $activeThemeName",
+                icon = Icons.Filled.Palette,
+                keywords = "theme color dark light material you rgb",
+                badge = appThemeModeLabel,
+                onClick = { onNavigateTab(2) }
+            ),
+            HubItem(
+                title = if (isEnglish) "Haptics & Sound" else "কম্পন ও সাউন্ড",
+                subtitle = if (isEnglish) "Key vibration, sound packs & volume" else "কী ভাইব্রেশন, সাউন্ড প্যাক ও ভলিউম",
+                icon = Icons.AutoMirrored.Filled.VolumeUp,
+                keywords = "haptic vibration sound volume tactile bubble mechanical",
+                badge = hapticsBadge,
+                onClick = { onOpenPrefCategory(4) }
+            ),
+        )
+    )
+
+    val dataSection = HubSection(
+        label = if (isEnglish) "Your Data" else "আপনার ডেটা",
+        items = listOf(
+            HubItem(
+                title = if (isEnglish) "Personal Dictionary" else "ব্যক্তিগত শব্দকোষ",
+                subtitle = if (isEnglish) "Custom words & text shortcuts" else "নিজস্ব শব্দ ও টেক্সট শর্টকাট",
+                icon = Icons.AutoMirrored.Filled.MenuBook,
+                keywords = "dictionary words shortcuts custom learned",
+                badge = if (dictWordCount >= 0) {
+                    if (isEnglish) "$dictWordCount words" else "$dictWordCount টি"
+                } else null,
+                onClick = onOpenDictionaryManager
+            ),
+            HubItem(
+                title = if (isEnglish) "Clipboard Manager" else "ক্লিপবোর্ড ম্যানেজার",
+                subtitle = if (isEnglish) "Pinned clips, history & retention" else "পিন করা ক্লিপ, ইতিহাস ও সময়সীমা",
+                icon = Icons.AutoMirrored.Filled.Assignment,
+                keywords = "clipboard paste pin history",
+                badge = clipboardRetentionLabel,
+                onClick = onOpenClipboard
+            ),
+            HubItem(
+                title = if (isEnglish) "Backup & Restore" else "ব্যাকআপ ও রিস্টোর",
+                subtitle = if (isEnglish) "Save or restore settings and learned memory" else "সেটিংস ও শেখা শব্দ ব্যাকআপ বা রিস্টোর করুন",
+                icon = Icons.Filled.ContentCopy,
+                keywords = "backup restore export import",
+                onClick = onOpenBackupRestore
+            ),
+        )
+    )
+
+    val sections = listOf(typingSection, lookAndFeelSection, dataSection)
+    val allItems = sections.flatMap { it.items }
+
     val filtered = if (query.isBlank()) {
-        items
+        null
     } else {
         val q = query.trim().lowercase()
-        val matched = items.filter {
+        val matched = allItems.filter {
             it.title.lowercase().contains(q) ||
                 it.subtitle.lowercase().contains(q) ||
                 it.keywords.contains(q)
@@ -1240,67 +1313,163 @@ private fun SettingsHomeHub(
             }
         }
 
-        // Grouped M3 Expressive surfaceContainerLow items (3dp gaps, zero dividers)
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            filtered.forEachIndexed { idx, item ->
-                val topRadius = if (idx == 0) 20.dp else 8.dp
-                val bottomRadius = if (idx == filtered.lastIndex) 20.dp else 8.dp
-                Surface(
-                    shape = RoundedCornerShape(
+        // Grouped M3 Expressive surfaceContainerLow items (24dp outer, 4dp inner gaps)
+        @Composable
+        fun renderHubGroup(groupItems: List<HubItem>) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                groupItems.forEachIndexed { idx, item ->
+                    val topRadius = if (idx == 0) 24.dp else 8.dp
+                    val bottomRadius = if (idx == groupItems.lastIndex) 24.dp else 8.dp
+                    val rowShape = RoundedCornerShape(
                         topStart = topRadius,
                         topEnd = topRadius,
                         bottomStart = bottomRadius,
                         bottomEnd = bottomRadius
-                    ),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(
-                            RoundedCornerShape(
-                                topStart = topRadius,
-                                topEnd = topRadius,
-                                bottomStart = bottomRadius,
-                                bottomEnd = bottomRadius
-                            )
-                        )
-                        .clickable { item.onClick() }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    )
+                    Surface(
+                        shape = rowShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(rowShape)
+                            .clickable { item.onClick() }
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-                            modifier = Modifier.size(40.dp)
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = item.icon,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(20.dp)
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = item.icon,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.title,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = item.subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = item.title,
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+                            if (!item.badge.isNullOrBlank()) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                ) {
+                                    Text(
+                                        text = item.badge,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                modifier = Modifier.size(18.dp)
                             )
-                            Text(
-                                text = item.subtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
                         }
+                    }
+                }
+            }
+        }
+
+        if (filtered != null) {
+            renderHubGroup(filtered)
+        } else {
+            sections.forEach { section ->
+                Text(
+                    text = section.label,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 12.dp, top = 4.dp, bottom = 0.dp)
+                )
+                renderHubGroup(section.items)
+            }
+
+            // Demoted subtle footer row: Setup Wizard & About
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { onRunWizard() }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            imageVector = Icons.Filled.AutoAwesome,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (isEnglish) "Setup Wizard" else "সেটআপ উইজার্ড",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { onOpenAbout() }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (isEnglish) "About Lekhani" else "লেখনী পরিচিতি",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
