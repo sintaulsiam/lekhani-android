@@ -70,7 +70,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.DragIndicator
 import com.lekhani.android.ui.components.LekhaniBrandLogo
 import com.lekhani.android.ui.components.LekhaniSwitch
 import androidx.activity.compose.BackHandler
@@ -1351,10 +1351,10 @@ private fun LayoutsTabContent(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.DragHandle,
+                                imageVector = Icons.Filled.DragIndicator,
                                 contentDescription = if (isEnglish) "Reorder $title" else "$title ক্রম পরিবর্তন",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isDragging) 0.9f else 0.5f),
-                                modifier = Modifier.size(18.dp)
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isDragging) 0.9f else 0.45f),
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
@@ -1491,7 +1491,7 @@ private fun LayoutsTabContent(
                 )
                 if (enabledSorted.size > 1) {
                     Text(
-                        text = if (isEnglish) "Drag ≡ to reorder" else "≡ টেনে সাজান",
+                        text = if (isEnglish) "Drag to reorder" else "টেনে সাজান",
                         style = MaterialTheme.typography.labelSmall.copy(
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                             fontSize = 10.5.sp
