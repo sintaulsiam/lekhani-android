@@ -83,6 +83,7 @@ fun ExtraToolsSheetView(
     onToolsUpdated: (List<ToolbarTool>) -> Unit,
     onClose: () -> Unit,
     onEditModeChanged: (Boolean) -> Unit = {},
+    openEpoch: Int = 0,
 ) {
     val haptic = LocalHapticFeedback.current
     val bgColor = Color(theme.backgroundColor)
@@ -99,9 +100,10 @@ fun ExtraToolsSheetView(
     DisposableEffect(Unit) {
         onDispose { onEditModeChanged(false) }
     }
-    var activeTools by remember { mutableStateOf(prefs.getActiveToolbarTools()) }
-    var vaultTools by remember {
-        mutableStateOf(prefs.getVaultTools().filter { !prefs.getActiveToolbarTools().contains(it) })
+    var activeTools by remember(openEpoch) { mutableStateOf(prefs.getActiveToolbarTools()) }
+    var vaultTools by remember(openEpoch) {
+        val currentActive = prefs.getActiveToolbarTools()
+        mutableStateOf(prefs.getVaultTools().filter { !currentActive.contains(it) })
     }
 
     fun syncTools(newActive: List<ToolbarTool>, newVault: List<ToolbarTool>) {

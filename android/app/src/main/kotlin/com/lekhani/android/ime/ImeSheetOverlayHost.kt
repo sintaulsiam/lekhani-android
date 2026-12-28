@@ -247,6 +247,7 @@ internal object ImeSheetOverlayHost {
         attachLifecycle: (View) -> Unit,
         kbHeightPx: Int,
         themeFlow: StateFlow<KeyboardTheme>,
+        openEpochFlow: StateFlow<Int>,
         keyboardPrefs: KeyboardPreferences,
         onToolSelected: (KeyboardPreferences.ToolbarTool) -> Unit,
         onToolsUpdated: (List<KeyboardPreferences.ToolbarTool>) -> Unit,
@@ -254,6 +255,7 @@ internal object ImeSheetOverlayHost {
         onEditModeChanged: (Boolean) -> Unit = {},
     ): ComposeView = ensureOverlayView(context, container, existing, attachLifecycle, heightPx = kbHeightPx) {
         val theme by themeFlow.collectAsState()
+        val openEpoch by openEpochFlow.collectAsState()
         ExtraToolsSheetView(
             theme = theme,
             prefs = keyboardPrefs,
@@ -262,6 +264,7 @@ internal object ImeSheetOverlayHost {
             onToolsUpdated = onToolsUpdated,
             onClose = onClose,
             onEditModeChanged = onEditModeChanged,
+            openEpoch = openEpoch,
         )
     }
 

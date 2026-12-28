@@ -319,6 +319,7 @@ class LekhaniInputMethodService : InputMethodService() {
     private val _showQuickLayoutPickerFlow = MutableStateFlow(false)
     private val _paletteHeightDp = MutableStateFlow(304.dp)
     private val _emojiOpenEpoch = MutableStateFlow(0)
+    private val _toolsOpenEpoch = MutableStateFlow(0)
     private var isCurrentFieldPrivate: Boolean = false
     private var isCurrentFieldFormalApp: Boolean = false
     @Volatile
@@ -2206,6 +2207,7 @@ class LekhaniInputMethodService : InputMethodService() {
                 val minMenuHeight = (265 * resources.displayMetrics.density).toInt()
                 val kbVisibleHeight = (keyboardView?.height ?: 0) - effectiveNavBottomInsetPx()
                 val kbHeight = maxOf(kbVisibleHeight, minMenuHeight)
+                _toolsOpenEpoch.value++
 
                 toolsMenuView = ImeSheetOverlayHost.ensureToolsMenu(
                     context = this,
@@ -2214,6 +2216,7 @@ class LekhaniInputMethodService : InputMethodService() {
                     attachLifecycle = ::attachLifecycleOwner,
                     kbHeightPx = kbHeight,
                     themeFlow = _themeFlow,
+                    openEpochFlow = _toolsOpenEpoch,
                     keyboardPrefs = keyboardPrefs,
                     onToolSelected = { tool ->
                         setInputViewMode(InputViewMode.KEYBOARD)

@@ -36,11 +36,16 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -61,13 +66,23 @@ fun ToolsFeedbackTab(
 ) {
     val scrollState = rememberScrollState()
 
-    var hapticEnabled by remember { mutableStateOf(prefs.hapticEnabled) }
-    var hapticDuration by remember { mutableFloatStateOf(prefs.hapticDurationMs.toFloat()) }
+    var refreshEpoch by remember { mutableIntStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refreshEpoch++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
-    var soundEnabled by remember { mutableStateOf(prefs.soundEnabled) }
-    var activeSoundPack by remember { mutableStateOf(prefs.soundPack) }
+    var hapticEnabled by remember(refreshEpoch) { mutableStateOf(prefs.hapticEnabled) }
+    var hapticDuration by remember(refreshEpoch) { mutableFloatStateOf(prefs.hapticDurationMs.toFloat()) }
 
-    val userWordsCount = remember { dictManager.getUserWords().size }
+    var soundEnabled by remember(refreshEpoch) { mutableStateOf(prefs.soundEnabled) }
+    var activeSoundPack by remember(refreshEpoch) { mutableStateOf(prefs.soundPack) }
+
+    val userWordsCount = remember(refreshEpoch) { dictManager.getUserWords().size }
 
     Column(
         modifier = modifier
