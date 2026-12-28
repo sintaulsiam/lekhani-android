@@ -161,6 +161,8 @@ fun PreferencesTabContent(
 
     var resetVersion by remember { mutableIntStateOf(0) }
     var showResetPrefsDialog by remember { mutableStateOf(false) }
+    var showClearLearnedDialog by remember { mutableStateOf(false) }
+    var showResetSpatialDialog by remember { mutableStateOf(false) }
     var showAdvancedTyping by remember { mutableStateOf(false) }
 
     var appThemeMode by remember(resetVersion) { mutableStateOf(prefs.appThemeMode) }
@@ -967,9 +969,31 @@ fun PreferencesTabContent(
         )
         if (showPrivacy) {
             SettingsSectionCard(
-                title = if (isEnglish) "Reset Preferences" else "সেটিংস রিসেট",
+                title = if (isEnglish) "Reset & Cleanup" else "রিসেট ও পরিষ্কার",
                 icon = Icons.Filled.RestartAlt,
             ) {
+                SettingsActionRow(
+                    title = if (isEnglish) "Reset Spatial Calibration" else "স্পর্শ সমন্বয় রিসেট করুন",
+                    subtitle = if (isEnglish) {
+                        "Clear adaptive touch offset calibration across layouts"
+                    } else {
+                        "সকল লেআউটের শেখা স্পর্শ সমন্বয় মুছে ফেলুন"
+                    },
+                    actionLabel = if (isEnglish) "Reset" else "রিসেট",
+                    onClick = { showResetSpatialDialog = true }
+                )
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f))
+                SettingsActionRow(
+                    title = if (isEnglish) "Clear Learned Words" else "শেখা শব্দ মুছুন",
+                    subtitle = if (isEnglish) {
+                        "Remove typing history & bigram memory (keeps custom shortcuts)"
+                    } else {
+                        "টাইপিং ইতিহাস ও শেখা শব্দ মুছে ফেলবে (কাস্টম শর্টকাট অক্ষত থাকবে)"
+                    },
+                    actionLabel = if (isEnglish) "Clear" else "মুছুন",
+                    onClick = { showClearLearnedDialog = true }
+                )
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f))
                 SettingsActionRow(
                     title = if (isEnglish) "Reset All Settings to Defaults" else "সব সেটিংস ডিফল্টে রিসেট করুন",
                     subtitle = if (isEnglish) {
@@ -984,6 +1008,92 @@ fun PreferencesTabContent(
         }
         } // end if (!isHubView)
         Spacer(modifier = Modifier.height(16.dp))
+    }
+
+    if (showResetSpatialDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showResetSpatialDialog = false },
+            title = {
+                Text(if (isEnglish) "Reset Spatial Calibration?" else "স্পর্শ সমন্বয় রিসেট করবেন?")
+            },
+            text = {
+                Text(
+                    if (isEnglish) {
+                        "Adaptive touch offsets learned from your clean word commits will be cleared."
+                    } else {
+                        "সঠিক শব্দ টাইপ থেকে শেখা স্পর্শ সমন্বয় মুছে যাবে।"
+                    }
+                )
+            },
+            confirmButton = {
+                Button(
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ),
+                    onClick = {
+                        showResetSpatialDialog = false
+                        prefs.spatialCalibrationJson = null
+                        android.widget.Toast.makeText(
+                            context,
+                            if (isEnglish) "Touch calibration reset" else "স্পর্শ সমন্বয় রিসেট হয়েছে",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                ) {
+                    Text(if (isEnglish) "Reset" else "রিসেট করুন")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetSpatialDialog = false }) {
+                    Text(if (isEnglish) "Cancel" else "বাতিল")
+                }
+            }
+        )
+    }
+
+    if (showClearLearnedDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showClearLearnedDialog = false },
+            title = {
+                Text(if (isEnglish) "Clear Learned Words?" else "শেখা শব্দ মুছবেন?")
+            },
+            text = {
+                Text(
+                    if (isEnglish) {
+                        "Your learned word frequency and bigram history will be cleared. Your custom dictionary words and shortcuts stay safe."
+                    } else {
+                        "টাইপিং ইতিহাস ও শেখা শব্দ মুছে যাবে। আপনার কাস্টম শব্দ ও শর্টকাট অক্ষত থাকবে।"
+                    }
+                )
+            },
+            confirmButton = {
+                Button(
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ),
+                    onClick = {
+                        showClearLearnedDialog = false
+                        dictManager.clearLearnedHistory()
+                        val learnedFile = LekhaniDictionaryManager.getUserLearnedFile(context)
+                        runCatching { dictManager.saveLearned(learnedFile.absolutePath) }
+                        android.widget.Toast.makeText(
+                            context,
+                            if (isEnglish) "Learned history cleared" else "শেখা ইতিহাস মুছে ফেলা হয়েছে",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                ) {
+                    Text(if (isEnglish) "Clear" else "মুছুন")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearLearnedDialog = false }) {
+                    Text(if (isEnglish) "Cancel" else "বাতিল")
+                }
+            }
+        )
     }
 
     if (showResetPrefsDialog) {
@@ -1002,7 +1112,11 @@ fun PreferencesTabContent(
                 )
             },
             confirmButton = {
-                androidx.compose.material3.Button(
+                Button(
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ),
                     onClick = {
                         showResetPrefsDialog = false
                         prefs.resetAllSettingsToDefaults()
