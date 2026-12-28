@@ -804,55 +804,45 @@ fun LekhaniSettingsScreen(
     }
 
     if (showAboutDialog) {
-        Dialog(
-            onDismissRequest = { showAboutDialog = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
+        BackHandler { showAboutDialog = false }
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
         ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .safeDrawingPadding(),
-                color = MaterialTheme.colorScheme.background
-            ) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(onClick = { showAboutDialog = false }) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = if (isEnglish) "Back" else "ফিরে যান"
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (isEnglish) "About Lekhani Keyboard" else "লেখনী কীবোর্ড সম্পর্কে",
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+            Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { showAboutDialog = false }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = if (isEnglish) "Back" else "ফিরে যান"
                         )
                     }
-                    AboutPrivacyTab(
-                        isEnglish = isEnglish,
-                        modifier = Modifier.fillMaxSize()
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (isEnglish) "About Lekhani Keyboard" else "লেখনী কীবোর্ড সম্পর্কে",
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
                     )
                 }
+                AboutPrivacyTab(
+                    isEnglish = isEnglish,
+                    modifier = Modifier.fillMaxSize()
+                )
             }
         }
     }
 
     if (showToolbarSheet) {
-        Dialog(
-            onDismissRequest = { showToolbarSheet = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
+        BackHandler { showToolbarSheet = false }
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
         ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .safeDrawingPadding(),
-                color = MaterialTheme.colorScheme.background
-            ) {
+            Box(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
                 ToolbarCustomizationSheet(
                     prefs = keyboardPrefs,
                     isEnglish = isEnglish,
@@ -863,16 +853,12 @@ fun LekhaniSettingsScreen(
     }
 
     if (showDictionarySheet) {
-        Dialog(
-            onDismissRequest = { showDictionarySheet = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
+        BackHandler { showDictionarySheet = false }
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
         ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .safeDrawingPadding(),
-                color = MaterialTheme.colorScheme.background
-            ) {
+            Box(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
                 DictionaryManagementSheet(
                     dictManager = dictManager,
                     isEnglish = isEnglish,
@@ -883,16 +869,12 @@ fun LekhaniSettingsScreen(
     }
 
     if (showBackupRestoreSheet) {
-        Dialog(
-            onDismissRequest = { showBackupRestoreSheet = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
+        BackHandler { showBackupRestoreSheet = false }
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
         ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .safeDrawingPadding(),
-                color = MaterialTheme.colorScheme.background
-            ) {
+            Box(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
                 BackupRestoreSheet(
                     dictManager = dictManager,
                     isEnglish = isEnglish,
