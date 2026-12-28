@@ -1117,10 +1117,95 @@ class KeyboardCanvasView @JvmOverloads constructor(
     // ── Hardware Canvas Rendering ─────────────────────────────────────────────
 
 
+    enum class PreviewHighlightTarget {
+        NONE, BACKGROUND, KEY, SHIFT, SPACE, SPECIAL, ACCENT
+    }
+
+    private var previewHighlightTarget: PreviewHighlightTarget = PreviewHighlightTarget.NONE
+    private var previewHighlightAlpha: Float = 0f
+    private var previewHighlightColor: Int = 0xFF00D4A0.toInt()
+    private val previewHighlightPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = 2.2f * context.resources.displayMetrics.density
+    }
+    private val previewHighlightRect = RectF()
+    private val previewHighlightInset = 1.5f * context.resources.displayMetrics.density
+    private val previewHighlightCorner = 8f * context.resources.displayMetrics.density
+
+    /** Highlights the exact keycap(s) or board frame during Theme Editor previews (zero-alloc). */
+    fun setPreviewHighlight(target: PreviewHighlightTarget, alpha: Float, colorArgb: Int) {
+        val clamped = alpha.coerceIn(0f, 1f)
+        if (previewHighlightTarget == target &&
+            kotlin.math.abs(previewHighlightAlpha - clamped) < 0.01f &&
+            previewHighlightColor == colorArgb
+        ) return
+        previewHighlightTarget = target
+        previewHighlightAlpha = clamped
+        previewHighlightColor = colorArgb
+        invalidate()
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         refreshPowerSaveStateIfNeeded()
         keycapPaintPipeline.render(canvas, paintHost)
+        drawPreviewHighlight(canvas)
+    }
+
+    private fun drawPreviewHighlight(canvas: Canvas) {
+        val target = previewHighlightTarget
+        val alpha = previewHighlightAlpha
+        if (target == PreviewHighlightTarget.NONE || alpha <= 0.01f) return
+        previewHighlightPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+            previewHighlightColor,
+            (alpha * 235f).toInt().coerceIn(0, 255),
+        )
+        if (target == PreviewHighlightTarget.BACKGROUND) {
+            val inset = previewHighlightPaint.strokeWidth * 0.5f + 1f
+            previewHighlightRect.set(inset, inset, width - inset, height - inset)
+            canvas.drawRoundRect(previewHighlightRect, previewHighlightCorner, previewHighlightCorner, previewHighlightPaint)
+            return
+        }
+        var highlightedAny = false
+        for (i in 0 until resolvedKeys.size) {
+            val rk = resolvedKeys[i]
+            val matches = when (target) {
+                PreviewHighlightTarget.SHIFT -> rk.key.action is KeyAction.Shift
+                PreviewHighlightTarget.SPACE -> rk.key.action is KeyAction.Space
+                PreviewHighlightTarget.ACCENT -> rk.key.action is KeyAction.Enter
+                PreviewHighlightTarget.SPECIAL -> rk.key.action is KeyAction.Backspace ||
+                    rk.key.action is KeyAction.SwitchNumeric ||
+                    rk.key.action is KeyAction.SwitchEmoji
+                PreviewHighlightTarget.KEY -> rk.key.action is KeyAction.Character &&
+                    (rk.key.label.equals("g", true) || rk.key.label.equals("h", true) ||
+                        rk.key.label.equals("f", true) || rk.key.label.equals("ত") ||
+                        rk.key.label.equals("গ") || rk.key.label.equals("হ"))
+                else -> false
+            }
+            if (matches) {
+                previewHighlightRect.set(
+                    rk.bounds.left + previewHighlightInset,
+                    rk.bounds.top + previewHighlightInset,
+                    rk.bounds.right - previewHighlightInset,
+                    rk.bounds.bottom - previewHighlightInset,
+                )
+                canvas.drawRoundRect(previewHighlightRect, previewHighlightCorner, previewHighlightCorner, previewHighlightPaint)
+                highlightedAny = true
+            }
+        }
+        // Fallback for KEY on layouts without the exact sample labels: highlight first 3 middle-row keys
+        if (!highlightedAny && target == PreviewHighlightTarget.KEY && resolvedKeys.size > 15) {
+            for (i in 12..14) {
+                val b = resolvedKeys[i].bounds
+                previewHighlightRect.set(
+                    b.left + previewHighlightInset,
+                    b.top + previewHighlightInset,
+                    b.right - previewHighlightInset,
+                    b.bottom - previewHighlightInset,
+                )
+                canvas.drawRoundRect(previewHighlightRect, previewHighlightCorner, previewHighlightCorner, previewHighlightPaint)
+            }
+        }
     }
 
     // Touch handling — ZERO allocations permitted here

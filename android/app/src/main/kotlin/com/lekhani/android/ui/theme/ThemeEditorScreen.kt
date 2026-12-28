@@ -2080,9 +2080,29 @@ private fun PinnedKeyboardPreview(
     val isStripToken = activeToken == ColorToken.STRIP_BG ||
         activeToken == ColorToken.STRIP_TEXT ||
         activeToken == ColorToken.STRIP_ACCENT
-    val isBoardToken = activeToken == ColorToken.BACKGROUND
-    val isKeyRegionToken = !isStripToken && !isBoardToken
-    val highlightColor = MaterialTheme.colorScheme.primary
+    val stripHighlightTarget = when (activeToken) {
+        ColorToken.STRIP_BG -> CandidateStripCanvasView.PreviewHighlightTarget.BG
+        ColorToken.STRIP_TEXT -> CandidateStripCanvasView.PreviewHighlightTarget.TEXT
+        ColorToken.STRIP_ACCENT -> CandidateStripCanvasView.PreviewHighlightTarget.ACCENT
+        else -> CandidateStripCanvasView.PreviewHighlightTarget.NONE
+    }
+    val kbHighlightTarget = when (activeToken) {
+        ColorToken.BACKGROUND -> KeyboardCanvasView.PreviewHighlightTarget.BACKGROUND
+        ColorToken.KEY, ColorToken.TEXT, ColorToken.DIM_TEXT, ColorToken.BORDER ->
+            KeyboardCanvasView.PreviewHighlightTarget.KEY
+        ColorToken.SHIFT -> KeyboardCanvasView.PreviewHighlightTarget.SHIFT
+        ColorToken.SPACE -> KeyboardCanvasView.PreviewHighlightTarget.SPACE
+        ColorToken.SPECIAL -> KeyboardCanvasView.PreviewHighlightTarget.SPECIAL
+        ColorToken.ACCENT, ColorToken.RIPPLE, ColorToken.GLIDE, ColorToken.GLOW ->
+            KeyboardCanvasView.PreviewHighlightTarget.ACCENT
+        else -> KeyboardCanvasView.PreviewHighlightTarget.NONE
+    }
+    val highlightColorArgb = android.graphics.Color.argb(
+        255,
+        (MaterialTheme.colorScheme.primary.red * 255f).toInt().coerceIn(0, 255),
+        (MaterialTheme.colorScheme.primary.green * 255f).toInt().coerceIn(0, 255),
+        (MaterialTheme.colorScheme.primary.blue * 255f).toInt().coerceIn(0, 255),
+    )
 
     Box(modifier = modifier.fillMaxWidth()) {
         Column(
@@ -2091,111 +2111,81 @@ private fun PinnedKeyboardPreview(
                 .clip(RoundedCornerShape(16.dp))
                 .background(Color(theme.backgroundColor))
                 .border(
-                    width = if (isBoardToken && highlightAlpha > 0.01f) 2.dp else 1.dp,
-                    color = if (isBoardToken && highlightAlpha > 0.01f) {
-                        highlightColor.copy(alpha = 0.85f * highlightAlpha)
-                    } else {
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                    },
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
                     shape = RoundedCornerShape(16.dp),
                 ),
         ) {
             // Real hardware-accelerated CandidateStripCanvasView (pixel-identical to IME)
-            Box(
+            AndroidView(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(44.dp)
-                    .then(
-                        if (isStripToken && highlightAlpha > 0.01f) {
-                            Modifier.border(
-                                width = 2.dp,
-                                color = highlightColor.copy(alpha = 0.85f * highlightAlpha),
-                                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-                            )
-                        } else {
-                            Modifier
-                        }
-                    ),
-            ) {
-                AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = { viewCtx ->
-                        CandidateStripCanvasView(viewCtx).apply {
-                            applyTheme(theme)
-                            setCandidates(sampleCandidates)
-                            onCandidateClick = { onTokenTap(ColorToken.STRIP_BG, 0.5f) }
-                            onShowToolbarClick = { onTokenTap(ColorToken.STRIP_BG, 0.5f) }
-                        }
-                    },
-                    update = { strip ->
-                        strip.applyTheme(theme)
-                        strip.setCandidates(sampleCandidates)
-                        strip.invalidate()
-                    },
-                )
-            }
+                    .height(44.dp),
+                factory = { viewCtx ->
+                    CandidateStripCanvasView(viewCtx).apply {
+                        applyTheme(theme)
+                        setCandidates(sampleCandidates)
+                        setPreviewHighlight(stripHighlightTarget, highlightAlpha, highlightColorArgb)
+                        onCandidateClick = { onTokenTap(ColorToken.STRIP_BG, 0.5f) }
+                        onShowToolbarClick = { onTokenTap(ColorToken.STRIP_BG, 0.5f) }
+                    }
+                },
+                update = { strip ->
+                    strip.applyTheme(theme)
+                    strip.setCandidates(sampleCandidates)
+                    strip.setPreviewHighlight(stripHighlightTarget, highlightAlpha, highlightColorArgb)
+                    strip.invalidate()
+                },
+            )
 
             // Real hardware-accelerated KeyboardCanvasView (pixel-identical to IME)
-            Box(
+            AndroidView(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(172.dp)
-                    .then(
-                        if (isKeyRegionToken && highlightAlpha > 0.01f) {
-                            Modifier.border(
-                                width = 2.dp,
-                                color = highlightColor.copy(alpha = 0.72f * highlightAlpha),
-                                shape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp),
-                            )
-                        } else {
-                            Modifier
-                        }
-                    ),
-            ) {
-                AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = { viewCtx ->
-                        KeyboardCanvasView(viewCtx).apply {
-                            setNavBarBottomInsetPx(0)
-                            setLiveBottomChin(0f)
-                            setLiveHeightScale(0.76f)
-                            applyPreferences(prefs)
-                            applyTheme(theme)
-                            setMotionDemoPreview(true)
-                            tag = previewLayoutType
-                            setLayout(previewLayout, previewLayoutType, false)
-                            keyListener = object : KeyboardCanvasView.KeyListener {
-                                override fun onKey(key: Key, action: KeyAction) {
-                                    when (action) {
-                                        is KeyAction.Shift -> onTokenTap(ColorToken.SHIFT, 0.08f)
-                                        is KeyAction.Space -> onTokenTap(ColorToken.SPACE, 0.5f)
-                                        is KeyAction.Enter -> onTokenTap(ColorToken.ACCENT, 0.92f)
-                                        is KeyAction.Backspace -> onTokenTap(ColorToken.SPECIAL, 0.88f)
-                                        else -> onTokenTap(ColorToken.KEY, 0.5f)
-                                    }
+                    .height(172.dp),
+                factory = { viewCtx ->
+                    KeyboardCanvasView(viewCtx).apply {
+                        setNavBarBottomInsetPx(0)
+                        setLiveBottomChin(0f)
+                        setLiveHeightScale(0.76f)
+                        applyPreferences(prefs)
+                        applyTheme(theme)
+                        setMotionDemoPreview(true)
+                        tag = previewLayoutType
+                        setLayout(previewLayout, previewLayoutType, false)
+                        setPreviewHighlight(kbHighlightTarget, highlightAlpha, highlightColorArgb)
+                        keyListener = object : KeyboardCanvasView.KeyListener {
+                            override fun onKey(key: Key, action: KeyAction) {
+                                when (action) {
+                                    is KeyAction.Shift -> onTokenTap(ColorToken.SHIFT, 0.08f)
+                                    is KeyAction.Space -> onTokenTap(ColorToken.SPACE, 0.5f)
+                                    is KeyAction.Enter -> onTokenTap(ColorToken.ACCENT, 0.92f)
+                                    is KeyAction.Backspace -> onTokenTap(ColorToken.SPECIAL, 0.88f)
+                                    else -> onTokenTap(ColorToken.KEY, 0.5f)
                                 }
-                                override fun onSpaceSwipe(direction: Int) {}
-                                override fun onSpaceLongPress() {}
-                                override fun onGlideGesture(keys: List<String>) {}
-                                override fun onCursorMove(deltaChars: Int) {}
-                                override fun onSwipeDelete(wordCount: Int) {}
-                                override fun onSwipeDeletePreview(wordCount: Int) {}
-                                override fun onFormFactorChange(newFormFactor: KeyboardPreferences.FormFactor) {}
                             }
+                            override fun onSpaceSwipe(direction: Int) {}
+                            override fun onSpaceLongPress() {}
+                            override fun onGlideGesture(keys: List<String>) {}
+                            override fun onCursorMove(deltaChars: Int) {}
+                            override fun onSwipeDelete(wordCount: Int) {}
+                            override fun onSwipeDeletePreview(wordCount: Int) {}
+                            override fun onFormFactorChange(newFormFactor: KeyboardPreferences.FormFactor) {}
                         }
-                    },
-                    update = { kb ->
-                        kb.setNavBarBottomInsetPx(0)
-                        kb.setLiveBottomChin(0f)
-                        if (kb.tag != previewLayoutType) {
-                            kb.tag = previewLayoutType
-                            kb.setLayout(previewLayout, previewLayoutType, false)
-                        }
-                        kb.applyTheme(theme)
-                        kb.invalidate()
-                    },
-                )
-            }
+                    }
+                },
+                update = { kb ->
+                    kb.setNavBarBottomInsetPx(0)
+                    kb.setLiveBottomChin(0f)
+                    if (kb.tag != previewLayoutType) {
+                        kb.tag = previewLayoutType
+                        kb.setLayout(previewLayout, previewLayoutType, false)
+                    }
+                    kb.applyTheme(theme)
+                    kb.setPreviewHighlight(kbHighlightTarget, highlightAlpha, highlightColorArgb)
+                    kb.invalidate()
+                },
+            )
         }
 
         // Floating fading indicator badge naming the exact token being edited

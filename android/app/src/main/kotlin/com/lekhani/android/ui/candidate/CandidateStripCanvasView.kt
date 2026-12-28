@@ -24,6 +24,8 @@ import kotlin.math.abs
  */
 class CandidateStripCanvasView(context: Context) : View(context) {
 
+    enum class PreviewHighlightTarget { NONE, BG, TEXT, ACCENT }
+
     var onCandidateClick: ((CandidateItem) -> Unit)? = null
     var onCandidateLongClick: ((CandidateItem) -> Unit)? = null
     var onShowToolbarClick: (() -> Unit)? = null
@@ -71,6 +73,26 @@ class CandidateStripCanvasView(context: Context) : View(context) {
     }
     private val hairlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeWidth = (0.75f * density).coerceAtLeast(1f)
+    }
+    private var previewHighlightTarget: PreviewHighlightTarget = PreviewHighlightTarget.NONE
+    private var previewHighlightAlpha: Float = 0f
+    private val previewHighlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2f * density
+    }
+    private var previewHighlightColor: Int = 0xFF00D4A0.toInt()
+
+    /** Highlights the exact suggestion-strip sub-element in Theme Editor previews (zero-alloc). */
+    fun setPreviewHighlight(target: PreviewHighlightTarget, alpha: Float, colorArgb: Int) {
+        val clamped = alpha.coerceIn(0f, 1f)
+        if (previewHighlightTarget == target &&
+            kotlin.math.abs(previewHighlightAlpha - clamped) < 0.01f &&
+            previewHighlightColor == colorArgb
+        ) return
+        previewHighlightTarget = target
+        previewHighlightAlpha = clamped
+        previewHighlightColor = colorArgb
+        invalidate()
     }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
         textAlign = Paint.Align.CENTER
@@ -622,6 +644,45 @@ class CandidateStripCanvasView(context: Context) : View(context) {
                 canvas.drawText(badge, lpsBadgeRect.centerX(), subBaselineY, subLabelPaint)
             } else {
                 lpsBadgeRect.setEmpty()
+            }
+        }
+
+        // Theme Editor per-element preview highlight (zero-alloc)
+        if (previewHighlightTarget != PreviewHighlightTarget.NONE && previewHighlightAlpha > 0.01f) {
+            previewHighlightPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                previewHighlightColor,
+                (previewHighlightAlpha * 230f).toInt().coerceIn(0, 255),
+            )
+            when (previewHighlightTarget) {
+                PreviewHighlightTarget.BG -> {
+                    val inset = previewHighlightPaint.strokeWidth * 0.5f + 1f * density
+                    scratchRect.set(inset, inset, w - inset, h - inset)
+                    canvas.drawRoundRect(scratchRect, 8f * density, 8f * density, previewHighlightPaint)
+                }
+                PreviewHighlightTarget.ACCENT -> {
+                    if (slotCount > 0 && slotItems[0]?.isPrimary == true) {
+                        val r = slotRects[0]
+                        scratchRect.set(
+                            toolbarBtnW - scrollXOffset + r.left + pillInsetH - 1.5f * density,
+                            pillInsetV - 1.5f * density,
+                            toolbarBtnW - scrollXOffset + r.right - pillInsetH + 1.5f * density,
+                            h - pillInsetV + 1.5f * density,
+                        )
+                        val corner = (scratchRect.height()) * 0.5f
+                        canvas.drawRoundRect(scratchRect, corner, corner, previewHighlightPaint)
+                    }
+                }
+                PreviewHighlightTarget.TEXT -> {
+                    for (i in 1 until slotCount) {
+                        val r = slotRects[i]
+                        val left = toolbarBtnW - scrollXOffset + r.left + 3f * density
+                        val right = toolbarBtnW - scrollXOffset + r.right - 3f * density
+                        if (right <= toolbarBtnW || left >= viewportRight) continue
+                        scratchRect.set(left, pillInsetV + 2f * density, right, h - pillInsetV - 2f * density)
+                        canvas.drawRoundRect(scratchRect, 10f * density, 10f * density, previewHighlightPaint)
+                    }
+                }
+                PreviewHighlightTarget.NONE -> Unit
             }
         }
     }
