@@ -1291,13 +1291,13 @@ private fun LayoutsTabContent(
                     modifier = Modifier.height(34.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Edit,
+                        imageVector = Icons.Filled.AutoAwesome,
                         contentDescription = null,
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(5.dp))
                     Text(
-                        text = if (isEnglish) "Order" else "ক্রম",
+                        text = if (isEnglish) "Preview" else "প্রিভিউ",
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
                     )
                 }
@@ -1308,169 +1308,254 @@ private fun LayoutsTabContent(
         val disabledSorted = LayoutRegistry.all.filter { !enabledLayouts.contains(it) }
 
         @Composable
-        fun LayoutCardGroup(groupTitle: String, titleColor: Color, list: List<LekhaniLayoutType>) {
-            if (list.isEmpty()) return
-            Text(
-                text = groupTitle,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    color = titleColor,
-                    fontWeight = FontWeight.Bold
-                ),
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                list.forEachIndexed { idx, type ->
-                    key(type) {
-                        val isChecked = enabledLayouts.contains(type)
-                        val isHome = isChecked && (type == activeLayout)
-                        val title = if (isEnglish) LayoutRegistry.getEnglishName(type) else LayoutRegistry.getBengaliName(type)
-                        val desc = LayoutRegistry.getDescription(type, isEnglish)
-                        val topR = if (idx == 0) 20.dp else 8.dp
-                        val botR = if (idx == list.lastIndex) 20.dp else 8.dp
+        fun LayoutRowCard(
+            idx: Int,
+            totalCount: Int,
+            type: LekhaniLayoutType,
+            isDragging: Boolean = false,
+            dragHandleModifier: Modifier? = null,
+        ) {
+            val isChecked = enabledLayouts.contains(type)
+            val isHome = isChecked && (type == activeLayout)
+            val title = if (isEnglish) LayoutRegistry.getEnglishName(type) else LayoutRegistry.getBengaliName(type)
+            val desc = LayoutRegistry.getDescription(type, isEnglish)
+            val topR = if (idx == 0 || isDragging) 20.dp else 8.dp
+            val botR = if (idx == totalCount - 1 || isDragging) 20.dp else 8.dp
+            val rowShape = RoundedCornerShape(topStart = topR, topEnd = topR, bottomStart = botR, bottomEnd = botR)
 
-                        Surface(
-                            shape = RoundedCornerShape(topStart = topR, topEnd = topR, bottomStart = botR, bottomEnd = botR),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(topStart = topR, topEnd = topR, bottomStart = botR, bottomEnd = botR))
-                                .clickable { onOpenLayoutConfig(type) }
+            Surface(
+                shape = rowShape,
+                color = if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow,
+                shadowElevation = if (isDragging) 6.dp else 0.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(rowShape)
+                    .clickable { onOpenLayoutConfig(type) }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = if (dragHandleModifier != null) 8.dp else 16.dp,
+                            end = 16.dp,
+                            top = 12.dp,
+                            bottom = 12.dp
+                        ),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (dragHandleModifier != null) {
+                        Box(
+                            modifier = dragHandleModifier
+                                .padding(end = 6.dp)
+                                .size(28.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        Text(
-                                            text = title,
-                                            style = MaterialTheme.typography.bodyMedium.copy(
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = if (isChecked) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        )
-                                        if (isHome) {
-                                            Surface(
-                                                shape = CircleShape,
-                                                color = MaterialTheme.colorScheme.primaryContainer,
-                                            ) {
-                                                Text(
-                                                    text = if (isEnglish) "Active" else "সক্রিয়",
-                                                    style = MaterialTheme.typography.labelSmall.copy(
-                                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        fontSize = 10.sp,
-                                                    ),
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                                )
-                                            }
-                                        }
-                                    }
+                            Icon(
+                                imageVector = Icons.Filled.DragHandle,
+                                contentDescription = if (isEnglish) "Reorder $title" else "$title ক্রম পরিবর্তন",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isDragging) 0.9f else 0.5f),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isChecked) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            )
+                            if (isHome) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                ) {
                                     Text(
-                                        text = desc,
-                                        style = MaterialTheme.typography.bodySmall.copy(
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    )
-                                    if (isChecked && (type == LekhaniLayoutType.LPS_PHONETIC || type == LekhaniLayoutType.AVRO)) {
-                                        val kbP = remember { KeyboardPreferences.get(context) }
-                                        var isClassic by remember {
-                                            mutableStateOf(
-                                                if (type == LekhaniLayoutType.AVRO) kbP.pureAvroMode else kbP.lpsClassicMode
-                                            )
-                                        }
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(3.dp),
-                                                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                listOf(
-                                                    false to (if (isEnglish) "Smart" else "স্মার্ট"),
-                                                    true to (if (isEnglish) "Classic" else "ক্লাসিক")
-                                                ).forEach { (classicFlag, label) ->
-                                                    val active = isClassic == classicFlag
-                                                    Surface(
-                                                        shape = CircleShape,
-                                                        color = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                                                        modifier = Modifier
-                                                            .clip(CircleShape)
-                                                            .clickable {
-                                                                isClassic = classicFlag
-                                                                if (type == LekhaniLayoutType.AVRO) {
-                                                                    kbP.pureAvroMode = classicFlag
-                                                                } else {
-                                                                    kbP.lpsClassicMode = classicFlag
-                                                                }
-                                                            }
-                                                    ) {
-                                                        Text(
-                                                            text = label,
-                                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                                                color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                                                            ),
-                                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                        contentDescription = if (isEnglish) "Settings for $title" else "$title সেটিংস",
-                                        tint = if (isChecked) {
-                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
-                                        },
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .width(1.dp)
-                                            .height(22.dp)
-                                            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    LekhaniSwitch(
-                                        checked = isChecked,
-                                        enabled = !isChecked || enabledLayouts.size > 1,
-                                        onCheckedChange = { toggleLayout(type, it) }
+                                        text = if (isEnglish) "Active" else "সক্রিয়",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 10.sp,
+                                        ),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                     )
                                 }
                             }
                         }
+                        Text(
+                            text = desc,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        )
+                        if (isChecked && (type == LekhaniLayoutType.LPS_PHONETIC || type == LekhaniLayoutType.AVRO)) {
+                            val kbP = remember { KeyboardPreferences.get(context) }
+                            var isClassic by remember {
+                                mutableStateOf(
+                                    if (type == LekhaniLayoutType.AVRO) kbP.pureAvroMode else kbP.lpsClassicMode
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(3.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    listOf(
+                                        false to (if (isEnglish) "Smart" else "স্মার্ট"),
+                                        true to (if (isEnglish) "Classic" else "ক্লাসিক")
+                                    ).forEach { (classicFlag, label) ->
+                                        val active = isClassic == classicFlag
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .clickable {
+                                                    isClassic = classicFlag
+                                                    if (type == LekhaniLayoutType.AVRO) {
+                                                        kbP.pureAvroMode = classicFlag
+                                                    } else {
+                                                        kbP.lpsClassicMode = classicFlag
+                                                    }
+                                                }
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                                    color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                                ),
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = if (isEnglish) "Settings for $title" else "$title সেটিংস",
+                            tint = if (isChecked) {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                            },
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(22.dp)
+                                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        LekhaniSwitch(
+                            checked = isChecked,
+                            enabled = !isChecked || enabledLayouts.size > 1,
+                            onCheckedChange = { toggleLayout(type, it) }
+                        )
                     }
                 }
             }
         }
 
-        LayoutCardGroup(
-            groupTitle = if (isEnglish) "Active Layouts" else "সক্রিয় লেআউট",
-            titleColor = MaterialTheme.colorScheme.primary,
-            list = enabledSorted
-        )
+        // Active Layouts — vertical drag-and-drop with traditional ≡ handle
+        if (enabledSorted.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = if (isEnglish) "Active Layouts" else "সক্রিয় লেআউট",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                )
+                if (enabledSorted.size > 1) {
+                    Text(
+                        text = if (isEnglish) "Drag ≡ to reorder" else "≡ টেনে সাজান",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            fontSize = 10.5.sp
+                        )
+                    )
+                }
+            }
 
-        LayoutCardGroup(
-            groupTitle = if (isEnglish) "More Layouts" else "অন্যান্য লেআউট",
-            titleColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            list = disabledSorted
-        )
+            sh.calvin.reorderable.ReorderableColumn(
+                list = enabledSorted,
+                onSettle = { fromIndex, toIndex ->
+                    if (fromIndex != toIndex && fromIndex in enabledSorted.indices && toIndex in enabledSorted.indices) {
+                        val reorderedActive = enabledSorted.toMutableList().apply {
+                            add(toIndex, removeAt(fromIndex))
+                        }
+                        persistLayouts(reorderedActive + disabledSorted, enabledLayouts)
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                },
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) { idx, type, isDragging ->
+                key(type) {
+                    LayoutRowCard(
+                        idx = idx,
+                        totalCount = enabledSorted.size,
+                        type = type,
+                        isDragging = isDragging,
+                        dragHandleModifier = if (enabledSorted.size > 1) {
+                            Modifier.draggableHandle(
+                                onDragStarted = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                },
+                                onDragStopped = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                            )
+                        } else null,
+                    )
+                }
+            }
+        }
+
+        // More Layouts — static disabled list
+        if (disabledSorted.isNotEmpty()) {
+            Text(
+                text = if (isEnglish) "More Layouts" else "অন্যান্য লেআউট",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Bold
+                ),
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                disabledSorted.forEachIndexed { idx, type ->
+                    key(type) {
+                        LayoutRowCard(
+                            idx = idx,
+                            totalCount = disabledSorted.size,
+                            type = type,
+                        )
+                    }
+                }
+            }
+        }
 
         // Collapsible Optional Classic Slots
         val kbPrefs = remember { KeyboardPreferences.get(context) }
