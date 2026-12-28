@@ -43,10 +43,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.key
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -648,7 +655,21 @@ fun LekhaniSettingsScreen(
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding)
         ) {
-            when (selectedTab) {
+            AnimatedContent(
+                targetState = selectedTab,
+                transitionSpec = {
+                    val forward = targetState > initialState
+                    val slideIn = slideInHorizontally(animationSpec = tween(220)) { width ->
+                        if (forward) width / 8 else -width / 8
+                    } + fadeIn(animationSpec = tween(180))
+                    val slideOut = slideOutHorizontally(animationSpec = tween(180)) { width ->
+                        if (forward) -width / 10 else width / 10
+                    } + fadeOut(animationSpec = tween(140))
+                    slideIn togetherWith slideOut
+                },
+                label = "settings_tab_transition"
+            ) { tab ->
+            when (tab) {
                 0 -> SettingsHomeHub(
                     context = context,
                     prefs = prefs,
@@ -657,10 +678,10 @@ fun LekhaniSettingsScreen(
                     isEnglish = isEnglish,
                     onOpenImeSettings = onOpenImeSettings,
                     onOpenImePicker = onOpenImePicker,
-                    onNavigateTab = { tab ->
-                        if (tab != 3) prefsInitialSearch = ""
-                        if (tab == 3) prefsInitialCategory = 0
-                        selectedTab = tab
+                    onNavigateTab = { nextTab ->
+                        if (nextTab != 3) prefsInitialSearch = ""
+                        if (nextTab == 3) prefsInitialCategory = 0
+                        selectedTab = nextTab
                     },
                     onOpenPrefCategory = { categoryIdx ->
                         prefsInitialSearch = ""
@@ -713,6 +734,7 @@ fun LekhaniSettingsScreen(
                     initialSearchQuery = prefsInitialSearch,
                     initialCategoryIndex = prefsInitialCategory
                 )
+            }
             }
         }
     }
