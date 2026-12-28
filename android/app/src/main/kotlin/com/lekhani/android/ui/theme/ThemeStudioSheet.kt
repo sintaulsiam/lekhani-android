@@ -1300,7 +1300,7 @@ fun ThemeStudioSheet(
                 },
                 properties = androidx.compose.ui.window.DialogProperties(
                     usePlatformDefaultWidth = false,
-                    decorFitsSystemWindows = true,
+                    decorFitsSystemWindows = false,
                 ),
             ) {
                 ThemeEditorScreen(

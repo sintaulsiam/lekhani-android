@@ -214,7 +214,7 @@ internal fun PreferencesAudioAndMiscSection(
                             ) {
                                 listOf(
                                     10 to (if (isEnglish) "Light 10ms" else "হালকা ১০ms"),
-                                    25 to (if (isEnglish) "Med 25ms" else "মাঝারি ২৫ms"),
+                                    20 to (if (isEnglish) "Med 20ms" else "মাঝারি ২০ms"),
                                     45 to (if (isEnglish) "Strong 45ms" else "জোরালো ৪৫ms")
                                 ).forEach { (ms, label) ->
                                     val isSelected = hapticDuration.toInt() == ms
