@@ -731,13 +731,13 @@ fun ThemeEditorScreen(
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier
                         .weight(1f, fill = false)
+                        .height(30.dp)
                         .clip(CircleShape)
                         .clickable { showBasePicker = true },
                 ) {
                     Row(
                         modifier = Modifier.padding(
-                            horizontal = if (isContrastOk) 10.dp else 8.dp,
-                            vertical = 5.dp,
+                            horizontal = if (isContrastOk) 10.dp else 8.5.dp,
                         ),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -768,19 +768,25 @@ fun ThemeEditorScreen(
                     onClick = { previewEnglish = !previewEnglish },
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.height(30.dp),
                 ) {
-                    Text(
-                        text = if (previewEnglish) "EN" else "বাং",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
+                    Box(
+                        modifier = Modifier.padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = if (previewEnglish) "EN" else "বাং",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
 
                 // Compact preview mode segmented pill
                 Row(
                     modifier = Modifier
+                        .height(30.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceContainerLow)
                         .padding(2.dp),
@@ -795,10 +801,11 @@ fun ThemeEditorScreen(
                         val sel = previewMode == idx
                         Box(
                             modifier = Modifier
+                                .fillMaxHeight()
                                 .clip(CircleShape)
                                 .background(if (sel) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
                                 .clickable { previewMode = idx }
-                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                                .padding(horizontal = 8.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -819,9 +826,10 @@ fun ThemeEditorScreen(
                 ) {
                     Row(
                         modifier = Modifier
+                            .height(30.dp)
                             .clip(CircleShape)
                             .background(badgeColor.copy(alpha = 0.12f))
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                            .padding(horizontal = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
@@ -862,11 +870,12 @@ fun ThemeEditorScreen(
                             },
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.height(30.dp),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                modifier = Modifier.padding(horizontal = 9.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
                             ) {
                                 Icon(Icons.Filled.Bolt, contentDescription = null, modifier = Modifier.size(11.dp))
                                 Text(if (isEnglish) "Fix" else "ঠিক", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
