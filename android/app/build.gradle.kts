@@ -101,6 +101,18 @@ android {
         }
     }
 
+    flavorDimensions += "asr"
+    productFlavors {
+        create("standard") {
+            dimension = "asr"
+            isDefault = true
+        }
+        create("offlineVoice") {
+            dimension = "asr"
+            versionNameSuffix = "-offline"
+        }
+    }
+
     splits {
         abi {
             val isBundleTask = gradle.startParameter.taskNames.any { it.contains("bundle", ignoreCase = true) }
@@ -304,6 +316,30 @@ tasks.named("preBuild").configure {
     dependsOn(cargoBuild, copyLekhaniAssets)
 }
 
+tasks.register("downloadSherpaOnnxAar") {
+    group = "lekhani"
+    description = "Downloads the pinned sherpa-onnx-2.0.4.aar into app/libs/ for the offlineVoice flavor."
+    val dest = file("libs/sherpa-onnx-2.0.4.aar")
+    outputs.file(dest)
+    doLast {
+        if (dest.exists() && dest.length() > 10_000_000L) {
+            logger.lifecycle("sherpa-onnx-2.0.4.aar already present (${dest.length()} bytes)")
+            return@doLast
+        }
+        dest.parentFile.mkdirs()
+        val aarUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-2.0.4.aar"
+        logger.lifecycle("Downloading $aarUrl ...")
+        val proc = ProcessBuilder("curl", "-fSL", "--proto", "=https", "-o", dest.absolutePath, aarUrl)
+            .inheritIO()
+            .start()
+        val code = proc.waitFor()
+        if (code != 0) {
+            dest.delete()
+            error("Failed to download sherpa-onnx-2.0.4.aar (curl exit $code)")
+        }
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
@@ -330,6 +366,14 @@ dependencies {
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("sh.calvin.reorderable:reorderable:2.4.0")
     implementation("com.google.zxing:core:3.5.3")
+    implementation("org.apache.commons:commons-compress:1.27.1")
+
+    // Optional Google-free offline ASR runtime (only bundled in the `offlineVoice` flavor).
+    // Fetch via: ./gradlew :app:downloadSherpaOnnxAar
+    val sherpaAar = file("libs/sherpa-onnx-2.0.4.aar")
+    if (sherpaAar.exists()) {
+        add("offlineVoiceImplementation", files(sherpaAar))
+    }
 
     // UniFFI JNA runtime — required by the generated Kotlin bindings to load
     // liblekhani_android.so from the jniLibs directory.

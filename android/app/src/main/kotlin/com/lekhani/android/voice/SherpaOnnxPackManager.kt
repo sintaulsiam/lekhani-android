@@ -2,7 +2,14 @@ package com.lekhani.android.voice
 
 import android.content.Context
 import com.lekhani.android.data.dictionary.LekhaniDictionaryManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
+import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import java.security.MessageDigest
 
 /**
@@ -13,39 +20,44 @@ data class SherpaOnnxPackSpec(
     val packId: String,
     val displayNameEn: String,
     val displayNameBn: String,
-    val requiredFiles: List<String>,
+    val downloadUrl: String,
     val approxSizeMb: Int,
 )
 
 /**
  * Manages optional on-device Sherpa-ONNX voice model packs in Device Protected Storage (DPS).
  *
- * Security & Privacy Guardrails:
+ * Security & Privacy Guardrails (AGENTS.md):
  * - Zero telemetry: models run 100% locally once installed.
+ * - HTTPS-only downloads with manual bounded redirect loop (no HTTPS -> HTTP downgrade).
  * - Strict filename validation: rejects blanks, slashes, backslashes, and parent traversal (`..`).
- * - SHA-256 verification helper for verified pack installation.
- * - Uses DPS storage so IME access remains consistent across Direct Boot & processes.
+ * - Extracts only needed ONNX model weights (`encoder`, `decoder`, `joiner`, `tokens.txt`).
+ * - Stores packs in DPS so IME access remains consistent across Direct Boot & processes.
  */
 object SherpaOnnxPackManager {
 
     const val MODEL_DIR_NAME = "asr_models/sherpa_onnx"
+    private const val MAX_REDIRECTS = 5
+    private const val CONNECT_TIMEOUT_MS = 15_000
+    private const val READ_TIMEOUT_MS = 30_000
+    private const val MAX_ARCHIVE_BYTES = 250L * 1024L * 1024L
 
     val BENGALI_PACK = SherpaOnnxPackSpec(
         languageTag = "bn-BD",
-        packId = "sherpa-bn-zipformer-int8",
-        displayNameEn = "Bengali Offline Voice (Sherpa-ONNX)",
-        displayNameBn = "বাংলা অফলাইন ভয়েস (Sherpa-ONNX)",
-        requiredFiles = listOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"),
-        approxSizeMb = 45,
+        packId = "sherpa-bn-zipformer-vosk-2026-02-09",
+        displayNameEn = "Bengali Streaming (Zipformer2)",
+        displayNameBn = "বাংলা স্ট্রিমিং (Zipformer2)",
+        downloadUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09.tar.bz2",
+        approxSizeMb = 83,
     )
 
     val ENGLISH_PACK = SherpaOnnxPackSpec(
         languageTag = "en-US",
-        packId = "sherpa-en-zipformer-int8",
-        displayNameEn = "English Offline Voice (Sherpa-ONNX)",
-        displayNameBn = "ইংরেজি অফলাইন ভয়েস (Sherpa-ONNX)",
-        requiredFiles = listOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"),
-        approxSizeMb = 42,
+        packId = "sherpa-en-zipformer-20m-2023-02-17",
+        displayNameEn = "English Streaming (Zipformer 20M)",
+        displayNameBn = "ইংরেজি স্ট্রিমিং (Zipformer 20M)",
+        downloadUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-en-20M-2023-02-17.tar.bz2",
+        approxSizeMb = 122,
     )
 
     fun specForLanguage(languageTag: String): SherpaOnnxPackSpec =
@@ -57,20 +69,158 @@ object SherpaOnnxPackManager {
         return File(root, "$MODEL_DIR_NAME/${spec.packId}")
     }
 
-    /** Returns true only when every required ONNX file and `tokens.txt` exist and are non-empty. */
+    /** Returns true when `tokens.txt` and encoder/decoder/joiner ONNX files (int8 or fp32) exist. */
     fun isPackInstalled(context: Context, languageTag: String): Boolean {
-        val spec = specForLanguage(languageTag)
         val dir = getPackDir(context, languageTag)
         if (!dir.isDirectory) return false
-        return spec.requiredFiles.all { fileName ->
-            isSafeModelFilename(fileName) && File(dir, fileName).let { it.isFile && it.length() > 0L }
-        }
+        val hasTokens = File(dir, "tokens.txt").let { it.isFile && it.length() > 0L }
+        val hasEncoder = dir.listFiles().orEmpty().any { it.isFile && it.length() > 0L && it.name.startsWith("encoder") && it.name.endsWith(".onnx") }
+        val hasDecoder = dir.listFiles().orEmpty().any { it.isFile && it.length() > 0L && it.name.startsWith("decoder") && it.name.endsWith(".onnx") }
+        val hasJoiner = dir.listFiles().orEmpty().any { it.isFile && it.length() > 0L && it.name.startsWith("joiner") && it.name.endsWith(".onnx") }
+        return hasTokens && hasEncoder && hasDecoder && hasJoiner
     }
 
     /** Deletes an installed pack directory to reclaim device storage. */
     fun deletePack(context: Context, languageTag: String): Boolean {
         val dir = getPackDir(context, languageTag)
         return if (dir.exists()) dir.deleteRecursively() else true
+    }
+
+    /**
+     * Downloads and extracts the requested `.tar.bz2` model pack into DPS using HTTPS only.
+     * Prefers INT8 weights when present alongside FP32 files to keep on-device footprint small.
+     */
+    suspend fun downloadAndInstallPack(
+        context: Context,
+        languageTag: String,
+        onProgress: (Float) -> Unit = {},
+    ): Result<File> = withContext(Dispatchers.IO) {
+        val spec = specForLanguage(languageTag)
+        val targetDir = getPackDir(context, languageTag)
+        val parentDir = targetDir.parentFile ?: return@withContext Result.failure(IllegalStateException("Invalid pack directory"))
+        parentDir.mkdirs()
+
+        val archiveTmp = File(parentDir, "${spec.packId}.tar.bz2.tmp")
+        val stagingDir = File(parentDir, "${spec.packId}.staging")
+        try {
+            if (stagingDir.exists()) stagingDir.deleteRecursively()
+            stagingDir.mkdirs()
+
+            downloadHttpsWithBoundedRedirects(spec.downloadUrl, archiveTmp) { frac ->
+                onProgress((frac * 0.80f).coerceIn(0f, 0.80f))
+            }
+
+            extractNeededFiles(archiveTmp, stagingDir)
+            onProgress(0.95f)
+
+            if (targetDir.exists()) targetDir.deleteRecursively()
+            if (!stagingDir.renameTo(targetDir)) {
+                stagingDir.copyRecursively(targetDir, overwrite = true)
+                stagingDir.deleteRecursively()
+            }
+            if (!isPackInstalled(context, languageTag)) {
+                return@withContext Result.failure(IllegalStateException("Extracted pack missing required ONNX files"))
+            }
+            onProgress(1f)
+            Result.success(targetDir)
+        } catch (e: Exception) {
+            stagingDir.deleteRecursively()
+            Result.failure(e)
+        } finally {
+            archiveTmp.delete()
+        }
+    }
+
+    private fun downloadHttpsWithBoundedRedirects(
+        startUrl: String,
+        dest: File,
+        onProgress: (Float) -> Unit,
+    ) {
+        var currentUrl = startUrl
+        repeat(MAX_REDIRECTS + 1) {
+            if (!currentUrl.startsWith("https://", ignoreCase = true)) {
+                throw SecurityException("Refusing non-HTTPS download URL")
+            }
+            val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = false
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
+                requestMethod = "GET"
+            }
+            try {
+                val code = conn.responseCode
+                if (code in 300..399) {
+                    val location = conn.getHeaderField("Location")
+                        ?: throw IllegalStateException("Redirect missing Location header")
+                    currentUrl = URL(URL(currentUrl), location).toString()
+                    return@repeat
+                }
+                if (code !in 200..299) {
+                    throw IllegalStateException("HTTP $code downloading voice pack")
+                }
+                val contentLength = conn.contentLengthLong
+                if (contentLength > MAX_ARCHIVE_BYTES) {
+                    throw IllegalStateException("Voice pack exceeds max allowed size")
+                }
+                var totalRead = 0L
+                conn.inputStream.buffered(16384).use { input ->
+                    FileOutputStream(dest).buffered(16384).use { output ->
+                        val buf = ByteArray(16384)
+                        while (true) {
+                            val read = input.read(buf)
+                            if (read <= 0) break
+                            totalRead += read
+                            if (totalRead > MAX_ARCHIVE_BYTES) {
+                                throw IllegalStateException("Voice pack stream exceeded max size")
+                            }
+                            output.write(buf, 0, read)
+                            if (contentLength > 0L) {
+                                onProgress((totalRead.toFloat() / contentLength.toFloat()).coerceIn(0f, 1f))
+                            }
+                        }
+                    }
+                }
+                return
+            } finally {
+                conn.disconnect()
+            }
+        }
+        throw IllegalStateException("Too many redirects while downloading voice pack")
+    }
+
+    private fun extractNeededFiles(archive: File, destDir: File) {
+        val extracted = mutableListOf<File>()
+        archive.inputStream().buffered(16384).use { raw ->
+            BZip2CompressorInputStream(raw).use { bz2 ->
+                TarArchiveInputStream(bz2).use { tar ->
+                    while (true) {
+                        val entry = tar.nextEntry ?: break
+                        if (entry.isDirectory) continue
+                        val baseName = entry.name.substringAfterLast('/')
+                        if (!isSafeModelFilename(baseName)) continue
+                        val isNeeded = baseName == "tokens.txt" ||
+                            baseName == "bpe.model" ||
+                            (baseName.startsWith("encoder") && baseName.endsWith(".onnx")) ||
+                            (baseName.startsWith("decoder") && baseName.endsWith(".onnx")) ||
+                            (baseName.startsWith("joiner") && baseName.endsWith(".onnx"))
+                        if (!isNeeded) continue
+                        val outFile = File(destDir, baseName)
+                        FileOutputStream(outFile).buffered(16384).use { out ->
+                            tar.copyTo(out)
+                        }
+                        extracted.add(outFile)
+                    }
+                }
+            }
+        }
+        // If INT8 weights are present for a component, drop the larger FP32 sibling to save storage.
+        for (prefix in listOf("encoder", "decoder", "joiner")) {
+            val int8Files = extracted.filter { it.name.startsWith(prefix) && it.name.contains("int8") && it.name.endsWith(".onnx") }
+            if (int8Files.isNotEmpty()) {
+                extracted.filter { it.name.startsWith(prefix) && !it.name.contains("int8") && it.name.endsWith(".onnx") }
+                    .forEach { it.delete() }
+            }
+        }
     }
 
     /** Rejects blank names, path separators, traversal segments, and `manifest.json`. */
