@@ -36,6 +36,14 @@ class SherpaOnnxAsrEngine(
     override val state: StateFlow<VoiceTypingState> = _state.asStateFlow()
 
     private val backend = SherpaOnnxBackend(
+        onReady = {
+            mainHandler.post {
+                if (_state.value is VoiceTypingState.Processing || _state.value is VoiceTypingState.Listening) {
+                    onEarcon?.invoke(VoiceEarcon.START)
+                    _state.value = VoiceTypingState.Listening(rmsLevel = 0f, partialTranscript = "")
+                }
+            }
+        },
         onPartial = { text, rms ->
             val normalized = normalizeTranscript(text, languageTag)
             mainHandler.post {
@@ -113,10 +121,10 @@ class SherpaOnnxAsrEngine(
             return
         }
         val dir = SherpaOnnxPackManager.getPackDir(context, languageTag)
+        _state.value = VoiceTypingState.Processing(partialTranscript = "")
         val ok = backend.start(dir, languageTag)
-        if (ok) {
-            onEarcon?.invoke(VoiceEarcon.START)
-            _state.value = VoiceTypingState.Listening(rmsLevel = 0f, partialTranscript = "")
+        if (!ok) {
+            _state.value = VoiceTypingState.Idle
         }
     }
 

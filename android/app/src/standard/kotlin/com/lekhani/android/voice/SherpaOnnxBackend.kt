@@ -6,6 +6,7 @@ import java.io.File
  * Stub backend for the `standard` flavor (0 MB extra APK size).
  */
 internal class SherpaOnnxBackend(
+    private val onReady: () -> Unit,
     private val onPartial: (String, Float) -> Unit,
     private val onUtterance: (String) -> Unit,
     private val onFinal: (String) -> Unit,

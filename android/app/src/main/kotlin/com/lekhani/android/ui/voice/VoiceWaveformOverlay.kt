@@ -42,10 +42,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -100,7 +102,8 @@ fun VoiceWaveformOverlay(
         when (val current = state) {
             is VoiceTypingState.Listening -> {
                 val pulseTransition = rememberInfiniteTransition(label = "voiceAlive")
-                val glowAlpha by pulseTransition.animateFloat(
+                // Keep animated State objects unread in composition; sample only inside draw phase (AGENTS.md §7.4).
+                val glowAlphaState = pulseTransition.animateFloat(
                     initialValue = 0.35f,
                     targetValue = 0.88f,
                     animationSpec = infiniteRepeatable(
@@ -109,7 +112,7 @@ fun VoiceWaveformOverlay(
                     ),
                     label = "glowAlpha",
                 )
-                val wavePhase by pulseTransition.animateFloat(
+                val wavePhaseState = pulseTransition.animateFloat(
                     initialValue = 0f,
                     targetValue = (2.0 * PI).toFloat(),
                     animationSpec = infiniteRepeatable(
@@ -145,11 +148,19 @@ fun VoiceWaveformOverlay(
                             .height(34.dp)
                             .clip(RoundedCornerShape(17.dp))
                             .background(pillFillColor)
-                            .border(
-                                width = 1.2.dp,
-                                color = accentColor.copy(alpha = glowAlpha),
-                                shape = RoundedCornerShape(17.dp),
-                            )
+                            .drawWithContent {
+                                drawContent()
+                                val strokePx = 1.2.dp.toPx()
+                                val inset = strokePx * 0.5f
+                                val r = (size.height - strokePx) * 0.5f
+                                drawRoundRect(
+                                    color = accentColor.copy(alpha = glowAlphaState.value),
+                                    topLeft = Offset(inset, inset),
+                                    size = Size(size.width - strokePx, size.height - strokePx),
+                                    cornerRadius = CornerRadius(r, r),
+                                    style = Stroke(width = strokePx),
+                                )
+                            }
                             .padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -177,7 +188,7 @@ fun VoiceWaveformOverlay(
                         }
                         AudioWaveformBars(
                             rmsLevel = current.rmsLevel,
-                            wavePhase = wavePhase,
+                            wavePhaseProvider = { wavePhaseState.value },
                             accentColor = accentColor,
                         )
                         Spacer(Modifier.width(1.dp))
@@ -202,11 +213,15 @@ fun VoiceWaveformOverlay(
                             .size(34.dp)
                             .clip(CircleShape)
                             .background(accentColor)
-                            .border(
-                                width = 1.5.dp,
-                                color = accentColor.copy(alpha = (glowAlpha * 0.65f).coerceIn(0.2f, 0.7f)),
-                                shape = CircleShape,
-                            )
+                            .drawWithContent {
+                                drawContent()
+                                val strokePx = 1.5.dp.toPx()
+                                drawCircle(
+                                    color = accentColor.copy(alpha = (glowAlphaState.value * 0.65f).coerceIn(0.2f, 0.7f)),
+                                    radius = (size.minDimension - strokePx) * 0.5f,
+                                    style = Stroke(width = strokePx),
+                                )
+                            }
                             .clickable { onDone() }
                             .semantics {
                                 contentDescription = if (isEnglish) "Stop voice typing" else "ভয়েস টাইপিং বন্ধ করুন"
@@ -419,14 +434,15 @@ fun VoiceWaveformOverlay(
 }
 
 @Composable
-private fun AudioWaveformBars(rmsLevel: Float, wavePhase: Float, accentColor: Color) {
+private fun AudioWaveformBars(rmsLevel: Float, wavePhaseProvider: () -> Float, accentColor: Color) {
     val barCount = 9
-    // Single Canvas draw pass avoids 9 per-frame layout/measure passes from animateDpAsState.
+    // Single Canvas draw pass reads wavePhaseProvider inside draw scope (zero recomposition per frame).
     Canvas(
         modifier = Modifier
             .width(36.dp)
             .height(20.dp),
     ) {
+        val wavePhase = wavePhaseProvider()
         val barWidthPx = 2.2.dp.toPx()
         val gapPx = 2.dp.toPx()
         val totalWidth = barCount * barWidthPx + (barCount - 1) * gapPx

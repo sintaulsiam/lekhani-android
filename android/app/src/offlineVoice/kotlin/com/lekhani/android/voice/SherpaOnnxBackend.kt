@@ -4,6 +4,9 @@ import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.AutomaticGainControl
+import android.os.Process
+import android.os.SystemClock
 import android.util.Log
 import com.k2fsa.sherpa.onnx.EndpointConfig
 import com.k2fsa.sherpa.onnx.EndpointRule
@@ -14,28 +17,36 @@ import com.k2fsa.sherpa.onnx.OnlineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OnlineStream
 import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 import java.io.File
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.sqrt
 
 /**
- * Real Sherpa-ONNX streaming Zipformer backend for the `offlineVoice` flavor.
+ * High-performance dual-thread Sherpa-ONNX streaming Zipformer backend for `offlineVoice`.
  *
- * Guarantees:
- * - Non-blocking `start()`, `stop()`, and `cancel()` (model loading & AudioRecord run strictly off the main thread).
- * - Continuous multi-sentence dictation: endpoint pauses commit the finished phrase and reset the stream
- *   so the mic stays open until the user taps Done/Close (never auto-closes mid-dictation).
- * - Manual `stop()` flushes buffered lookahead frames via `inputFinished()` before emitting `onFinal`,
- *   so trailing words are never truncated.
- * - Session generation token (`sessionGen`) guarantees stale callbacks from a cancelled or replaced
- *   session can NEVER commit text or re-open the voice overlay.
+ * Architecture:
+ * - **Capture thread** (`URGENT_AUDIO`): Starts `AudioRecord` IMMEDIATELY (~30 ms) so the very first
+ *   syllables are buffered even while a cold ONNX model finishes loading. Enables hardware
+ *   `AutomaticGainControl` when available + gentle adaptive software pre-gain so normal quiet speech
+ *   is recognized cleanly without shouting. Feeds a bounded pre-allocated buffer pool (`zero GC` in
+ *   steady state) to the decode thread so `AudioRecord.read()` never stalls during ONNX bursts.
+ * - **Decode thread**: Loads/reuses `OnlineRecognizer`, drains queued PCM chunks, emits partial
+ *   updates only when transcript text changes, performs continuous multi-sentence endpoint commits
+ *   via `rec.reset(stream)`, and flushes lookahead frames via `inputFinished()` on `stop()`.
+ * - **Generation token** (`sessionGen`): Guarantees stale callbacks from cancelled/replaced sessions
+ *   never commit text or re-open the overlay.
  */
 internal class SherpaOnnxBackend(
+    private val onReady: () -> Unit,
     private val onPartial: (String, Float) -> Unit,
     private val onUtterance: (String) -> Unit,
     private val onFinal: (String) -> Unit,
     private val onError: (String) -> Unit,
 ) {
+    private class PcmPacket(val samples: FloatArray, var length: Int = 0)
+
     private val recLock = Any()
     private var recognizer: OnlineRecognizer? = null
     private var loadedDirPath: String? = null
@@ -44,6 +55,9 @@ internal class SherpaOnnxBackend(
 
     @Volatile
     private var latestPartial: String = ""
+
+    @Volatile
+    private var latestRms: Float = 0f
 
     fun isLinked(): Boolean = true
 
@@ -71,6 +85,7 @@ internal class SherpaOnnxBackend(
             throw IllegalStateException("Missing tokens.txt in ${modelDir.name}")
         }
 
+        val numThreads = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
         val config = OnlineRecognizerConfig(
             featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
             modelConfig = OnlineModelConfig(
@@ -80,7 +95,7 @@ internal class SherpaOnnxBackend(
                     joiner = joiner.absolutePath,
                 ),
                 tokens = tokens.absolutePath,
-                numThreads = 2,
+                numThreads = numThreads,
                 debug = false,
             ),
             enableEndpoint = true,
@@ -94,7 +109,7 @@ internal class SherpaOnnxBackend(
         val created = OnlineRecognizer(assetManager = null, config = config)
         recognizer = created
         loadedDirPath = modelDir.absolutePath
-        Log.i(TAG, "Loaded Sherpa-ONNX model from ${modelDir.name} (enc=${encoder.name})")
+        Log.i(TAG, "Loaded Sherpa-ONNX model from ${modelDir.name} (enc=${encoder.name}, threads=$numThreads)")
         created
     }
 
@@ -102,15 +117,23 @@ internal class SherpaOnnxBackend(
     fun start(modelDir: File, languageTag: String): Boolean {
         val myGen = sessionGen.incrementAndGet()
         latestPartial = ""
+        latestRms = 0f
         isRecording.set(true)
 
-        Thread({
-            var recorder: AudioRecord? = null
-            var stream: OnlineStream? = null
-            try {
-                val rec = ensureRecognizer(modelDir)
-                if (sessionGen.get() != myGen || !isRecording.get()) return@Thread
+        // Pre-allocated pool of 40ms packets (160 * 40ms = 6.4s buffer) so cold model load never drops speech.
+        val freePool = ArrayBlockingQueue<PcmPacket>(QUEUE_CAPACITY)
+        val filledQueue = ArrayBlockingQueue<PcmPacket>(QUEUE_CAPACITY)
+        for (i in 0 until QUEUE_CAPACITY) {
+            freePool.offer(PcmPacket(FloatArray(CHUNK_SAMPLES)))
+        }
+        val captureFinished = AtomicBoolean(false)
 
+        // 1) High-priority audio capture thread: starts immediately so first syllables are never lost.
+        Thread({
+            Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
+            var recorder: AudioRecord? = null
+            var agc: AutomaticGainControl? = null
+            try {
                 val minBuf = AudioRecord.getMinBufferSize(
                     SAMPLE_RATE,
                     AudioFormat.CHANNEL_IN_MONO,
@@ -120,7 +143,7 @@ internal class SherpaOnnxBackend(
                     if (sessionGen.get() == myGen) onError("AudioRecord unsupported on this device")
                     return@Thread
                 }
-                val bufferSize = maxOf(minBuf * 2, CHUNK_SAMPLES * 2 * 2)
+                val bufferSize = maxOf(minBuf * 2, CHUNK_SAMPLES * 2 * 4)
                 recorder = AudioRecord(
                     MediaRecorder.AudioSource.VOICE_RECOGNITION,
                     SAMPLE_RATE,
@@ -134,46 +157,131 @@ internal class SherpaOnnxBackend(
                 }
                 if (sessionGen.get() != myGen || !isRecording.get()) return@Thread
 
+                // Enable hardware AGC if the device supports it.
+                agc = runCatching {
+                    if (AutomaticGainControl.isAvailable()) {
+                        AutomaticGainControl.create(recorder.audioSessionId)?.apply { enabled = true }
+                    } else {
+                        null
+                    }
+                }.getOrNull()
+
                 recorder.startRecording()
-                stream = rec.createStream()
+                if (sessionGen.get() == myGen) {
+                    onReady()
+                }
 
                 val shortBuf = ShortArray(CHUNK_SAMPLES)
-                val floatBuf = FloatArray(CHUNK_SAMPLES)
-                var lastText = ""
-                var lastEmitMs = 0L
+                var softGain = INITIAL_SOFT_GAIN
+                var lastRmsEmitMs = 0L
 
                 while (isRecording.get() && sessionGen.get() == myGen) {
                     val read = recorder.read(shortBuf, 0, shortBuf.size)
                     if (read <= 0) continue
-                    var sumSq = 0.0
+
+                    // Compute raw RMS and peak for smooth adaptive gain without amplifying pure silence.
+                    var sumSqRaw = 0.0
+                    var peakRaw = 0f
                     for (i in 0 until read) {
                         val f = shortBuf[i] / 32768f
-                        floatBuf[i] = f
-                        sumSq += (f * f)
+                        val absF = if (f < 0f) -f else f
+                        if (absF > peakRaw) peakRaw = absF
+                        sumSqRaw += (f * f)
                     }
-                    // Zero leftover tail samples so we never allocate floatBuf.copyOf(read).
-                    for (i in read until floatBuf.size) {
-                        floatBuf[i] = 0f
+                    val rmsRaw = sqrt(sumSqRaw / read).toFloat()
+
+                    // Only adapt gain upward when speech energy is above noise floor; pull back fast on peaks.
+                    if (rmsRaw > NOISE_FLOOR_RMS) {
+                        val desiredGain = (TARGET_SPEECH_RMS / rmsRaw).coerceIn(MIN_SOFT_GAIN, MAX_SOFT_GAIN)
+                        val alpha = if (desiredGain < softGain) 0.25f else 0.06f
+                        softGain += (desiredGain - softGain) * alpha
                     }
-                    val rms = sqrt(sumSq / read).toFloat().coerceIn(0f, 1f)
-                    stream.acceptWaveform(floatBuf, SAMPLE_RATE)
+                    // Hard limiter guard so loud speech never clips.
+                    if (peakRaw * softGain > PEAK_LIMIT) {
+                        softGain = (PEAK_LIMIT / peakRaw).coerceAtLeast(MIN_SOFT_GAIN)
+                    }
+
+                    val pkt = freePool.poll() ?: filledQueue.poll() ?: PcmPacket(FloatArray(CHUNK_SAMPLES))
+                    var sumSqOut = 0.0
+                    for (i in 0 until read) {
+                        val sample = (shortBuf[i] / 32768f * softGain).coerceIn(-1f, 1f)
+                        pkt.samples[i] = sample
+                        sumSqOut += (sample * sample)
+                    }
+                    pkt.length = read
+                    filledQueue.offer(pkt)
+
+                    val rmsVisual = (sqrt(sumSqOut / read).toFloat() * VISUAL_RMS_BOOST).coerceIn(0f, 1f)
+                    latestRms = rmsVisual
+
+                    val nowMs = SystemClock.uptimeMillis()
+                    if (sessionGen.get() == myGen && nowMs - lastRmsEmitMs >= RMS_EMIT_INTERVAL_MS) {
+                        lastRmsEmitMs = nowMs
+                        onPartial(latestPartial, rmsVisual)
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Audio capture error: ${e.message}")
+                if (sessionGen.get() == myGen) {
+                    onError(e.message ?: "Microphone capture error")
+                }
+            } finally {
+                captureFinished.set(true)
+                runCatching { agc?.release() }
+                runCatching { recorder?.stop() }
+                runCatching { recorder?.release() }
+            }
+        }, "lekhani-sherpa-cap-$myGen").apply {
+            isDaemon = true
+            start()
+        }
+
+        // 2) Streaming decode thread: loads model in parallel while capture thread buffers initial speech.
+        Thread({
+            var stream: OnlineStream? = null
+            try {
+                val rec = ensureRecognizer(modelDir)
+                if (sessionGen.get() != myGen) return@Thread
+
+                stream = rec.createStream()
+                var lastText = ""
+
+                while (sessionGen.get() == myGen) {
+                    val pkt = filledQueue.poll(40L, TimeUnit.MILLISECONDS)
+                    if (pkt == null) {
+                        if (captureFinished.get() || !isRecording.get()) {
+                            // Drain check complete.
+                            if (filledQueue.isEmpty()) break
+                        }
+                        continue
+                    }
+
+                    val samples = if (pkt.length == pkt.samples.size) {
+                        pkt.samples
+                    } else {
+                        pkt.samples.copyOf(pkt.length)
+                    }
+                    stream.acceptWaveform(samples, SAMPLE_RATE)
+                    freePool.offer(pkt)
+
+                    // Only decode once enough frames are queued (or when finishing).
+                    var decoded = false
                     while (rec.isReady(stream)) {
                         rec.decode(stream)
+                        decoded = true
                     }
+                    if (!decoded) continue
+
                     val text = rec.getResult(stream).text.trim()
-                    val nowMs = android.os.SystemClock.uptimeMillis()
-                    val textChanged = text != lastText
-                    if (textChanged) {
+                    if (text != lastText) {
                         lastText = text
                         latestPartial = text
+                        if (sessionGen.get() == myGen) {
+                            onPartial(text, latestRms)
+                        }
                     }
-                    // Throttle UI updates (~15 Hz) to eliminate flicker while keeping waveform smooth.
-                    if (sessionGen.get() == myGen && (textChanged || nowMs - lastEmitMs >= 65L)) {
-                        lastEmitMs = nowMs
-                        onPartial(lastText, rms)
-                    }
+
                     if (rec.isEndpoint(stream) && lastText.isNotEmpty()) {
-                        // Continuous dictation: commit the completed phrase and keep listening.
                         val completedPhrase = lastText
                         lastText = ""
                         latestPartial = ""
@@ -203,18 +311,17 @@ internal class SherpaOnnxBackend(
                 }
             } finally {
                 runCatching { stream?.release() }
-                runCatching { recorder?.stop() }
-                runCatching { recorder?.release() }
             }
-        }, "lekhani-sherpa-asr-$myGen").apply {
+        }, "lekhani-sherpa-dec-$myGen").apply {
             isDaemon = true
             start()
         }
+
         return true
     }
 
     fun stop(): String {
-        // Keep sessionGen intact so the worker thread flushes buffered lookahead frames and calls onFinal.
+        // Keep sessionGen intact so the decode thread drains queued audio & lookahead frames and calls onFinal.
         val result = latestPartial
         isRecording.set(false)
         return result
@@ -222,6 +329,7 @@ internal class SherpaOnnxBackend(
 
     fun cancel() {
         latestPartial = ""
+        latestRms = 0f
         sessionGen.incrementAndGet()
         isRecording.set(false)
     }
@@ -238,6 +346,17 @@ internal class SherpaOnnxBackend(
     companion object {
         private const val TAG = "SherpaOnnxBackend"
         private const val SAMPLE_RATE = 16000
-        private const val CHUNK_SAMPLES = 1600 // 100ms
+        private const val CHUNK_SAMPLES = 640 // 40ms chunks for low latency & smooth waveform
+        private const val QUEUE_CAPACITY = 160 // ~6.4 seconds buffered during cold model load
+        private const val RMS_EMIT_INTERVAL_MS = 50L // 20 Hz waveform updates
+
+        // Gentle adaptive gain so quiet speech on VOICE_RECOGNITION works without shouting.
+        private const val INITIAL_SOFT_GAIN = 2.2f
+        private const val MIN_SOFT_GAIN = 1.0f
+        private const val MAX_SOFT_GAIN = 6.0f
+        private const val NOISE_FLOOR_RMS = 0.008f
+        private const val TARGET_SPEECH_RMS = 0.14f
+        private const val PEAK_LIMIT = 0.92f
+        private const val VISUAL_RMS_BOOST = 2.4f
     }
 }
