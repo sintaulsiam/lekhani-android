@@ -727,6 +727,11 @@ class LekhaniInputMethodService : InputMethodService() {
                         keyboardPrefs.wallpaperDim,
                     )
                     applyFloatingCardLayout(keyboardPrefs.formFactor)
+                    applySheetBottomInset(emojiPickerView)
+                    applySheetBottomInset(clipboardView)
+                    applySheetBottomInset(textEditorView)
+                    applySheetBottomInset(toolsMenuView)
+                    applySheetBottomInset(quickLayoutPickerComposeView)
                 }
             }
         }
@@ -4692,6 +4697,7 @@ class LekhaniInputMethodService : InputMethodService() {
             applySheetBottomInset(clipboardView)
             applySheetBottomInset(textEditorView)
             applySheetBottomInset(toolsMenuView)
+            applySheetBottomInset(quickLayoutPickerComposeView)
         } else {
             // Keep left/right cutout or landscape nav-bar padding on root, but push the
             // bottom inset inside KeyboardCanvasView so wallpapers, procedural backdrops,
@@ -4702,6 +4708,7 @@ class LekhaniInputMethodService : InputMethodService() {
             applySheetBottomInset(clipboardView)
             applySheetBottomInset(textEditorView)
             applySheetBottomInset(toolsMenuView)
+            applySheetBottomInset(quickLayoutPickerComposeView)
         }
         root.requestLayout()
     }
