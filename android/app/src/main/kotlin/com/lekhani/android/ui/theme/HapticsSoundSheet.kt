@@ -133,6 +133,7 @@ fun HapticsSoundSheet(
                                     onCheckedChange = {
                                         hapticEnabled = it
                                         prefs.hapticEnabled = it
+                                        feedbackManager.updateCache()
                                     }
                                 )
                             }
@@ -167,6 +168,7 @@ fun HapticsSoundSheet(
                                         prefs.hapticDurationMs = snapped
                                     },
                                     onValueChangeFinished = {
+                                        feedbackManager.updateCache()
                                         feedbackManager.onKeyFeedback(view)
                                     },
                                     valueRange = 5f..60f
@@ -181,6 +183,7 @@ fun HapticsSoundSheet(
                                     onSelect = { ms ->
                                         hapticDuration = ms
                                         prefs.hapticDurationMs = ms
+                                        feedbackManager.updateCache()
                                         feedbackManager.onKeyFeedback(view)
                                     },
                                 )
@@ -221,6 +224,7 @@ fun HapticsSoundSheet(
                                     onCheckedChange = {
                                         soundEnabled = it
                                         prefs.soundEnabled = it
+                                        feedbackManager.updateCache()
                                     }
                                 )
                             }
@@ -265,6 +269,7 @@ fun HapticsSoundSheet(
                                             onClick = {
                                                 soundPack = id
                                                 prefs.soundPack = id
+                                                feedbackManager.updateCache()
                                                 feedbackManager.onKeyFeedback(view)
                                             },
                                             label = { Text(label, fontSize = 12.sp) },
@@ -284,6 +289,10 @@ fun HapticsSoundSheet(
                                         soundVolume = it
                                         prefs.soundVolume = it
                                     },
+                                    onValueChangeFinished = {
+                                        feedbackManager.updateCache()
+                                        feedbackManager.onKeyFeedback(view)
+                                    },
                                     valueRange = 0.1f..1.0f
                                 )
                             }
@@ -297,6 +306,7 @@ fun HapticsSoundSheet(
                         OutlinedButton(
                             onClick = {
                                 testTapCount++
+                                feedbackManager.updateCache()
                                 feedbackManager.onKeyFeedback(view)
                             },
                             modifier = Modifier

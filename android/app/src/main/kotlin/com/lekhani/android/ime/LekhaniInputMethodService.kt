@@ -654,13 +654,34 @@ class LekhaniInputMethodService : InputMethodService() {
                         }
                     }
                 }
+                key == KeyboardPreferences.KEY_HAPTIC_ENABLED ||
+                key == KeyboardPreferences.KEY_HAPTIC_DURATION_MS ||
+                key == KeyboardPreferences.KEY_SOUND_ENABLED ||
+                key == KeyboardPreferences.KEY_SOUND_PACK ||
+                key == KeyboardPreferences.KEY_SOUND_VOLUME -> {
+                    feedbackManager.updateCache()
+                }
                 key == KeyboardPreferences.KEY_BOTTOM_CHIN ||
                 key == KeyboardPreferences.KEY_HEIGHT_SCALE ||
                 key == KeyboardPreferences.KEY_HEIGHT_SCALE_LANDSCAPE ||
                 key == KeyboardPreferences.KEY_FONT_SCALE ||
                 key == KeyboardPreferences.KEY_MARGIN_H ||
                 key == KeyboardPreferences.KEY_MARGIN_V ||
-                key == KeyboardPreferences.KEY_SHOW_KEY_BORDERS -> {
+                key == KeyboardPreferences.KEY_SHOW_KEY_BORDERS ||
+                key == KeyboardPreferences.KEY_SHOW_DEDICATED_NUMBER_ROW ||
+                key == KeyboardPreferences.KEY_SHOW_KEY_PREVIEWS ||
+                key == KeyboardPreferences.KEY_SHOW_KEY_HINTS ||
+                key == KeyboardPreferences.KEY_SHOW_BILATERAL_AURA ||
+                key == KeyboardPreferences.KEY_GLIDE_TYPING_ENABLED ||
+                key == KeyboardPreferences.KEY_SWIPE_TO_DELETE ||
+                key == KeyboardPreferences.KEY_SWIPE_UP_FLICK ||
+                key == KeyboardPreferences.KEY_LONG_PRESS_DELAY ||
+                key == KeyboardPreferences.KEY_SPACEBAR_SWIPE_MODE ||
+                key == KeyboardPreferences.KEY_SPACEBAR_HOLD_ACTION ||
+                key == KeyboardPreferences.KEY_SHOW_LAYOUT_NAME_ON_SPACEBAR ||
+                key == KeyboardPreferences.KEY_LONG_PRESS_CLIPBOARD_SHORTCUTS ||
+                key == KeyboardPreferences.KEY_MOTION_MODE ||
+                key == KeyboardPreferences.KEY_LIQUID_MOTION_MODE -> {
                     keyboardView?.applyPreferences(keyboardPrefs, feedbackManager)
                     keyboardView?.requestLayout()
                     rootInputContainer?.requestLayout()
@@ -3390,16 +3411,16 @@ class LekhaniInputMethodService : InputMethodService() {
 
         // 2. If composing buffer is non-empty, delegate to Rust engine
         if (session.isComposing()) {
-            if (rawInputBuffer.isNotEmpty()) {
-                val len = rawInputBuffer.length
-                val delCount = if (len >= 2 && Character.isSurrogatePair(rawInputBuffer[len - 2], rawInputBuffer[len - 1])) 2 else 1
-                rawInputBuffer.setLength(len - delCount)
-            }
             val result = try {
                 session.handleBackspace()
             } catch (e: LekhaniException) {
                 Log.e(TAG, "handleBackspace error: $e")
                 return
+            }
+            if (rawInputBuffer.isNotEmpty()) {
+                val len = rawInputBuffer.length
+                val delCount = if (len >= 2 && Character.isSurrogatePair(rawInputBuffer[len - 2], rawInputBuffer[len - 1])) 2 else 1
+                rawInputBuffer.setLength(len - delCount)
             }
             setComposingTextSafe(ic, result.preedit)
             if (result.preedit.isEmpty()) {
@@ -3511,7 +3532,13 @@ class LekhaniInputMethodService : InputMethodService() {
             } catch (_: Exception) {
                 false
             }
-            if (handledInCodePoints) return
+            if (handledInCodePoints) {
+                if (cachedSurroundingContext.isNotEmpty()) {
+                    val lastCp = cachedSurroundingContext.codePointBefore(cachedSurroundingContext.length)
+                    cachedSurroundingContext = cachedSurroundingContext.dropLast(Character.charCount(lastCp))
+                }
+                return
+            }
         }
 
         val textBefore = try {

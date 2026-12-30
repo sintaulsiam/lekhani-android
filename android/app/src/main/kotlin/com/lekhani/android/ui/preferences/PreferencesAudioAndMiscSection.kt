@@ -121,6 +121,37 @@ internal fun PreferencesAudioAndMiscSection(
     var soundEnabled by remember { mutableStateOf(prefs.soundEnabled) }
     var soundVolume by remember { mutableFloatStateOf(prefs.soundVolume) }
     var activeSoundPack by remember { mutableStateOf(prefs.soundPack) }
+    DisposableEffect(context) {
+        val rawPrefs = com.lekhani.android.data.settings.LekhaniPrefsProvider.getDevicePrefs(context)
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            when (key) {
+                KeyboardPreferences.KEY_SOUND_ENABLED -> {
+                    soundEnabled = prefs.soundEnabled
+                    feedbackManager.updateCache()
+                }
+                KeyboardPreferences.KEY_SOUND_VOLUME -> {
+                    soundVolume = prefs.soundVolume
+                    feedbackManager.updateCache()
+                }
+                KeyboardPreferences.KEY_SOUND_PACK -> {
+                    activeSoundPack = prefs.soundPack
+                    feedbackManager.updateCache()
+                }
+                KeyboardPreferences.KEY_HAPTIC_ENABLED -> {
+                    hapticEnabled = prefs.hapticEnabled
+                    feedbackManager.updateCache()
+                }
+                KeyboardPreferences.KEY_HAPTIC_DURATION_MS -> {
+                    hapticDuration = prefs.hapticDurationMs.toFloat()
+                    feedbackManager.updateCache()
+                }
+                KeyboardPreferences.KEY_FORM_FACTOR -> formFactor = prefs.formFactor
+                KeyboardPreferences.KEY_CLIPBOARD_RETENTION_MINUTES -> clipboardRetention = prefs.clipboardRetentionMinutes
+            }
+        }
+        rawPrefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { rawPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
     var testHapticCounter by remember { mutableIntStateOf(0) }
     val userWordsCount = dictManager.getUserWords().size
     val autocorrectCount = dictManager.getAutocorrectRules().size
@@ -164,6 +195,7 @@ internal fun PreferencesAudioAndMiscSection(
                             onCheckedChange = {
                                 hapticEnabled = it
                                 prefs.hapticEnabled = it
+                                feedbackManager.updateCache()
                             }
                         )
                     }
@@ -197,6 +229,7 @@ internal fun PreferencesAudioAndMiscSection(
                                 prefs.hapticDurationMs = snapped.toInt()
                             },
                             onValueChangeFinished = {
+                                feedbackManager.updateCache()
                                 feedbackManager.onKeyFeedback(view)
                             },
                             valueRange = 5f..60f
@@ -227,6 +260,7 @@ internal fun PreferencesAudioAndMiscSection(
                                             .clickable {
                                                 hapticDuration = ms.toFloat()
                                                 prefs.hapticDurationMs = ms
+                                                feedbackManager.updateCache()
                                                 feedbackManager.onKeyFeedback(view)
                                             }
                                     ) {
@@ -270,6 +304,7 @@ internal fun PreferencesAudioAndMiscSection(
                             onCheckedChange = {
                                 soundEnabled = it
                                 prefs.soundEnabled = it
+                                feedbackManager.updateCache()
                             }
                         )
                     }
