@@ -16,13 +16,34 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 LOCAL_DIR="$REPO_ROOT/data/dictionaries"
+APK_ASSETS_DIR="$REPO_ROOT/android/app/src/main/assets/dictionaries"
 ENGINE_DIR="${LEKHANI_ENGINE_DATA:-$REPO_ROOT/../lekhani-engine/data}/dictionaries"
 
 ACTION="${1:---pull}"
 
+# Runtime files bundled directly inside the Android APK
+APK_BUNDLE_FILES=(
+    "dictionary.bin"
+    "skeleton_index.bin"
+    "bengali_lm.bin"
+    "english_lm.bin"
+    "english_dict.bin"
+    "bengali_gru_v2.bin"
+    "bengali_vocab_v2.json"
+    "bengali_embeddings.bin"
+    "phonetic_overrides.bin"
+    "bengali_spellfix.bin"
+    "pragyan_unit_lm.bin"
+    "seq2seq_transliterator_int8.bin"
+    "autocorrect.json"
+    "suffix.json"
+    "rank_weights_v2.json"
+)
+
 SYNC_FILES=(
     "dictionary.bin"
     "dictionary.json"
+    "skeleton_index.bin"
     "bengali_lm.bin"
     "english_lm.bin"
     "english_dict.bin"
@@ -75,6 +96,26 @@ check_sync() {
         printf "%-32s | %-10s | %-10s | %-8s\n" "$file" "$e_md5" "$l_md5" "$status"
     done
     echo ""
+    if [ -d "$APK_ASSETS_DIR" ]; then
+        printf "%-32s | %-10s | %-10s | %-8s\n" "APK Asset" "Engine" "Assets" "Status"
+        printf -- "---------------------------------+------------+------------+---------\n"
+        for file in "${APK_BUNDLE_FILES[@]}"; do
+            local src="$ENGINE_DIR/$file"
+            local dst="$APK_ASSETS_DIR/$file"
+            local e_md5="MISSING"
+            local a_md5="MISSING"
+            [ -f "$src" ] && e_md5=$(md5sum "$src" | awk '{print substr($1,1,10)}')
+            [ -f "$dst" ] && a_md5=$(md5sum "$dst" | awk '{print substr($1,1,10)}')
+            local status="MISMATCH"
+            if [ "$e_md5" = "$a_md5" ] && [ "$e_md5" != "MISSING" ]; then
+                status="MATCH"
+            else
+                all_matched=false
+            fi
+            printf "%-32s | %-10s | %-10s | %-8s\n" "$file" "$e_md5" "$a_md5" "$status"
+        done
+        echo ""
+    fi
     if [ "$all_matched" = true ]; then
         echo "OK: All models and dictionaries match lekhani-engine."
     else
@@ -96,6 +137,14 @@ case "$ACTION" in
                 echo "SKIP: $file (missing in lekhani-engine)"
             fi
         done
+        if [ -d "$APK_ASSETS_DIR" ]; then
+            echo "Syncing APK runtime assets ($ENGINE_DIR -> $APK_ASSETS_DIR)..."
+            for file in "${APK_BUNDLE_FILES[@]}"; do
+                if [ -f "$ENGINE_DIR/$file" ]; then
+                    cp -f "$ENGINE_DIR/$file" "$APK_ASSETS_DIR/$file"
+                fi
+            done
+        fi
         check_sync
         ;;
     --push)
