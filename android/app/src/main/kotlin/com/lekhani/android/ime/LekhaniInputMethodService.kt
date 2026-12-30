@@ -4084,6 +4084,16 @@ class LekhaniInputMethodService : InputMethodService() {
         session.setLayout(layout)
         applyLayoutSpecificPreferences(layout)
         emojiSearchSession?.setLayout(layout)
+        if (voiceAsrEngineLazy.isInitialized()) {
+            val desiredTag = if (layout == LekhaniLayoutType.ENGLISH) "en-US" else "bn-BD"
+            val desiredBadge = if (layout == LekhaniLayoutType.ENGLISH) "EN" else "BN"
+            if (_voiceLangBadgeFlow.value != desiredBadge || voiceAsrEngine.languageTag != desiredTag) {
+                _voiceLangBadgeFlow.value = desiredBadge
+                if (_isVoiceOverlayVisibleFlow.value) {
+                    voiceAsrEngine.switchLanguage(desiredTag)
+                }
+            }
+        }
         keyboardView?.setLayout(LayoutRegistry.get(layout), layout, shifted = false)
         keyboardView?.setGboardKarsActive(false)
         syncEnabledLayoutCarousel()
