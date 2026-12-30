@@ -668,7 +668,7 @@ class KeyboardPreferences private constructor(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_HAPTIC_ENABLED, value).apply()
 
     var hapticDurationMs: Int
-        get() = prefs.getInt(KEY_HAPTIC_DURATION_MS, 20)
+        get() = prefs.getInt(KEY_HAPTIC_DURATION_MS, 12)
         set(value) = prefs.edit().putInt(KEY_HAPTIC_DURATION_MS, value).apply()
 
     var soundEnabled: Boolean
