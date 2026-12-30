@@ -106,6 +106,13 @@ android {
         compose = true
         buildConfig = true
     }
+
+    packaging {
+        jniLibs {
+            // Compress Sherpa-ONNX & ONNX Runtime .so files inside APK (~37 MB -> ~15 MB ARM64).
+            useLegacyPackaging = true
+        }
+    }
 }
 
 dependencies {

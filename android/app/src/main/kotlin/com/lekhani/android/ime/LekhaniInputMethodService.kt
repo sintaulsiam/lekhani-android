@@ -1584,6 +1584,19 @@ class LekhaniInputMethodService : InputMethodService() {
                             }
                         },
                         onDownloadPack = {
+                            if (com.lekhani.android.voice.SystemVoiceAsrEngine.isLekhaniVoiceCompanionInstalled(this@LekhaniInputMethodService)) {
+                                val launched = runCatching {
+                                    val intent = android.content.Intent().apply {
+                                        component = android.content.ComponentName(
+                                            "com.lekhani.voice",
+                                            "com.lekhani.voice.VoiceSettingsActivity",
+                                        )
+                                        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    }
+                                    startActivity(intent)
+                                }.isSuccess
+                                if (launched) return@VoiceWaveformOverlay
+                            }
                             val ok = com.lekhani.android.voice.SystemVoiceAsrEngine.triggerOfflineModelDownload(
                                 this@LekhaniInputMethodService,
                                 voiceAsrEngine.languageTag,
