@@ -5,6 +5,8 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.util.Log
+import com.k2fsa.sherpa.onnx.EndpointConfig
+import com.k2fsa.sherpa.onnx.EndpointRule
 import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.OnlineModelConfig
 import com.k2fsa.sherpa.onnx.OnlineRecognizer
@@ -21,11 +23,16 @@ import kotlin.math.sqrt
  *
  * Guarantees:
  * - Non-blocking `start()`, `stop()`, and `cancel()` (model loading & AudioRecord run strictly off the main thread).
- * - Session generation token (`sessionGen`) guarantees stale `onPartial`/`onFinal`/`onError` callbacks
- *   from a cancelled or stopped session can NEVER re-open the voice overlay (fixes flicker & double-tap close).
+ * - Continuous multi-sentence dictation: endpoint pauses commit the finished phrase and reset the stream
+ *   so the mic stays open until the user taps Done/Close (never auto-closes mid-dictation).
+ * - Manual `stop()` flushes buffered lookahead frames via `inputFinished()` before emitting `onFinal`,
+ *   so trailing words are never truncated.
+ * - Session generation token (`sessionGen`) guarantees stale callbacks from a cancelled or replaced
+ *   session can NEVER commit text or re-open the voice overlay.
  */
 internal class SherpaOnnxBackend(
     private val onPartial: (String, Float) -> Unit,
+    private val onUtterance: (String) -> Unit,
     private val onFinal: (String) -> Unit,
     private val onError: (String) -> Unit,
 ) {
@@ -77,6 +84,11 @@ internal class SherpaOnnxBackend(
                 debug = false,
             ),
             enableEndpoint = true,
+            endpointConfig = EndpointConfig(
+                rule1 = EndpointRule(mustContainNonSilence = false, minTrailingSilence = 3.0f, minUtteranceLength = 0.0f),
+                rule2 = EndpointRule(mustContainNonSilence = true, minTrailingSilence = 1.6f, minUtteranceLength = 0.0f),
+                rule3 = EndpointRule(mustContainNonSilence = false, minTrailingSilence = 0.0f, minUtteranceLength = 25.0f),
+            ),
             decodingMethod = "greedy_search",
         )
         val created = OnlineRecognizer(assetManager = null, config = config)
@@ -161,19 +173,25 @@ internal class SherpaOnnxBackend(
                         onPartial(lastText, rms)
                     }
                     if (rec.isEndpoint(stream) && lastText.isNotEmpty()) {
-                        isRecording.set(false)
-                        break
+                        // Continuous dictation: commit the completed phrase and keep listening.
+                        val completedPhrase = lastText
+                        lastText = ""
+                        latestPartial = ""
+                        rec.reset(stream)
+                        if (sessionGen.get() == myGen) {
+                            onUtterance(completedPhrase)
+                        }
                     }
                 }
 
-                // Only finalize & emit if this session was NOT cancelled/replaced
+                // Flush remaining lookahead frames unless this session was cancelled/replaced.
                 if (sessionGen.get() == myGen) {
                     stream.inputFinished()
                     while (rec.isReady(stream)) {
                         rec.decode(stream)
                     }
                     val finalText = rec.getResult(stream).text.trim().ifEmpty { latestPartial }
-                    latestPartial = finalText
+                    latestPartial = ""
                     if (finalText.isNotEmpty() && sessionGen.get() == myGen) {
                         onFinal(finalText)
                     }
@@ -196,8 +214,8 @@ internal class SherpaOnnxBackend(
     }
 
     fun stop(): String {
+        // Keep sessionGen intact so the worker thread flushes buffered lookahead frames and calls onFinal.
         val result = latestPartial
-        sessionGen.incrementAndGet()
         isRecording.set(false)
         return result
     }

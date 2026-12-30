@@ -37,21 +37,40 @@ class SherpaOnnxAsrEngine(
 
     private val backend = SherpaOnnxBackend(
         onPartial = { text, rms ->
+            val normalized = normalizeTranscript(text, languageTag)
             mainHandler.post {
-                _state.value = VoiceTypingState.Listening(rmsLevel = rms, partialTranscript = text)
+                if (_state.value is VoiceTypingState.Listening) {
+                    _state.value = VoiceTypingState.Listening(rmsLevel = rms, partialTranscript = normalized)
+                }
+            }
+        },
+        onUtterance = { phrase ->
+            val normalized = normalizeTranscript(phrase, languageTag)
+            if (normalized.isNotEmpty()) {
+                mainHandler.post {
+                    onResult?.invoke(normalized)
+                    if (_state.value is VoiceTypingState.Listening) {
+                        _state.value = VoiceTypingState.Listening(rmsLevel = 0f, partialTranscript = "")
+                    }
+                }
             }
         },
         onFinal = { finalText ->
+            val normalized = normalizeTranscript(finalText, languageTag)
             mainHandler.post {
                 scheduleIdleUnload()
-                onEarcon?.invoke(VoiceEarcon.STOP)
-                _state.value = VoiceTypingState.Completed(finalText)
-                onResult?.invoke(finalText)
-                mainHandler.postDelayed({
-                    if (_state.value is VoiceTypingState.Completed) {
-                        _state.value = VoiceTypingState.Idle
-                    }
-                }, 400L)
+                if (normalized.isNotEmpty()) {
+                    onResult?.invoke(normalized)
+                }
+                if (_state.value is VoiceTypingState.Listening || _state.value is VoiceTypingState.Processing) {
+                    onEarcon?.invoke(VoiceEarcon.STOP)
+                    _state.value = VoiceTypingState.Completed(normalized)
+                    mainHandler.postDelayed({
+                        if (_state.value is VoiceTypingState.Completed) {
+                            _state.value = VoiceTypingState.Idle
+                        }
+                    }, 400L)
+                }
             }
         },
         onError = { msg ->
@@ -102,9 +121,13 @@ class SherpaOnnxAsrEngine(
     }
 
     override fun stopListening(): String {
-        val text = backend.stop()
+        val text = normalizeTranscript(backend.stop(), languageTag)
+        val wasListening = _state.value is VoiceTypingState.Listening || _state.value is VoiceTypingState.Processing
         scheduleIdleUnload()
         _state.value = VoiceTypingState.Idle
+        if (wasListening) {
+            onEarcon?.invoke(VoiceEarcon.STOP)
+        }
         return text
     }
 
@@ -134,5 +157,23 @@ class SherpaOnnxAsrEngine(
     companion object {
         const val IDLE_UNLOAD_TIMEOUT_MS = 90_000L
         const val IDLE_UNLOAD_LOW_RAM_MS = 20_000L
+
+        private val ENGLISH_PRONOUN_I_REGEX = Regex("""\bi(?=('m|'ve|'ll|'d)\b|\b)""")
+        private val MULTI_SPACE_REGEX = Regex("""\s{2,}""")
+
+        /**
+         * Normalizes Sherpa-ONNX transcripts.
+         * Official `k2-fsa` English Zipformer models emit ALL-CAPS BPE tokens (LibriSpeech style);
+         * convert those to natural lowercase while preserving standalone pronoun `I` and contractions.
+         */
+        internal fun normalizeTranscript(raw: String, languageTag: String): String {
+            val cleaned = raw.trim().replace(MULTI_SPACE_REGEX, " ")
+            if (cleaned.isEmpty() || !languageTag.startsWith("en")) return cleaned
+            val hasLetter = cleaned.any { it.isLetter() }
+            val hasLowerAscii = cleaned.any { it in 'a'..'z' }
+            if (!hasLetter || hasLowerAscii) return cleaned
+            val lowered = cleaned.lowercase(java.util.Locale.ROOT)
+            return ENGLISH_PRONOUN_I_REGEX.replace(lowered, "I")
+        }
     }
 }

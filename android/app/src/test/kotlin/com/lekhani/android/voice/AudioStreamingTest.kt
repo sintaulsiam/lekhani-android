@@ -66,4 +66,24 @@ class AudioStreamingTest {
 
         assertEquals("আজকে আবহাওয়া খুব ভালো", buffer.toString())
     }
+
+    @Test
+    fun `sherpa transcript normalizes all-caps english and preserves pronoun I`() {
+        assertEquals(
+            "hello world I think I'm testing",
+            SherpaOnnxAsrEngine.normalizeTranscript("HELLO WORLD I THINK I'M TESTING", "en-US"),
+        )
+        assertEquals(
+            "I've got what I'll need and I'd say it's fine",
+            SherpaOnnxAsrEngine.normalizeTranscript("I'VE GOT WHAT I'LL NEED AND I'D SAY IT'S FINE", "en-US"),
+        )
+        assertEquals(
+            "Mixed Case stays Unchanged",
+            SherpaOnnxAsrEngine.normalizeTranscript("Mixed Case stays Unchanged", "en-US"),
+        )
+        assertEquals(
+            "আমি বাংলায় কথা বলছি",
+            SherpaOnnxAsrEngine.normalizeTranscript("আমি বাংলায় কথা বলছি", "bn-BD"),
+        )
+    }
 }

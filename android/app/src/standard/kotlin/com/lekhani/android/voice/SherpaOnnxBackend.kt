@@ -7,6 +7,7 @@ import java.io.File
  */
 internal class SherpaOnnxBackend(
     private val onPartial: (String, Float) -> Unit,
+    private val onUtterance: (String) -> Unit,
     private val onFinal: (String) -> Unit,
     private val onError: (String) -> Unit,
 ) {
