@@ -139,9 +139,12 @@ internal class SherpaOnnxBackend(
                         floatBuf[i] = f
                         sumSq += (f * f)
                     }
+                    // Zero leftover tail samples so we never allocate floatBuf.copyOf(read).
+                    for (i in read until floatBuf.size) {
+                        floatBuf[i] = 0f
+                    }
                     val rms = sqrt(sumSq / read).toFloat().coerceIn(0f, 1f)
-                    val samples = if (read == floatBuf.size) floatBuf else floatBuf.copyOf(read)
-                    stream.acceptWaveform(samples, SAMPLE_RATE)
+                    stream.acceptWaveform(floatBuf, SAMPLE_RATE)
                     while (rec.isReady(stream)) {
                         rec.decode(stream)
                     }

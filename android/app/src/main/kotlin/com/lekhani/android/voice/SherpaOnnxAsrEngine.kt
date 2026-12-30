@@ -122,10 +122,17 @@ class SherpaOnnxAsrEngine(
 
     private fun scheduleIdleUnload() {
         mainHandler.removeCallbacks(idleUnloadRunnable)
-        mainHandler.postDelayed(idleUnloadRunnable, IDLE_UNLOAD_TIMEOUT_MS)
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+        val timeoutMs = if (am?.isLowRamDevice == true) {
+            IDLE_UNLOAD_LOW_RAM_MS
+        } else {
+            IDLE_UNLOAD_TIMEOUT_MS
+        }
+        mainHandler.postDelayed(idleUnloadRunnable, timeoutMs)
     }
 
     companion object {
-        const val IDLE_UNLOAD_TIMEOUT_MS = 30_000L
+        const val IDLE_UNLOAD_TIMEOUT_MS = 90_000L
+        const val IDLE_UNLOAD_LOW_RAM_MS = 20_000L
     }
 }
