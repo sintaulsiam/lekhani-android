@@ -127,14 +127,12 @@ fun EmojiPickerView(
 ) {
     val coroutineScope = rememberCoroutineScope()
 
+    // 1:1 HorizontalPager pages: 0=Recent, 1..N=Emoji categories, then Symbols, then Kaomoji (lowest priority at end).
     val categoryCount = EmojiData.categories.size
-    val kaomojiPage = 1 + categoryCount
-    val symbolsPage = 2 + categoryCount
-    // Continuous vertical scroll page (0) holds all emoji categories; pages 1 & 2 hold Kaomoji & Symbols.
-    val pagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
-    var emojiGridView by remember { mutableStateOf<EmojiGridCanvasView?>(null) }
-    var sectionIndexToTab by remember { mutableStateOf<List<Int>>(emptyList()) }
-    var tabToSectionIndex by remember { mutableStateOf<Map<Int, Int>>(emptyMap()) }
+    val symbolsPage = 1 + categoryCount
+    val kaomojiPage = 2 + categoryCount
+    val totalPages = 3 + categoryCount
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { totalPages })
 
     // Snapshot recents once per picker open (keyed by openEpoch) so committing an emoji from Recents
     // persists MRU immediately without shifting the visible grid under the user's thumb (Gboard/iOS behavior).
@@ -291,40 +289,9 @@ fun EmojiPickerView(
         }
     }
 
-    // Unified continuous vertical scroll sections: Favorites/Recents followed by all emoji categories.
-    val continuousEmojiSections = remember(recentsSections, emojiCategoryPages) {
-        val all = ArrayList<EmojiGridSection>(recentsSections.size + emojiCategoryPages.size)
-        val secToTab = ArrayList<Int>(recentsSections.size + emojiCategoryPages.size)
-        val tabToSec = HashMap<Int, Int>(emojiCategoryPages.size + 1)
-        if (recentsSections.isNotEmpty()) {
-            tabToSec[0] = 0
-            for (sec in recentsSections) {
-                all.add(sec)
-                secToTab.add(0)
-            }
-        }
-        for ((idx, pageSecs) in emojiCategoryPages.withIndex()) {
-            val tabIdx = idx + 1
-            tabToSec[tabIdx] = all.size
-            for (sec in pageSecs) {
-                all.add(sec)
-                secToTab.add(tabIdx)
-            }
-        }
-        sectionIndexToTab = secToTab
-        tabToSectionIndex = tabToSec
-        all
-    }
-
-    // Keep top tab bar aligned when swiping between Emoji / Kaomoji / Symbols pages.
+    // Keep top tab bar aligned 1:1 with HorizontalPager swipes.
     LaunchedEffect(pagerState.currentPage) {
-        when (pagerState.currentPage) {
-            1 -> activeTabIndex = kaomojiPage
-            2 -> activeTabIndex = symbolsPage
-            else -> if (activeTabIndex == kaomojiPage || activeTabIndex == symbolsPage) {
-                activeTabIndex = if (recentsSections.isNotEmpty()) 0 else 1
-            }
-        }
+        activeTabIndex = pagerState.currentPage
     }
 
     // Auto-scroll the top tab bar using actual measured tab positions
@@ -356,52 +323,24 @@ fun EmojiPickerView(
             .background(pickerBg)
             .semantics { contentDescription = if (isEnglish) "Emoji and symbol palette" else "ইমোজি এবং প্রতীক প্যালেট" },
     ) {
-        if (pagerState.currentPage == 0) {
-            CategoryTabBar(
-                currentPage = activeTabIndex,
-                tabScrollState = tabScrollState,
-                tabBarBg = tabBarBg,
-                activeTabPill = activeTabPill,
-                inactiveTabText = inactiveTabText,
-                isEnglish = isEnglish,
-                onTabPositioned = { pageIdx, x, w -> tabPositionsPx[pageIdx] = x to w },
-                onTabSelect = { tabIdx ->
-                    onTapFeedback()
-                    activeTabIndex = tabIdx
-                    coroutineScope.launch {
-                        val targetSec = tabToSectionIndex[tabIdx] ?: 0
-                        emojiGridView?.scrollToSection(targetSec, smooth = true)
-                    }
-                },
-            )
-        } else {
-            // Mode header matching the active horizontal page (Kaomoji / Symbols)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(40.dp)
-                    .background(tabBarBg)
-                    .padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = if (pagerState.currentPage == 1) {
-                        if (isEnglish) "Kaomoji" else "কাওমোজি"
-                    } else {
-                        if (isEnglish) "Symbols & Math" else "বাংলা ও গণিত প্রতীক"
-                    },
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = activeTabPill,
-                )
-                Text(
-                    text = if (isEnglish) "Swipe left for Emoji" else "ইমোজির জন্য বামে সোয়াইপ করুন",
-                    fontSize = 11.sp,
-                    color = inactiveTabText,
-                )
-            }
-        }
+        CategoryTabBar(
+            currentPage = activeTabIndex,
+            symbolsPage = symbolsPage,
+            kaomojiPage = kaomojiPage,
+            tabScrollState = tabScrollState,
+            tabBarBg = tabBarBg,
+            activeTabPill = activeTabPill,
+            inactiveTabText = inactiveTabText,
+            isEnglish = isEnglish,
+            onTabPositioned = { pageIdx, x, w -> tabPositionsPx[pageIdx] = x to w },
+            onTabSelect = { tabIdx ->
+                onTapFeedback()
+                activeTabIndex = tabIdx
+                coroutineScope.launch {
+                    pagerState.animateScrollToPage(tabIdx)
+                }
+            },
+        )
 
         HorizontalDivider(
             thickness = 0.5.dp,
@@ -423,10 +362,10 @@ fun EmojiPickerView(
                 beyondViewportPageCount = 1,
                 modifier = Modifier.fillMaxSize(),
             ) { page ->
-                when (page) {
-                    0 -> {
+                when {
+                    page == 0 -> {
                         CanvasGridHost(
-                            sections = continuousEmojiSections,
+                            sections = recentsSections,
                             style = EmojiGridCanvasView.CellStyle.EMOJI,
                             showHeaders = true,
                             bgColor = pickerBg.toArgb(),
@@ -435,13 +374,6 @@ fun EmojiPickerView(
                             cardBgColor = searchBg.toArgb(),
                             pressedBgColor = pressedBgColor,
                             skinToneDotColor = skinToneDotColor,
-                            onViewReady = { view -> emojiGridView = view },
-                            onActiveSectionChanged = { secIdx ->
-                                val tabIdx = sectionIndexToTab.getOrNull(secIdx)
-                                if (tabIdx != null && pagerState.currentPage == 0 && activeTabIndex != tabIdx) {
-                                    activeTabIndex = tabIdx
-                                }
-                            },
                             onCellClick = { cell -> recordAndEmit(cell.text) },
                             onCellLongClick = { cell, ax, ay ->
                                 onTapFeedback()
@@ -457,10 +389,36 @@ fun EmojiPickerView(
                         )
                     }
 
-                    1 -> {
+                    page in 1..categoryCount -> {
                         CanvasGridHost(
-                            sections = kaomojiSections,
-                            style = EmojiGridCanvasView.CellStyle.KAOMOJI,
+                            sections = emojiCategoryPages[page - 1],
+                            style = EmojiGridCanvasView.CellStyle.EMOJI,
+                            showHeaders = true,
+                            bgColor = pickerBg.toArgb(),
+                            textColor = textColor.toArgb(),
+                            accentColor = activeTabPill.toArgb(),
+                            cardBgColor = searchBg.toArgb(),
+                            pressedBgColor = pressedBgColor,
+                            skinToneDotColor = skinToneDotColor,
+                            onCellClick = { cell -> recordAndEmit(cell.text) },
+                            onCellLongClick = { cell, ax, ay ->
+                                onTapFeedback()
+                                val item = EmojiData.findItemForEmoji(cell.baseEmoji)
+                                if (item != null && item.skinTones.isNotEmpty()) {
+                                    actionPopup = null
+                                    skinTonePopup = SkinTonePopupState(item, ax, ay)
+                                } else {
+                                    skinTonePopup = null
+                                    actionPopup = EmojiActionPopupState(cell.text, ax, ay)
+                                }
+                            },
+                        )
+                    }
+
+                    page == symbolsPage -> {
+                        CanvasGridHost(
+                            sections = symbolSections,
+                            style = EmojiGridCanvasView.CellStyle.SYMBOL,
                             showHeaders = true,
                             bgColor = pickerBg.toArgb(),
                             textColor = textColor.toArgb(),
@@ -477,8 +435,8 @@ fun EmojiPickerView(
 
                     else -> {
                         CanvasGridHost(
-                            sections = symbolSections,
-                            style = EmojiGridCanvasView.CellStyle.SYMBOL,
+                            sections = kaomojiSections,
+                            style = EmojiGridCanvasView.CellStyle.KAOMOJI,
                             showHeaders = true,
                             bgColor = pickerBg.toArgb(),
                             textColor = textColor.toArgb(),
@@ -681,55 +639,24 @@ fun EmojiPickerView(
                 }
             }
 
-            // Dual-Axis Mode Switcher (1:1 with HorizontalPager pages: Emoji | Kaomoji | Symbols)
-            Row(
+            // Full-width real Spacebar restored to bottom bar
+            Box(
                 modifier = Modifier
                     .weight(1f)
                     .height(34.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(theme.keyNormalColor))
-                    .padding(2.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .background(Color(theme.keySpaceColor))
+                    .clickable {
+                        onTapFeedback()
+                        onSpace()
+                    },
+                contentAlignment = Alignment.Center,
             ) {
-                val modes = listOf(
-                    Triple(0, if (isEnglish) "Emoji" else "ইমোজি", Icons.Outlined.SentimentSatisfied),
-                    Triple(1, if (isEnglish) "Kaomoji" else "কাওমোজি", null),
-                    Triple(2, if (isEnglish) "Symbols" else "প্রতীক", null),
+                Text(
+                    text = if (isEnglish) "Space" else "স্পেস",
+                    fontSize = 12.sp,
+                    color = inactiveTabText,
                 )
-                modes.forEach { (pageIdx, label, icon) ->
-                    val isSel = pagerState.currentPage == pageIdx
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (isSel) activeTabPill.copy(alpha = 0.2f) else Color.Transparent)
-                            .clickable {
-                                onTapFeedback()
-                                coroutineScope.launch { pagerState.animateScrollToPage(pageIdx) }
-                            }
-                            .semantics { contentDescription = label },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (icon != null) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = if (isSel) activeTabPill else inactiveTabText,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        } else {
-                            Text(
-                                text = if (pageIdx == 1) "^_^" else "৳",
-                                fontSize = if (pageIdx == 1) 11.sp else 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isSel) activeTabPill else inactiveTabText,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                }
             }
 
             Box(
@@ -882,6 +809,8 @@ private fun TabItem(
 @Composable
 private fun CategoryTabBar(
     currentPage: Int,
+    symbolsPage: Int,
+    kaomojiPage: Int,
     tabScrollState: androidx.compose.foundation.ScrollState,
     tabBarBg: Color,
     activeTabPill: Color,
@@ -938,6 +867,38 @@ private fun CategoryTabBar(
                         tint = if (isCatSelected) activeTabPill else inactiveTabText,
                     )
                 }
+            }
+
+            // Symbols & Kaomoji quietly tucked at the end (low priority, still 1:1 with swipe)
+            TabItem(
+                pageIdx = symbolsPage,
+                isSelected = currentPage == symbolsPage,
+                onClick = { onTabSelect(symbolsPage) },
+                onPositioned = onTabPositioned,
+                desc = if (isEnglish) "Symbols & Math" else "বাংলা ও গণিত প্রতীক",
+                activePill = activeTabPill,
+            ) {
+                Text(
+                    text = "৳",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (currentPage == symbolsPage) activeTabPill else inactiveTabText,
+                )
+            }
+            TabItem(
+                pageIdx = kaomojiPage,
+                isSelected = currentPage == kaomojiPage,
+                onClick = { onTabSelect(kaomojiPage) },
+                onPositioned = onTabPositioned,
+                desc = if (isEnglish) "Kaomoji Emoticons" else "কাওমোজি ইমোটিকন",
+                activePill = activeTabPill,
+            ) {
+                Text(
+                    text = "^_^",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (currentPage == kaomojiPage) activeTabPill else inactiveTabText,
+                )
             }
         }
 
