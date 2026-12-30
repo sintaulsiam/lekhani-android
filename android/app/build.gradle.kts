@@ -8,7 +8,7 @@ plugins {
 }
 
 base {
-    archivesName.set("lekhani-v0.3.7")
+    archivesName.set("lekhani-v0.4.0")
 }
 
 android {
