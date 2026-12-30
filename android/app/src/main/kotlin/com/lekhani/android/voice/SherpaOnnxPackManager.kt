@@ -24,6 +24,8 @@ data class SherpaOnnxPackSpec(
     val approxSizeMb: Int,
     /** Optional pinned lowercase hex SHA-256 checksum verified before replacing installed files. */
     val expectedSha256: String? = null,
+    /** Optional fallback HTTPS mirrors (e.g. Cloudflare R2 / upstream release) tried on 429/5xx. */
+    val mirrorUrls: List<String> = emptyList(),
 )
 
 /**
@@ -43,24 +45,34 @@ object SherpaOnnxPackManager {
     private const val CONNECT_TIMEOUT_MS = 15_000
     private const val READ_TIMEOUT_MS = 30_000
     private const val MAX_ARCHIVE_BYTES = 350L * 1024L * 1024L
+    private const val MAX_RETRY_PER_URL = 2
 
     val BENGALI_PACK = SherpaOnnxPackSpec(
         languageTag = "bn-BD",
         packId = "sherpa-bn-zipformer-vosk-2026-02-09",
-        displayNameEn = "Bengali Streaming (Zipformer2)",
-        displayNameBn = "বাংলা স্ট্রিমিং (Zipformer2)",
-        downloadUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09.tar.bz2",
-        approxSizeMb = 83,
+        displayNameEn = "Bengali Streaming (INT8)",
+        displayNameBn = "বাংলা স্ট্রিমিং (INT8)",
+        // Direct release asset CDN URL (bypasses api.github.com 60 req/hr rate limit).
+        downloadUrl = "https://github.com/sintaulsiam/lekhani-android/releases/download/voice-models-v1/sherpa-bn-zipformer-int8.tar.bz2",
+        approxSizeMb = 24,
+        expectedSha256 = "9f75157c9dddf4375c111fcbbfbb2bb10083bd929719e1308c609ee7428e7379",
+        mirrorUrls = listOf(
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09.tar.bz2",
+        ),
     )
 
     val ENGLISH_PACK = SherpaOnnxPackSpec(
         languageTag = "en-US",
         packId = "sherpa-en-zipformer-gigaspeech-2023-06-26",
-        displayNameEn = "English Streaming (GigaSpeech)",
-        displayNameBn = "ইংরেজি স্ট্রিমিং (GigaSpeech)",
-        // Repacked INT8-only tarball: 57 MB (SHA-256: 0cbb2339dbbd850581c5f66ae0a36b73250f8fb81907e51622d797af1decfaf4).
-        downloadUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-en-2023-06-26.tar.bz2",
-        approxSizeMb = 297,
+        displayNameEn = "English Streaming (GigaSpeech INT8)",
+        displayNameBn = "ইংরেজি স্ট্রিমিং (GigaSpeech INT8)",
+        // Direct release asset CDN URL (bypasses api.github.com 60 req/hr rate limit).
+        downloadUrl = "https://github.com/sintaulsiam/lekhani-android/releases/download/voice-models-v1/sherpa-en-zipformer-gigaspeech-int8.tar.bz2",
+        approxSizeMb = 57,
+        expectedSha256 = "0cbb2339dbbd850581c5f66ae0a36b73250f8fb81907e51622d797af1decfaf4",
+        mirrorUrls = listOf(
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-en-2023-06-26.tar.bz2",
+        ),
     )
 
     fun specForLanguage(languageTag: String): SherpaOnnxPackSpec =
@@ -109,16 +121,36 @@ object SherpaOnnxPackManager {
             if (stagingDir.exists()) stagingDir.deleteRecursively()
             stagingDir.mkdirs()
 
-            downloadHttpsWithBoundedRedirects(spec.downloadUrl, archiveTmp) { frac ->
-                onProgress((frac * 0.80f).coerceIn(0f, 0.80f))
+            val candidateUrls = listOf(spec.downloadUrl) + spec.mirrorUrls
+            var downloadedFromPrimary = false
+            var lastError: Exception? = null
+            for ((idx, url) in candidateUrls.withIndex()) {
+                try {
+                    if (archiveTmp.exists()) archiveTmp.delete()
+                    downloadWithRateLimitRetry(url, archiveTmp) { frac ->
+                        onProgress((frac * 0.80f).coerceIn(0f, 0.80f))
+                    }
+                    downloadedFromPrimary = (idx == 0)
+                    lastError = null
+                    break
+                } catch (e: Exception) {
+                    lastError = e
+                    if (e is SecurityException) throw e
+                }
+            }
+            if (lastError != null) {
+                throw lastError
             }
 
-            spec.expectedSha256?.let { expected ->
-                val actual = computeSha256Hex(archiveTmp)
-                if (!actual.equals(expected, ignoreCase = true)) {
-                    return@withContext Result.failure(
-                        SecurityException("Voice pack checksum mismatch (expected $expected, got $actual)")
-                    )
+            // Pin SHA-256 for primary repacked release asset; fallback upstream archives differ in packaging.
+            if (downloadedFromPrimary) {
+                spec.expectedSha256?.let { expected ->
+                    val actual = computeSha256Hex(archiveTmp)
+                    if (!actual.equals(expected, ignoreCase = true)) {
+                        return@withContext Result.failure(
+                            SecurityException("Voice pack checksum mismatch (expected $expected, got $actual)")
+                        )
+                    }
                 }
             }
 
@@ -143,6 +175,28 @@ object SherpaOnnxPackManager {
         }
     }
 
+    private fun downloadWithRateLimitRetry(
+        startUrl: String,
+        dest: File,
+        onProgress: (Float) -> Unit,
+    ) {
+        var attempt = 0
+        while (true) {
+            try {
+                downloadHttpsWithBoundedRedirects(startUrl, dest, onProgress)
+                return
+            } catch (e: HttpRetryableException) {
+                if (attempt >= MAX_RETRY_PER_URL) throw e
+                attempt++
+                val sleepMs = (e.retryAfterMs ?: (1500L * attempt)).coerceIn(500L, 10_000L)
+                Thread.sleep(sleepMs)
+            }
+        }
+    }
+
+    private class HttpRetryableException(message: String, val retryAfterMs: Long? = null) :
+        IllegalStateException(message)
+
     private fun downloadHttpsWithBoundedRedirects(
         startUrl: String,
         dest: File,
@@ -166,6 +220,15 @@ object SherpaOnnxPackManager {
                         ?: throw IllegalStateException("Redirect missing Location header")
                     currentUrl = URL(URL(currentUrl), location).toString()
                     return@repeat
+                }
+                if (code == 429 || code in 500..599) {
+                    val retrySec = conn.getHeaderField("Retry-After")?.trim()?.toLongOrNull()
+                    val msg = if (code == 429) {
+                        "Download server is temporarily rate-limiting (HTTP 429). Please retry in a moment."
+                    } else {
+                        "HTTP $code downloading voice pack"
+                    }
+                    throw HttpRetryableException(msg, retrySec?.times(1000L))
                 }
                 if (code !in 200..299) {
                     throw IllegalStateException("HTTP $code downloading voice pack")

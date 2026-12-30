@@ -20,8 +20,8 @@ android {
         applicationId = "com.lekhani.android"
         minSdk = 24          // Android 7.0 — covers 95%+ of active devices
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.3.7"
+        versionCode = 9
+        versionName = "0.4.0"
 
         // ABI split: ship all three ABIs in a single universal APK for now.
         // Switch to per-ABI APK splits or AAB when Play Store upload is ready.
