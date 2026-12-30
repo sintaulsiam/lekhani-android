@@ -80,6 +80,11 @@ class LekhaniFeedbackManager(private val context: Context) {
     private var typewriterTrack: AudioTrack? = null
     private var woodblockTrack: AudioTrack? = null
 
+    // Pre-allocated AudioTracks for voice typing earcons (0 KB asset bloat)
+    private var voiceStartTrack: AudioTrack? = null
+    private var voiceStopTrack: AudioTrack? = null
+    private var voiceErrorTrack: AudioTrack? = null
+
     init {
         updateCache()
     }
@@ -352,12 +357,74 @@ class LekhaniFeedbackManager(private val context: Context) {
         }
     }
 
+    /** Crisp rising 2-tone chime when offline voice listening starts. */
+    fun playVoiceStart() {
+        if (!isRingerAudible()) return
+        try {
+            if (voiceStartTrack == null) {
+                voiceStartTrack = createStaticTrack(synthesizeChime(freqA = 587.3, freqB = 880.0, durationMs = 110))
+            }
+            playStaticTrack(voiceStartTrack, 0.45f)
+        } catch (_: Exception) {}
+    }
+
+    /** Gentle falling 2-tone chime when offline voice listening finishes. */
+    fun playVoiceStop() {
+        if (!isRingerAudible()) return
+        try {
+            if (voiceStopTrack == null) {
+                voiceStopTrack = createStaticTrack(synthesizeChime(freqA = 784.0, freqB = 523.3, durationMs = 105))
+            }
+            playStaticTrack(voiceStopTrack, 0.40f)
+        } catch (_: Exception) {}
+    }
+
+    /** Subtle low double-tap cue when voice recognition hits an error. */
+    fun playVoiceError() {
+        if (!isRingerAudible()) return
+        try {
+            if (voiceErrorTrack == null) {
+                voiceErrorTrack = createStaticTrack(synthesizeChime(freqA = 330.0, freqB = 261.6, durationMs = 130))
+            }
+            playStaticTrack(voiceErrorTrack, 0.35f)
+        } catch (_: Exception) {}
+    }
+
+    private fun isRingerAudible(): Boolean = try {
+        val am = audioManager ?: return false
+        am.ringerMode == AudioManager.RINGER_MODE_NORMAL
+    } catch (_: Exception) {
+        false
+    }
+
+    private fun synthesizeChime(freqA: Double, freqB: Double, durationMs: Int): ShortArray {
+        val total = (SAMPLE_RATE * durationMs) / 1000
+        val half = total / 2
+        val out = ShortArray(total)
+        for (i in 0 until total) {
+            val t = i.toDouble() / SAMPLE_RATE
+            val localIdx = if (i < half) i else i - half
+            val localLen = if (i < half) half else (total - half)
+            val u = localIdx.toDouble() / localLen.coerceAtLeast(1)
+            val freq = if (i < half) freqA else freqB
+            // Smooth attack + exponential decay for soft Pixel-style earcon
+            val attack = (u / 0.08).coerceAtMost(1.0)
+            val env = attack * exp(-u * 4.5)
+            val sample = sin(2.0 * PI * freq * t) * env * 0.55
+            out[i] = (sample * Short.MAX_VALUE).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+        return out
+    }
+
     fun release() {
         try {
             bubbleTrack?.release()
             mechanicalTrack?.release()
             typewriterTrack?.release()
             woodblockTrack?.release()
+            voiceStartTrack?.release()
+            voiceStopTrack?.release()
+            voiceErrorTrack?.release()
         } catch (_: Exception) {}
     }
 }

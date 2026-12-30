@@ -21,11 +21,14 @@ import kotlinx.coroutines.flow.asStateFlow
  * - Ephemeral acoustic weights are auto-released after [IDLE_UNLOAD_TIMEOUT_MS] (30s)
  *   so active typing stays strictly within the < 55 MB Private Dirty RAM budget.
  */
+enum class VoiceEarcon { START, STOP, ERROR }
+
 class SherpaOnnxAsrEngine(
     private val context: Context,
     var languageTag: String = "bn-BD",
     private val isEnglishUi: Boolean = false,
     private val onResult: ((String) -> Unit)? = null,
+    private val onEarcon: ((VoiceEarcon) -> Unit)? = null,
 ) : OfflineAsrEngine {
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -41,6 +44,7 @@ class SherpaOnnxAsrEngine(
         onFinal = { finalText ->
             mainHandler.post {
                 scheduleIdleUnload()
+                onEarcon?.invoke(VoiceEarcon.STOP)
                 _state.value = VoiceTypingState.Completed(finalText)
                 onResult?.invoke(finalText)
                 mainHandler.postDelayed({
@@ -53,6 +57,7 @@ class SherpaOnnxAsrEngine(
         onError = { msg ->
             mainHandler.post {
                 scheduleIdleUnload()
+                onEarcon?.invoke(VoiceEarcon.ERROR)
                 _state.value = VoiceTypingState.Error(msg)
             }
         },
@@ -91,6 +96,7 @@ class SherpaOnnxAsrEngine(
         val dir = SherpaOnnxPackManager.getPackDir(context, languageTag)
         val ok = backend.start(dir, languageTag)
         if (ok) {
+            onEarcon?.invoke(VoiceEarcon.START)
             _state.value = VoiceTypingState.Listening(rmsLevel = 0f, partialTranscript = "")
         }
     }

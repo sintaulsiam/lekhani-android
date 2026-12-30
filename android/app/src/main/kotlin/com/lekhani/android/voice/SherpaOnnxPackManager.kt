@@ -22,6 +22,8 @@ data class SherpaOnnxPackSpec(
     val displayNameBn: String,
     val downloadUrl: String,
     val approxSizeMb: Int,
+    /** Optional pinned lowercase hex SHA-256 checksum verified before replacing installed files. */
+    val expectedSha256: String? = null,
 )
 
 /**
@@ -108,6 +110,15 @@ object SherpaOnnxPackManager {
 
             downloadHttpsWithBoundedRedirects(spec.downloadUrl, archiveTmp) { frac ->
                 onProgress((frac * 0.80f).coerceIn(0f, 0.80f))
+            }
+
+            spec.expectedSha256?.let { expected ->
+                val actual = computeSha256Hex(archiveTmp)
+                if (!actual.equals(expected, ignoreCase = true)) {
+                    return@withContext Result.failure(
+                        SecurityException("Voice pack checksum mismatch (expected $expected, got $actual)")
+                    )
+                }
             }
 
             extractNeededFiles(archiveTmp, stagingDir)

@@ -285,6 +285,13 @@ class LekhaniInputMethodService : InputMethodService() {
                     updateCandidatesVisibility()
                 }
             },
+            onEarcon = { cue ->
+                when (cue) {
+                    com.lekhani.android.voice.VoiceEarcon.START -> feedbackManager.playVoiceStart()
+                    com.lekhani.android.voice.VoiceEarcon.STOP -> feedbackManager.playVoiceStop()
+                    com.lekhani.android.voice.VoiceEarcon.ERROR -> feedbackManager.playVoiceError()
+                }
+            },
         )
     }
     private val sherpaAsrEngine: com.lekhani.android.voice.SherpaOnnxAsrEngine by sherpaAsrEngineLazy
