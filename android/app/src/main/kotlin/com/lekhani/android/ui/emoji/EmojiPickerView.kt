@@ -234,7 +234,7 @@ fun EmojiPickerView(
             list.add(
                 EmojiGridSection(
                     id = "recents",
-                    title = "",
+                    title = if (isEnglish) "Recent" else "সাম্প্রতিক",
                     items = recentItems,
                 )
             )
@@ -339,6 +339,7 @@ fun EmojiPickerView(
     }
 
     val recordAndEmit: (String) -> Unit = { glyph ->
+        onTapFeedback()
         recentsManager.addRecent(glyph)
         onEmojiSelected(glyph)
     }
@@ -355,34 +356,52 @@ fun EmojiPickerView(
             .background(pickerBg)
             .semantics { contentDescription = if (isEnglish) "Emoji and symbol palette" else "ইমোজি এবং প্রতীক প্যালেট" },
     ) {
-        CategoryTabBar(
-            currentPage = activeTabIndex,
-            kaomojiPage = kaomojiPage,
-            symbolsPage = symbolsPage,
-            tabScrollState = tabScrollState,
-            tabBarBg = tabBarBg,
-            activeTabPill = activeTabPill,
-            inactiveTabText = inactiveTabText,
-            isEnglish = isEnglish,
-            onTabPositioned = { pageIdx, x, w -> tabPositionsPx[pageIdx] = x to w },
-            onTabSelect = { tabIdx ->
-                onTapFeedback()
-                activeTabIndex = tabIdx
-                coroutineScope.launch {
-                    when (tabIdx) {
-                        kaomojiPage -> pagerState.animateScrollToPage(1)
-                        symbolsPage -> pagerState.animateScrollToPage(2)
-                        else -> {
-                            if (pagerState.currentPage != 0) {
-                                pagerState.animateScrollToPage(0)
-                            }
-                            val targetSec = tabToSectionIndex[tabIdx] ?: 0
-                            emojiGridView?.scrollToSection(targetSec, smooth = true)
-                        }
+        if (pagerState.currentPage == 0) {
+            CategoryTabBar(
+                currentPage = activeTabIndex,
+                tabScrollState = tabScrollState,
+                tabBarBg = tabBarBg,
+                activeTabPill = activeTabPill,
+                inactiveTabText = inactiveTabText,
+                isEnglish = isEnglish,
+                onTabPositioned = { pageIdx, x, w -> tabPositionsPx[pageIdx] = x to w },
+                onTabSelect = { tabIdx ->
+                    onTapFeedback()
+                    activeTabIndex = tabIdx
+                    coroutineScope.launch {
+                        val targetSec = tabToSectionIndex[tabIdx] ?: 0
+                        emojiGridView?.scrollToSection(targetSec, smooth = true)
                     }
-                }
-            },
-        )
+                },
+            )
+        } else {
+            // Mode header matching the active horizontal page (Kaomoji / Symbols)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(40.dp)
+                    .background(tabBarBg)
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = if (pagerState.currentPage == 1) {
+                        if (isEnglish) "Kaomoji" else "কাওমোজি"
+                    } else {
+                        if (isEnglish) "Symbols & Math" else "বাংলা ও গণিত প্রতীক"
+                    },
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = activeTabPill,
+                )
+                Text(
+                    text = if (isEnglish) "Swipe left for Emoji" else "ইমোজির জন্য বামে সোয়াইপ করুন",
+                    fontSize = 11.sp,
+                    color = inactiveTabText,
+                )
+            }
+        }
 
         HorizontalDivider(
             thickness = 0.5.dp,
@@ -559,27 +578,33 @@ fun EmojiPickerView(
                 }
             }
 
-            // Thumb-anchored floating skin-tone selector
+            // Thumb-anchored floating skin-tone selector (per-emoji pick + Favorite/Remove)
             skinTonePopup?.let { popup ->
+                val isFav = popup.item.emoji in favorites
+                val isInRecents = popup.item.emoji in recents
                 AnchoredSkinToneSelector(
                     popup = popup,
                     defaultSkinToneIndex = defaultSkinToneIndex,
+                    isFavorite = isFav,
+                    isInRecents = isInRecents,
+                    isEnglish = isEnglish,
                     containerWidthPx = containerWidthPx,
                     containerHeightPx = containerHeightPx,
                     theme = theme,
                     onSelect = { tone ->
                         skinTonePopup = null
-                        if (tone == popup.item.emoji) {
-                            defaultSkinToneIndex = -1
-                            recentsManager.defaultSkinToneIndex = -1
-                        } else {
-                            val toneIdx = popup.item.skinTones.indexOf(tone)
-                            if (toneIdx >= 0) {
-                                defaultSkinToneIndex = toneIdx
-                                recentsManager.defaultSkinToneIndex = toneIdx
-                            }
-                        }
                         recordAndEmit(tone)
+                    },
+                    onToggleFavorite = {
+                        onTapFeedback()
+                        recentsManager.toggleFavorite(popup.item.emoji)
+                        skinTonePopup = null
+                    },
+                    onRemoveRecent = {
+                        onTapFeedback()
+                        recentsManager.removeRecent(popup.item.emoji)
+                        recents = recents.filterNot { it == popup.item.emoji }
+                        skinTonePopup = null
                     },
                     onDismiss = { skinTonePopup = null },
                 )
@@ -656,23 +681,55 @@ fun EmojiPickerView(
                 }
             }
 
-            Box(
+            // Dual-Axis Mode Switcher (1:1 with HorizontalPager pages: Emoji | Kaomoji | Symbols)
+            Row(
                 modifier = Modifier
                     .weight(1f)
                     .height(34.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(theme.keySpaceColor))
-                    .clickable {
-                        onTapFeedback()
-                        onSpace()
-                    },
-                contentAlignment = Alignment.Center,
+                    .background(Color(theme.keyNormalColor))
+                    .padding(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = if (isEnglish) "Space" else "স্পেস",
-                    fontSize = 12.sp,
-                    color = inactiveTabText,
+                val modes = listOf(
+                    Triple(0, if (isEnglish) "Emoji" else "ইমোজি", Icons.Outlined.SentimentSatisfied),
+                    Triple(1, if (isEnglish) "Kaomoji" else "কাওমোজি", null),
+                    Triple(2, if (isEnglish) "Symbols" else "প্রতীক", null),
                 )
+                modes.forEach { (pageIdx, label, icon) ->
+                    val isSel = pagerState.currentPage == pageIdx
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (isSel) activeTabPill.copy(alpha = 0.2f) else Color.Transparent)
+                            .clickable {
+                                onTapFeedback()
+                                coroutineScope.launch { pagerState.animateScrollToPage(pageIdx) }
+                            }
+                            .semantics { contentDescription = label },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (icon != null) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = if (isSel) activeTabPill else inactiveTabText,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        } else {
+                            Text(
+                                text = if (pageIdx == 1) "^_^" else "৳",
+                                fontSize = if (pageIdx == 1) 11.sp else 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSel) activeTabPill else inactiveTabText,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
             }
 
             Box(
@@ -825,8 +882,6 @@ private fun TabItem(
 @Composable
 private fun CategoryTabBar(
     currentPage: Int,
-    kaomojiPage: Int,
-    symbolsPage: Int,
     tabScrollState: androidx.compose.foundation.ScrollState,
     tabBarBg: Color,
     activeTabPill: Color,
@@ -866,7 +921,7 @@ private fun CategoryTabBar(
                 )
             }
 
-            // Pages 1..N: Emoji Categories
+            // Pages 1..N: Emoji Categories (1:1 with vertical scroll sections)
             EmojiData.categories.forEachIndexed { index, cat ->
                 val pageIdx = 1 + index
                 val isCatSelected = (currentPage == pageIdx)
@@ -883,40 +938,6 @@ private fun CategoryTabBar(
                         tint = if (isCatSelected) activeTabPill else inactiveTabText,
                     )
                 }
-            }
-
-            // Kaomoji Tab
-            TabItem(
-                pageIdx = kaomojiPage,
-                isSelected = currentPage == kaomojiPage,
-                onClick = { onTabSelect(kaomojiPage) },
-                onPositioned = onTabPositioned,
-                desc = if (isEnglish) "Kaomoji Emoticons" else "কাওমোজি ইমোটিকন",
-                activePill = activeTabPill,
-            ) {
-                Text(
-                    text = "(^_^)",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (currentPage == kaomojiPage) activeTabPill else inactiveTabText,
-                )
-            }
-
-            // Symbols Tab
-            TabItem(
-                pageIdx = symbolsPage,
-                isSelected = currentPage == symbolsPage,
-                onClick = { onTabSelect(symbolsPage) },
-                onPositioned = onTabPositioned,
-                desc = if (isEnglish) "Symbols & Math" else "বাংলা ও গণিত প্রতীক",
-                activePill = activeTabPill,
-            ) {
-                Text(
-                    text = "৳",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (currentPage == symbolsPage) activeTabPill else inactiveTabText,
-                )
             }
         }
 
@@ -940,10 +961,15 @@ private fun CategoryTabBar(
 private fun AnchoredSkinToneSelector(
     popup: SkinTonePopupState,
     defaultSkinToneIndex: Int,
+    isFavorite: Boolean,
+    isInRecents: Boolean,
+    isEnglish: Boolean,
     containerWidthPx: Float,
     containerHeightPx: Float,
     theme: KeyboardTheme,
     onSelect: (String) -> Unit,
+    onToggleFavorite: () -> Unit,
+    onRemoveRecent: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val density = LocalDensity.current
@@ -1028,6 +1054,52 @@ private fun AnchoredSkinToneSelector(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(text = tone, fontSize = 22.sp)
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(22.dp)
+                    .background(Color(theme.keyBorderColor)),
+            )
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onToggleFavorite)
+                    .semantics {
+                        contentDescription = if (isFavorite) {
+                            if (isEnglish) "Remove from favorites" else "পছন্দ থেকে সরান"
+                        } else {
+                            if (isEnglish) "Pin to favorites" else "পছন্দে যোগ করুন"
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                    contentDescription = null,
+                    tint = if (isFavorite) accent else Color(theme.labelColor),
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            if (isInRecents) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onRemoveRecent)
+                        .semantics {
+                            contentDescription = if (isEnglish) "Remove from recents" else "সাম্প্রতিক থেকে মুছুন"
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.DeleteOutline,
+                        contentDescription = null,
+                        tint = Color(theme.labelColor),
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
             }
         }

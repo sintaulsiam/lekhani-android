@@ -133,10 +133,29 @@ class EmojiGridCanvasView @JvmOverloads constructor(
         style = Paint.Style.FILL
         color = Color.GRAY
     }
+    private val previewBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.DKGRAY
+    }
+    private val previewBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.25f * density
+        color = Color.CYAN
+    }
+    private val previewTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        textSize = spToPx(34f)
+        color = Color.WHITE
+    }
     private val skinToneWedgePath = Path()
     private val tempRectF = RectF()
+    private val previewRectF = RectF()
     private val cellFontMetrics = Paint.FontMetrics()
     private val headerFontMetrics = Paint.FontMetrics()
+    private val previewFontMetrics = Paint.FontMetrics()
+    private val previewSizePx = 56f * density
+    private val previewCornerRadiusPx = 14f * density
+    private val previewGapPx = 6f * density
 
     // Configuration state
     private var sections: List<EmojiGridSection> = emptyList()
@@ -187,7 +206,7 @@ class EmojiGridCanvasView @JvmOverloads constructor(
         if (pressedRowIndex >= 0 && pressedColIndex >= 0 && !isVerticalDragging) {
             val row = rows.getOrNull(pressedRowIndex) as? CellRow ?: return@Runnable
             val cell = row.cells.getOrNull(row.startIndex + pressedColIndex) ?: return@Runnable
-            if (cell.hasSkinTones) {
+            if (cellStyle == CellStyle.EMOJI) {
                 longPressTriggered = true
                 val colWidth = (width - horizontalPaddingPx * 2f) / row.columns.coerceAtLeast(1)
                 val centerX = horizontalPaddingPx + (pressedColIndex + 0.5f) * colWidth
@@ -353,6 +372,10 @@ class EmojiGridCanvasView @JvmOverloads constructor(
         pressedBgPaint.color = pressedBgColor
         skinToneDotPaint.color = skinToneDotColor
         scrollbarPaint.color = skinToneDotColor
+        previewBgPaint.color = cardBgColor
+        previewBorderPaint.color = accentColor
+        previewTextPaint.color = textColor
+        previewTextPaint.getFontMetrics(previewFontMetrics)
         invalidate()
     }
 
@@ -360,6 +383,8 @@ class EmojiGridCanvasView @JvmOverloads constructor(
         val next = typeface ?: Typeface.DEFAULT
         if (cellTextPaint.typeface === next) return
         cellTextPaint.typeface = next
+        previewTextPaint.typeface = next
+        previewTextPaint.getFontMetrics(previewFontMetrics)
         updatePaintMetrics()
         rebuildRows()
         invalidate()
@@ -595,6 +620,47 @@ class EmojiGridCanvasView @JvmOverloads constructor(
                         }
                     }
                 }
+            }
+        }
+
+        // Subtle sticky section header so users always know their current category while scrolling
+        if (showHeaders && scrollTop > topPaddingPx) {
+            val topRow = rows.getOrNull(startRow)
+            val activeSecIdx = topRow?.sectionIndex ?: -1
+            val activeTitle = if (activeSecIdx in sections.indices) sections[activeSecIdx].title else ""
+            if (activeTitle.isNotEmpty()) {
+                stickyHeaderBgPaint.alpha = 242
+                canvas.drawRect(0f, 0f, viewWidth, headerHeightPx, stickyHeaderBgPaint)
+                val centerY = headerHeightPx * 0.55f + headerTextOffset
+                canvas.drawText(activeTitle, horizontalPaddingPx + headerStartPaddingPx, centerY, headerTextPaint)
+            }
+        }
+
+        // Zero-alloc magnified press preview bubble above the user's thumb
+        if (
+            cellStyle == CellStyle.EMOJI &&
+            !isVerticalDragging &&
+            !longPressTriggered &&
+            pressedRowIndex in rows.indices &&
+            pressedColIndex >= 0
+        ) {
+            val pRow = rows[pressedRowIndex] as? CellRow
+            val pCell = pRow?.cells?.getOrNull(pRow.startIndex + pressedColIndex)
+            if (pRow != null && pCell != null) {
+                val colWidth = contentWidth / pRow.columns
+                val centerX = horizontalPaddingPx + (pressedColIndex + 0.5f) * colWidth
+                val rowDrawTop = pRow.yTop - scrollTop
+                val half = previewSizePx * 0.5f
+                val minX = 4f * density
+                val maxX = (viewWidth - previewSizePx - minX).coerceAtLeast(minX)
+                val left = (centerX - half).coerceIn(minX, maxX)
+                val rawTop = rowDrawTop - previewSizePx - previewGapPx
+                val top = if (rawTop >= minX) rawTop else (rowDrawTop + pRow.height + previewGapPx).coerceAtMost((viewHeight - previewSizePx - minX).coerceAtLeast(minX))
+                previewRectF.set(left, top, left + previewSizePx, top + previewSizePx)
+                canvas.drawRoundRect(previewRectF, previewCornerRadiusPx, previewCornerRadiusPx, previewBgPaint)
+                canvas.drawRoundRect(previewRectF, previewCornerRadiusPx, previewCornerRadiusPx, previewBorderPaint)
+                val pTextY = previewRectF.centerY() - (previewFontMetrics.ascent + previewFontMetrics.descent) * 0.5f
+                canvas.drawText(pCell.text, previewRectF.centerX(), pTextY, previewTextPaint)
             }
         }
 
