@@ -186,9 +186,23 @@ object AppUpdateManager {
                 )
             }
 
-            // Priority 1: Match device primary ABI (e.g. lekhani-v0.3.7-arm64-v8a.apk)
+            val isOfflineVoice = isOfflineVoiceBuild()
+            val flavorFiltered = apkAssets.filter { isOfflineVoiceApkName(it.name) == isOfflineVoice }
+            val candidatePool = if (flavorFiltered.isNotEmpty()) {
+                flavorFiltered
+            } else {
+                // Only fall back to unmatched APKs for Standard builds; never silently downgrade Offline Voice.
+                if (isOfflineVoice) {
+                    return@withContext Result.failure(
+                        IllegalStateException("No Offline Voice APK found in release $tagName assets")
+                    )
+                }
+                apkAssets
+            }
+
+            // Priority 1: Match device primary ABI (e.g. lekhani-v0.4.0-arm64-v8a.apk / lekhani-v0.4.0-offline-arm64-v8a.apk)
             for (abi in supportedAbis) {
-                val match = apkAssets.firstOrNull { it.name.contains(abi, ignoreCase = true) }
+                val match = candidatePool.firstOrNull { it.name.contains(abi, ignoreCase = true) }
                 if (match != null) {
                     chosenName = match.name
                     chosenUrl = match.url
@@ -200,7 +214,7 @@ object AppUpdateManager {
 
             // Priority 2: Universal APK or latest named APK
             if (chosenUrl == null) {
-                val universalMatch = apkAssets.firstOrNull {
+                val universalMatch = candidatePool.firstOrNull {
                     it.name.contains("universal", ignoreCase = true) ||
                     it.name.contains("latest", ignoreCase = true)
                 }
@@ -212,9 +226,9 @@ object AppUpdateManager {
                 }
             }
 
-            // Priority 3: First available APK
+            // Priority 3: First available APK in the matching flavor pool
             if (chosenUrl == null) {
-                val firstApk = apkAssets.first()
+                val firstApk = candidatePool.first()
                 chosenName = firstApk.name
                 chosenUrl = firstApk.url
                 chosenSize = firstApk.size
@@ -277,7 +291,7 @@ object AppUpdateManager {
             val primaryAbi = (Build.SUPPORTED_ABIS ?: emptyArray())
                 .firstOrNull { it in setOf("arm64-v8a", "armeabi-v7a", "x86_64") }
                 ?: "universal"
-            val fileName = "lekhani-$tagName-$primaryAbi.apk"
+            val fileName = fallbackApkFileName(tagName, primaryAbi, isOfflineVoiceBuild())
             val downloadUrl = "$GITHUB_DOWNLOAD_BASE/$tagName/$fileName"
             Result.success(
                 ReleaseInfo(
@@ -300,6 +314,24 @@ object AppUpdateManager {
         } finally {
             conn?.disconnect()
         }
+    }
+
+    internal fun isOfflineVoiceBuild(): Boolean =
+        BuildConfig.FLAVOR.equals("offlineVoice", ignoreCase = true) ||
+            BuildConfig.VERSION_NAME.contains("-offline", ignoreCase = true)
+
+    internal fun isOfflineVoiceApkName(fileName: String): Boolean =
+        fileName.contains("-offline-", ignoreCase = true) ||
+            fileName.contains("-offline.", ignoreCase = true)
+
+    internal fun fallbackApkFileName(
+        tagName: String,
+        primaryAbi: String,
+        isOfflineVoice: Boolean,
+    ): String = if (isOfflineVoice) {
+        "lekhani-$tagName-offline-$primaryAbi.apk"
+    } else {
+        "lekhani-$tagName-$primaryAbi.apk"
     }
 
     /**

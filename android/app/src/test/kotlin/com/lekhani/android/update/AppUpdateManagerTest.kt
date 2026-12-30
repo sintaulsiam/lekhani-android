@@ -1,7 +1,9 @@
 package com.lekhani.android.update
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppUpdateManagerTest {
@@ -24,5 +26,25 @@ class AppUpdateManagerTest {
                 "sha256:zzzz069e9d8069b11e9d32d57205efc86fb8de590583b46b9c1bdad5fe41722b"
             )
         )
+    }
+
+    @Test
+    fun flavorFiltering_distinguishesStandardAndOfflineVoiceApks() {
+        assertFalse(AppUpdateManager.isOfflineVoiceApkName("lekhani-v0.4.0-arm64-v8a.apk"))
+        assertFalse(AppUpdateManager.isOfflineVoiceApkName("lekhani-v0.4.0-universal.apk"))
+        assertTrue(AppUpdateManager.isOfflineVoiceApkName("lekhani-v0.4.0-offline-arm64-v8a.apk"))
+        assertTrue(AppUpdateManager.isOfflineVoiceApkName("lekhani-v0.4.0-offline-universal.apk"))
+        assertTrue(AppUpdateManager.isOfflineVoiceApkName("lekhani-v0.4.0-offline.apk"))
+
+        assertEquals(
+            "lekhani-v0.4.0-arm64-v8a.apk",
+            AppUpdateManager.fallbackApkFileName("v0.4.0", "arm64-v8a", isOfflineVoice = false),
+        )
+        assertEquals(
+            "lekhani-v0.4.0-offline-arm64-v8a.apk",
+            AppUpdateManager.fallbackApkFileName("v0.4.0", "arm64-v8a", isOfflineVoice = true),
+        )
+        assertFalse(AppUpdateManager.isVersionNewer("0.4.0", "0.4.0-offline"))
+        assertTrue(AppUpdateManager.isVersionNewer("0.4.1", "0.4.0-offline"))
     }
 }
