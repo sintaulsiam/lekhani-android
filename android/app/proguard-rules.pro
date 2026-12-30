@@ -13,6 +13,11 @@
     native <methods>;
 }
 
+# Sherpa-ONNX JNI (C++ looks up config fields like decodingMethod by name via GetFieldID)
+-dontwarn com.k2fsa.sherpa.onnx.**
+-keep class com.k2fsa.sherpa.onnx.** { *; }
+-keepclassmembers class com.k2fsa.sherpa.onnx.** { *; }
+
 # JNA Rules (Crucial for UniFFI runtime reflection and native dispatch)
 -dontwarn com.sun.jna.**
 -keep class com.sun.jna.** { *; }

@@ -19,4 +19,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Lekhani"
-include(":app")
+include(":app", ":voice")

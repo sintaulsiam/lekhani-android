@@ -1,6 +1,7 @@
 package com.lekhani.android.voice
 
 import android.Manifest
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -94,9 +95,12 @@ class SystemVoiceAsrEngine(
         }
     }
 
+    fun isLekhaniVoiceInstalled(): Boolean = isLekhaniVoiceCompanionInstalled(context)
+
     fun isOnDeviceAvailable(): Boolean {
-        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+        return isLekhaniVoiceInstalled() ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                SpeechRecognizer.isOnDeviceRecognitionAvailable(context))
     }
 
     override fun isModelReady(): Boolean {
@@ -163,10 +167,14 @@ class SystemVoiceAsrEngine(
         hasFinalizedThisSession = false
 
         val sr = try {
-            if (useOnDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
-            } else {
-                SpeechRecognizer.createSpeechRecognizer(context)
+            when {
+                useOnDevice && isLekhaniVoiceInstalled() ->
+                    SpeechRecognizer.createSpeechRecognizer(context, LEKHANI_VOICE_COMPONENT)
+                useOnDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    SpeechRecognizer.isOnDeviceRecognitionAvailable(context) ->
+                    SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+                else ->
+                    SpeechRecognizer.createSpeechRecognizer(context)
             }
         } catch (_: Exception) {
             _state.value = VoiceTypingState.Error("Failed to start speech recognizer")
@@ -487,6 +495,18 @@ class SystemVoiceAsrEngine(
         const val SILENT_RETRY_DELAY_MS = 260L
         const val CONTINUOUS_IDLE_TIMEOUT_MS = 40_000L
         const val MAX_SILENT_RETRIES = 8
+
+        val LEKHANI_VOICE_COMPONENT = ComponentName(
+            "com.lekhani.voice",
+            "com.lekhani.voice.LekhaniRecognitionService",
+        )
+
+        fun isLekhaniVoiceCompanionInstalled(context: Context): Boolean = runCatching {
+            val intent = Intent("android.speech.RecognitionService").apply {
+                component = LEKHANI_VOICE_COMPONENT
+            }
+            context.packageManager.resolveService(intent, 0) != null
+        }.getOrDefault(false)
 
         fun triggerOfflineModelDownload(context: Context, languageTag: String): Boolean {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
