@@ -11,41 +11,61 @@ import kotlinx.coroutines.flow.asStateFlow
  * SherpaOnnxAsrEngine
  *
  * Implements [OfflineAsrEngine] for optional 100% Google-free streaming ASR via
- * Sherpa-ONNX (Zipformer/Paraformer INT8 models stored in DPS by [SherpaOnnxPackManager]).
+ * Sherpa-ONNX (Zipformer INT8 models stored in DPS by [SherpaOnnxPackManager]).
+ *
+ * Flavor split:
+ * - `standard`: stub [SherpaOnnxBackend] (0 MB extra APK bloat).
+ * - `offlineVoice`: real `OnlineRecognizer` + `AudioRecord` streaming backend.
  *
  * Memory Hygiene (AGENTS.md):
  * - Ephemeral acoustic weights are auto-released after [IDLE_UNLOAD_TIMEOUT_MS] (30s)
  *   so active typing stays strictly within the < 55 MB Private Dirty RAM budget.
- * - Keeps the main APK lean: Sherpa-ONNX runtime AAR is wired as an optional module/dependency
- *   without forcing bloat on users who rely on [SystemVoiceAsrEngine].
  */
 class SherpaOnnxAsrEngine(
     private val context: Context,
     var languageTag: String = "bn-BD",
     private val isEnglishUi: Boolean = false,
+    private val onResult: ((String) -> Unit)? = null,
 ) : OfflineAsrEngine {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val _state = MutableStateFlow<VoiceTypingState>(VoiceTypingState.Idle)
     override val state: StateFlow<VoiceTypingState> = _state.asStateFlow()
 
-    @Volatile
-    private var loadedPackId: String? = null
+    private val backend = SherpaOnnxBackend(
+        onPartial = { text, rms ->
+            mainHandler.post {
+                _state.value = VoiceTypingState.Listening(rmsLevel = rms, partialTranscript = text)
+            }
+        },
+        onFinal = { finalText ->
+            mainHandler.post {
+                scheduleIdleUnload()
+                _state.value = VoiceTypingState.Completed(finalText)
+                onResult?.invoke(finalText)
+                mainHandler.postDelayed({
+                    if (_state.value is VoiceTypingState.Completed) {
+                        _state.value = VoiceTypingState.Idle
+                    }
+                }, 400L)
+            }
+        },
+        onError = { msg ->
+            mainHandler.post {
+                scheduleIdleUnload()
+                _state.value = VoiceTypingState.Error(msg)
+            }
+        },
+    )
 
     private val idleUnloadRunnable = Runnable {
-        unloadWeights()
+        backend.release()
     }
 
     override fun isModelReady(): Boolean =
-        isRuntimeLinked() && SherpaOnnxPackManager.isPackInstalled(context, languageTag)
+        backend.isLinked() && SherpaOnnxPackManager.isPackInstalled(context, languageTag)
 
-    /** Checks whether the optional `com.k2fsa.sherpa.onnx.OnlineRecognizer` class is linked. */
-    fun isRuntimeLinked(): Boolean = try {
-        Class.forName("com.k2fsa.sherpa.onnx.OnlineRecognizer")
-        true
-    } catch (_: ClassNotFoundException) {
-        false
-    }
+    fun isRuntimeLinked(): Boolean = backend.isLinked()
 
     override fun startListening() {
         mainHandler.removeCallbacks(idleUnloadRunnable)
@@ -59,43 +79,44 @@ class SherpaOnnxAsrEngine(
             _state.value = VoiceTypingState.Error(msg)
             return
         }
-        if (!isRuntimeLinked()) {
+        if (!backend.isLinked()) {
             val msg = if (isEnglishUi) {
-                "Sherpa-ONNX runtime not bundled in this build"
+                "Use the offlineVoice build for Sherpa-ONNX"
             } else {
-                "এই বিল্ডে Sherpa-ONNX রানটাইম যুক্ত নেই"
+                "Sherpa-ONNX এর জন্য offlineVoice বিল্ড ব্যবহার করুন"
             }
             _state.value = VoiceTypingState.Error(msg)
             return
         }
-        loadedPackId = SherpaOnnxPackManager.specForLanguage(languageTag).packId
-        _state.value = VoiceTypingState.Listening(rmsLevel = 0f, partialTranscript = "")
+        val dir = SherpaOnnxPackManager.getPackDir(context, languageTag)
+        val ok = backend.start(dir, languageTag)
+        if (ok) {
+            _state.value = VoiceTypingState.Listening(rmsLevel = 0f, partialTranscript = "")
+        }
     }
 
     override fun stopListening(): String {
+        val text = backend.stop()
         scheduleIdleUnload()
         _state.value = VoiceTypingState.Idle
-        return ""
+        return text
     }
 
     override fun cancel() {
+        backend.cancel()
         scheduleIdleUnload()
         _state.value = VoiceTypingState.Idle
     }
 
     override fun release() {
         mainHandler.removeCallbacks(idleUnloadRunnable)
-        unloadWeights()
+        backend.release()
         _state.value = VoiceTypingState.Idle
     }
 
     private fun scheduleIdleUnload() {
         mainHandler.removeCallbacks(idleUnloadRunnable)
         mainHandler.postDelayed(idleUnloadRunnable, IDLE_UNLOAD_TIMEOUT_MS)
-    }
-
-    private fun unloadWeights() {
-        loadedPackId = null
     }
 
     companion object {

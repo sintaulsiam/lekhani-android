@@ -273,24 +273,55 @@ class LekhaniInputMethodService : InputMethodService() {
     }
     private val voiceAsrEngine: com.lekhani.android.voice.SystemVoiceAsrEngine by voiceAsrEngineLazy
 
+    /** Optional Google-free Sherpa-ONNX streaming ASR engine (active only in `offlineVoice` flavor when pack is installed). */
+    private val sherpaAsrEngineLazy = lazy {
+        com.lekhani.android.voice.SherpaOnnxAsrEngine(
+            context = this,
+            languageTag = if (activeLayoutFast() == LekhaniLayoutType.ENGLISH) "en-US" else "bn-BD",
+            isEnglishUi = keyboardPrefs.uiLanguage == "en",
+            onResult = { finalTranscript ->
+                serviceScope.launch(Dispatchers.Main) {
+                    commitVoiceTranscript(finalTranscript)
+                    updateCandidatesVisibility()
+                }
+            },
+        )
+    }
+    private val sherpaAsrEngine: com.lekhani.android.voice.SherpaOnnxAsrEngine by sherpaAsrEngineLazy
+    @Volatile private var useSherpaForVoice: Boolean = false
+    private val _activeVoiceStateFlow = MutableStateFlow<VoiceTypingState>(VoiceTypingState.Idle)
+
     private val _isVoiceOverlayVisibleFlow = MutableStateFlow(false)
     private val _voiceLangBadgeFlow = MutableStateFlow("BN")
 
     private fun observeVoiceAsrState() {
         serviceScope.launch {
-            voiceAsrEngine.state
-                .map {
-                    it is VoiceTypingState.Listening ||
-                        it is VoiceTypingState.Processing ||
-                        it is VoiceTypingState.Error
-                }
-                .distinctUntilChanged()
-                .collect { visible ->
-                    _isVoiceOverlayVisibleFlow.value = visible
-                    withContext(Dispatchers.Main) {
-                        updateCandidatesVisibility()
+            voiceAsrEngine.state.collect { st ->
+                if (!useSherpaForVoice) {
+                    _activeVoiceStateFlow.value = st
+                    val visible = st is VoiceTypingState.Listening ||
+                        st is VoiceTypingState.Processing ||
+                        st is VoiceTypingState.Error
+                    if (_isVoiceOverlayVisibleFlow.value != visible) {
+                        _isVoiceOverlayVisibleFlow.value = visible
+                        withContext(Dispatchers.Main) { updateCandidatesVisibility() }
                     }
                 }
+            }
+        }
+        serviceScope.launch {
+            sherpaAsrEngine.state.collect { st ->
+                if (useSherpaForVoice) {
+                    _activeVoiceStateFlow.value = st
+                    val visible = st is VoiceTypingState.Listening ||
+                        st is VoiceTypingState.Processing ||
+                        st is VoiceTypingState.Error
+                    if (_isVoiceOverlayVisibleFlow.value != visible) {
+                        _isVoiceOverlayVisibleFlow.value = visible
+                        withContext(Dispatchers.Main) { updateCandidatesVisibility() }
+                    }
+                }
+            }
         }
     }
 
@@ -780,6 +811,7 @@ class LekhaniInputMethodService : InputMethodService() {
         }
         imeLifecycleOwner.onDestroy()
         if (voiceAsrEngineLazy.isInitialized()) voiceAsrEngine.release()
+        if (sherpaAsrEngineLazy.isInitialized()) sherpaAsrEngine.release()
         if (audioManagerLazy.isInitialized()) audioManager.release()
         feedbackManager.release()
         clipboardView = null
@@ -1449,25 +1481,48 @@ class LekhaniInputMethodService : InputMethodService() {
                     }
 
                     VoiceWaveformOverlay(
-                        voiceStateFlow = voiceAsrEngine.state,
+                        voiceStateFlow = _activeVoiceStateFlow,
                         isEnglish = keyboardPrefs.uiLanguage == "en",
                         languageBadge = voiceLangBadge,
                         theme = currentTheme,
                         onDone = {
-                            voiceAsrEngine.stopListening()
+                            if (useSherpaForVoice && sherpaAsrEngineLazy.isInitialized()) {
+                                sherpaAsrEngine.stopListening()
+                            } else {
+                                voiceAsrEngine.stopListening()
+                            }
                             updateCandidatesVisibility()
                         },
                         onCancel = {
-                            voiceAsrEngine.cancel()
+                            if (useSherpaForVoice && sherpaAsrEngineLazy.isInitialized()) {
+                                sherpaAsrEngine.cancel()
+                            } else {
+                                voiceAsrEngine.cancel()
+                            }
                             updateCandidatesVisibility()
                         },
                         onRetry = {
                             startVoiceTyping()
                         },
                         onLanguageToggle = {
-                            val nextTag = if (voiceAsrEngine.languageTag.startsWith("en")) "bn-BD" else "en-US"
+                            val curTag = if (useSherpaForVoice && sherpaAsrEngineLazy.isInitialized()) {
+                                sherpaAsrEngine.languageTag
+                            } else {
+                                voiceAsrEngine.languageTag
+                            }
+                            val nextTag = if (curTag.startsWith("en")) "bn-BD" else "en-US"
                             _voiceLangBadgeFlow.value = if (nextTag.startsWith("en")) "EN" else "BN"
-                            voiceAsrEngine.switchLanguage(nextTag)
+                            if (useSherpaForVoice && sherpaAsrEngineLazy.isInitialized()) {
+                                sherpaAsrEngine.languageTag = nextTag
+                                if (sherpaAsrEngine.isModelReady()) {
+                                    sherpaAsrEngine.startListening()
+                                } else {
+                                    useSherpaForVoice = false
+                                    voiceAsrEngine.switchLanguage(nextTag)
+                                }
+                            } else {
+                                voiceAsrEngine.switchLanguage(nextTag)
+                            }
                         },
                         onDownloadPack = {
                             val ok = com.lekhani.android.voice.SystemVoiceAsrEngine.triggerOfflineModelDownload(
@@ -2460,11 +2515,9 @@ class LekhaniInputMethodService : InputMethodService() {
 
     private fun updateCandidatesVisibility() {
         val isSymbols = isNumericMode || isMoreSymbolsMode
-        val isVoiceActive = voiceAsrEngineLazy.isInitialized() && (
-            voiceAsrEngine.state.value is VoiceTypingState.Listening ||
-                voiceAsrEngine.state.value is VoiceTypingState.Processing ||
-                voiceAsrEngine.state.value is VoiceTypingState.Error
-            )
+        val isVoiceActive = _activeVoiceStateFlow.value is VoiceTypingState.Listening ||
+            _activeVoiceStateFlow.value is VoiceTypingState.Processing ||
+            _activeVoiceStateFlow.value is VoiceTypingState.Error
         val isStripActive = keyboardPrefs.isCandidateStripActive(activeLayoutFast())
         val show = isVoiceActive ||
                    ((currentMode == InputViewMode.KEYBOARD && !isSymbols && isStripActive) ||
@@ -2634,13 +2687,25 @@ class LekhaniInputMethodService : InputMethodService() {
             return
         }
         finalizeComposingTextBeforeOverlay()
-        voiceAsrEngine.languageTag = if (activeLayoutFast() == LekhaniLayoutType.ENGLISH) "en-US" else "bn-BD"
-        _voiceLangBadgeFlow.value = if (voiceAsrEngine.languageTag.startsWith("en")) "EN" else "BN"
-        voiceAsrEngine.mode = keyboardPrefs.voiceRecognitionMode
-        voiceAsrEngine.autoPunctuation = keyboardPrefs.voiceAutoPunctuation
-        voiceAsrEngine.isEnglishUi = keyboardPrefs.uiLanguage == "en"
+        val desiredLang = if (activeLayoutFast() == LekhaniLayoutType.ENGLISH) "en-US" else "bn-BD"
+        _voiceLangBadgeFlow.value = if (desiredLang.startsWith("en")) "EN" else "BN"
         ensureVoiceObserverStarted()
-        voiceAsrEngine.startListening()
+
+        // Prefer downloaded Sherpa-ONNX streaming model when available (offlineVoice flavor + pack installed).
+        sherpaAsrEngine.languageTag = desiredLang
+        if (sherpaAsrEngine.isModelReady()) {
+            useSherpaForVoice = true
+            if (voiceAsrEngineLazy.isInitialized()) voiceAsrEngine.cancel()
+            sherpaAsrEngine.startListening()
+        } else {
+            useSherpaForVoice = false
+            if (sherpaAsrEngineLazy.isInitialized()) sherpaAsrEngine.cancel()
+            voiceAsrEngine.languageTag = desiredLang
+            voiceAsrEngine.mode = keyboardPrefs.voiceRecognitionMode
+            voiceAsrEngine.autoPunctuation = keyboardPrefs.voiceAutoPunctuation
+            voiceAsrEngine.isEnglishUi = keyboardPrefs.uiLanguage == "en"
+            voiceAsrEngine.startListening()
+        }
         updateCandidatesVisibility()
     }
 
@@ -4084,13 +4149,24 @@ class LekhaniInputMethodService : InputMethodService() {
         session.setLayout(layout)
         applyLayoutSpecificPreferences(layout)
         emojiSearchSession?.setLayout(layout)
-        if (voiceAsrEngineLazy.isInitialized()) {
+        if (voiceAsrEngineLazy.isInitialized() || sherpaAsrEngineLazy.isInitialized()) {
             val desiredTag = if (layout == LekhaniLayoutType.ENGLISH) "en-US" else "bn-BD"
             val desiredBadge = if (layout == LekhaniLayoutType.ENGLISH) "EN" else "BN"
-            if (_voiceLangBadgeFlow.value != desiredBadge || voiceAsrEngine.languageTag != desiredTag) {
+            if (_voiceLangBadgeFlow.value != desiredBadge) {
                 _voiceLangBadgeFlow.value = desiredBadge
                 if (_isVoiceOverlayVisibleFlow.value) {
-                    voiceAsrEngine.switchLanguage(desiredTag)
+                    if (sherpaAsrEngineLazy.isInitialized()) {
+                        sherpaAsrEngine.languageTag = desiredTag
+                    }
+                    if (sherpaAsrEngineLazy.isInitialized() && sherpaAsrEngine.isModelReady()) {
+                        useSherpaForVoice = true
+                        if (voiceAsrEngineLazy.isInitialized()) voiceAsrEngine.cancel()
+                        sherpaAsrEngine.startListening()
+                    } else if (voiceAsrEngineLazy.isInitialized()) {
+                        useSherpaForVoice = false
+                        if (sherpaAsrEngineLazy.isInitialized()) sherpaAsrEngine.cancel()
+                        voiceAsrEngine.switchLanguage(desiredTag)
+                    }
                 }
             }
         }

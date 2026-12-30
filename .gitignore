@@ -71,3 +71,6 @@ AGENTS.md
 *neural_weights*.json
 __pycache__/
 *.pyc
+
+# Optional downloaded Sherpa-ONNX Android AAR (fetch via ./gradlew :app:downloadSherpaOnnxAar)
+android/app/libs/*.aar
