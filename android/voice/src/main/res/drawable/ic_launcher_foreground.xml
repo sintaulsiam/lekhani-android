@@ -1,0 +1,75 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Microphone capsule (centered inside 66dp safe zone) -->
+    <path
+        android:pathData="M54,32c-4.42,0 -8,3.58 -8,8v13c0,4.42 3.58,8 8,8s8,-3.58 8,-8V40c0,-4.42 -3.58,-8 -8,-8z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="46"
+                android:startY="32"
+                android:endX="62"
+                android:endY="61"
+                android:type="linear">
+                <item android:color="#6EFFD4" android:offset="0.0" />
+                <item android:color="#00D4A0" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Cradle arc -->
+    <path
+        android:pathData="M40.5,52.5c0,7.46 6.04,13.5 13.5,13.5s13.5,-6.04 13.5,-13.5"
+        android:strokeWidth="3.6"
+        android:strokeLineCap="round"
+        android:strokeColor="#25E8B6"
+        android:fillColor="#00000000" />
+
+    <!-- Stem -->
+    <path
+        android:pathData="M54,66v7.5"
+        android:strokeWidth="3.6"
+        android:strokeLineCap="round"
+        android:strokeColor="#00D4A0"
+        android:fillColor="#00000000" />
+
+    <!-- Base -->
+    <path
+        android:pathData="M46.5,73.5h15"
+        android:strokeWidth="3.6"
+        android:strokeLineCap="round"
+        android:strokeColor="#00D4A0"
+        android:fillColor="#00000000" />
+
+    <!-- Symmetrical soundwave bars (left) -->
+    <path
+        android:pathData="M34.5,43.5v10"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeColor="#803DF5C1"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M28.5,46v5"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeColor="#4D3DF5C1"
+        android:fillColor="#00000000" />
+
+    <!-- Symmetrical soundwave bars (right) -->
+    <path
+        android:pathData="M73.5,43.5v10"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeColor="#803DF5C1"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M79.5,46v5"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeColor="#4D3DF5C1"
+        android:fillColor="#00000000" />
+</vector>
