@@ -31,10 +31,12 @@ import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Gesture
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
@@ -397,12 +399,8 @@ internal fun PreferencesAudioAndMiscSection(
 
             SettingsSectionCard(
                 title = if (isEnglish) "Voice Typing" else "ভয়েস টাইপিং",
-                icon = Icons.AutoMirrored.Filled.VolumeUp
+                icon = Icons.Filled.Mic
             ) {
-                Text(
-                    text = if (isEnglish) "Recognition Mode" else "রিকগনিশন মোড",
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
-                )
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = CircleShape,
@@ -431,7 +429,7 @@ internal fun PreferencesAudioAndMiscSection(
                                         voiceMode = mode
                                         prefs.voiceRecognitionMode = mode
                                     }
-                                    .padding(vertical = 7.dp, horizontal = 2.dp),
+                                    .padding(vertical = 8.dp, horizontal = 2.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
@@ -450,31 +448,31 @@ internal fun PreferencesAudioAndMiscSection(
                 Text(
                     text = when (voiceMode) {
                         KeyboardPreferences.VoiceRecognitionMode.ON_DEVICE_ONLY ->
-                            if (isEnglish) "Strictly offline. Requires downloaded voice pack."
-                            else "সম্পূর্ণ অফলাইন। ভয়েস প্যাক ডাউনলোড করা থাকতে হবে।"
+                            if (isEnglish) "Uses downloaded voice packs only."
+                            else "শুধুমাত্র ডাউনলোড করা ভয়েস প্যাক ব্যবহার করে।"
                         KeyboardPreferences.VoiceRecognitionMode.AUTO_FALLBACK ->
-                            if (isEnglish) "Tries on-device first; falls back to system speech if pack is missing."
-                            else "প্রথমে অফলাইন চেষ্টা করে; প্যাক না থাকলে সিস্টেম ভয়েস ব্যবহার করে।"
+                            if (isEnglish) "Uses offline packs first, falls back to system speech."
+                            else "প্রথমে অফলাইন প্যাক, না থাকলে সিস্টেম ভয়েস ব্যবহার করে।"
                         KeyboardPreferences.VoiceRecognitionMode.SYSTEM_DEFAULT ->
-                            if (isEnglish) "Uses Android's default speech recognizer directly (like Borno)."
-                            else "সরাসরি অ্যান্ড্রয়েডের ডিফল্ট স্পিচ রিকগনাইজার ব্যবহার করে (বর্ণের মতো)।"
+                            if (isEnglish) "Uses Android's built-in speech recognizer."
+                            else "অ্যান্ড্রয়েডের ডিফল্ট স্পিচ রিকগনাইজার ব্যবহার করে।"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(
-                            text = if (isEnglish) "Auto punctuation (Bengali)" else "স্বয়ংক্রিয় যতিচিহ্ন (বাংলা)",
+                            text = if (isEnglish) "Auto punctuation" else "স্বয়ংক্রিয় যতিচিহ্ন",
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
                         )
                         Text(
-                            text = if (isEnglish) "Adds ।, ?, and commas on longer sentences"
-                            else "বড় বাক্যে ।, ? ও কমা যোগ করে",
+                            text = if (isEnglish) "Smart capitalization and punctuation for Bangla & English"
+                            else "বাংলা ও ইংরেজির জন্য স্বয়ংক্রিয় যতিচিহ্ন",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -487,40 +485,43 @@ internal fun PreferencesAudioAndMiscSection(
                         }
                     )
                 }
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 4.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                )
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    OutlinedButton(
-                        onClick = {
-                            com.lekhani.android.voice.SystemVoiceAsrEngine.triggerOfflineModelDownload(context, "bn-BD")
-                        },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp),
-                    ) {
-                        Text(text = if (isEnglish) "Bangla (bn-BD)" else "বাংলা (bn-BD)", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            com.lekhani.android.voice.SystemVoiceAsrEngine.triggerOfflineModelDownload(context, "en-US")
-                        },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp),
-                    ) {
-                        Text(text = if (isEnglish) "English (en-US)" else "ইংরেজি (en-US)", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        text = if (isEnglish) "Offline Packs" else "অফলাইন প্যাক",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (voiceMode == KeyboardPreferences.VoiceRecognitionMode.SYSTEM_DEFAULT) {
+                        Text(
+                            text = if (isEnglish) "Not used in System mode" else "সিস্টেম মোডে ব্যবহৃত নয়",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = if (isEnglish) "Sherpa-ONNX Offline Packs (Google-free)"
-                           else "Sherpa-ONNX অফলাইন প্যাক (গুগল-মুক্ত)",
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
-                )
                 val dlScope = androidx.compose.runtime.rememberCoroutineScope()
                 listOf(
-                    com.lekhani.android.voice.SherpaOnnxPackManager.BENGALI_PACK,
-                    com.lekhani.android.voice.SherpaOnnxPackManager.ENGLISH_PACK,
-                ).forEach { spec ->
+                    Triple(
+                        com.lekhani.android.voice.SherpaOnnxPackManager.BENGALI_PACK,
+                        "Bengali",
+                        "বাংলা",
+                    ),
+                    Triple(
+                        com.lekhani.android.voice.SherpaOnnxPackManager.ENGLISH_PACK,
+                        "English",
+                        "ইংরেজি",
+                    ),
+                ).forEach { (spec, labelEn, labelBn) ->
                     var installed by remember(spec.packId) {
                         mutableStateOf(
                             com.lekhani.android.voice.SherpaOnnxPackManager.isPackInstalled(context, spec.languageTag)
@@ -529,7 +530,7 @@ internal fun PreferencesAudioAndMiscSection(
                     var downloading by remember(spec.packId) { mutableStateOf(false) }
                     var progress by remember(spec.packId) { mutableFloatStateOf(0f) }
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Row(
@@ -539,18 +540,19 @@ internal fun PreferencesAudioAndMiscSection(
                         ) {
                             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                 Text(
-                                    text = if (isEnglish) spec.displayNameEn else spec.displayNameBn,
-                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                    text = if (isEnglish) labelEn else labelBn,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     text = when {
                                         downloading -> "${(progress * 100).toInt()}%"
-                                        installed -> if (isEnglish) "Installed on-device" else "ডিভাইসে ইনস্টল করা আছে"
-                                        else -> "~${spec.approxSizeMb} MB"
+                                        installed -> if (isEnglish) "Installed · ${spec.approxSizeMb} MB"
+                                                     else "ইনস্টল করা · ${spec.approxSizeMb} MB"
+                                        else -> "${spec.approxSizeMb} MB"
                                     },
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = if (installed) MaterialTheme.colorScheme.primary
                                             else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -560,12 +562,15 @@ internal fun PreferencesAudioAndMiscSection(
                                     onClick = {
                                         com.lekhani.android.voice.SherpaOnnxPackManager.deletePack(context, spec.languageTag)
                                         installed = false
-                                    }
+                                    },
+                                    colors = ButtonDefaults.textButtonColors(
+                                        contentColor = MaterialTheme.colorScheme.error
+                                    )
                                 ) {
                                     Text(if (isEnglish) "Remove" else "মুছুন")
                                 }
                             } else {
-                                OutlinedButton(
+                                FilledTonalButton(
                                     enabled = !downloading,
                                     onClick = {
                                         downloading = true
@@ -597,7 +602,7 @@ internal fun PreferencesAudioAndMiscSection(
                                 ) {
                                     Text(
                                         text = if (downloading) {
-                                            if (isEnglish) "Downloading..." else "ডাউনলোড..."
+                                            if (isEnglish) "Downloading" else "ডাউনলোড"
                                         } else {
                                             if (isEnglish) "Download" else "ডাউনলোড"
                                         },
@@ -612,6 +617,54 @@ internal fun PreferencesAudioAndMiscSection(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
+                    }
+                }
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 4.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                )
+
+                Text(
+                    text = if (isEnglish) "System Voice Packs" else "সিস্টেম ভয়েস প্যাক",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            com.lekhani.android.voice.SystemVoiceAsrEngine.triggerOfflineModelDownload(context, "bn-BD")
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Download,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(text = if (isEnglish) "Bangla" else "বাংলা", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            com.lekhani.android.voice.SystemVoiceAsrEngine.triggerOfflineModelDownload(context, "en-US")
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Download,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(text = if (isEnglish) "English" else "ইংরেজি", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
