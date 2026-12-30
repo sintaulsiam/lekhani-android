@@ -13,26 +13,27 @@ import com.k2fsa.sherpa.onnx.OnlineStream
 import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.sqrt
 
 /**
  * Real Sherpa-ONNX streaming Zipformer backend for the `offlineVoice` flavor.
  *
- * Captures 16 kHz mono PCM from [AudioRecord], streams float samples directly into
- * [OnlineRecognizer], emits live partial transcripts + RMS levels, and releases
- * native recognizer weights on [release].
+ * Guarantees:
+ * - Non-blocking `start()`, `stop()`, and `cancel()` (model loading & AudioRecord run strictly off the main thread).
+ * - Session generation token (`sessionGen`) guarantees stale `onPartial`/`onFinal`/`onError` callbacks
+ *   from a cancelled or stopped session can NEVER re-open the voice overlay (fixes flicker & double-tap close).
  */
 internal class SherpaOnnxBackend(
     private val onPartial: (String, Float) -> Unit,
     private val onFinal: (String) -> Unit,
     private val onError: (String) -> Unit,
 ) {
+    private val recLock = Any()
     private var recognizer: OnlineRecognizer? = null
     private var loadedDirPath: String? = null
-    private var audioRecord: AudioRecord? = null
-    private var workerThread: Thread? = null
     private val isRecording = AtomicBoolean(false)
-    private val wasCancelled = AtomicBoolean(false)
+    private val sessionGen = AtomicLong(0L)
 
     @Volatile
     private var latestPartial: String = ""
@@ -45,7 +46,7 @@ internal class SherpaOnnxBackend(
         return files.firstOrNull { it.name.contains("int8") } ?: files.firstOrNull()
     }
 
-    private fun ensureRecognizer(modelDir: File): OnlineRecognizer {
+    private fun ensureRecognizer(modelDir: File): OnlineRecognizer = synchronized(recLock) {
         val existing = recognizer
         if (existing != null && loadedDirPath == modelDir.absolutePath) {
             return existing
@@ -82,62 +83,54 @@ internal class SherpaOnnxBackend(
         recognizer = created
         loadedDirPath = modelDir.absolutePath
         Log.i(TAG, "Loaded Sherpa-ONNX model from ${modelDir.name} (enc=${encoder.name})")
-        return created
+        created
     }
 
     @SuppressLint("MissingPermission")
     fun start(modelDir: File, languageTag: String): Boolean {
-        stopInternal(emitFinal = false)
+        val myGen = sessionGen.incrementAndGet()
         latestPartial = ""
-
-        val rec = try {
-            ensureRecognizer(modelDir)
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to init Sherpa-ONNX: ${e.message}")
-            onError(e.message ?: "Sherpa-ONNX init failed")
-            return false
-        }
-
-        val minBuf = AudioRecord.getMinBufferSize(
-            SAMPLE_RATE,
-            AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT,
-        )
-        if (minBuf <= 0) {
-            onError("AudioRecord unsupported on this device")
-            return false
-        }
-        val bufferSize = maxOf(minBuf * 2, CHUNK_SAMPLES * 2 * 2)
-        val recorder = try {
-            AudioRecord(
-                MediaRecorder.AudioSource.VOICE_RECOGNITION,
-                SAMPLE_RATE,
-                AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,
-                bufferSize,
-            )
-        } catch (e: Exception) {
-            onError(e.message ?: "Microphone unavailable")
-            return false
-        }
-        if (recorder.state != AudioRecord.STATE_INITIALIZED) {
-            recorder.release()
-            onError("Microphone initialization failed")
-            return false
-        }
-
-        audioRecord = recorder
-        wasCancelled.set(false)
         isRecording.set(true)
-        recorder.startRecording()
 
-        val stream: OnlineStream = rec.createStream()
-        workerThread = Thread({
-            val shortBuf = ShortArray(CHUNK_SAMPLES)
-            val floatBuf = FloatArray(CHUNK_SAMPLES)
-            var lastText = ""
+        Thread({
+            var recorder: AudioRecord? = null
+            var stream: OnlineStream? = null
             try {
-                while (isRecording.get()) {
+                val rec = ensureRecognizer(modelDir)
+                if (sessionGen.get() != myGen || !isRecording.get()) return@Thread
+
+                val minBuf = AudioRecord.getMinBufferSize(
+                    SAMPLE_RATE,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                )
+                if (minBuf <= 0) {
+                    if (sessionGen.get() == myGen) onError("AudioRecord unsupported on this device")
+                    return@Thread
+                }
+                val bufferSize = maxOf(minBuf * 2, CHUNK_SAMPLES * 2 * 2)
+                recorder = AudioRecord(
+                    MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                    SAMPLE_RATE,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    bufferSize,
+                )
+                if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+                    if (sessionGen.get() == myGen) onError("Microphone initialization failed")
+                    return@Thread
+                }
+                if (sessionGen.get() != myGen || !isRecording.get()) return@Thread
+
+                recorder.startRecording()
+                stream = rec.createStream()
+
+                val shortBuf = ShortArray(CHUNK_SAMPLES)
+                val floatBuf = FloatArray(CHUNK_SAMPLES)
+                var lastText = ""
+                var lastEmitMs = 0L
+
+                while (isRecording.get() && sessionGen.get() == myGen) {
                     val read = recorder.read(shortBuf, 0, shortBuf.size)
                     if (read <= 0) continue
                     var sumSq = 0.0
@@ -153,35 +146,46 @@ internal class SherpaOnnxBackend(
                         rec.decode(stream)
                     }
                     val text = rec.getResult(stream).text.trim()
-                    if (text != lastText) {
+                    val nowMs = android.os.SystemClock.uptimeMillis()
+                    val textChanged = text != lastText
+                    if (textChanged) {
                         lastText = text
                         latestPartial = text
                     }
-                    onPartial(lastText, rms)
-
+                    // Throttle UI updates (~15 Hz) to eliminate flicker while keeping waveform smooth.
+                    if (sessionGen.get() == myGen && (textChanged || nowMs - lastEmitMs >= 65L)) {
+                        lastEmitMs = nowMs
+                        onPartial(lastText, rms)
+                    }
                     if (rec.isEndpoint(stream) && lastText.isNotEmpty()) {
                         isRecording.set(false)
                         break
                     }
                 }
-                stream.inputFinished()
-                while (rec.isReady(stream)) {
-                    rec.decode(stream)
-                }
-                val finalText = rec.getResult(stream).text.trim().ifEmpty { latestPartial }
-                latestPartial = finalText
-                if (finalText.isNotEmpty() && !wasCancelled.get()) {
-                    onFinal(finalText)
+
+                // Only finalize & emit if this session was NOT cancelled/replaced
+                if (sessionGen.get() == myGen) {
+                    stream.inputFinished()
+                    while (rec.isReady(stream)) {
+                        rec.decode(stream)
+                    }
+                    val finalText = rec.getResult(stream).text.trim().ifEmpty { latestPartial }
+                    latestPartial = finalText
+                    if (finalText.isNotEmpty() && sessionGen.get() == myGen) {
+                        onFinal(finalText)
+                    }
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Sherpa-ONNX decode error: ${e.message}")
-                onError(e.message ?: "Offline decode error")
+                if (sessionGen.get() == myGen) {
+                    onError(e.message ?: "Offline decode error")
+                }
             } finally {
-                runCatching { stream.release() }
-                runCatching { recorder.stop() }
-                runCatching { recorder.release() }
+                runCatching { stream?.release() }
+                runCatching { recorder?.stop() }
+                runCatching { recorder?.release() }
             }
-        }, "lekhani-sherpa-asr").apply {
+        }, "lekhani-sherpa-asr-$myGen").apply {
             isDaemon = true
             start()
         }
@@ -190,31 +194,24 @@ internal class SherpaOnnxBackend(
 
     fun stop(): String {
         val result = latestPartial
-        stopInternal(emitFinal = false)
+        sessionGen.incrementAndGet()
+        isRecording.set(false)
         return result
     }
 
     fun cancel() {
-        wasCancelled.set(true)
         latestPartial = ""
-        stopInternal(emitFinal = false)
+        sessionGen.incrementAndGet()
+        isRecording.set(false)
     }
 
     fun release() {
-        stopInternal(emitFinal = false)
-        recognizer?.release()
-        recognizer = null
-        loadedDirPath = null
-    }
-
-    private fun stopInternal(emitFinal: Boolean) {
-        isRecording.set(false)
-        val t = workerThread
-        workerThread = null
-        if (t != null && t !== Thread.currentThread()) {
-            runCatching { t.join(500L) }
+        cancel()
+        synchronized(recLock) {
+            recognizer?.release()
+            recognizer = null
+            loadedDirPath = null
         }
-        audioRecord = null
     }
 
     companion object {
