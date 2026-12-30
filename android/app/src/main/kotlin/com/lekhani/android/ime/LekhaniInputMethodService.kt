@@ -5362,15 +5362,19 @@ class LekhaniInputMethodService : InputMethodService() {
     }
 
     private fun commitVoiceTranscript(transcript: String) {
-        if (transcript.isBlank()) return
+        val cleaned = transcript.trim().replace(Regex("\\s{2,}"), " ")
+        if (cleaned.isBlank()) return
         finalizeComposingTextBeforeOverlay()
         val prevChar = cachedSurroundingContext.lastOrNull()
         val needsLeadingSpace = prevChar != null &&
             !prevChar.isWhitespace() &&
             prevChar !in charArrayOf('(', '[', '{', '"', '\'', '“', '‘', '\n', '\r')
-        val toCommit = if (needsLeadingSpace) " $transcript" else transcript
+        val toCommit = if (needsLeadingSpace) " $cleaned" else cleaned
         lastComposingMutationTimeMs = android.os.SystemClock.uptimeMillis()
         currentInputConnection?.commitText(toCommit, 1)
+        if (!isCurrentFieldPrivate) {
+            undoController.setUndo(UndoInfo(originalText = "", committedText = toCommit))
+        }
         refreshSurroundingContext()
     }
 
