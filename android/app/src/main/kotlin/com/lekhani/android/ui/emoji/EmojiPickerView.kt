@@ -154,8 +154,8 @@ fun EmojiPickerView(
     var actionPopup by remember { mutableStateOf<EmojiActionPopupState?>(null) }
     var defaultSkinToneIndex by remember { mutableIntStateOf(recentsManager.defaultSkinToneIndex) }
 
-    val pickerBg = Color(theme.backgroundColor)
-    val tabBarBg = Color(theme.keyShiftColor)
+    val pickerBg = Color(theme.backgroundColor).copy(alpha = 1f)
+    val tabBarBg = Color(theme.keyShiftColor).copy(alpha = 1f)
     val activeTabPill = Color(theme.accentColor)
     val inactiveTabText = Color(theme.labelDimColor)
     val searchBg = Color(theme.keyNormalColor)
@@ -366,6 +366,7 @@ fun EmojiPickerView(
             .fillMaxWidth()
             .height(paletteHeight)
             .background(pickerBg)
+            .clipToBounds()
             .semantics { contentDescription = if (isEnglish) "Emoji and symbol palette" else "ইমোজি এবং প্রতীক প্যালেট" },
     ) {
         CategoryTabBar(
@@ -701,9 +702,11 @@ private fun CanvasGridHost(
     AndroidView(
         modifier = Modifier
             .fillMaxSize()
+            .graphicsLayer { clip = true }
             .clipToBounds(),
         factory = { ctx ->
             EmojiGridCanvasView(ctx).apply {
+                clipToOutline = true
                 setThemeColors(bgColor, textColor, accentColor, cardBgColor, pressedBgColor, skinToneDotColor)
                 setData(sections, style, showHeaders)
                 this.onCellClick = onCellClick
