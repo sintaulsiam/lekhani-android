@@ -142,6 +142,8 @@ class SystemVoiceAsrEngine(
             }
             lastPartialTranscript = ""
             consecutiveSilentRetries = 0
+            usingFallbackThisSession = false
+            hasFinalizedThisSession = false
             lastSpeechActivityMs = System.currentTimeMillis()
             mainHandler.removeCallbacks(restartRunnable)
             val preferOnDevice = mode != VoiceRecognitionMode.SYSTEM_DEFAULT && isOnDeviceAvailable()
