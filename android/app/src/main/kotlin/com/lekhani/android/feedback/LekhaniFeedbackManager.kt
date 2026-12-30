@@ -357,36 +357,36 @@ class LekhaniFeedbackManager(private val context: Context) {
         }
     }
 
-    /** Crisp rising 2-tone chime when offline voice listening starts. */
+    /** Soft rising bell cue when offline voice listening starts. */
     fun playVoiceStart() {
         if (!isRingerAudible()) return
         try {
             if (voiceStartTrack == null) {
-                voiceStartTrack = createStaticTrack(synthesizeChime(freqA = 587.3, freqB = 880.0, durationMs = 110))
+                voiceStartTrack = createStaticTrack(synthesizeSoftChime(freqA = 523.25, freqB = 659.25, noteMs = 55, gapMs = 18))
             }
-            playStaticTrack(voiceStartTrack, 0.45f)
+            playStaticTrack(voiceStartTrack, 0.24f)
         } catch (_: Exception) {}
     }
 
-    /** Gentle falling 2-tone chime when offline voice listening finishes. */
+    /** Soft falling bell cue when offline voice listening finishes. */
     fun playVoiceStop() {
         if (!isRingerAudible()) return
         try {
             if (voiceStopTrack == null) {
-                voiceStopTrack = createStaticTrack(synthesizeChime(freqA = 784.0, freqB = 523.3, durationMs = 105))
+                voiceStopTrack = createStaticTrack(synthesizeSoftChime(freqA = 659.25, freqB = 523.25, noteMs = 50, gapMs = 15))
             }
-            playStaticTrack(voiceStopTrack, 0.40f)
+            playStaticTrack(voiceStopTrack, 0.22f)
         } catch (_: Exception) {}
     }
 
-    /** Subtle low double-tap cue when voice recognition hits an error. */
+    /** Muted low single pulse when voice recognition hits an error. */
     fun playVoiceError() {
         if (!isRingerAudible()) return
         try {
             if (voiceErrorTrack == null) {
-                voiceErrorTrack = createStaticTrack(synthesizeChime(freqA = 330.0, freqB = 261.6, durationMs = 130))
+                voiceErrorTrack = createStaticTrack(synthesizeSoftChime(freqA = 293.66, freqB = 246.94, noteMs = 60, gapMs = 24))
             }
-            playStaticTrack(voiceErrorTrack, 0.35f)
+            playStaticTrack(voiceErrorTrack, 0.20f)
         } catch (_: Exception) {}
     }
 
@@ -397,22 +397,23 @@ class LekhaniFeedbackManager(private val context: Context) {
         false
     }
 
-    private fun synthesizeChime(freqA: Double, freqB: Double, durationMs: Int): ShortArray {
-        val total = (SAMPLE_RATE * durationMs) / 1000
-        val half = total / 2
-        val out = ShortArray(total)
-        for (i in 0 until total) {
-            val t = i.toDouble() / SAMPLE_RATE
-            val localIdx = if (i < half) i else i - half
-            val localLen = if (i < half) half else (total - half)
-            val u = localIdx.toDouble() / localLen.coerceAtLeast(1)
-            val freq = if (i < half) freqA else freqB
-            // Smooth attack + exponential decay for soft Pixel-style earcon
-            val attack = (u / 0.08).coerceAtMost(1.0)
-            val env = attack * exp(-u * 4.5)
-            val sample = sin(2.0 * PI * freq * t) * env * 0.55
-            out[i] = (sample * Short.MAX_VALUE).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+    /** Smooth phase-continuous dual-note bell with Hann fade-in/out and a silent breath between notes. */
+    private fun synthesizeSoftChime(freqA: Double, freqB: Double, noteMs: Int, gapMs: Int): ShortArray {
+        val noteLen = (SAMPLE_RATE * noteMs) / 1000
+        val gapLen = (SAMPLE_RATE * gapMs) / 1000
+        val out = ShortArray(noteLen + gapLen + noteLen)
+        fun writeNote(offset: Int, freq: Double) {
+            for (i in 0 until noteLen) {
+                val u = i.toDouble() / noteLen.coerceAtLeast(1)
+                val t = i.toDouble() / SAMPLE_RATE
+                val window = 0.5 * (1.0 - kotlin.math.cos(2.0 * PI * u)) // zero-click Hann envelope
+                val sample = sin(2.0 * PI * freq * t) * window * 0.45
+                out[offset + i] = (sample * Short.MAX_VALUE).toInt()
+                    .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+            }
         }
+        writeNote(0, freqA)
+        writeNote(noteLen + gapLen, freqB)
         return out
     }
 

@@ -32,6 +32,7 @@ internal class SherpaOnnxBackend(
     private var audioRecord: AudioRecord? = null
     private var workerThread: Thread? = null
     private val isRecording = AtomicBoolean(false)
+    private val wasCancelled = AtomicBoolean(false)
 
     @Volatile
     private var latestPartial: String = ""
@@ -126,6 +127,7 @@ internal class SherpaOnnxBackend(
         }
 
         audioRecord = recorder
+        wasCancelled.set(false)
         isRecording.set(true)
         recorder.startRecording()
 
@@ -168,7 +170,7 @@ internal class SherpaOnnxBackend(
                 }
                 val finalText = rec.getResult(stream).text.trim().ifEmpty { latestPartial }
                 latestPartial = finalText
-                if (finalText.isNotEmpty()) {
+                if (finalText.isNotEmpty() && !wasCancelled.get()) {
                     onFinal(finalText)
                 }
             } catch (e: Exception) {
@@ -193,6 +195,7 @@ internal class SherpaOnnxBackend(
     }
 
     fun cancel() {
+        wasCancelled.set(true)
         latestPartial = ""
         stopInternal(emitFinal = false)
     }

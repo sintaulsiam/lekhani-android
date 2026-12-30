@@ -1493,6 +1493,8 @@ class LekhaniInputMethodService : InputMethodService() {
                         languageBadge = voiceLangBadge,
                         theme = currentTheme,
                         onDone = {
+                            _activeVoiceStateFlow.value = VoiceTypingState.Idle
+                            _isVoiceOverlayVisibleFlow.value = false
                             if (useSherpaForVoice && sherpaAsrEngineLazy.isInitialized()) {
                                 sherpaAsrEngine.stopListening()
                             } else {
@@ -1501,6 +1503,8 @@ class LekhaniInputMethodService : InputMethodService() {
                             updateCandidatesVisibility()
                         },
                         onCancel = {
+                            _activeVoiceStateFlow.value = VoiceTypingState.Idle
+                            _isVoiceOverlayVisibleFlow.value = false
                             if (useSherpaForVoice && sherpaAsrEngineLazy.isInitialized()) {
                                 sherpaAsrEngine.cancel()
                             } else {
