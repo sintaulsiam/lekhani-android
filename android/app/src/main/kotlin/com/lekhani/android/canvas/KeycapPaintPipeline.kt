@@ -1642,454 +1642,8 @@ class KeycapPaintPipeline(
         }
         val frameNowMs = SystemClock.uptimeMillis()
         var needsMotionFrame = false
-        if (tiltTracker != null) {
-            if (host.pressedKeyIndex in host.resolvedKeys.indices && host.pressedKeyIndex != motionLastPressedKey) {
-                val pk = host.resolvedKeys[host.pressedKeyIndex]
-                if (host.width > 0f && host.height > 0f) {
-                    tiltTracker.splashAt(
-                        pk.bounds.centerX() / host.width,
-                        pk.bounds.centerY() / host.height,
-                        0.68f,
-                    )
-                } else {
-                    tiltTracker.impulse(0.32f)
-                }
-            }
-            motionLastPressedKey = host.pressedKeyIndex
-            if (tiltTracker.step(frameNowMs, animatorsEnabled)) {
-                needsMotionFrame = true
-            }
-            // Top-down full-field WATER_RIPPLES surface (caustic shimmer + overlapping concentric rings)
-            if (activeTheme.hasPressEffect(PressEffect.WATER_RIPPLES) && host.width > 0f && host.height > 0f) {
-                val pw = host.width
-                val ph = host.height
-                val tSec = frameNowMs / 1000f
-                // Spawn a new concentric ripple on each distinct key press (or demo burst)
-                val pIdx = if (host.pressedKeyIndex in host.resolvedKeys.indices) host.pressedKeyIndex
-                else if (demoEffectKeyIndex in host.resolvedKeys.indices && (frameNowMs - demoEffectStartMs) in 0L..120L) demoEffectKeyIndex
-                else -1
-                if (pIdx >= 0 && pIdx != pondLastPressedKey) {
-                    val pk = host.resolvedKeys[pIdx]
-                    val slot = pondRippleCursor % pondRippleCount
-                    pondRippleCursor++
-                    pondRippleX[slot] = pk.bounds.centerX() / pw
-                    pondRippleY[slot] = pk.bounds.centerY() / ph
-                    pondRippleStartMs[slot] = frameNowMs
-                    pondRippleStrength[slot] = 1.0f
-                }
-                pondLastPressedKey = pIdx
-                // Soft disturbance ripples from shakes OR brisk phone movement (velX/velY)
-                val moveSpeed = kotlin.math.sqrt(tiltTracker.velX * tiltTracker.velX + tiltTracker.velY * tiltTracker.velY)
-                val minInterval = if (tiltTracker.sloshAmp > 0.36f) 180L else 280L
-                if ((tiltTracker.sloshAmp > 0.36f || moveSpeed > 0.55f) && frameNowMs - pondLastShakeMs > minInterval) {
-                    pondLastShakeMs = frameNowMs
-                    val slot = pondRippleCursor % pondRippleCount
-                    pondRippleCursor++
-                    if (tiltTracker.sloshAmp > 0.36f) {
-                        pondRippleX[slot] = (((frameNowMs * 37L) % 86L) + 7L) / 100f
-                        pondRippleY[slot] = (((frameNowMs * 53L) % 82L) + 9L) / 100f
-                        pondRippleStrength[slot] = (tiltTracker.sloshAmp * 0.72f).coerceIn(0.35f, 0.85f)
-                    } else {
-                        // Spawn gentle ripple along the side the phone tilted/moved toward
-                        val leadX = (0.5f + tiltTracker.velX * 0.32f + kotlin.math.sin(tSec * 2.1f) * 0.18f).coerceIn(0.08f, 0.92f)
-                        val leadY = (0.5f + tiltTracker.velY * 0.30f + kotlin.math.cos(tSec * 1.7f) * 0.16f).coerceIn(0.10f, 0.90f)
-                        pondRippleX[slot] = leadX
-                        pondRippleY[slot] = leadY
-                        pondRippleStrength[slot] = ((moveSpeed - 0.55f) * 0.45f + 0.25f).coerceIn(0.25f, 0.62f)
-                    }
-                    pondRippleStartMs[slot] = frameNowMs
-                }
-                // Layered underwater caustic depth pools + shimmering wave-ribbon mesh drifting with phone tilt
-                val shiftX = tiltTracker.springTiltX * pw * 0.10f
-                val shiftY = tiltTracker.springTiltY * ph * 0.10f
-                pondCausticPaint.alpha = (overlayBudget * (if (activeTheme.isDark) 0x99 else 0x64)).toInt().coerceIn(0, 0xC0)
-                for (ci in 0 until 4) {
-                    val cx = pw * (0.18f + ci * 0.22f + kotlin.math.sin(tSec * (0.35f + ci * 0.09f) + ci * 1.9f) * 0.07f) + shiftX
-                    val cy = ph * (0.28f + (ci % 2) * 0.44f + kotlin.math.cos(tSec * (0.28f + ci * 0.07f) + ci * 2.3f) * 0.09f) + shiftY
-                    val sc = (pw * (0.24f + (ci % 2) * 0.08f)) / 140f
-                    pondCausticMatrix.setScale(sc, sc * 0.85f)
-                    pondCausticMatrix.postTranslate(cx, cy)
-                    pondCausticShader.setLocalMatrix(pondCausticMatrix)
-                    canvas.drawRect(0f, 0f, pw, ph, pondCausticPaint)
-                }
-                // Crossing sinusoidal caustic light filaments (reads immediately as refracted water!)
-                val causticRgb = if (activeTheme.isDark) 0x0099F6E4 else (activeTheme.accentColor and 0x00FFFFFF)
-                motionMeniscusPaint.strokeWidth = 1.15f * density
-                val filamentAlpha = ((if (activeTheme.isDark) 0x26 else 0x1E) * overlayBudget).toInt().coerceIn(0, 0x36)
-                motionMeniscusPaint.color = (filamentAlpha shl 24) or causticRgb
-                val rowCount = 6
-                val segs = 14
-                for (row in 0 until rowCount) {
-                    val baseY = (row + 0.5f) / rowCount * ph
-                    val dir = if (row % 2 == 0) 1f else -1f
-                    pondCausticPath.reset()
-                    for (s in 0..segs) {
-                        val u = s.toFloat() / segs
-                        val x = u * pw
-                        val wave = kotlin.math.sin(u * 9.42f + tSec * 0.85f * dir + row * 1.3f + tiltTracker.springTiltX * 2.6f) * (7.5f * density) +
-                            kotlin.math.cos(u * 15.7f - tSec * 0.55f + row * 2.1f + tiltTracker.springTiltY * 1.8f) * (3.2f * density)
-                        val y = baseY + wave + shiftY * 0.45f
-                        if (s == 0) pondCausticPath.moveTo(x, y) else pondCausticPath.lineTo(x, y)
-                    }
-                    canvas.drawPath(pondCausticPath, motionMeniscusPaint)
-                }
-                // Overlapping organic water ripples (sinusoidally warped ring + directional sunlit arc + trough + glints)
-                val maxRadius = maxOf(pw, ph) * 0.58f
-                val crestRgb = if (activeTheme.isDark) 0x00E0F2FE else (activeTheme.accentColor and 0x00FFFFFF)
-                val troughRgb = if (activeTheme.isDark) 0x00021A22 else 0x000E7490
-                val lightAngleOffset = tiltTracker.springTiltX * 34f + tiltTracker.springTiltY * 22f
-                val ringSegs = 24
-                for (ri in 0 until pondRippleCount) {
-                    val st = pondRippleStartMs[ri]
-                    if (st <= 0L) continue
-                    val age = frameNowMs - st
-                    if (age !in 0L..1500L) continue
-                    val str = pondRippleStrength[ri]
-                    // Gently carry expanding rings with surface drift as the phone tilts/moves
-                    val driftFactor = (age / 1500f)
-                    val cx = pondRippleX[ri] * pw + (tiltTracker.springTiltX * 18f + tiltTracker.velX * 14f) * driftFactor * density
-                    val cy = pondRippleY[ri] * ph + (tiltTracker.springTiltY * 14f + tiltTracker.velY * 12f) * driftFactor * density
-                    // Brief bright splash impact crown right when finger touches the water
-                    if (age in 0L..260L) {
-                        val cp = age / 260f
-                        val cFade = (1f - cp) * str
-                        val cRad = (5f + cp * 18f) * density
-                        motionParticlePaint.color = ((cFade * 0x7A * overlayBudget).toInt().coerceIn(0, 0x90) shl 24) or 0x00FFFFFF
-                        canvas.drawCircle(cx, cy, cRad, motionParticlePaint)
-                        motionMeniscusPaint.strokeWidth = (2.2f * (1f - cp) + 0.6f) * density
-                        motionMeniscusPaint.color = ((cFade * 0xC8 * overlayBudget).toInt().coerceIn(0, 0xD8) shl 24) or crestRgb
-                        canvas.drawCircle(cx, cy, cRad * 1.18f, motionMeniscusPaint)
-                    }
-                    for (ringIdx in 0 until 3) {
-                        val rAge = age - ringIdx * 135L
-                        if (rAge <= 0L || rAge > 1220L) continue
-                        val p = rAge / 1220f
-                        val ease = 1f - (1f - p) * (1f - p)
-                        val baseRad = 8f + ease * maxRadius
-                        val fade = (1f - p) * (1f - ringIdx * 0.22f) * str
-                        if (fade <= 0.02f) continue
-                        val wobbleAmp = (1.6f + (1f - p) * 2.2f) * density
-                        // Organically warped wave ring path (breaks rigid geometric circle look)
-                        pondRipplePath.reset()
-                        for (k in 0..ringSegs) {
-                            val theta = (k.toFloat() / ringSegs) * 6.283185f
-                            val wob = kotlin.math.sin(theta * 5f + tSec * 2.8f + ri * 1.7f) * wobbleAmp +
-                                kotlin.math.cos(theta * 3f - p * 4.2f + ringIdx) * (wobbleAmp * 0.55f)
-                            val r = (baseRad + wob).coerceAtLeast(2f)
-                            val px = cx + kotlin.math.cos(theta) * r
-                            val py = cy + kotlin.math.sin(theta) * r
-                            if (k == 0) pondRipplePath.moveTo(px, py) else pondRipplePath.lineTo(px, py)
-                        }
-                        pondRipplePath.close()
-                        // Soft dark water trough underneath
-                        motionMeniscusShadowPaint.strokeWidth = (2.8f * (1f - p * 0.35f)) * density
-                        motionMeniscusShadowPaint.color = ((fade * (if (activeTheme.isDark) 0x5E else 0x38)).toInt().coerceIn(0, 0x6C) shl 24) or troughRgb
-                        canvas.drawPath(pondRipplePath, motionMeniscusShadowPaint)
-                        // Subtle full translucent crest
-                        motionMeniscusPaint.strokeWidth = (1.6f * (1f - p * 0.45f) + 0.45f) * density
-                        motionMeniscusPaint.color = ((fade * overlayBudget * (if (activeTheme.isDark) 0x72 else 0x60)).toInt().coerceIn(0, 0x88) shl 24) or crestRgb
-                        canvas.drawPath(pondRipplePath, motionMeniscusPaint)
-                        // Bright directional specular arc facing light source (makes ripples look wet & 3D)
-                        pondRippleArcRect.set(cx - baseRad, cy - baseRad, cx + baseRad, cy + baseRad)
-                        motionMeniscusPaint.strokeWidth = (2.4f * (1f - p * 0.4f) + 0.6f) * density
-                        motionMeniscusPaint.color = ((fade * overlayBudget * (if (activeTheme.isDark) 0xC8 else 0xA8)).toInt().coerceIn(0, 0xD8) shl 24) or 0x00FFFFFF
-                        canvas.drawArc(pondRippleArcRect, 195f + lightAngleOffset, 95f, false, motionMeniscusPaint)
-                        // Opposite faint sky-reflection arc
-                        motionMeniscusPaint.strokeWidth = (1.2f * (1f - p * 0.4f) + 0.35f) * density
-                        motionMeniscusPaint.color = ((fade * overlayBudget * (if (activeTheme.isDark) 0x58 else 0x44)).toInt().coerceIn(0, 0x70) shl 24) or crestRgb
-                        canvas.drawArc(pondRippleArcRect, 20f + lightAngleOffset, 70f, false, motionMeniscusPaint)
-                        // Sun-glint sparkle dots on leading ring crest
-                        if (ringIdx == 0 && p < 0.72f) {
-                            motionParticlePaint.color = ((fade * overlayBudget * 0xCC).toInt().coerceIn(0, 0xDD) shl 24) or 0x00FFFFFF
-                            val gAng1 = Math.toRadians((225.0 + lightAngleOffset + p * 35.0))
-                            val gAng2 = Math.toRadians((265.0 + lightAngleOffset - p * 25.0))
-                            canvas.drawCircle(
-                                cx + kotlin.math.cos(gAng1).toFloat() * baseRad,
-                                cy + kotlin.math.sin(gAng1).toFloat() * baseRad,
-                                (1.8f * (1f - p * 0.5f)) * density,
-                                motionParticlePaint,
-                            )
-                            canvas.drawCircle(
-                                cx + kotlin.math.cos(gAng2).toFloat() * baseRad,
-                                cy + kotlin.math.sin(gAng2).toFloat() * baseRad,
-                                (1.2f * (1f - p * 0.5f)) * density,
-                                motionParticlePaint,
-                            )
-                        }
-                    }
-                    if (animatorsEnabled) needsMotionFrame = true
-                }
-                if (animatorsEnabled) needsMotionFrame = true
-            }
-            // Background full-keyboard WATER_BASIN (continuous shared tank behind keycaps)
-            if (activeTheme.hasPressEffect(PressEffect.WATER_BASIN) && host.width > 0f && host.height > 0f) {
-                if (basinShader == null || basinShaderAccentCached != activeTheme.accentColor || basinShaderDarkCached != activeTheme.isDark) {
-                    basinShaderAccentCached = activeTheme.accentColor
-                    basinShaderDarkCached = activeTheme.isDark
-                    val surfCol = androidx.core.graphics.ColorUtils.blendARGB(
-                        activeTheme.accentColor,
-                        0xFFE0F2FE.toInt(),
-                        if (activeTheme.isDark) 0.45f else 0.25f,
-                    )
-                    val deepCol = androidx.core.graphics.ColorUtils.blendARGB(
-                        activeTheme.accentColor,
-                        if (activeTheme.isDark) 0xFF06253A.toInt() else 0xFF0284C7.toInt(),
-                        0.68f,
-                    )
-                    basinShader = LinearGradient(
-                        0f, 0f, 0f, 1f,
-                        intArrayOf(
-                            androidx.core.graphics.ColorUtils.setAlphaComponent(surfCol, if (activeTheme.isDark) 0x8A else 0x70),
-                            androidx.core.graphics.ColorUtils.setAlphaComponent(deepCol, if (activeTheme.isDark) 0xB8 else 0x90),
-                        ),
-                        floatArrayOf(0f, 1f),
-                        Shader.TileMode.CLAMP,
-                    )
-                    basinFillPaint.shader = basinShader
-                }
-                val bw = host.width
-                val bh = host.height
-                val tSec = frameNowMs / 1000f
-                val fillNorm = (0.42f + tiltTracker.flatness * 0.08f +
-                    kotlin.math.sin(tSec * 0.65f) * 0.014f).coerceIn(0.28f, 0.62f)
-                val baseLevelY = bh * (1f - fillNorm)
-                val slopePx = tiltTracker.springTiltX.coerceIn(-1f, 1f) * bh * 0.28f
-                val slosh = tiltTracker.sloshAmp
-                val splashEl = if (tiltTracker.splashStartMs > 0L) frameNowMs - tiltTracker.splashStartMs else 99999L
-                val splashActive = splashEl in 0L..900L
-                val splashEnv = if (splashActive) kotlin.math.exp(-(splashEl / 320f)) else 0f
-                val splashXpx = tiltTracker.splashX * bw
-
-                val steps = 16
-                basinFillPath.reset()
-                basinWavePath.reset()
-                basinFillPath.moveTo(0f, bh)
-                for (si in 0..steps) {
-                    val u = si.toFloat() / steps
-                    val x = u * bw
-                    val tiltY = (u - 0.5f) * -slopePx
-                    val swell = kotlin.math.sin(u * 6.283f + tSec * 1.45f) * (2.6f + slosh * 12f) * density
-                    val chop = kotlin.math.sin(u * 15.7f - tSec * 2.4f + tiltTracker.sloshPhase) * (1.0f + slosh * 7f) * density
-                    var tapWave = 0f
-                    if (splashActive) {
-                        val distPx = kotlin.math.abs(x - splashXpx)
-                        val waveFront = (splashEl / 1000f) * bw * 0.95f
-                        val ring = distPx - waveFront
-                        tapWave = kotlin.math.exp(-(ring * ring) / ((bw * 0.14f) * (bw * 0.14f))) *
-                            kotlin.math.cos(ring * 0.045f) * splashEnv * 15f * density
-                    }
-                    val y = (baseLevelY + tiltY + swell + chop + tapWave).coerceIn(0f, bh)
-                    basinFillPath.lineTo(x, y)
-                    if (si == 0) basinWavePath.moveTo(x, y) else basinWavePath.lineTo(x, y)
-                }
-                basinFillPath.lineTo(bw, bh)
-                basinFillPath.close()
-
-                basinMatrix.setScale(1f, (bh - baseLevelY).coerceAtLeast(bh * 0.25f))
-                basinMatrix.postTranslate(0f, baseLevelY.coerceAtLeast(0f))
-                basinShader?.setLocalMatrix(basinMatrix)
-                canvas.drawPath(basinFillPath, basinFillPaint)
-
-                // Double meniscus surface highlight + soft refraction line
-                motionMeniscusPaint.strokeWidth = 2.0f * density
-                motionMeniscusPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
-                    if (activeTheme.isDark) 0xFFE0F2FE.toInt() else 0xFFFFFFFF.toInt(),
-                    ((if (activeTheme.isDark) 0x99 else 0xB8) * overlayBudget).toInt().coerceIn(0, 0xCC),
-                )
-                canvas.drawPath(basinWavePath, motionMeniscusPaint)
-                basinWavePath.offset(0f, 3.2f * density)
-                motionMeniscusShadowPaint.strokeWidth = 1.2f * density
-                motionMeniscusShadowPaint.color = 0x330EA5E9
-                canvas.drawPath(basinWavePath, motionMeniscusShadowPaint)
-
-                // Subtle rising bubbles in the background water
-                motionParticlePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
-                    0xFFE0F2FE.toInt(),
-                    if (activeTheme.isDark) 0x3A else 0x4A,
-                )
-                for (bi in 0 until 8) {
-                    val bx = ((bi * 0.131f + 0.07f + kotlin.math.sin(tSec * 0.9f + bi * 1.7f) * 0.015f) % 1f) * bw
-                    val rise = ((tSec * (0.06f + (bi % 3) * 0.025f) + bi * 0.21f) % 1f)
-                    val by = bh - rise * (bh - baseLevelY).coerceAtLeast(bh * 0.25f)
-                    if (by > baseLevelY + 6f * density) {
-                        canvas.drawCircle(bx, by, (1.6f + (bi % 3) * 0.9f) * density, motionParticlePaint)
-                    }
-                }
-                // Splash spray flecks above wave crest on hard shake or strong tap
-                if (slosh > 0.35f || splashEnv > 0.45f) {
-                    val sprayPow = maxOf(slosh, splashEnv)
-                    motionParticlePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
-                        0xFFE0F2FE.toInt(),
-                        (sprayPow * 0x90).toInt().coerceIn(0, 0xB0),
-                    )
-                    for (sp in 0 until 6) {
-                        val u = (0.14f + sp * 0.14f + kotlin.math.sin(tSec * 3.1f + sp) * 0.03f).coerceIn(0.05f, 0.95f)
-                        val sx = u * bw
-                        val arc = kotlin.math.sin(tSec * 4.5f + sp * 1.9f).coerceAtLeast(0f)
-                        val sy = (baseLevelY + (u - 0.5f) * -slopePx - (8f + arc * 26f * sprayPow) * density).coerceIn(0f, bh)
-                        canvas.drawCircle(sx, sy, (1.3f + (sp % 2) * 0.8f) * density, motionParticlePaint)
-                    }
-                }
-                if (animatorsEnabled) needsMotionFrame = true
-            }
-            // Background flickering FIRE_GLOW hearth + rising ember sparks (drifting against gravity)
-            if (activeTheme.hasPressEffect(PressEffect.FIRE_GLOW) && host.width > 0f && host.height > 0f) {
-                val fw = host.width
-                val fh = host.height
-                val tSec = frameNowMs / 1000f
-                val dtF = if (lastFireStepMs == 0L) 0.016f
-                else ((frameNowMs - lastFireStepMs).coerceIn(1L, 50L)) / 1000f
-                lastFireStepMs = frameNowMs
-                val flicker = 0.85f + kotlin.math.sin(tSec * 5.2f) * 0.09f + kotlin.math.sin(tSec * 11.7f) * 0.06f
-                val shakeFlare = (maxOf(tiltTracker.sloshAmp, tiltTracker.vertSloshAmp) * 0.45f).coerceIn(0f, 0.48f)
-                val bandH = fh * (0.58f + shakeFlare * 0.28f) * flicker
-                fireGlowMatrix.setScale(1f, bandH)
-                fireGlowMatrix.postTranslate(0f, fh - bandH)
-                fireGlowShader.setLocalMatrix(fireGlowMatrix)
-                fireGlowPaint.alpha = (overlayBudget * (0xDC + shakeFlare * 0x22)).toInt().coerceIn(0, 0xFF)
-                canvas.drawRect(0f, fh - bandH, fw, fh, fireGlowPaint)
-
-                // Smooth atmospheric radial heat plumes swaying gently with tilt (no spiky polygons)
-                val swayPx = -tiltTracker.springTiltX * fw * 0.14f
-                for (pi in 0 until 4) {
-                    val u = 0.15f + pi * 0.23f + kotlin.math.sin(tSec * (0.9f + pi * 0.25f) + pi * 1.8f) * 0.055f
-                    val pulse = 0.85f + kotlin.math.sin(tSec * (1.8f + pi * 0.45f) + pi * 1.3f) * 0.15f + shakeFlare * 0.35f
-                    val px = u * fw + swayPx * (0.4f + (pi % 2) * 0.35f)
-                    val py = fh * (0.96f - (pi % 2) * 0.08f)
-                    val rxScale = ((fw * (0.28f + (pi % 2) * 0.06f)) / 150f) * pulse
-                    val ryScale = ((fh * (0.52f + (pi % 2) * 0.16f)) / 150f) * pulse
-                    firePlumeMatrix.setScale(rxScale, ryScale)
-                    firePlumeMatrix.postTranslate(px, py)
-                    firePlumeShader.setLocalMatrix(firePlumeMatrix)
-                    firePlumePaint.alpha = (overlayBudget * (0xA8 + shakeFlare * 0x38)).toInt().coerceIn(0, 0xE6)
-                    canvas.drawRect(0f, 0f, fw, fh, firePlumePaint)
-                }
-
-                // Warm coal flare under recent tap
-                val fTapEl = if (tiltTracker.splashStartMs > 0L) frameNowMs - tiltTracker.splashStartMs else 99999L
-                if (fTapEl in 0L..560L) {
-                    val env = kotlin.math.exp(-(fTapEl / 240f))
-                    val rScale = (fw * 0.28f) / 120f
-                    fireTapMatrix.setScale(rScale, rScale)
-                    fireTapMatrix.postTranslate(tiltTracker.splashX * fw, tiltTracker.splashY * fh)
-                    fireTapShader.setLocalMatrix(fireTapMatrix)
-                    fireTapPaint.alpha = (env * overlayBudget * 0xDC).toInt().coerceIn(0, 0xEC)
-                    canvas.drawRect(0f, 0f, fw, fh, fireTapPaint)
-                }
-                // Rising glowing ember sparks with faint motion tails drifting opposite gravity
-                val windX = -tiltTracker.springTiltX * 0.24f
-                val lift = (1f + shakeFlare * 2.4f)
-                for (ei in 0 until fireEmberCount) {
-                    val b = ei * 4
-                    var ex = fireEmbers[b]
-                    var ey = fireEmbers[b + 1]
-                    val spd = fireEmbers[b + 2]
-                    val rad = fireEmbers[b + 3] * density
-                    if (animatorsEnabled) {
-                        ey -= spd * lift * dtF
-                        ex += (windX + kotlin.math.sin(tSec * 2.3f + ei * 1.4f) * 0.038f) * dtF
-                        if (ey < -0.04f) {
-                            ey = 1.03f
-                            ex = (ex + 0.37f) % 1f
-                        }
-                        if (ex < -0.02f) ex = 1.02f
-                        if (ex > 1.02f) ex = -0.02f
-                        fireEmbers[b] = ex
-                        fireEmbers[b + 1] = ey
-                    }
-                    val px = ex * fw
-                    val py = ey * fh
-                    val life = ey.coerceIn(0f, 1f)
-                    val emberRgb = if (ei % 3 == 0) 0x00FDE047 else if (ei % 3 == 1) 0x00FB923C else 0x00EF4444
-                    val emberAlpha = (life * (0x90 + (ei % 4) * 0x18) * overlayBudget).toInt().coerceIn(0, 0xEE)
-                    // Soft upward streak tail
-                    motionMeniscusPaint.strokeWidth = rad * 0.9f
-                    motionMeniscusPaint.color = ((emberAlpha / 2) shl 24) or emberRgb
-                    canvas.drawLine(px, py, px - windX * 26f * density, py + (6f + spd * 24f) * density, motionMeniscusPaint)
-                    // Hot spark core
-                    motionParticlePaint.color = (emberAlpha shl 24) or emberRgb
-                    canvas.drawCircle(px, py, rad, motionParticlePaint)
-                }
-                if (animatorsEnabled) needsMotionFrame = true
-            }
-            if (activeTheme.hasPressEffect(PressEffect.DRIFT_PARTICLES) && host.width > 0f && host.height > 0f) {
-                val dtSec = if (lastParticleStepMs == 0L) 0.016f
-                else ((frameNowMs - lastParticleStepMs).coerceIn(1L, 50L)) / 1000f
-                lastParticleStepMs = frameNowMs
-                val gx = tiltTracker.springTiltX
-                val gy = tiltTracker.springTiltY
-                val pColor = androidx.core.graphics.ColorUtils.setAlphaComponent(
-                    activeTheme.accentColor,
-                    if (activeTheme.isDark) 0x55 else 0x3D,
-                )
-                val splashActive = tiltTracker.splashStartMs > 0L && (frameNowMs - tiltTracker.splashStartMs) in 0L..260L
-                val scatterScale = if (splashActive) {
-                    (1f - (frameNowMs - tiltTracker.splashStartMs) / 260f) * 0.45f * dtSec
-                } else 0f
-                for (p in 0 until driftParticleCount) {
-                    val b = p * 4
-                    var nx = driftParticles[b]
-                    var ny = driftParticles[b + 1]
-                    val spd = driftParticles[b + 2]
-                    val rad = driftParticles[b + 3] * density
-                    val vx = (gx * spd * 1.15f + tiltTracker.velX * 0.06f)
-                    val vy = (gy * spd * 1.30f + tiltTracker.velY * 0.06f)
-                    if (animatorsEnabled) {
-                        nx += vx * dtSec
-                        ny += vy * dtSec
-                        // Subtle radial puff away from recent tap
-                        if (scatterScale > 0f) {
-                            val sx = nx - tiltTracker.splashX
-                            val sy = ny - tiltTracker.splashY
-                            val d2 = sx * sx + sy * sy
-                            if (d2 in 0.0004f..0.09f) {
-                                val invD = 1f / kotlin.math.sqrt(d2)
-                                nx += sx * invD * scatterScale
-                                ny += sy * invD * scatterScale
-                            }
-                        }
-                        if (ny > 1.04f) {
-                            ny = -0.04f
-                            nx = (nx + 0.37f) % 1f
-                        } else if (ny < -0.04f) {
-                            ny = 1.04f
-                            nx = (nx + 0.61f) % 1f
-                        }
-                        if (nx > 1.04f) nx -= 1.08f
-                        else if (nx < -0.04f) nx += 1.08f
-                        driftParticles[b] = nx
-                        driftParticles[b + 1] = ny
-                    }
-                    val pxDraw = nx * host.width
-                    val pyDraw = ny * host.height
-                    // Soft bokeh outer halo + crisp core (plus subtle motion streak when fast)
-                    val speedMag = kotlin.math.abs(vx) + kotlin.math.abs(vy)
-                    if (speedMag > 0.14f) {
-                        motionMeniscusPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
-                            activeTheme.accentColor,
-                            if (activeTheme.isDark) 0x38 else 0x26,
-                        )
-                        motionMeniscusPaint.strokeWidth = rad * 0.85f
-                        canvas.drawLine(
-                            pxDraw,
-                            pyDraw,
-                            pxDraw - vx * 14f * density,
-                            pyDraw - vy * 14f * density,
-                            motionMeniscusPaint,
-                        )
-                    }
-                    motionParticlePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
-                        activeTheme.accentColor,
-                        if (activeTheme.isDark) 0x26 else 0x1A,
-                    )
-                    canvas.drawCircle(pxDraw, pyDraw, rad * 2.1f, motionParticlePaint)
-                    motionParticlePaint.color = pColor
-                    canvas.drawCircle(pxDraw, pyDraw, rad, motionParticlePaint)
-                }
-            }
-        } else {
-            lastParticleStepMs = 0L
-            motionLastPressedKey = -1
+        if (renderSensorBackgroundOverlays(canvas, host, activeTheme, density, tiltTracker, frameNowMs, animatorsEnabled, overlayBudget)) {
+            needsMotionFrame = true
         }
         // Track Jelly Squash trigger (fixed touch rect; drawing-only scale)
         if (activeTheme.hasPressEffect(PressEffect.JELLY_SQUASH) && !host.isPasswordField && animatorsEnabled) {
@@ -3901,6 +3455,484 @@ class KeycapPaintPipeline(
             }
         }
 
+        renderPostKeyOverlays(canvas, host, activeTheme, density, tiltTracker, now, animatorsEnabled, overlayBudget, needsMotionFrame)
+    }
+
+    private fun renderSensorBackgroundOverlays(
+        canvas: Canvas,
+        host: Host,
+        activeTheme: KeyboardTheme,
+        density: Float,
+        tiltTracker: DeviceTiltTracker?,
+        frameNowMs: Long,
+        animatorsEnabled: Boolean,
+        overlayBudget: Float,
+    ): Boolean {
+        var needsMotionFrame = false
+        if (tiltTracker != null) {
+            if (host.pressedKeyIndex in host.resolvedKeys.indices && host.pressedKeyIndex != motionLastPressedKey) {
+                val pk = host.resolvedKeys[host.pressedKeyIndex]
+                if (host.width > 0f && host.height > 0f) {
+                    tiltTracker.splashAt(
+                        pk.bounds.centerX() / host.width,
+                        pk.bounds.centerY() / host.height,
+                        0.68f,
+                    )
+                } else {
+                    tiltTracker.impulse(0.32f)
+                }
+            }
+            motionLastPressedKey = host.pressedKeyIndex
+            if (tiltTracker.step(frameNowMs, animatorsEnabled)) {
+                needsMotionFrame = true
+            }
+            // Top-down full-field WATER_RIPPLES surface (caustic shimmer + overlapping concentric rings)
+            if (activeTheme.hasPressEffect(PressEffect.WATER_RIPPLES) && host.width > 0f && host.height > 0f) {
+                val pw = host.width
+                val ph = host.height
+                val tSec = frameNowMs / 1000f
+                // Spawn a new concentric ripple on each distinct key press (or demo burst)
+                val pIdx = if (host.pressedKeyIndex in host.resolvedKeys.indices) host.pressedKeyIndex
+                else if (demoEffectKeyIndex in host.resolvedKeys.indices && (frameNowMs - demoEffectStartMs) in 0L..120L) demoEffectKeyIndex
+                else -1
+                if (pIdx >= 0 && pIdx != pondLastPressedKey) {
+                    val pk = host.resolvedKeys[pIdx]
+                    val slot = pondRippleCursor % pondRippleCount
+                    pondRippleCursor++
+                    pondRippleX[slot] = pk.bounds.centerX() / pw
+                    pondRippleY[slot] = pk.bounds.centerY() / ph
+                    pondRippleStartMs[slot] = frameNowMs
+                    pondRippleStrength[slot] = 1.0f
+                }
+                pondLastPressedKey = pIdx
+                // Soft disturbance ripples from shakes OR brisk phone movement (velX/velY)
+                val moveSpeed = kotlin.math.sqrt(tiltTracker.velX * tiltTracker.velX + tiltTracker.velY * tiltTracker.velY)
+                val minInterval = if (tiltTracker.sloshAmp > 0.36f) 180L else 280L
+                if ((tiltTracker.sloshAmp > 0.36f || moveSpeed > 0.55f) && frameNowMs - pondLastShakeMs > minInterval) {
+                    pondLastShakeMs = frameNowMs
+                    val slot = pondRippleCursor % pondRippleCount
+                    pondRippleCursor++
+                    if (tiltTracker.sloshAmp > 0.36f) {
+                        pondRippleX[slot] = (((frameNowMs * 37L) % 86L) + 7L) / 100f
+                        pondRippleY[slot] = (((frameNowMs * 53L) % 82L) + 9L) / 100f
+                        pondRippleStrength[slot] = (tiltTracker.sloshAmp * 0.72f).coerceIn(0.35f, 0.85f)
+                    } else {
+                        // Spawn gentle ripple along the side the phone tilted/moved toward
+                        val leadX = (0.5f + tiltTracker.velX * 0.32f + kotlin.math.sin(tSec * 2.1f) * 0.18f).coerceIn(0.08f, 0.92f)
+                        val leadY = (0.5f + tiltTracker.velY * 0.30f + kotlin.math.cos(tSec * 1.7f) * 0.16f).coerceIn(0.10f, 0.90f)
+                        pondRippleX[slot] = leadX
+                        pondRippleY[slot] = leadY
+                        pondRippleStrength[slot] = ((moveSpeed - 0.55f) * 0.45f + 0.25f).coerceIn(0.25f, 0.62f)
+                    }
+                    pondRippleStartMs[slot] = frameNowMs
+                }
+                // Layered underwater caustic depth pools + shimmering wave-ribbon mesh drifting with phone tilt
+                val shiftX = tiltTracker.springTiltX * pw * 0.10f
+                val shiftY = tiltTracker.springTiltY * ph * 0.10f
+                pondCausticPaint.alpha = (overlayBudget * (if (activeTheme.isDark) 0x99 else 0x64)).toInt().coerceIn(0, 0xC0)
+                for (ci in 0 until 4) {
+                    val cx = pw * (0.18f + ci * 0.22f + kotlin.math.sin(tSec * (0.35f + ci * 0.09f) + ci * 1.9f) * 0.07f) + shiftX
+                    val cy = ph * (0.28f + (ci % 2) * 0.44f + kotlin.math.cos(tSec * (0.28f + ci * 0.07f) + ci * 2.3f) * 0.09f) + shiftY
+                    val sc = (pw * (0.24f + (ci % 2) * 0.08f)) / 140f
+                    pondCausticMatrix.setScale(sc, sc * 0.85f)
+                    pondCausticMatrix.postTranslate(cx, cy)
+                    pondCausticShader.setLocalMatrix(pondCausticMatrix)
+                    canvas.drawRect(0f, 0f, pw, ph, pondCausticPaint)
+                }
+                // Crossing sinusoidal caustic light filaments (reads immediately as refracted water!)
+                val causticRgb = if (activeTheme.isDark) 0x0099F6E4 else (activeTheme.accentColor and 0x00FFFFFF)
+                motionMeniscusPaint.strokeWidth = 1.15f * density
+                val filamentAlpha = ((if (activeTheme.isDark) 0x26 else 0x1E) * overlayBudget).toInt().coerceIn(0, 0x36)
+                motionMeniscusPaint.color = (filamentAlpha shl 24) or causticRgb
+                val rowCount = 6
+                val segs = 14
+                for (row in 0 until rowCount) {
+                    val baseY = (row + 0.5f) / rowCount * ph
+                    val dir = if (row % 2 == 0) 1f else -1f
+                    pondCausticPath.reset()
+                    for (s in 0..segs) {
+                        val u = s.toFloat() / segs
+                        val x = u * pw
+                        val wave = kotlin.math.sin(u * 9.42f + tSec * 0.85f * dir + row * 1.3f + tiltTracker.springTiltX * 2.6f) * (7.5f * density) +
+                            kotlin.math.cos(u * 15.7f - tSec * 0.55f + row * 2.1f + tiltTracker.springTiltY * 1.8f) * (3.2f * density)
+                        val y = baseY + wave + shiftY * 0.45f
+                        if (s == 0) pondCausticPath.moveTo(x, y) else pondCausticPath.lineTo(x, y)
+                    }
+                    canvas.drawPath(pondCausticPath, motionMeniscusPaint)
+                }
+                // Overlapping organic water ripples (sinusoidally warped ring + directional sunlit arc + trough + glints)
+                val maxRadius = maxOf(pw, ph) * 0.58f
+                val crestRgb = if (activeTheme.isDark) 0x00E0F2FE else (activeTheme.accentColor and 0x00FFFFFF)
+                val troughRgb = if (activeTheme.isDark) 0x00021A22 else 0x000E7490
+                val lightAngleOffset = tiltTracker.springTiltX * 34f + tiltTracker.springTiltY * 22f
+                val ringSegs = 24
+                for (ri in 0 until pondRippleCount) {
+                    val st = pondRippleStartMs[ri]
+                    if (st <= 0L) continue
+                    val age = frameNowMs - st
+                    if (age !in 0L..1500L) continue
+                    val str = pondRippleStrength[ri]
+                    // Gently carry expanding rings with surface drift as the phone tilts/moves
+                    val driftFactor = (age / 1500f)
+                    val cx = pondRippleX[ri] * pw + (tiltTracker.springTiltX * 18f + tiltTracker.velX * 14f) * driftFactor * density
+                    val cy = pondRippleY[ri] * ph + (tiltTracker.springTiltY * 14f + tiltTracker.velY * 12f) * driftFactor * density
+                    // Brief bright splash impact crown right when finger touches the water
+                    if (age in 0L..260L) {
+                        val cp = age / 260f
+                        val cFade = (1f - cp) * str
+                        val cRad = (5f + cp * 18f) * density
+                        motionParticlePaint.color = ((cFade * 0x7A * overlayBudget).toInt().coerceIn(0, 0x90) shl 24) or 0x00FFFFFF
+                        canvas.drawCircle(cx, cy, cRad, motionParticlePaint)
+                        motionMeniscusPaint.strokeWidth = (2.2f * (1f - cp) + 0.6f) * density
+                        motionMeniscusPaint.color = ((cFade * 0xC8 * overlayBudget).toInt().coerceIn(0, 0xD8) shl 24) or crestRgb
+                        canvas.drawCircle(cx, cy, cRad * 1.18f, motionMeniscusPaint)
+                    }
+                    for (ringIdx in 0 until 3) {
+                        val rAge = age - ringIdx * 135L
+                        if (rAge <= 0L || rAge > 1220L) continue
+                        val p = rAge / 1220f
+                        val ease = 1f - (1f - p) * (1f - p)
+                        val baseRad = 8f + ease * maxRadius
+                        val fade = (1f - p) * (1f - ringIdx * 0.22f) * str
+                        if (fade <= 0.02f) continue
+                        val wobbleAmp = (1.6f + (1f - p) * 2.2f) * density
+                        // Organically warped wave ring path (breaks rigid geometric circle look)
+                        pondRipplePath.reset()
+                        for (k in 0..ringSegs) {
+                            val theta = (k.toFloat() / ringSegs) * 6.283185f
+                            val wob = kotlin.math.sin(theta * 5f + tSec * 2.8f + ri * 1.7f) * wobbleAmp +
+                                kotlin.math.cos(theta * 3f - p * 4.2f + ringIdx) * (wobbleAmp * 0.55f)
+                            val r = (baseRad + wob).coerceAtLeast(2f)
+                            val px = cx + kotlin.math.cos(theta) * r
+                            val py = cy + kotlin.math.sin(theta) * r
+                            if (k == 0) pondRipplePath.moveTo(px, py) else pondRipplePath.lineTo(px, py)
+                        }
+                        pondRipplePath.close()
+                        // Soft dark water trough underneath
+                        motionMeniscusShadowPaint.strokeWidth = (2.8f * (1f - p * 0.35f)) * density
+                        motionMeniscusShadowPaint.color = ((fade * (if (activeTheme.isDark) 0x5E else 0x38)).toInt().coerceIn(0, 0x6C) shl 24) or troughRgb
+                        canvas.drawPath(pondRipplePath, motionMeniscusShadowPaint)
+                        // Subtle full translucent crest
+                        motionMeniscusPaint.strokeWidth = (1.6f * (1f - p * 0.45f) + 0.45f) * density
+                        motionMeniscusPaint.color = ((fade * overlayBudget * (if (activeTheme.isDark) 0x72 else 0x60)).toInt().coerceIn(0, 0x88) shl 24) or crestRgb
+                        canvas.drawPath(pondRipplePath, motionMeniscusPaint)
+                        // Bright directional specular arc facing light source (makes ripples look wet & 3D)
+                        pondRippleArcRect.set(cx - baseRad, cy - baseRad, cx + baseRad, cy + baseRad)
+                        motionMeniscusPaint.strokeWidth = (2.4f * (1f - p * 0.4f) + 0.6f) * density
+                        motionMeniscusPaint.color = ((fade * overlayBudget * (if (activeTheme.isDark) 0xC8 else 0xA8)).toInt().coerceIn(0, 0xD8) shl 24) or 0x00FFFFFF
+                        canvas.drawArc(pondRippleArcRect, 195f + lightAngleOffset, 95f, false, motionMeniscusPaint)
+                        // Opposite faint sky-reflection arc
+                        motionMeniscusPaint.strokeWidth = (1.2f * (1f - p * 0.4f) + 0.35f) * density
+                        motionMeniscusPaint.color = ((fade * overlayBudget * (if (activeTheme.isDark) 0x58 else 0x44)).toInt().coerceIn(0, 0x70) shl 24) or crestRgb
+                        canvas.drawArc(pondRippleArcRect, 20f + lightAngleOffset, 70f, false, motionMeniscusPaint)
+                        // Sun-glint sparkle dots on leading ring crest
+                        if (ringIdx == 0 && p < 0.72f) {
+                            motionParticlePaint.color = ((fade * overlayBudget * 0xCC).toInt().coerceIn(0, 0xDD) shl 24) or 0x00FFFFFF
+                            val gAng1 = Math.toRadians((225.0 + lightAngleOffset + p * 35.0))
+                            val gAng2 = Math.toRadians((265.0 + lightAngleOffset - p * 25.0))
+                            canvas.drawCircle(
+                                cx + kotlin.math.cos(gAng1).toFloat() * baseRad,
+                                cy + kotlin.math.sin(gAng1).toFloat() * baseRad,
+                                (1.8f * (1f - p * 0.5f)) * density,
+                                motionParticlePaint,
+                            )
+                            canvas.drawCircle(
+                                cx + kotlin.math.cos(gAng2).toFloat() * baseRad,
+                                cy + kotlin.math.sin(gAng2).toFloat() * baseRad,
+                                (1.2f * (1f - p * 0.5f)) * density,
+                                motionParticlePaint,
+                            )
+                        }
+                    }
+                    if (animatorsEnabled) needsMotionFrame = true
+                }
+                if (animatorsEnabled) needsMotionFrame = true
+            }
+            // Background full-keyboard WATER_BASIN (continuous shared tank behind keycaps)
+            if (activeTheme.hasPressEffect(PressEffect.WATER_BASIN) && host.width > 0f && host.height > 0f) {
+                if (basinShader == null || basinShaderAccentCached != activeTheme.accentColor || basinShaderDarkCached != activeTheme.isDark) {
+                    basinShaderAccentCached = activeTheme.accentColor
+                    basinShaderDarkCached = activeTheme.isDark
+                    val surfCol = androidx.core.graphics.ColorUtils.blendARGB(
+                        activeTheme.accentColor,
+                        0xFFE0F2FE.toInt(),
+                        if (activeTheme.isDark) 0.45f else 0.25f,
+                    )
+                    val deepCol = androidx.core.graphics.ColorUtils.blendARGB(
+                        activeTheme.accentColor,
+                        if (activeTheme.isDark) 0xFF06253A.toInt() else 0xFF0284C7.toInt(),
+                        0.68f,
+                    )
+                    basinShader = LinearGradient(
+                        0f, 0f, 0f, 1f,
+                        intArrayOf(
+                            androidx.core.graphics.ColorUtils.setAlphaComponent(surfCol, if (activeTheme.isDark) 0x8A else 0x70),
+                            androidx.core.graphics.ColorUtils.setAlphaComponent(deepCol, if (activeTheme.isDark) 0xB8 else 0x90),
+                        ),
+                        floatArrayOf(0f, 1f),
+                        Shader.TileMode.CLAMP,
+                    )
+                    basinFillPaint.shader = basinShader
+                }
+                val bw = host.width
+                val bh = host.height
+                val tSec = frameNowMs / 1000f
+                val fillNorm = (0.42f + tiltTracker.flatness * 0.08f +
+                    kotlin.math.sin(tSec * 0.65f) * 0.014f).coerceIn(0.28f, 0.62f)
+                val baseLevelY = bh * (1f - fillNorm)
+                val slopePx = tiltTracker.springTiltX.coerceIn(-1f, 1f) * bh * 0.28f
+                val slosh = tiltTracker.sloshAmp
+                val splashEl = if (tiltTracker.splashStartMs > 0L) frameNowMs - tiltTracker.splashStartMs else 99999L
+                val splashActive = splashEl in 0L..900L
+                val splashEnv = if (splashActive) kotlin.math.exp(-(splashEl / 320f)) else 0f
+                val splashXpx = tiltTracker.splashX * bw
+
+                val steps = 16
+                basinFillPath.reset()
+                basinWavePath.reset()
+                basinFillPath.moveTo(0f, bh)
+                for (si in 0..steps) {
+                    val u = si.toFloat() / steps
+                    val x = u * bw
+                    val tiltY = (u - 0.5f) * -slopePx
+                    val swell = kotlin.math.sin(u * 6.283f + tSec * 1.45f) * (2.6f + slosh * 12f) * density
+                    val chop = kotlin.math.sin(u * 15.7f - tSec * 2.4f + tiltTracker.sloshPhase) * (1.0f + slosh * 7f) * density
+                    var tapWave = 0f
+                    if (splashActive) {
+                        val distPx = kotlin.math.abs(x - splashXpx)
+                        val waveFront = (splashEl / 1000f) * bw * 0.95f
+                        val ring = distPx - waveFront
+                        tapWave = kotlin.math.exp(-(ring * ring) / ((bw * 0.14f) * (bw * 0.14f))) *
+                            kotlin.math.cos(ring * 0.045f) * splashEnv * 15f * density
+                    }
+                    val y = (baseLevelY + tiltY + swell + chop + tapWave).coerceIn(0f, bh)
+                    basinFillPath.lineTo(x, y)
+                    if (si == 0) basinWavePath.moveTo(x, y) else basinWavePath.lineTo(x, y)
+                }
+                basinFillPath.lineTo(bw, bh)
+                basinFillPath.close()
+
+                basinMatrix.setScale(1f, (bh - baseLevelY).coerceAtLeast(bh * 0.25f))
+                basinMatrix.postTranslate(0f, baseLevelY.coerceAtLeast(0f))
+                basinShader?.setLocalMatrix(basinMatrix)
+                canvas.drawPath(basinFillPath, basinFillPaint)
+
+                // Double meniscus surface highlight + soft refraction line
+                motionMeniscusPaint.strokeWidth = 2.0f * density
+                motionMeniscusPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                    if (activeTheme.isDark) 0xFFE0F2FE.toInt() else 0xFFFFFFFF.toInt(),
+                    ((if (activeTheme.isDark) 0x99 else 0xB8) * overlayBudget).toInt().coerceIn(0, 0xCC),
+                )
+                canvas.drawPath(basinWavePath, motionMeniscusPaint)
+                basinWavePath.offset(0f, 3.2f * density)
+                motionMeniscusShadowPaint.strokeWidth = 1.2f * density
+                motionMeniscusShadowPaint.color = 0x330EA5E9
+                canvas.drawPath(basinWavePath, motionMeniscusShadowPaint)
+
+                // Subtle rising bubbles in the background water
+                motionParticlePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                    0xFFE0F2FE.toInt(),
+                    if (activeTheme.isDark) 0x3A else 0x4A,
+                )
+                for (bi in 0 until 8) {
+                    val bx = ((bi * 0.131f + 0.07f + kotlin.math.sin(tSec * 0.9f + bi * 1.7f) * 0.015f) % 1f) * bw
+                    val rise = ((tSec * (0.06f + (bi % 3) * 0.025f) + bi * 0.21f) % 1f)
+                    val by = bh - rise * (bh - baseLevelY).coerceAtLeast(bh * 0.25f)
+                    if (by > baseLevelY + 6f * density) {
+                        canvas.drawCircle(bx, by, (1.6f + (bi % 3) * 0.9f) * density, motionParticlePaint)
+                    }
+                }
+                // Splash spray flecks above wave crest on hard shake or strong tap
+                if (slosh > 0.35f || splashEnv > 0.45f) {
+                    val sprayPow = maxOf(slosh, splashEnv)
+                    motionParticlePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                        0xFFE0F2FE.toInt(),
+                        (sprayPow * 0x90).toInt().coerceIn(0, 0xB0),
+                    )
+                    for (sp in 0 until 6) {
+                        val u = (0.14f + sp * 0.14f + kotlin.math.sin(tSec * 3.1f + sp) * 0.03f).coerceIn(0.05f, 0.95f)
+                        val sx = u * bw
+                        val arc = kotlin.math.sin(tSec * 4.5f + sp * 1.9f).coerceAtLeast(0f)
+                        val sy = (baseLevelY + (u - 0.5f) * -slopePx - (8f + arc * 26f * sprayPow) * density).coerceIn(0f, bh)
+                        canvas.drawCircle(sx, sy, (1.3f + (sp % 2) * 0.8f) * density, motionParticlePaint)
+                    }
+                }
+                if (animatorsEnabled) needsMotionFrame = true
+            }
+            // Background flickering FIRE_GLOW hearth + rising ember sparks (drifting against gravity)
+            if (activeTheme.hasPressEffect(PressEffect.FIRE_GLOW) && host.width > 0f && host.height > 0f) {
+                val fw = host.width
+                val fh = host.height
+                val tSec = frameNowMs / 1000f
+                val dtF = if (lastFireStepMs == 0L) 0.016f
+                else ((frameNowMs - lastFireStepMs).coerceIn(1L, 50L)) / 1000f
+                lastFireStepMs = frameNowMs
+                val flicker = 0.85f + kotlin.math.sin(tSec * 5.2f) * 0.09f + kotlin.math.sin(tSec * 11.7f) * 0.06f
+                val shakeFlare = (maxOf(tiltTracker.sloshAmp, tiltTracker.vertSloshAmp) * 0.45f).coerceIn(0f, 0.48f)
+                val bandH = fh * (0.58f + shakeFlare * 0.28f) * flicker
+                fireGlowMatrix.setScale(1f, bandH)
+                fireGlowMatrix.postTranslate(0f, fh - bandH)
+                fireGlowShader.setLocalMatrix(fireGlowMatrix)
+                fireGlowPaint.alpha = (overlayBudget * (0xDC + shakeFlare * 0x22)).toInt().coerceIn(0, 0xFF)
+                canvas.drawRect(0f, fh - bandH, fw, fh, fireGlowPaint)
+
+                // Smooth atmospheric radial heat plumes swaying gently with tilt (no spiky polygons)
+                val swayPx = -tiltTracker.springTiltX * fw * 0.14f
+                for (pi in 0 until 4) {
+                    val u = 0.15f + pi * 0.23f + kotlin.math.sin(tSec * (0.9f + pi * 0.25f) + pi * 1.8f) * 0.055f
+                    val pulse = 0.85f + kotlin.math.sin(tSec * (1.8f + pi * 0.45f) + pi * 1.3f) * 0.15f + shakeFlare * 0.35f
+                    val px = u * fw + swayPx * (0.4f + (pi % 2) * 0.35f)
+                    val py = fh * (0.96f - (pi % 2) * 0.08f)
+                    val rxScale = ((fw * (0.28f + (pi % 2) * 0.06f)) / 150f) * pulse
+                    val ryScale = ((fh * (0.52f + (pi % 2) * 0.16f)) / 150f) * pulse
+                    firePlumeMatrix.setScale(rxScale, ryScale)
+                    firePlumeMatrix.postTranslate(px, py)
+                    firePlumeShader.setLocalMatrix(firePlumeMatrix)
+                    firePlumePaint.alpha = (overlayBudget * (0xA8 + shakeFlare * 0x38)).toInt().coerceIn(0, 0xE6)
+                    canvas.drawRect(0f, 0f, fw, fh, firePlumePaint)
+                }
+
+                // Warm coal flare under recent tap
+                val fTapEl = if (tiltTracker.splashStartMs > 0L) frameNowMs - tiltTracker.splashStartMs else 99999L
+                if (fTapEl in 0L..560L) {
+                    val env = kotlin.math.exp(-(fTapEl / 240f))
+                    val rScale = (fw * 0.28f) / 120f
+                    fireTapMatrix.setScale(rScale, rScale)
+                    fireTapMatrix.postTranslate(tiltTracker.splashX * fw, tiltTracker.splashY * fh)
+                    fireTapShader.setLocalMatrix(fireTapMatrix)
+                    fireTapPaint.alpha = (env * overlayBudget * 0xDC).toInt().coerceIn(0, 0xEC)
+                    canvas.drawRect(0f, 0f, fw, fh, fireTapPaint)
+                }
+                // Rising glowing ember sparks with faint motion tails drifting opposite gravity
+                val windX = -tiltTracker.springTiltX * 0.24f
+                val lift = (1f + shakeFlare * 2.4f)
+                for (ei in 0 until fireEmberCount) {
+                    val b = ei * 4
+                    var ex = fireEmbers[b]
+                    var ey = fireEmbers[b + 1]
+                    val spd = fireEmbers[b + 2]
+                    val rad = fireEmbers[b + 3] * density
+                    if (animatorsEnabled) {
+                        ey -= spd * lift * dtF
+                        ex += (windX + kotlin.math.sin(tSec * 2.3f + ei * 1.4f) * 0.038f) * dtF
+                        if (ey < -0.04f) {
+                            ey = 1.03f
+                            ex = (ex + 0.37f) % 1f
+                        }
+                        if (ex < -0.02f) ex = 1.02f
+                        if (ex > 1.02f) ex = -0.02f
+                        fireEmbers[b] = ex
+                        fireEmbers[b + 1] = ey
+                    }
+                    val px = ex * fw
+                    val py = ey * fh
+                    val life = ey.coerceIn(0f, 1f)
+                    val emberRgb = if (ei % 3 == 0) 0x00FDE047 else if (ei % 3 == 1) 0x00FB923C else 0x00EF4444
+                    val emberAlpha = (life * (0x90 + (ei % 4) * 0x18) * overlayBudget).toInt().coerceIn(0, 0xEE)
+                    // Soft upward streak tail
+                    motionMeniscusPaint.strokeWidth = rad * 0.9f
+                    motionMeniscusPaint.color = ((emberAlpha / 2) shl 24) or emberRgb
+                    canvas.drawLine(px, py, px - windX * 26f * density, py + (6f + spd * 24f) * density, motionMeniscusPaint)
+                    // Hot spark core
+                    motionParticlePaint.color = (emberAlpha shl 24) or emberRgb
+                    canvas.drawCircle(px, py, rad, motionParticlePaint)
+                }
+                if (animatorsEnabled) needsMotionFrame = true
+            }
+            if (activeTheme.hasPressEffect(PressEffect.DRIFT_PARTICLES) && host.width > 0f && host.height > 0f) {
+                val dtSec = if (lastParticleStepMs == 0L) 0.016f
+                else ((frameNowMs - lastParticleStepMs).coerceIn(1L, 50L)) / 1000f
+                lastParticleStepMs = frameNowMs
+                val gx = tiltTracker.springTiltX
+                val gy = tiltTracker.springTiltY
+                val pColor = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                    activeTheme.accentColor,
+                    if (activeTheme.isDark) 0x55 else 0x3D,
+                )
+                val splashActive = tiltTracker.splashStartMs > 0L && (frameNowMs - tiltTracker.splashStartMs) in 0L..260L
+                val scatterScale = if (splashActive) {
+                    (1f - (frameNowMs - tiltTracker.splashStartMs) / 260f) * 0.45f * dtSec
+                } else 0f
+                for (p in 0 until driftParticleCount) {
+                    val b = p * 4
+                    var nx = driftParticles[b]
+                    var ny = driftParticles[b + 1]
+                    val spd = driftParticles[b + 2]
+                    val rad = driftParticles[b + 3] * density
+                    val vx = (gx * spd * 1.15f + tiltTracker.velX * 0.06f)
+                    val vy = (gy * spd * 1.30f + tiltTracker.velY * 0.06f)
+                    if (animatorsEnabled) {
+                        nx += vx * dtSec
+                        ny += vy * dtSec
+                        // Subtle radial puff away from recent tap
+                        if (scatterScale > 0f) {
+                            val sx = nx - tiltTracker.splashX
+                            val sy = ny - tiltTracker.splashY
+                            val d2 = sx * sx + sy * sy
+                            if (d2 in 0.0004f..0.09f) {
+                                val invD = 1f / kotlin.math.sqrt(d2)
+                                nx += sx * invD * scatterScale
+                                ny += sy * invD * scatterScale
+                            }
+                        }
+                        if (ny > 1.04f) {
+                            ny = -0.04f
+                            nx = (nx + 0.37f) % 1f
+                        } else if (ny < -0.04f) {
+                            ny = 1.04f
+                            nx = (nx + 0.61f) % 1f
+                        }
+                        if (nx > 1.04f) nx -= 1.08f
+                        else if (nx < -0.04f) nx += 1.08f
+                        driftParticles[b] = nx
+                        driftParticles[b + 1] = ny
+                    }
+                    val pxDraw = nx * host.width
+                    val pyDraw = ny * host.height
+                    // Soft bokeh outer halo + crisp core (plus subtle motion streak when fast)
+                    val speedMag = kotlin.math.abs(vx) + kotlin.math.abs(vy)
+                    if (speedMag > 0.14f) {
+                        motionMeniscusPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                            activeTheme.accentColor,
+                            if (activeTheme.isDark) 0x38 else 0x26,
+                        )
+                        motionMeniscusPaint.strokeWidth = rad * 0.85f
+                        canvas.drawLine(
+                            pxDraw,
+                            pyDraw,
+                            pxDraw - vx * 14f * density,
+                            pyDraw - vy * 14f * density,
+                            motionMeniscusPaint,
+                        )
+                    }
+                    motionParticlePaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                        activeTheme.accentColor,
+                        if (activeTheme.isDark) 0x26 else 0x1A,
+                    )
+                    canvas.drawCircle(pxDraw, pyDraw, rad * 2.1f, motionParticlePaint)
+                    motionParticlePaint.color = pColor
+                    canvas.drawCircle(pxDraw, pyDraw, rad, motionParticlePaint)
+                }
+            }
+        } else {
+            lastParticleStepMs = 0L
+            motionLastPressedKey = -1
+        }
+        return needsMotionFrame
+    }
+
+    private fun renderPostKeyOverlays(
+        canvas: Canvas,
+        host: Host,
+        activeTheme: KeyboardTheme,
+        density: Float,
+        tiltTracker: DeviceTiltTracker?,
+        now: Long,
+        animatorsEnabled: Boolean,
+        overlayBudget: Float,
+        initialNeedsMotionFrame: Boolean,
+    ) {
+        var needsMotionFrame = initialNeedsMotionFrame
         // ── Glide / Gesture typing trail (zero allocation, 120 FPS Bezier smoothing) ──
         if (activeTheme.hasPressEffect(PressEffect.FOCUS_LAMP) && !host.isPasswordField && host.width > 0f && host.height > 0f) {
             val lpIdx = if (host.pressedKeyIndex in host.resolvedKeys.indices) host.pressedKeyIndex
