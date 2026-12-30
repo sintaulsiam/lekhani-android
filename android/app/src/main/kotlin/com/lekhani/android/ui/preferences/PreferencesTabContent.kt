@@ -212,7 +212,46 @@ fun PreferencesTabContent(
     var testHapticCounter by remember { mutableIntStateOf(0) }
 
     DisposableEffect(Unit) {
+        val rawPrefs = com.lekhani.android.data.settings.LekhaniPrefsProvider.getDevicePrefs(context)
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            when (key) {
+                KeyboardPreferences.KEY_SOUND_ENABLED -> {
+                    soundEnabled = prefs.soundEnabled
+                    feedbackManager.updateCache()
+                }
+                KeyboardPreferences.KEY_SOUND_VOLUME -> {
+                    soundVolume = prefs.soundVolume
+                    feedbackManager.updateCache()
+                }
+                KeyboardPreferences.KEY_SOUND_PACK -> {
+                    activeSoundPack = prefs.soundPack
+                    feedbackManager.updateCache()
+                }
+                KeyboardPreferences.KEY_HAPTIC_ENABLED -> {
+                    hapticEnabled = prefs.hapticEnabled
+                    feedbackManager.updateCache()
+                }
+                KeyboardPreferences.KEY_HAPTIC_DURATION_MS -> {
+                    hapticDuration = prefs.hapticDurationMs.toFloat()
+                    feedbackManager.updateCache()
+                }
+                KeyboardPreferences.KEY_SHOW_DEDICATED_NUMBER_ROW -> showDedicatedNumberRow = prefs.showDedicatedNumberRow
+                KeyboardPreferences.KEY_SHOW_KEY_PREVIEWS -> showKeyPreviews = prefs.showKeyPreviews
+                KeyboardPreferences.KEY_SHOW_LAYOUT_NAME_ON_SPACEBAR -> showLayoutNameOnSpacebar = prefs.showLayoutNameOnSpacebar
+                KeyboardPreferences.KEY_SHOW_KEY_HINTS -> showKeyHints = prefs.showKeyHints
+                KeyboardPreferences.KEY_SWIPE_UP_FLICK -> swipeUpFlickEnabled = prefs.swipeUpFlickEnabled
+                KeyboardPreferences.KEY_LONG_PRESS_CLIPBOARD_SHORTCUTS -> longPressClipboardShortcuts = prefs.longPressClipboardShortcuts
+                KeyboardPreferences.KEY_FONT_STYLE -> fontStyle = prefs.fontStyle
+                KeyboardPreferences.KEY_FONT_SCALE -> fontScale = prefs.fontScale
+                KeyboardPreferences.KEY_BOTTOM_CHIN -> bottomChinPadding = prefs.bottomChinPadding
+                KeyboardPreferences.KEY_CLIPBOARD_RETENTION_MINUTES -> clipboardRetention = prefs.clipboardRetentionMinutes
+                KeyboardPreferences.KEY_SPACEBAR_AUTOCOMPLETE_ENABLED -> spacebarAutocomplete = prefs.spacebarAutocompleteEnabled
+                KeyboardPreferences.KEY_AUTO_LEARN_WORDS_ENABLED -> autoLearnWords = prefs.autoLearnWordsEnabled
+            }
+        }
+        rawPrefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose {
+            rawPrefs.unregisterOnSharedPreferenceChangeListener(listener)
             feedbackManager.release()
         }
     }

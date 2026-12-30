@@ -121,6 +121,8 @@ internal fun PreferencesAudioAndMiscSection(
     var soundEnabled by remember { mutableStateOf(prefs.soundEnabled) }
     var soundVolume by remember { mutableFloatStateOf(prefs.soundVolume) }
     var activeSoundPack by remember { mutableStateOf(prefs.soundPack) }
+    var voiceMode by remember { mutableStateOf(prefs.voiceRecognitionMode) }
+    var voiceAutoPunctuation by remember { mutableStateOf(prefs.voiceAutoPunctuation) }
     DisposableEffect(context) {
         val rawPrefs = com.lekhani.android.data.settings.LekhaniPrefsProvider.getDevicePrefs(context)
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -147,6 +149,8 @@ internal fun PreferencesAudioAndMiscSection(
                 }
                 KeyboardPreferences.KEY_FORM_FACTOR -> formFactor = prefs.formFactor
                 KeyboardPreferences.KEY_CLIPBOARD_RETENTION_MINUTES -> clipboardRetention = prefs.clipboardRetentionMinutes
+                KeyboardPreferences.KEY_VOICE_RECOGNITION_MODE -> voiceMode = prefs.voiceRecognitionMode
+                KeyboardPreferences.KEY_VOICE_AUTO_PUNCTUATION -> voiceAutoPunctuation = prefs.voiceAutoPunctuation
             }
         }
         rawPrefs.registerOnSharedPreferenceChangeListener(listener)
@@ -393,7 +397,6 @@ internal fun PreferencesAudioAndMiscSection(
                 title = if (isEnglish) "Voice Typing" else "ভয়েস টাইপিং",
                 icon = Icons.AutoMirrored.Filled.VolumeUp
             ) {
-                var voiceMode by remember { mutableStateOf(prefs.voiceRecognitionMode) }
                 Text(
                     text = if (isEnglish) "Recognition Mode" else "রিকগনিশন মোড",
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
@@ -457,7 +460,6 @@ internal fun PreferencesAudioAndMiscSection(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                var voiceAutoPunctuation by remember { mutableStateOf(prefs.voiceAutoPunctuation) }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,

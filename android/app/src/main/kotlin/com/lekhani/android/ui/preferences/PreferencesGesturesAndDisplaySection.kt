@@ -125,6 +125,33 @@ internal fun PreferencesGesturesAndDisplaySection(
     var keyMarginV by remember { mutableFloatStateOf(prefs.keyMarginV) }
     var bottomChinPadding by remember { mutableFloatStateOf(prefs.bottomChinPadding) }
     var showKeyBorders by remember { mutableStateOf(prefs.showKeyBorders) }
+    DisposableEffect(context) {
+        val rawPrefs = com.lekhani.android.data.settings.LekhaniPrefsProvider.getDevicePrefs(context)
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            when (key) {
+                KeyboardPreferences.KEY_SPACEBAR_SWIPE_MODE -> spacebarSwipeMode = prefs.spacebarSwipeMode
+                KeyboardPreferences.KEY_VOLUME_KEY_CURSOR_MODE -> volumeKeyCursorMode = prefs.volumeKeyCursorMode
+                KeyboardPreferences.KEY_BOTTOM_ROW_KEY_MODE -> bottomRowKeyMode = prefs.bottomRowKeyMode
+                KeyboardPreferences.KEY_SWIPE_TO_DELETE -> swipeToDelete = prefs.swipeToDeleteEnabled
+                KeyboardPreferences.KEY_SHOW_KEY_PREVIEWS -> showKeyPreviews = prefs.showKeyPreviews
+                KeyboardPreferences.KEY_SHOW_LAYOUT_NAME_ON_SPACEBAR -> showLayoutNameOnSpacebar = prefs.showLayoutNameOnSpacebar
+                KeyboardPreferences.KEY_KEY_GLOW_RIPPLE -> keyGlowRipple = prefs.keyGlowRippleEnabled
+                KeyboardPreferences.KEY_SHOW_KEY_HINTS -> showKeyHints = prefs.showKeyHints
+                KeyboardPreferences.KEY_SWIPE_UP_FLICK -> swipeUpFlickEnabled = prefs.swipeUpFlickEnabled
+                KeyboardPreferences.KEY_LONG_PRESS_CLIPBOARD_SHORTCUTS -> longPressClipboardShortcuts = prefs.longPressClipboardShortcuts
+                KeyboardPreferences.KEY_FONT_STYLE -> fontStyle = prefs.fontStyle
+                KeyboardPreferences.KEY_FONT_SCALE -> fontScale = prefs.fontScale
+                KeyboardPreferences.KEY_HEIGHT_SCALE -> heightScale = prefs.heightScale
+                KeyboardPreferences.KEY_HEIGHT_SCALE_LANDSCAPE -> heightScaleLandscape = prefs.heightScaleLandscape
+                KeyboardPreferences.KEY_MARGIN_H -> keyMarginH = prefs.keyMarginH
+                KeyboardPreferences.KEY_MARGIN_V -> keyMarginV = prefs.keyMarginV
+                KeyboardPreferences.KEY_BOTTOM_CHIN -> bottomChinPadding = prefs.bottomChinPadding
+                KeyboardPreferences.KEY_SHOW_KEY_BORDERS -> showKeyBorders = prefs.showKeyBorders
+            }
+        }
+        rawPrefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { rawPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
 
         // ── 2. Gestures & Navigation Card ──────────────────────────────────
         if (showGestures) {
