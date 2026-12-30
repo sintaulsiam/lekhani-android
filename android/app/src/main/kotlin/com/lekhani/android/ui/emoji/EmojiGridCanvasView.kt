@@ -86,6 +86,7 @@ class EmojiGridCanvasView @JvmOverloads constructor(
         val startIndex: Int,
         val count: Int,
         val columns: Int,
+        val style: CellStyle,
         yTop: Float,
         height: Float,
     ) : GridRow(yTop, height, sectionIndex)
@@ -209,7 +210,7 @@ class EmojiGridCanvasView @JvmOverloads constructor(
         if (pressedRowIndex >= 0 && pressedColIndex >= 0 && !isVerticalDragging) {
             val row = rows.getOrNull(pressedRowIndex) as? CellRow ?: return@Runnable
             val cell = row.cells.getOrNull(row.startIndex + pressedColIndex) ?: return@Runnable
-            if (cellStyle == CellStyle.EMOJI) {
+            if (row.style == CellStyle.EMOJI) {
                 longPressTriggered = true
                 val colWidth = (width - horizontalPaddingPx * 2f) / row.columns.coerceAtLeast(1)
                 val centerX = horizontalPaddingPx + (pressedColIndex + 0.5f) * colWidth
@@ -395,6 +396,16 @@ class EmojiGridCanvasView @JvmOverloads constructor(
         invalidate()
     }
 
+    private val emojiTextSizePx = spToPx(23f)
+    private val kaomojiTextSizePx = spToPx(13f)
+    private val symbolTextSizePx = spToPx(18f)
+
+    private fun resolveSectionStyle(section: EmojiGridSection): CellStyle = when {
+        section.id.startsWith("kao_") -> CellStyle.KAOMOJI
+        section.id.startsWith("sym_") -> CellStyle.SYMBOL
+        else -> cellStyle
+    }
+
     fun setData(
         sections: List<EmojiGridSection>,
         style: CellStyle,
@@ -405,11 +416,21 @@ class EmojiGridCanvasView @JvmOverloads constructor(
         }
         val styleChanged = this.cellStyle != style
         // Filter unsupported emoji glyphs once on data load (never in onDraw) to prevent tofu boxes.
-        this.sections = if (style == CellStyle.EMOJI && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+        // Skip hasGlyph() on Kaomoji/Symbol sections because multi-char strings like "(^_^)" return false.
+        this.sections = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
             sections.map { sec ->
-                val supported = sec.items.filter { cell -> cellTextPaint.hasGlyph(cell.text) }
-                if (supported.size == sec.items.size) sec else sec.copy(items = supported)
-            }.filter { it.items.isNotEmpty() }
+                val secStyle = when {
+                    sec.id.startsWith("kao_") -> CellStyle.KAOMOJI
+                    sec.id.startsWith("sym_") -> CellStyle.SYMBOL
+                    else -> style
+                }
+                if (secStyle == CellStyle.EMOJI) {
+                    val supported = sec.items.filter { cell -> cellTextPaint.hasGlyph(cell.text) }
+                    if (supported.size == sec.items.size) sec else sec.copy(items = supported)
+                } else {
+                    sec
+                }
+            }
         } else {
             sections
         }
@@ -417,9 +438,9 @@ class EmojiGridCanvasView @JvmOverloads constructor(
         this.showHeaders = showHeaders
         if (styleChanged) {
             cellTextPaint.textSize = when (style) {
-                CellStyle.EMOJI -> spToPx(23f)
-                CellStyle.KAOMOJI -> spToPx(13f)
-                CellStyle.SYMBOL -> spToPx(18f)
+                CellStyle.EMOJI -> emojiTextSizePx
+                CellStyle.KAOMOJI -> kaomojiTextSizePx
+                CellStyle.SYMBOL -> symbolTextSizePx
             }
             updatePaintMetrics()
         }
@@ -466,22 +487,22 @@ class EmojiGridCanvasView @JvmOverloads constructor(
             return
         }
 
-        val minCellWidthPx = when (cellStyle) {
-            CellStyle.EMOJI -> 42f * density
-            CellStyle.KAOMOJI -> 104f * density
-            CellStyle.SYMBOL -> 46f * density
-        }
-        val columns = max(1, (availableWidth / minCellWidthPx).toInt())
-        val rowHeightPx = when (cellStyle) {
-            CellStyle.EMOJI -> 42f * density
-            CellStyle.KAOMOJI -> 40f * density
-            CellStyle.SYMBOL -> 44f * density
-        }
-
         var y = topPaddingPx
         sections.forEachIndexed { secIdx, section ->
             sectionTopOffsets.add(y)
-            if (showHeaders && section.title.isNotEmpty()) {
+            val secStyle = resolveSectionStyle(section)
+            val minCellWidthPx = when (secStyle) {
+                CellStyle.EMOJI -> 42f * density
+                CellStyle.KAOMOJI -> 104f * density
+                CellStyle.SYMBOL -> 46f * density
+            }
+            val columns = max(1, (availableWidth / minCellWidthPx).toInt())
+            val rowHeightPx = when (secStyle) {
+                CellStyle.EMOJI -> 42f * density
+                CellStyle.KAOMOJI -> 40f * density
+                CellStyle.SYMBOL -> 44f * density
+            }
+            if (showHeaders && section.title.isNotEmpty() && section.items.isNotEmpty()) {
                 rows.add(HeaderRow(section.title, y, headerHeightPx, secIdx))
                 y += headerHeightPx
             }
@@ -496,6 +517,7 @@ class EmojiGridCanvasView @JvmOverloads constructor(
                         startIndex = idx,
                         count = count,
                         columns = columns,
+                        style = secStyle,
                         yTop = y,
                         height = rowHeightPx,
                     )
@@ -581,7 +603,17 @@ class EmojiGridCanvasView @JvmOverloads constructor(
                 }
                 is CellRow -> {
                     val colWidth = contentWidth / row.columns
-                    val textCenterY = drawTop + row.height * 0.5f + cellTextOffset
+                    val targetSize = when (row.style) {
+                        CellStyle.EMOJI -> emojiTextSizePx
+                        CellStyle.KAOMOJI -> kaomojiTextSizePx
+                        CellStyle.SYMBOL -> symbolTextSizePx
+                    }
+                    if (cellTextPaint.textSize != targetSize) {
+                        cellTextPaint.textSize = targetSize
+                        cellTextPaint.getFontMetrics(cellFontMetrics)
+                    }
+                    val rowTextOffset = -(cellFontMetrics.ascent + cellFontMetrics.descent) * 0.5f
+                    val textCenterY = drawTop + row.height * 0.5f + rowTextOffset
                     for (col in 0 until row.count) {
                         val cell = row.cells[row.startIndex + col]
                         val cellLeft = horizontalPaddingPx + col * colWidth
@@ -589,7 +621,7 @@ class EmojiGridCanvasView @JvmOverloads constructor(
                         val cellBottom = drawTop + row.height
                         val isPressed = (i == pressedRowIndex && col == pressedColIndex)
 
-                        if (cellStyle != CellStyle.EMOJI) {
+                        if (row.style != CellStyle.EMOJI) {
                             tempRectF.set(
                                 cellLeft + cardInsetPx,
                                 drawTop + cardInsetPx,
@@ -613,7 +645,7 @@ class EmojiGridCanvasView @JvmOverloads constructor(
                         val textCenterX = (cellLeft + cellRight) * 0.5f
                         canvas.drawText(cell.text, textCenterX, textCenterY, cellTextPaint)
 
-                        if (cell.hasSkinTones && cellStyle == CellStyle.EMOJI) {
+                        if (cell.hasSkinTones && row.style == CellStyle.EMOJI) {
                             val wx = cellRight - skinWedgeInsetPx
                             val wy = cellBottom - skinWedgeInsetPx
                             skinToneWedgePath.reset()
@@ -643,14 +675,13 @@ class EmojiGridCanvasView @JvmOverloads constructor(
 
         // Zero-alloc magnified press preview bubble above the user's thumb
         if (
-            cellStyle == CellStyle.EMOJI &&
             !isVerticalDragging &&
             !longPressTriggered &&
             pressedRowIndex in rows.indices &&
             pressedColIndex >= 0
         ) {
             val pRow = rows[pressedRowIndex] as? CellRow
-            val pCell = pRow?.cells?.getOrNull(pRow.startIndex + pressedColIndex)
+            val pCell = if (pRow?.style == CellStyle.EMOJI) pRow.cells.getOrNull(pRow.startIndex + pressedColIndex) else null
             if (pRow != null && pCell != null) {
                 val colWidth = contentWidth / pRow.columns
                 val centerX = horizontalPaddingPx + (pressedColIndex + 0.5f) * colWidth
