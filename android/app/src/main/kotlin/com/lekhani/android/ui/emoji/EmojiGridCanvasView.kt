@@ -198,9 +198,12 @@ class EmojiGridCanvasView @JvmOverloads constructor(
     private var downY = 0f
     private var lastY = 0f
     private var isVerticalDragging = false
+    private var isHorizontalDragging = false
+    private var lastX = 0f
     private var pressedRowIndex = -1
     private var pressedColIndex = -1
     private var longPressTriggered = false
+    private val horizontalSwipeThresholdPx = 36f * density
 
     private val longPressRunnable = Runnable {
         if (pressedRowIndex >= 0 && pressedColIndex >= 0 && !isVerticalDragging) {
@@ -220,6 +223,8 @@ class EmojiGridCanvasView @JvmOverloads constructor(
     var onCellClick: ((EmojiGridCell) -> Unit)? = null
     var onCellLongClick: ((cell: EmojiGridCell, anchorX: Float, anchorY: Float) -> Unit)? = null
     var onActiveSectionChanged: ((Int) -> Unit)? = null
+    /** Called on a deliberate horizontal swipe (+1 = swipe left / next tab, -1 = swipe right / prev tab). */
+    var onHorizontalSwipe: ((direction: Int) -> Unit)? = null
 
     private val accessibilityHelper = object : ExploreByTouchHelper(this) {
         private val tempBounds = Rect()
@@ -705,8 +710,10 @@ class EmojiGridCanvasView @JvmOverloads constructor(
                 activePointerId = event.getPointerId(0)
                 downX = event.x
                 downY = event.y
+                lastX = event.x
                 lastY = event.y
                 isVerticalDragging = false
+                isHorizontalDragging = false
                 longPressTriggered = false
                 updatePressedCell(event.x, event.y)
                 if (pressedRowIndex >= 0 && pressedColIndex >= 0) {
@@ -723,17 +730,24 @@ class EmojiGridCanvasView @JvmOverloads constructor(
                 val dx = x - downX
                 val dy = y - downY
 
-                if (!isVerticalDragging) {
+                if (!isVerticalDragging && !isHorizontalDragging) {
                     if (abs(dy) > touchSlop && abs(dy) >= abs(dx)) {
                         isVerticalDragging = true
                         parent?.requestDisallowInterceptTouchEvent(true)
                         removeCallbacks(longPressRunnable)
                         clearPressedCell()
-                    } else if (abs(dx) > touchSlop && abs(dx) > abs(dy)) {
-                        // Let parent HorizontalPager handle horizontal swipes
-                        removeCallbacks(longPressRunnable)
-                        clearPressedCell()
-                        return false
+                    } else if (abs(dx) > touchSlop * 2f && abs(dx) > abs(dy) * 1.5f) {
+                        if (onHorizontalSwipe != null) {
+                            // Deliberate horizontal swipe: jump cleanly to next/prev category
+                            isHorizontalDragging = true
+                            parent?.requestDisallowInterceptTouchEvent(true)
+                            removeCallbacks(longPressRunnable)
+                            clearPressedCell()
+                        } else {
+                            removeCallbacks(longPressRunnable)
+                            clearPressedCell()
+                            return false
+                        }
                     }
                 }
 
@@ -746,14 +760,32 @@ class EmojiGridCanvasView @JvmOverloads constructor(
                         reportVisibleSection()
                         invalidate()
                     }
+                } else if (isHorizontalDragging) {
+                    // Subtle rubber-band horizontal feedback while dragging
+                    val rubber = (dx * 0.18f).coerceIn(-28f * density, 28f * density)
+                    translationX = rubber
                 }
+                lastX = x
                 lastY = y
                 return true
             }
 
             MotionEvent.ACTION_UP -> {
                 removeCallbacks(longPressRunnable)
-                if (isVerticalDragging) {
+                if (isHorizontalDragging) {
+                    val dx = lastX - downX
+                    if (abs(dx) >= horizontalSwipeThresholdPx) {
+                        val dir = if (dx < 0f) 1 else -1
+                        onHorizontalSwipe?.invoke(dir)
+                        animate().cancel()
+                        translationX = dir * 26f * density
+                        alpha = 0.78f
+                        animate().translationX(0f).alpha(1f).setDuration(170L).start()
+                    } else {
+                        animate().cancel()
+                        animate().translationX(0f).setDuration(120L).start()
+                    }
+                } else if (isVerticalDragging) {
                     velocityTracker?.computeCurrentVelocity(1000, maxFlingVelocity.toFloat())
                     val vy = velocityTracker?.getYVelocity(activePointerId) ?: 0f
                     if (abs(vy) >= minFlingVelocity) {
@@ -781,16 +813,22 @@ class EmojiGridCanvasView @JvmOverloads constructor(
                 recycleVelocityTracker()
                 activePointerId = MotionEvent.INVALID_POINTER_ID
                 isVerticalDragging = false
+                isHorizontalDragging = false
                 parent?.requestDisallowInterceptTouchEvent(false)
                 return true
             }
 
             MotionEvent.ACTION_CANCEL -> {
                 removeCallbacks(longPressRunnable)
+                if (isHorizontalDragging) {
+                    animate().cancel()
+                    animate().translationX(0f).alpha(1f).setDuration(120L).start()
+                }
                 clearPressedCell()
                 recycleVelocityTracker()
                 activePointerId = MotionEvent.INVALID_POINTER_ID
                 isVerticalDragging = false
+                isHorizontalDragging = false
                 parent?.requestDisallowInterceptTouchEvent(false)
                 return true
             }

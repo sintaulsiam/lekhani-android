@@ -127,12 +127,15 @@ fun EmojiPickerView(
 ) {
     val coroutineScope = rememberCoroutineScope()
 
-    // 1:1 HorizontalPager pages: 0=Recent, 1..N=Emoji categories, then Symbols, then Kaomoji (lowest priority at end).
+    // Hybrid navigation: continuous vertical scroll across all sections
+    // PLUS deliberate horizontal swipe left/right to step 1 tab at a time.
     val categoryCount = EmojiData.categories.size
     val symbolsPage = 1 + categoryCount
     val kaomojiPage = 2 + categoryCount
-    val totalPages = 3 + categoryCount
-    val pagerState = rememberPagerState(initialPage = 0, pageCount = { totalPages })
+    val totalTabs = 3 + categoryCount
+    var emojiGridView by remember { mutableStateOf<EmojiGridCanvasView?>(null) }
+    var sectionIndexToTab by remember { mutableStateOf<List<Int>>(emptyList()) }
+    var tabToSectionIndex by remember { mutableStateOf<Map<Int, Int>>(emptyMap()) }
 
     // Snapshot recents once per picker open (keyed by openEpoch) so committing an emoji from Recents
     // persists MRU immediately without shifting the visible grid under the user's thumb (Gboard/iOS behavior).
@@ -289,9 +292,51 @@ fun EmojiPickerView(
         }
     }
 
-    // Keep top tab bar aligned 1:1 with HorizontalPager swipes.
-    LaunchedEffect(pagerState.currentPage) {
-        activeTabIndex = pagerState.currentPage
+    // Unified continuous vertical scroll sections:
+    // Recent/Favorites -> Emoji categories -> Symbols (৳) -> Kaomoji (^_^)
+    val allSections = remember(recentsSections, emojiCategoryPages, symbolSections, kaomojiSections) {
+        val all = ArrayList<EmojiGridSection>(
+            recentsSections.size + emojiCategoryPages.size + symbolSections.size + kaomojiSections.size
+        )
+        val secToTab = ArrayList<Int>(all.size)
+        val tabToSec = HashMap<Int, Int>(totalTabs)
+        if (recentsSections.isNotEmpty()) {
+            tabToSec[0] = 0
+            for (sec in recentsSections) {
+                all.add(sec)
+                secToTab.add(0)
+            }
+        }
+        for ((idx, pageSecs) in emojiCategoryPages.withIndex()) {
+            val tabIdx = idx + 1
+            tabToSec[tabIdx] = all.size
+            for (sec in pageSecs) {
+                all.add(sec)
+                secToTab.add(tabIdx)
+            }
+        }
+        tabToSec[symbolsPage] = all.size
+        for (sec in symbolSections) {
+            all.add(sec)
+            secToTab.add(symbolsPage)
+        }
+        tabToSec[kaomojiPage] = all.size
+        for (sec in kaomojiSections) {
+            all.add(sec)
+            secToTab.add(kaomojiPage)
+        }
+        sectionIndexToTab = secToTab
+        tabToSectionIndex = tabToSec
+        all
+    }
+
+    val jumpToTab: (Int) -> Unit = { targetTab ->
+        val clamped = targetTab.coerceIn(0, totalTabs - 1)
+        val sec = tabToSectionIndex[clamped]
+        if (sec != null) {
+            activeTabIndex = clamped
+            emojiGridView?.scrollToSection(sec, smooth = true)
+        }
     }
 
     // Auto-scroll the top tab bar using actual measured tab positions
@@ -335,10 +380,7 @@ fun EmojiPickerView(
             onTabPositioned = { pageIdx, x, w -> tabPositionsPx[pageIdx] = x to w },
             onTabSelect = { tabIdx ->
                 onTapFeedback()
-                activeTabIndex = tabIdx
-                coroutineScope.launch {
-                    pagerState.animateScrollToPage(tabIdx)
-                }
+                jumpToTab(tabIdx)
             },
         )
 
@@ -357,101 +399,43 @@ fun EmojiPickerView(
             val containerWidthPx = with(LocalDensity.current) { maxWidth.toPx() }
             val containerHeightPx = with(LocalDensity.current) { maxHeight.toPx() }
 
-            HorizontalPager(
-                state = pagerState,
-                beyondViewportPageCount = 1,
-                modifier = Modifier.fillMaxSize(),
-            ) { page ->
-                when {
-                    page == 0 -> {
-                        CanvasGridHost(
-                            sections = recentsSections,
-                            style = EmojiGridCanvasView.CellStyle.EMOJI,
-                            showHeaders = true,
-                            bgColor = pickerBg.toArgb(),
-                            textColor = textColor.toArgb(),
-                            accentColor = activeTabPill.toArgb(),
-                            cardBgColor = searchBg.toArgb(),
-                            pressedBgColor = pressedBgColor,
-                            skinToneDotColor = skinToneDotColor,
-                            onCellClick = { cell -> recordAndEmit(cell.text) },
-                            onCellLongClick = { cell, ax, ay ->
-                                onTapFeedback()
-                                val item = EmojiData.findItemForEmoji(cell.baseEmoji)
-                                if (item != null && item.skinTones.isNotEmpty()) {
-                                    actionPopup = null
-                                    skinTonePopup = SkinTonePopupState(item, ax, ay)
-                                } else {
-                                    skinTonePopup = null
-                                    actionPopup = EmojiActionPopupState(cell.text, ax, ay)
-                                }
-                            },
-                        )
+            CanvasGridHost(
+                sections = allSections,
+                style = EmojiGridCanvasView.CellStyle.EMOJI,
+                showHeaders = true,
+                bgColor = pickerBg.toArgb(),
+                textColor = textColor.toArgb(),
+                accentColor = activeTabPill.toArgb(),
+                cardBgColor = searchBg.toArgb(),
+                pressedBgColor = pressedBgColor,
+                skinToneDotColor = skinToneDotColor,
+                onViewReady = { view -> emojiGridView = view },
+                onActiveSectionChanged = { secIdx ->
+                    val tabIdx = sectionIndexToTab.getOrNull(secIdx)
+                    if (tabIdx != null && activeTabIndex != tabIdx) {
+                        activeTabIndex = tabIdx
                     }
-
-                    page in 1..categoryCount -> {
-                        CanvasGridHost(
-                            sections = emojiCategoryPages[page - 1],
-                            style = EmojiGridCanvasView.CellStyle.EMOJI,
-                            showHeaders = true,
-                            bgColor = pickerBg.toArgb(),
-                            textColor = textColor.toArgb(),
-                            accentColor = activeTabPill.toArgb(),
-                            cardBgColor = searchBg.toArgb(),
-                            pressedBgColor = pressedBgColor,
-                            skinToneDotColor = skinToneDotColor,
-                            onCellClick = { cell -> recordAndEmit(cell.text) },
-                            onCellLongClick = { cell, ax, ay ->
-                                onTapFeedback()
-                                val item = EmojiData.findItemForEmoji(cell.baseEmoji)
-                                if (item != null && item.skinTones.isNotEmpty()) {
-                                    actionPopup = null
-                                    skinTonePopup = SkinTonePopupState(item, ax, ay)
-                                } else {
-                                    skinTonePopup = null
-                                    actionPopup = EmojiActionPopupState(cell.text, ax, ay)
-                                }
-                            },
-                        )
+                },
+                onHorizontalSwipe = { dir ->
+                    val nextTab = (activeTabIndex + dir).coerceIn(0, totalTabs - 1)
+                    if (nextTab != activeTabIndex) {
+                        onTapFeedback()
+                        jumpToTab(nextTab)
                     }
-
-                    page == symbolsPage -> {
-                        CanvasGridHost(
-                            sections = symbolSections,
-                            style = EmojiGridCanvasView.CellStyle.SYMBOL,
-                            showHeaders = true,
-                            bgColor = pickerBg.toArgb(),
-                            textColor = textColor.toArgb(),
-                            accentColor = activeTabPill.toArgb(),
-                            cardBgColor = searchBg.toArgb(),
-                            pressedBgColor = pressedBgColor,
-                            skinToneDotColor = skinToneDotColor,
-                            onCellClick = { cell ->
-                                onTapFeedback()
-                                onEmojiSelected(cell.text)
-                            },
-                        )
+                },
+                onCellClick = { cell -> recordAndEmit(cell.text) },
+                onCellLongClick = { cell, ax, ay ->
+                    onTapFeedback()
+                    val item = EmojiData.findItemForEmoji(cell.baseEmoji)
+                    if (item != null && item.skinTones.isNotEmpty()) {
+                        actionPopup = null
+                        skinTonePopup = SkinTonePopupState(item, ax, ay)
+                    } else {
+                        skinTonePopup = null
+                        actionPopup = EmojiActionPopupState(cell.text, ax, ay)
                     }
-
-                    else -> {
-                        CanvasGridHost(
-                            sections = kaomojiSections,
-                            style = EmojiGridCanvasView.CellStyle.KAOMOJI,
-                            showHeaders = true,
-                            bgColor = pickerBg.toArgb(),
-                            textColor = textColor.toArgb(),
-                            accentColor = activeTabPill.toArgb(),
-                            cardBgColor = searchBg.toArgb(),
-                            pressedBgColor = pressedBgColor,
-                            skinToneDotColor = skinToneDotColor,
-                            onCellClick = { cell ->
-                                onTapFeedback()
-                                onEmojiSelected(cell.text)
-                            },
-                        )
-                    }
-                }
-            }
+                },
+            )
 
             // Thumb-anchored Favorite / Remove action pill for long-pressed emojis
             actionPopup?.let { popup ->
@@ -712,6 +696,7 @@ private fun CanvasGridHost(
     onCellLongClick: ((EmojiGridCell, Float, Float) -> Unit)? = null,
     onViewReady: ((EmojiGridCanvasView) -> Unit)? = null,
     onActiveSectionChanged: ((Int) -> Unit)? = null,
+    onHorizontalSwipe: ((Int) -> Unit)? = null,
 ) {
     AndroidView(
         modifier = Modifier
@@ -724,6 +709,7 @@ private fun CanvasGridHost(
                 this.onCellClick = onCellClick
                 this.onCellLongClick = onCellLongClick
                 this.onActiveSectionChanged = onActiveSectionChanged
+                this.onHorizontalSwipe = onHorizontalSwipe
                 onViewReady?.invoke(this)
             }
         },
@@ -733,6 +719,7 @@ private fun CanvasGridHost(
             view.onCellClick = onCellClick
             view.onCellLongClick = onCellLongClick
             view.onActiveSectionChanged = onActiveSectionChanged
+            view.onHorizontalSwipe = onHorizontalSwipe
             onViewReady?.invoke(view)
         },
     )
