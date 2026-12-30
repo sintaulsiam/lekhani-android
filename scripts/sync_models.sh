@@ -34,6 +34,8 @@ SYNC_FILES=(
     "pragyan_unit_lm.bin"
     "seq2seq_transliterator_int8.bin"
     "autocorrect.json"
+    "bengali_spellfix.bin"
+    "bengali_spellfix.json"
     "suffix.json"
     "rank_weights_v2.json"
 )
