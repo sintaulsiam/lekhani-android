@@ -4677,6 +4677,10 @@ class LekhaniInputMethodService : InputMethodService() {
         if (target.paddingBottom != bottom) {
             target.setPadding(target.paddingLeft, target.paddingTop, target.paddingRight, bottom)
         }
+        // Keep the bottom nav-bar inset strip opaque so the underlying app never bleeds through.
+        val isFloating = keyboardPrefs.formFactor == KeyboardPreferences.FormFactor.FLOATING
+        val bg = if (isFloating) android.graphics.Color.TRANSPARENT else resolveActiveTheme().backgroundColor
+        target.setBackgroundColor(bg)
     }
 
     private fun applyNavBarPadding() {

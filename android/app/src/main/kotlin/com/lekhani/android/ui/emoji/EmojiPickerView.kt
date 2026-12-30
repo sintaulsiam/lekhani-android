@@ -390,11 +390,12 @@ fun EmojiPickerView(
             color = Color(theme.keyBorderColor).copy(alpha = 0.5f),
         )
 
-        // ── Main Content Pager (1:1 Finger-Tracking per Category + Clipped 120 FPS Canvas Grids) ──
+        // ── Main Content Grid (continuous vertical scroll + guarded horizontal category swipe) ──
         BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
+                .graphicsLayer { clip = true }
                 .clipToBounds(),
         ) {
             val containerWidthPx = with(LocalDensity.current) { maxWidth.toPx() }
