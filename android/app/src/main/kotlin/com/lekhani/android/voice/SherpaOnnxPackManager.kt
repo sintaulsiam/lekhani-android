@@ -42,7 +42,7 @@ object SherpaOnnxPackManager {
     private const val MAX_REDIRECTS = 5
     private const val CONNECT_TIMEOUT_MS = 15_000
     private const val READ_TIMEOUT_MS = 30_000
-    private const val MAX_ARCHIVE_BYTES = 250L * 1024L * 1024L
+    private const val MAX_ARCHIVE_BYTES = 350L * 1024L * 1024L
 
     val BENGALI_PACK = SherpaOnnxPackSpec(
         languageTag = "bn-BD",
@@ -55,11 +55,12 @@ object SherpaOnnxPackManager {
 
     val ENGLISH_PACK = SherpaOnnxPackSpec(
         languageTag = "en-US",
-        packId = "sherpa-en-zipformer-20m-2023-02-17",
-        displayNameEn = "English Streaming (Zipformer 20M)",
-        displayNameBn = "ইংরেজি স্ট্রিমিং (Zipformer 20M)",
-        downloadUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-en-20M-2023-02-17.tar.bz2",
-        approxSizeMb = 122,
+        packId = "sherpa-en-zipformer-gigaspeech-2023-06-26",
+        displayNameEn = "English Streaming (GigaSpeech)",
+        displayNameBn = "ইংরেজি স্ট্রিমিং (GigaSpeech)",
+        // Repacked INT8-only tarball: 57 MB (SHA-256: 0cbb2339dbbd850581c5f66ae0a36b73250f8fb81907e51622d797af1decfaf4).
+        downloadUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-en-2023-06-26.tar.bz2",
+        approxSizeMb = 297,
     )
 
     fun specForLanguage(languageTag: String): SherpaOnnxPackSpec =
