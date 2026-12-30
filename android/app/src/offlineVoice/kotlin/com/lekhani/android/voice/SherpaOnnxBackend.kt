@@ -40,7 +40,8 @@ import kotlin.math.sqrt
  */
 internal class SherpaOnnxBackend(
     private val onReady: () -> Unit,
-    private val onPartial: (String, Float) -> Unit,
+    private val onRms: (Float) -> Unit,
+    private val onPartial: (String) -> Unit,
     private val onUtterance: (String) -> Unit,
     private val onFinal: (String) -> Unit,
     private val onError: (String) -> Unit,
@@ -60,6 +61,19 @@ internal class SherpaOnnxBackend(
     private var latestRms: Float = 0f
 
     fun isLinked(): Boolean = true
+
+    /** Speculatively loads the recognizer off the main thread so the first tap feels instant. */
+    fun prewarm(modelDir: File) {
+        synchronized(recLock) {
+            if (recognizer != null && loadedDirPath == modelDir.absolutePath) return
+        }
+        Thread({
+            runCatching { ensureRecognizer(modelDir) }
+        }, "lekhani-sherpa-prewarm").apply {
+            isDaemon = true
+            start()
+        }
+    }
 
     private fun pickModelFile(dir: File, prefix: String): File? {
         val files = dir.listFiles().orEmpty()
@@ -174,6 +188,7 @@ internal class SherpaOnnxBackend(
                 val shortBuf = ShortArray(CHUNK_SAMPLES)
                 var softGain = INITIAL_SOFT_GAIN
                 var lastRmsEmitMs = 0L
+                var lastSpeechActivityMs = SystemClock.uptimeMillis()
 
                 while (isRecording.get() && sessionGen.get() == myGen) {
                     val read = recorder.read(shortBuf, 0, shortBuf.size)
@@ -190,8 +205,12 @@ internal class SherpaOnnxBackend(
                     }
                     val rmsRaw = sqrt(sumSqRaw / read).toFloat()
 
+                    val nowMs = SystemClock.uptimeMillis()
                     // Only adapt gain upward when speech energy is above noise floor; pull back fast on peaks.
                     if (rmsRaw > NOISE_FLOOR_RMS) {
+                        if (rmsRaw > SPEECH_ACTIVITY_RMS) {
+                            lastSpeechActivityMs = nowMs
+                        }
                         val desiredGain = (TARGET_SPEECH_RMS / rmsRaw).coerceIn(MIN_SOFT_GAIN, MAX_SOFT_GAIN)
                         val alpha = if (desiredGain < softGain) 0.25f else 0.06f
                         softGain += (desiredGain - softGain) * alpha
@@ -214,10 +233,15 @@ internal class SherpaOnnxBackend(
                     val rmsVisual = (sqrt(sumSqOut / read).toFloat() * VISUAL_RMS_BOOST).coerceIn(0f, 1f)
                     latestRms = rmsVisual
 
-                    val nowMs = SystemClock.uptimeMillis()
                     if (sessionGen.get() == myGen && nowMs - lastRmsEmitMs >= RMS_EMIT_INTERVAL_MS) {
                         lastRmsEmitMs = nowMs
-                        onPartial(latestPartial, rmsVisual)
+                        onRms(rmsVisual)
+                    }
+
+                    // Gentle 30s pure-silence safety auto-stop so the mic never stays open indefinitely.
+                    if (nowMs - lastSpeechActivityMs >= IDLE_SILENCE_AUTO_STOP_MS) {
+                        isRecording.set(false)
+                        break
                     }
                 }
             } catch (e: Exception) {
@@ -277,7 +301,7 @@ internal class SherpaOnnxBackend(
                         lastText = text
                         latestPartial = text
                         if (sessionGen.get() == myGen) {
-                            onPartial(text, latestRms)
+                            onPartial(text)
                         }
                     }
 
@@ -355,6 +379,8 @@ internal class SherpaOnnxBackend(
         private const val MIN_SOFT_GAIN = 1.0f
         private const val MAX_SOFT_GAIN = 6.0f
         private const val NOISE_FLOOR_RMS = 0.008f
+        private const val SPEECH_ACTIVITY_RMS = 0.015f
+        private const val IDLE_SILENCE_AUTO_STOP_MS = 30_000L
         private const val TARGET_SPEECH_RMS = 0.14f
         private const val PEAK_LIMIT = 0.92f
         private const val VISUAL_RMS_BOOST = 2.4f

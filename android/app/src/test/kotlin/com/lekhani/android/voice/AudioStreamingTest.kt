@@ -86,4 +86,35 @@ class AudioStreamingTest {
             SherpaOnnxAsrEngine.normalizeTranscript("আমি বাংলায় কথা বলছি", "bn-BD"),
         )
     }
+
+    @Test
+    fun `voice post processor handles sentence caps and spoken punctuation`() {
+        assertEquals(
+            "Hello world, I'm here. Are you ready?",
+            VoiceTextPostProcessor.normalize(
+                raw = "HELLO WORLD COMMA I'M HERE PERIOD ARE YOU READY QUESTION MARK",
+                languageTag = "en-US",
+                contextBefore = "",
+                applySpokenPunctuation = true,
+            ),
+        )
+        assertEquals(
+            "and then I left!",
+            VoiceTextPostProcessor.normalize(
+                raw = "AND THEN I LEFT EXCLAMATION MARK",
+                languageTag = "en-US",
+                contextBefore = "I arrived ",
+                applySpokenPunctuation = true,
+            ),
+        )
+        assertEquals(
+            "আমি ভালো আছি। তুমি কেমন আছো?",
+            VoiceTextPostProcessor.normalize(
+                raw = "আমি ভালো আছি দাঁড়ি তুমি কেমন আছো প্রশ্নবোধক",
+                languageTag = "bn-BD",
+                contextBefore = "",
+                applySpokenPunctuation = true,
+            ),
+        )
+    }
 }

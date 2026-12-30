@@ -37,8 +37,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,6 +77,7 @@ fun VoiceWaveformOverlay(
     onDone: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
+    rmsLevelFlow: StateFlow<Float>? = null,
     isEnglish: Boolean = false,
     languageBadge: String = "BN",
     theme: KeyboardTheme? = null,
@@ -187,7 +191,8 @@ fun VoiceWaveformOverlay(
                             )
                         }
                         AudioWaveformBars(
-                            rmsLevel = current.rmsLevel,
+                            fallbackRmsLevel = current.rmsLevel,
+                            rmsLevelFlow = rmsLevelFlow,
                             wavePhaseProvider = { wavePhaseState.value },
                             accentColor = accentColor,
                         )
@@ -434,15 +439,32 @@ fun VoiceWaveformOverlay(
 }
 
 @Composable
-private fun AudioWaveformBars(rmsLevel: Float, wavePhaseProvider: () -> Float, accentColor: Color) {
+private fun AudioWaveformBars(
+    fallbackRmsLevel: Float,
+    rmsLevelFlow: StateFlow<Float>?,
+    wavePhaseProvider: () -> Float,
+    accentColor: Color,
+) {
     val barCount = 9
-    // Single Canvas draw pass reads wavePhaseProvider inside draw scope (zero recomposition per frame).
+    // Keep rmsLevel in a MutableFloatState unread during composition so 20Hz audio energy updates
+    // only invalidate the Canvas draw phase (zero Compose tree recomposition).
+    val rmsState = remember { mutableFloatStateOf(fallbackRmsLevel) }
+    LaunchedEffect(rmsLevelFlow, fallbackRmsLevel) {
+        if (rmsLevelFlow == null) {
+            rmsState.floatValue = fallbackRmsLevel
+        } else {
+            rmsLevelFlow.collect { level ->
+                rmsState.floatValue = level
+            }
+        }
+    }
     Canvas(
         modifier = Modifier
             .width(36.dp)
             .height(20.dp),
     ) {
         val wavePhase = wavePhaseProvider()
+        val rmsLevel = rmsState.floatValue
         val barWidthPx = 2.2.dp.toPx()
         val gapPx = 2.dp.toPx()
         val totalWidth = barCount * barWidthPx + (barCount - 1) * gapPx

@@ -7,12 +7,15 @@ import java.io.File
  */
 internal class SherpaOnnxBackend(
     private val onReady: () -> Unit,
-    private val onPartial: (String, Float) -> Unit,
+    private val onRms: (Float) -> Unit,
+    private val onPartial: (String) -> Unit,
     private val onUtterance: (String) -> Unit,
     private val onFinal: (String) -> Unit,
     private val onError: (String) -> Unit,
 ) {
     fun isLinked(): Boolean = false
+
+    fun prewarm(modelDir: File) = Unit
 
     fun start(modelDir: File, languageTag: String): Boolean = false
 

@@ -1,5 +1,6 @@
 package com.lekhani.android.voice
 
+import android.app.ActivityManager
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -15,11 +16,13 @@ import kotlinx.coroutines.flow.asStateFlow
  *
  * Flavor split:
  * - `standard`: stub [SherpaOnnxBackend] (0 MB extra APK bloat).
- * - `offlineVoice`: real `OnlineRecognizer` + `AudioRecord` streaming backend.
+ * - `offlineVoice`: real dual-thread `OnlineRecognizer` + `AudioRecord` streaming backend.
  *
- * Memory Hygiene (AGENTS.md):
- * - Ephemeral acoustic weights are auto-released after [IDLE_UNLOAD_TIMEOUT_MS] (30s)
- *   so active typing stays strictly within the < 55 MB Private Dirty RAM budget.
+ * Performance & UX:
+ * - `rmsLevelFlow` is separated from `state` so 20 Hz waveform animation never recomposes text/pill.
+ * - Continuous multi-sentence dictation with 30s pure-silence safety auto-stop.
+ * - Flush-preserving `switchLanguage()` so toggling BN <-> EN never drops in-flight speech.
+ * - Device-adaptive idle unload (90s normal / 20s low-RAM).
  */
 enum class VoiceEarcon { START, STOP, ERROR }
 
@@ -27,6 +30,7 @@ class SherpaOnnxAsrEngine(
     private val context: Context,
     var languageTag: String = "bn-BD",
     private val isEnglishUi: Boolean = false,
+    private val contextProvider: (() -> CharSequence)? = null,
     private val onResult: ((String) -> Unit)? = null,
     private val onEarcon: ((VoiceEarcon) -> Unit)? = null,
 ) : OfflineAsrEngine {
@@ -34,6 +38,9 @@ class SherpaOnnxAsrEngine(
     private val mainHandler = Handler(Looper.getMainLooper())
     private val _state = MutableStateFlow<VoiceTypingState>(VoiceTypingState.Idle)
     override val state: StateFlow<VoiceTypingState> = _state.asStateFlow()
+
+    private val _rmsLevel = MutableStateFlow(0f)
+    val rmsLevelFlow: StateFlow<Float> = _rmsLevel.asStateFlow()
 
     private val backend = SherpaOnnxBackend(
         onReady = {
@@ -44,28 +51,53 @@ class SherpaOnnxAsrEngine(
                 }
             }
         },
-        onPartial = { text, rms ->
-            val normalized = normalizeTranscript(text, languageTag)
+        onRms = { rms ->
+            // Direct MutableStateFlow update avoids Posting Listening copies and Compose recomposition.
+            _rmsLevel.value = rms
+        },
+        onPartial = { text ->
+            val ctx = contextProvider?.invoke() ?: ""
+            val normalized = VoiceTextPostProcessor.normalize(
+                raw = text,
+                languageTag = languageTag,
+                contextBefore = ctx,
+                applySpokenPunctuation = false,
+            )
             mainHandler.post {
-                if (_state.value is VoiceTypingState.Listening) {
-                    _state.value = VoiceTypingState.Listening(rmsLevel = rms, partialTranscript = normalized)
+                val cur = _state.value
+                if (cur is VoiceTypingState.Listening && cur.partialTranscript != normalized) {
+                    _state.value = cur.copy(partialTranscript = normalized)
                 }
             }
         },
         onUtterance = { phrase ->
-            val normalized = normalizeTranscript(phrase, languageTag)
+            val ctx = contextProvider?.invoke() ?: ""
+            val normalized = VoiceTextPostProcessor.normalize(
+                raw = phrase,
+                languageTag = languageTag,
+                contextBefore = ctx,
+                applySpokenPunctuation = true,
+            )
             if (normalized.isNotEmpty()) {
                 mainHandler.post {
                     onResult?.invoke(normalized)
-                    if (_state.value is VoiceTypingState.Listening) {
-                        _state.value = VoiceTypingState.Listening(rmsLevel = 0f, partialTranscript = "")
+                    val cur = _state.value
+                    if (cur is VoiceTypingState.Listening) {
+                        _state.value = cur.copy(partialTranscript = "")
                     }
                 }
             }
         },
         onFinal = { finalText ->
-            val normalized = normalizeTranscript(finalText, languageTag)
+            val ctx = contextProvider?.invoke() ?: ""
+            val normalized = VoiceTextPostProcessor.normalize(
+                raw = finalText,
+                languageTag = languageTag,
+                contextBefore = ctx,
+                applySpokenPunctuation = true,
+            )
             mainHandler.post {
+                _rmsLevel.value = 0f
                 scheduleIdleUnload()
                 if (normalized.isNotEmpty()) {
                     onResult?.invoke(normalized)
@@ -77,12 +109,13 @@ class SherpaOnnxAsrEngine(
                         if (_state.value is VoiceTypingState.Completed) {
                             _state.value = VoiceTypingState.Idle
                         }
-                    }, 400L)
+                    }, 300L)
                 }
             }
         },
         onError = { msg ->
             mainHandler.post {
+                _rmsLevel.value = 0f
                 scheduleIdleUnload()
                 onEarcon?.invoke(VoiceEarcon.ERROR)
                 _state.value = VoiceTypingState.Error(msg)
@@ -98,6 +131,41 @@ class SherpaOnnxAsrEngine(
         backend.isLinked() && SherpaOnnxPackManager.isPackInstalled(context, languageTag)
 
     fun isRuntimeLinked(): Boolean = backend.isLinked()
+
+    /** Speculatively loads the active model on non-low-RAM devices so the first mic tap is instant. */
+    fun prewarmIfReady() {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        if (am?.isLowRamDevice == true) return
+        if (!isModelReady()) return
+        val dir = SherpaOnnxPackManager.getPackDir(context, languageTag)
+        backend.prewarm(dir)
+    }
+
+    /** Flushes any in-flight partial transcript before swapping to [newLanguageTag]. */
+    fun switchLanguage(newLanguageTag: String) {
+        val previousTag = languageTag
+        val pending = backend.stop()
+        if (pending.isNotBlank()) {
+            val ctx = contextProvider?.invoke() ?: ""
+            val normalized = VoiceTextPostProcessor.normalize(
+                raw = pending,
+                languageTag = previousTag,
+                contextBefore = ctx,
+                applySpokenPunctuation = true,
+            )
+            if (normalized.isNotEmpty()) {
+                mainHandler.post { onResult?.invoke(normalized) }
+            }
+        }
+        backend.cancel()
+        languageTag = newLanguageTag
+        if (isModelReady()) {
+            startListening()
+        } else {
+            _rmsLevel.value = 0f
+            _state.value = VoiceTypingState.Idle
+        }
+    }
 
     override fun startListening() {
         mainHandler.removeCallbacks(idleUnloadRunnable)
@@ -121,6 +189,7 @@ class SherpaOnnxAsrEngine(
             return
         }
         val dir = SherpaOnnxPackManager.getPackDir(context, languageTag)
+        _rmsLevel.value = 0f
         _state.value = VoiceTypingState.Processing(partialTranscript = "")
         val ok = backend.start(dir, languageTag)
         if (!ok) {
@@ -129,8 +198,15 @@ class SherpaOnnxAsrEngine(
     }
 
     override fun stopListening(): String {
-        val text = normalizeTranscript(backend.stop(), languageTag)
+        val ctx = contextProvider?.invoke() ?: ""
+        val text = VoiceTextPostProcessor.normalize(
+            raw = backend.stop(),
+            languageTag = languageTag,
+            contextBefore = ctx,
+            applySpokenPunctuation = true,
+        )
         val wasListening = _state.value is VoiceTypingState.Listening || _state.value is VoiceTypingState.Processing
+        _rmsLevel.value = 0f
         scheduleIdleUnload()
         _state.value = VoiceTypingState.Idle
         if (wasListening) {
@@ -141,6 +217,7 @@ class SherpaOnnxAsrEngine(
 
     override fun cancel() {
         backend.cancel()
+        _rmsLevel.value = 0f
         scheduleIdleUnload()
         _state.value = VoiceTypingState.Idle
     }
@@ -148,12 +225,13 @@ class SherpaOnnxAsrEngine(
     override fun release() {
         mainHandler.removeCallbacks(idleUnloadRunnable)
         backend.release()
+        _rmsLevel.value = 0f
         _state.value = VoiceTypingState.Idle
     }
 
     private fun scheduleIdleUnload() {
         mainHandler.removeCallbacks(idleUnloadRunnable)
-        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         val timeoutMs = if (am?.isLowRamDevice == true) {
             IDLE_UNLOAD_LOW_RAM_MS
         } else {
@@ -166,22 +244,12 @@ class SherpaOnnxAsrEngine(
         const val IDLE_UNLOAD_TIMEOUT_MS = 90_000L
         const val IDLE_UNLOAD_LOW_RAM_MS = 20_000L
 
-        private val ENGLISH_PRONOUN_I_REGEX = Regex("""\bi(?=('m|'ve|'ll|'d)\b|\b)""")
-        private val MULTI_SPACE_REGEX = Regex("""\s{2,}""")
-
-        /**
-         * Normalizes Sherpa-ONNX transcripts.
-         * Official `k2-fsa` English Zipformer models emit ALL-CAPS BPE tokens (LibriSpeech style);
-         * convert those to natural lowercase while preserving standalone pronoun `I` and contractions.
-         */
-        internal fun normalizeTranscript(raw: String, languageTag: String): String {
-            val cleaned = raw.trim().replace(MULTI_SPACE_REGEX, " ")
-            if (cleaned.isEmpty() || !languageTag.startsWith("en")) return cleaned
-            val hasLetter = cleaned.any { it.isLetter() }
-            val hasLowerAscii = cleaned.any { it in 'a'..'z' }
-            if (!hasLetter || hasLowerAscii) return cleaned
-            val lowered = cleaned.lowercase(java.util.Locale.ROOT)
-            return ENGLISH_PRONOUN_I_REGEX.replace(lowered, "I")
-        }
+        internal fun normalizeTranscript(raw: String, languageTag: String): String =
+            VoiceTextPostProcessor.normalize(
+                raw = raw,
+                languageTag = languageTag,
+                contextBefore = "a ",
+                applySpokenPunctuation = false,
+            )
     }
 }

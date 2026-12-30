@@ -263,10 +263,18 @@ class LekhaniInputMethodService : InputMethodService() {
         com.lekhani.android.voice.SystemVoiceAsrEngine(
             context = this,
             languageTag = if (activeLayoutFast() == LekhaniLayoutType.ENGLISH) "en-US" else "bn-BD",
+            contextProvider = { cachedSurroundingContext },
             onResult = { finalTranscript ->
                 serviceScope.launch(Dispatchers.Main) {
                     commitVoiceTranscript(finalTranscript)
                     updateCandidatesVisibility()
+                }
+            },
+            onEarcon = { cue ->
+                when (cue) {
+                    com.lekhani.android.voice.VoiceEarcon.START -> feedbackManager.playVoiceStart()
+                    com.lekhani.android.voice.VoiceEarcon.STOP -> feedbackManager.playVoiceStop()
+                    com.lekhani.android.voice.VoiceEarcon.ERROR -> feedbackManager.playVoiceError()
                 }
             },
         )
@@ -279,6 +287,7 @@ class LekhaniInputMethodService : InputMethodService() {
             context = this,
             languageTag = if (activeLayoutFast() == LekhaniLayoutType.ENGLISH) "en-US" else "bn-BD",
             isEnglishUi = keyboardPrefs.uiLanguage == "en",
+            contextProvider = { cachedSurroundingContext },
             onResult = { finalTranscript ->
                 serviceScope.launch(Dispatchers.Main) {
                     commitVoiceTranscript(finalTranscript)
@@ -297,6 +306,8 @@ class LekhaniInputMethodService : InputMethodService() {
     private val sherpaAsrEngine: com.lekhani.android.voice.SherpaOnnxAsrEngine by sherpaAsrEngineLazy
     @Volatile private var useSherpaForVoice: Boolean = false
     private val _activeVoiceStateFlow = MutableStateFlow<VoiceTypingState>(VoiceTypingState.Idle)
+    private val _activeVoiceRmsFlow = MutableStateFlow(0f)
+    private var voiceComposingActive: Boolean = false
 
     private val _isVoiceOverlayVisibleFlow = MutableStateFlow(false)
     private val _voiceLangBadgeFlow = MutableStateFlow("BN")
@@ -305,31 +316,72 @@ class LekhaniInputMethodService : InputMethodService() {
         serviceScope.launch {
             voiceAsrEngine.state.collect { st ->
                 if (!useSherpaForVoice) {
-                    _activeVoiceStateFlow.value = st
-                    val visible = st is VoiceTypingState.Listening ||
-                        st is VoiceTypingState.Processing ||
-                        st is VoiceTypingState.Error
-                    if (_isVoiceOverlayVisibleFlow.value != visible) {
-                        _isVoiceOverlayVisibleFlow.value = visible
-                        withContext(Dispatchers.Main) { updateCandidatesVisibility() }
-                    }
+                    handleObservedVoiceState(st)
                 }
+            }
+        }
+        serviceScope.launch {
+            voiceAsrEngine.rmsLevelFlow.collect { rms ->
+                if (!useSherpaForVoice) _activeVoiceRmsFlow.value = rms
             }
         }
         serviceScope.launch {
             sherpaAsrEngine.state.collect { st ->
                 if (useSherpaForVoice) {
-                    _activeVoiceStateFlow.value = st
-                    val visible = st is VoiceTypingState.Listening ||
-                        st is VoiceTypingState.Processing ||
-                        st is VoiceTypingState.Error
-                    if (_isVoiceOverlayVisibleFlow.value != visible) {
-                        _isVoiceOverlayVisibleFlow.value = visible
-                        withContext(Dispatchers.Main) { updateCandidatesVisibility() }
-                    }
+                    handleObservedVoiceState(st)
                 }
             }
         }
+        serviceScope.launch {
+            sherpaAsrEngine.rmsLevelFlow.collect { rms ->
+                if (useSherpaForVoice) _activeVoiceRmsFlow.value = rms
+            }
+        }
+    }
+
+    private suspend fun handleObservedVoiceState(st: VoiceTypingState) {
+        _activeVoiceStateFlow.value = st
+        val visible = st is VoiceTypingState.Listening ||
+            st is VoiceTypingState.Processing ||
+            st is VoiceTypingState.Error
+        if (st is VoiceTypingState.Listening) {
+            withContext(Dispatchers.Main) { updateVoiceComposingPreview(st.partialTranscript) }
+        } else if (st is VoiceTypingState.Idle || st is VoiceTypingState.Error) {
+            withContext(Dispatchers.Main) { clearVoiceComposingPreview() }
+        }
+        if (_isVoiceOverlayVisibleFlow.value != visible) {
+            _isVoiceOverlayVisibleFlow.value = visible
+            withContext(Dispatchers.Main) { updateCandidatesVisibility() }
+        }
+    }
+
+    private fun updateVoiceComposingPreview(partial: String) {
+        if (isCurrentFieldPrivate || isCurrentFieldLearningFrozen) return
+        val ic = currentInputConnection ?: return
+        val cleaned = partial.trim()
+        if (cleaned.isEmpty()) {
+            clearVoiceComposingPreview()
+            return
+        }
+        val prevChar = cachedSurroundingContext.lastOrNull()
+        val needsLeadingSpace = prevChar != null &&
+            !prevChar.isWhitespace() &&
+            prevChar !in charArrayOf('(', '[', '{', '"', '\'', '“', '‘', '\n', '\r')
+        val preview = if (needsLeadingSpace) " $cleaned" else cleaned
+        lastComposingMutationTimeMs = android.os.SystemClock.uptimeMillis()
+        voiceComposingActive = true
+        setComposingTextSafe(ic, preview)
+    }
+
+    private fun clearVoiceComposingPreview() {
+        if (!voiceComposingActive) return
+        voiceComposingActive = false
+        val ic = currentInputConnection ?: return
+        lastComposingMutationTimeMs = android.os.SystemClock.uptimeMillis()
+        ic.setComposingText("", 1)
+        ic.finishComposingText()
+        preeditShadow = ""
+        composingCursorTrusted = false
     }
 
     // ── Input modes & auxiliary views (Phase 6) ──────────────────────────────
@@ -1489,11 +1541,13 @@ class LekhaniInputMethodService : InputMethodService() {
 
                     VoiceWaveformOverlay(
                         voiceStateFlow = _activeVoiceStateFlow,
+                        rmsLevelFlow = _activeVoiceRmsFlow,
                         isEnglish = keyboardPrefs.uiLanguage == "en",
                         languageBadge = voiceLangBadge,
                         theme = currentTheme,
                         onDone = {
                             _activeVoiceStateFlow.value = VoiceTypingState.Idle
+                            _activeVoiceRmsFlow.value = 0f
                             _isVoiceOverlayVisibleFlow.value = false
                             if (useSherpaForVoice && sherpaAsrEngineLazy.isInitialized()) {
                                 sherpaAsrEngine.stopListening()
@@ -1503,7 +1557,9 @@ class LekhaniInputMethodService : InputMethodService() {
                             updateCandidatesVisibility()
                         },
                         onCancel = {
+                            clearVoiceComposingPreview()
                             _activeVoiceStateFlow.value = VoiceTypingState.Idle
+                            _activeVoiceRmsFlow.value = 0f
                             _isVoiceOverlayVisibleFlow.value = false
                             if (useSherpaForVoice && sherpaAsrEngineLazy.isInitialized()) {
                                 sherpaAsrEngine.cancel()
@@ -1516,6 +1572,7 @@ class LekhaniInputMethodService : InputMethodService() {
                             startVoiceTyping()
                         },
                         onLanguageToggle = {
+                            clearVoiceComposingPreview()
                             val curTag = if (useSherpaForVoice && sherpaAsrEngineLazy.isInitialized()) {
                                 sherpaAsrEngine.languageTag
                             } else {
@@ -1524,10 +1581,8 @@ class LekhaniInputMethodService : InputMethodService() {
                             val nextTag = if (curTag.startsWith("en")) "bn-BD" else "en-US"
                             _voiceLangBadgeFlow.value = if (nextTag.startsWith("en")) "EN" else "BN"
                             if (useSherpaForVoice && sherpaAsrEngineLazy.isInitialized()) {
-                                sherpaAsrEngine.languageTag = nextTag
-                                if (sherpaAsrEngine.isModelReady()) {
-                                    sherpaAsrEngine.startListening()
-                                } else {
+                                sherpaAsrEngine.switchLanguage(nextTag)
+                                if (!sherpaAsrEngine.isModelReady()) {
                                     useSherpaForVoice = false
                                     voiceAsrEngine.switchLanguage(nextTag)
                                 }
@@ -5450,8 +5505,15 @@ class LekhaniInputMethodService : InputMethodService() {
 
     private fun commitVoiceTranscript(transcript: String) {
         val cleaned = transcript.trim().replace(Regex("\\s{2,}"), " ")
-        if (cleaned.isBlank()) return
-        finalizeComposingTextBeforeOverlay()
+        if (cleaned.isBlank()) {
+            clearVoiceComposingPreview()
+            return
+        }
+        val hadVoiceComposing = voiceComposingActive
+        voiceComposingActive = false
+        if (!hadVoiceComposing) {
+            finalizeComposingTextBeforeOverlay()
+        }
         val prevChar = cachedSurroundingContext.lastOrNull()
         val needsLeadingSpace = prevChar != null &&
             !prevChar.isWhitespace() &&
@@ -5459,6 +5521,8 @@ class LekhaniInputMethodService : InputMethodService() {
         val toCommit = if (needsLeadingSpace) " $cleaned" else cleaned
         lastComposingMutationTimeMs = android.os.SystemClock.uptimeMillis()
         currentInputConnection?.commitText(toCommit, 1)
+        preeditShadow = ""
+        composingCursorTrusted = false
         if (!isCurrentFieldPrivate) {
             undoController.setUndo(UndoInfo(originalText = "", committedText = toCommit))
         }

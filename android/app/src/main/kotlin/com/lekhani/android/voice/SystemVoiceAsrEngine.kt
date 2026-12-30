@@ -40,12 +40,17 @@ class SystemVoiceAsrEngine(
     var mode: VoiceRecognitionMode = VoiceRecognitionMode.AUTO_FALLBACK,
     var autoPunctuation: Boolean = true,
     var isEnglishUi: Boolean = true,
+    private val contextProvider: (() -> CharSequence)? = null,
     private val onResult: ((String) -> Unit)? = null,
+    private val onEarcon: ((VoiceEarcon) -> Unit)? = null,
 ) : OfflineAsrEngine {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val _state = MutableStateFlow<VoiceTypingState>(VoiceTypingState.Idle)
     override val state: StateFlow<VoiceTypingState> = _state.asStateFlow()
+
+    private val _rmsLevel = MutableStateFlow(0f)
+    val rmsLevelFlow: StateFlow<Float> = _rmsLevel.asStateFlow()
 
     private var recognizer: SpeechRecognizer? = null
     private var lastTranscript: String = ""
@@ -133,12 +138,8 @@ class SystemVoiceAsrEngine(
             // Commit any partial utterance before switching language
             val pending = lastPartialTranscript.trim()
             if (pending.isNotEmpty()) {
-                val out = if (autoPunctuation && previousTag.startsWith("bn")) {
-                    runCatching { audioProcessor.restorePunctuation(pending) }.getOrDefault(pending)
-                } else {
-                    pending
-                }
-                onResult?.invoke(out)
+                val out = formatFinalTranscript(pending, previousTag)
+                if (out.isNotEmpty()) onResult?.invoke(out)
             }
             lastPartialTranscript = ""
             consecutiveSilentRetries = 0
@@ -189,12 +190,15 @@ class SystemVoiceAsrEngine(
                 putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             }
         }
+        _rmsLevel.value = 0f
         _state.value = VoiceTypingState.Listening(rmsLevel = 0f, partialTranscript = "")
         mainHandler.postDelayed(maxSessionWatchdog, MAX_SESSION_MS)
         try {
             sr.startListening(intent)
+            onEarcon?.invoke(VoiceEarcon.START)
         } catch (_: Exception) {
             clearWatchdogs()
+            onEarcon?.invoke(VoiceEarcon.ERROR)
             _state.value = VoiceTypingState.Error("Could not start voice recognition")
             cancelInternal()
         }
@@ -267,22 +271,30 @@ class SystemVoiceAsrEngine(
         mainHandler.postDelayed(finalizingWatchdog, FINALIZING_WATCHDOG_MS)
     }
 
+    private fun formatFinalTranscript(rawText: String, langTag: String): String {
+        val ctx = contextProvider?.invoke() ?: ""
+        val normalized = VoiceTextPostProcessor.normalize(
+            raw = rawText,
+            languageTag = langTag,
+            contextBefore = ctx,
+            applySpokenPunctuation = true,
+        )
+        if (normalized.isEmpty()) return ""
+        return if (autoPunctuation && langTag.startsWith("bn")) {
+            runCatching { audioProcessor.restorePunctuation(normalized) }.getOrDefault(normalized)
+        } else {
+            normalized
+        }
+    }
+
     private fun finalizeSession(rawText: String) {
         if (hasFinalizedThisSession) return
         hasFinalizedThisSession = true
         sessionGen += 1L
-        val trimmed = rawText.trim()
-        val finalOutput = if (trimmed.isNotEmpty()) {
-            if (autoPunctuation && languageTag.startsWith("bn")) {
-                runCatching { audioProcessor.restorePunctuation(trimmed) }.getOrDefault(trimmed)
-            } else {
-                trimmed
-            }
-        } else {
-            ""
-        }
+        val finalOutput = formatFinalTranscript(rawText, languageTag)
         lastTranscript = finalOutput
         lastPartialTranscript = ""
+        _rmsLevel.value = 0f
         cancelInternal()
         if (finalOutput.isNotEmpty()) {
             lastSpeechActivityMs = System.currentTimeMillis()
@@ -293,6 +305,7 @@ class SystemVoiceAsrEngine(
             _state.value = VoiceTypingState.Listening(rmsLevel = 0f, partialTranscript = "")
             mainHandler.postDelayed(restartRunnable, CONTINUOUS_RESTART_DELAY_MS)
         } else {
+            onEarcon?.invoke(VoiceEarcon.STOP)
             usingFallbackThisSession = false
             _state.value = VoiceTypingState.Idle
         }
@@ -331,10 +344,8 @@ class SystemVoiceAsrEngine(
         override fun onRmsChanged(rmsdB: Float) {
             if (isStale()) return
             val normalized = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f)
-            val cur = _state.value
-            if (cur is VoiceTypingState.Listening) {
-                _state.value = cur.copy(rmsLevel = normalized)
-            }
+            // Direct MutableStateFlow update avoids recomposing the entire VoiceWaveformOverlay tree.
+            _rmsLevel.value = normalized
         }
 
         override fun onBufferReceived(buffer: ByteArray?) = Unit
@@ -445,11 +456,23 @@ class SystemVoiceAsrEngine(
             if (partial.isNotEmpty()) {
                 lastSpeechActivityMs = System.currentTimeMillis()
                 consecutiveSilentRetries = 0
+                if (partial == lastPartialTranscript) return
                 lastPartialTranscript = partial
+                val ctx = contextProvider?.invoke() ?: ""
+                val preview = VoiceTextPostProcessor.normalize(
+                    raw = partial,
+                    languageTag = languageTag,
+                    contextBefore = ctx,
+                    applySpokenPunctuation = false,
+                )
                 val cur = _state.value
                 when (cur) {
-                    is VoiceTypingState.Listening -> _state.value = cur.copy(partialTranscript = partial)
-                    is VoiceTypingState.Processing -> _state.value = cur.copy(partialTranscript = partial)
+                    is VoiceTypingState.Listening -> if (cur.partialTranscript != preview) {
+                        _state.value = cur.copy(partialTranscript = preview)
+                    }
+                    is VoiceTypingState.Processing -> if (cur.partialTranscript != preview) {
+                        _state.value = cur.copy(partialTranscript = preview)
+                    }
                     else -> Unit
                 }
             }
