@@ -491,131 +491,196 @@ internal fun PreferencesAudioAndMiscSection(
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
                 )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = if (isEnglish) "Offline Packs" else "অফলাইন প্যাক",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    if (voiceMode == KeyboardPreferences.VoiceRecognitionMode.SYSTEM_DEFAULT) {
-                        Text(
-                            text = if (isEnglish) "Not used in System mode" else "সিস্টেম মোডে ব্যবহৃত নয়",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                val isOfflineVoiceFlavor = com.lekhani.android.BuildConfig.FLAVOR.equals("offlineVoice", ignoreCase = true)
+                if (!isOfflineVoiceFlavor) {
+                    val companionInstalled = remember {
+                        com.lekhani.android.voice.SystemVoiceAsrEngine.isLekhaniVoiceCompanionInstalled(context)
                     }
-                }
-                val dlScope = androidx.compose.runtime.rememberCoroutineScope()
-                listOf(
-                    Triple(
-                        com.lekhani.android.voice.SherpaOnnxPackManager.BENGALI_PACK,
-                        "Bengali",
-                        "বাংলা",
-                    ),
-                    Triple(
-                        com.lekhani.android.voice.SherpaOnnxPackManager.ENGLISH_PACK,
-                        "English",
-                        "ইংরেজি",
-                    ),
-                ).forEach { (spec, labelEn, labelBn) ->
-                    var installed by remember(spec.packId) {
-                        mutableStateOf(
-                            com.lekhani.android.voice.SherpaOnnxPackManager.isPackInstalled(context, spec.languageTag)
-                        )
-                    }
-                    var downloading by remember(spec.packId) { mutableStateOf(false) }
-                    var progress by remember(spec.packId) { mutableFloatStateOf(0f) }
-                    Column(
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                Text(
-                                    text = if (isEnglish) labelEn else labelBn,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = when {
-                                        downloading -> "${(progress * 100).toInt()}%"
-                                        installed -> if (isEnglish) "Installed · ${spec.approxSizeMb} MB"
-                                                     else "ইনস্টল করা · ${spec.approxSizeMb} MB"
-                                        else -> "${spec.approxSizeMb} MB"
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (installed) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            if (installed) {
-                                TextButton(
-                                    onClick = {
-                                        com.lekhani.android.voice.SherpaOnnxPackManager.deletePack(context, spec.languageTag)
-                                        installed = false
-                                    },
-                                    colors = ButtonDefaults.textButtonColors(
-                                        contentColor = MaterialTheme.colorScheme.error
-                                    )
-                                ) {
-                                    Text(if (isEnglish) "Remove" else "মুছুন")
-                                }
-                            } else {
-                                FilledTonalButton(
-                                    enabled = !downloading,
-                                    onClick = {
-                                        downloading = true
-                                        progress = 0f
-                                        dlScope.launch {
-                                            val result = com.lekhani.android.voice.SherpaOnnxPackManager
-                                                .downloadAndInstallPack(context, spec.languageTag) { frac ->
-                                                    progress = frac
-                                                }
-                                            downloading = false
-                                            if (result.isSuccess) {
-                                                installed = true
-                                                android.widget.Toast.makeText(
-                                                    context,
-                                                    if (isEnglish) "Voice pack installed" else "ভয়েস প্যাক ইনস্টল হয়েছে",
-                                                    android.widget.Toast.LENGTH_SHORT
-                                                ).show()
-                                            } else {
-                                                android.widget.Toast.makeText(
-                                                    context,
-                                                    result.exceptionOrNull()?.message
-                                                        ?: if (isEnglish) "Download failed" else "ডাউনলোড ব্যর্থ হয়েছে",
-                                                    android.widget.Toast.LENGTH_SHORT
-                                                ).show()
-                                            }
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                text = "Lekhani Voice",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = if (companionInstalled) {
+                                    if (isEnglish) "Installed" else "ইনস্টল করা আছে"
+                                } else {
+                                    if (isEnglish) "Optional offline voice app" else "ঐচ্ছিক অফলাইন ভয়েস অ্যাপ"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (companionInstalled) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (companionInstalled) {
+                            FilledTonalButton(
+                                shape = RoundedCornerShape(10.dp),
+                                onClick = {
+                                    runCatching {
+                                        val intent = android.content.Intent().apply {
+                                            component = android.content.ComponentName(
+                                                "com.lekhani.voice",
+                                                "com.lekhani.voice.VoiceSettingsActivity",
+                                            )
+                                            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                                         }
-                                    },
-                                    shape = RoundedCornerShape(10.dp),
-                                ) {
-                                    Text(
-                                        text = if (downloading) {
-                                            if (isEnglish) "Downloading" else "ডাউনলোড"
-                                        } else {
-                                            if (isEnglish) "Download" else "ডাউনলোড"
-                                        },
-                                        maxLines = 1,
-                                    )
-                                }
+                                        context.startActivity(intent)
+                                    }
+                                },
+                            ) {
+                                Text(if (isEnglish) "Open" else "খুলুন", maxLines = 1)
+                            }
+                        } else {
+                            OutlinedButton(
+                                shape = RoundedCornerShape(10.dp),
+                                onClick = {
+                                    runCatching {
+                                        val intent = android.content.Intent(
+                                            android.content.Intent.ACTION_VIEW,
+                                            android.net.Uri.parse("https://github.com/sintaulsiam/lekhani-android/releases"),
+                                        ).apply { addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK) }
+                                        context.startActivity(intent)
+                                    }
+                                },
+                            ) {
+                                Text(if (isEnglish) "Get" else "ডাউনলোড", maxLines = 1)
                             }
                         }
-                        if (downloading) {
-                            androidx.compose.material3.LinearProgressIndicator(
-                                progress = { progress },
-                                modifier = Modifier.fillMaxWidth(),
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = if (isEnglish) "Offline Packs" else "অফলাইন প্যাক",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        if (voiceMode == KeyboardPreferences.VoiceRecognitionMode.SYSTEM_DEFAULT) {
+                            Text(
+                                text = if (isEnglish) "Not used in System mode" else "সিস্টেম মোডে ব্যবহৃত নয়",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        }
+                    }
+                    val dlScope = androidx.compose.runtime.rememberCoroutineScope()
+                    listOf(
+                        Triple(
+                            com.lekhani.android.voice.SherpaOnnxPackManager.BENGALI_PACK,
+                            "Bengali",
+                            "বাংলা",
+                        ),
+                        Triple(
+                            com.lekhani.android.voice.SherpaOnnxPackManager.ENGLISH_PACK,
+                            "English",
+                            "ইংরেজি",
+                        ),
+                    ).forEach { (spec, labelEn, labelBn) ->
+                        var installed by remember(spec.packId) {
+                            mutableStateOf(
+                                com.lekhani.android.voice.SherpaOnnxPackManager.isPackInstalled(context, spec.languageTag)
+                            )
+                        }
+                        var downloading by remember(spec.packId) { mutableStateOf(false) }
+                        var progress by remember(spec.packId) { mutableFloatStateOf(0f) }
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(
+                                        text = if (isEnglish) labelEn else labelBn,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = when {
+                                            downloading -> "${(progress * 100).toInt()}%"
+                                            installed -> if (isEnglish) "Installed · ${spec.approxSizeMb} MB"
+                                                         else "ইনস্টল করা · ${spec.approxSizeMb} MB"
+                                            else -> "${spec.approxSizeMb} MB"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (installed) MaterialTheme.colorScheme.primary
+                                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                if (installed) {
+                                    TextButton(
+                                        onClick = {
+                                            com.lekhani.android.voice.SherpaOnnxPackManager.deletePack(context, spec.languageTag)
+                                            installed = false
+                                        },
+                                        colors = ButtonDefaults.textButtonColors(
+                                            contentColor = MaterialTheme.colorScheme.error
+                                        )
+                                    ) {
+                                        Text(if (isEnglish) "Remove" else "মুছুন")
+                                    }
+                                } else {
+                                    FilledTonalButton(
+                                        enabled = !downloading,
+                                        onClick = {
+                                            downloading = true
+                                            progress = 0f
+                                            dlScope.launch {
+                                                val result = com.lekhani.android.voice.SherpaOnnxPackManager
+                                                    .downloadAndInstallPack(context, spec.languageTag) { frac ->
+                                                        progress = frac
+                                                    }
+                                                downloading = false
+                                                if (result.isSuccess) {
+                                                    installed = true
+                                                    android.widget.Toast.makeText(
+                                                        context,
+                                                        if (isEnglish) "Voice pack installed" else "ভয়েস প্যাক ইনস্টল হয়েছে",
+                                                        android.widget.Toast.LENGTH_SHORT
+                                                    ).show()
+                                                } else {
+                                                    android.widget.Toast.makeText(
+                                                        context,
+                                                        result.exceptionOrNull()?.message
+                                                            ?: if (isEnglish) "Download failed" else "ডাউনলোড ব্যর্থ হয়েছে",
+                                                        android.widget.Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                    ) {
+                                        Text(
+                                            text = if (downloading) {
+                                                if (isEnglish) "Downloading" else "ডাউনলোড"
+                                            } else {
+                                                if (isEnglish) "Download" else "ডাউনলোড"
+                                            },
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                            }
+                            if (downloading) {
+                                androidx.compose.material3.LinearProgressIndicator(
+                                    progress = { progress },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
                     }
                 }
