@@ -1312,18 +1312,18 @@ class KeyboardPreferences private constructor(context: Context) {
         const val SOUND_WOODBLOCK = "WOODBLOCK"
 
         val DEFAULT_TOOL_LIST = listOf(
-            ToolbarTool.VOICE,
-            ToolbarTool.CLIPBOARD,
-            ToolbarTool.NUMPAD,
             ToolbarTool.EMOJI,
+            ToolbarTool.CLIPBOARD,
             ToolbarTool.TEXT_EDITOR,
-            ToolbarTool.THEME,
             ToolbarTool.SETTINGS,
+            ToolbarTool.VOICE,
         )
 
         val DEFAULT_TOOLBAR = DEFAULT_TOOL_LIST.joinToString(",") { it.name }
 
         val DEFAULT_VAULT_LIST = listOf(
+            ToolbarTool.NUMPAD,
+            ToolbarTool.THEME,
             ToolbarTool.RESIZE,
             ToolbarTool.ONE_HANDED,
             ToolbarTool.FLOATING,
