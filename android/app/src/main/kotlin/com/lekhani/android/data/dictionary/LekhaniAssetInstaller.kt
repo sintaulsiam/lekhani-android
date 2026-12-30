@@ -39,6 +39,7 @@ object LekhaniAssetInstaller {
         "phonetic_overrides.bin", // 916 KB – Supervised overrides; binary always present
         // NOTE: phonetic_overrides.json (1.8 MB) is omitted — it is only a fallback
         //       when the .bin is absent, which never happens in production.
+        "bengali_spellfix.bin",   // 132 KB – Zero-copy LKSF v1 Bengali spelling suggestions
         // ── Lightweight data files ────────────────────────────────────────────
         "autocorrect.json",     //  72 KB  – Autocorrect rules (also embedded via include_bytes!)
         "suffix.json",          //  24 KB  – Morphological suffixes (also embedded via include_bytes!)
