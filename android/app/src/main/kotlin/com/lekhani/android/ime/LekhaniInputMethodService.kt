@@ -270,13 +270,6 @@ class LekhaniInputMethodService : InputMethodService() {
                     updateCandidatesVisibility()
                 }
             },
-            onEarcon = { cue ->
-                when (cue) {
-                    com.lekhani.android.voice.VoiceEarcon.START -> feedbackManager.playVoiceStart()
-                    com.lekhani.android.voice.VoiceEarcon.STOP -> feedbackManager.playVoiceStop()
-                    com.lekhani.android.voice.VoiceEarcon.ERROR -> feedbackManager.playVoiceError()
-                }
-            },
         )
     }
     private val voiceAsrEngine: com.lekhani.android.voice.SystemVoiceAsrEngine by voiceAsrEngineLazy
@@ -2757,9 +2750,10 @@ class LekhaniInputMethodService : InputMethodService() {
         _voiceLangBadgeFlow.value = if (desiredLang.startsWith("en")) "EN" else "BN"
         ensureVoiceObserverStarted()
 
-        // Prefer downloaded Sherpa-ONNX streaming model when available (offlineVoice flavor + pack installed).
+        // Prefer Sherpa-ONNX unless the user explicitly selected SYSTEM_DEFAULT in Preferences.
+        val allowSherpa = keyboardPrefs.voiceRecognitionMode != KeyboardPreferences.VoiceRecognitionMode.SYSTEM_DEFAULT
         sherpaAsrEngine.languageTag = desiredLang
-        if (sherpaAsrEngine.isModelReady()) {
+        if (allowSherpa && sherpaAsrEngine.isModelReady()) {
             useSherpaForVoice = true
             if (voiceAsrEngineLazy.isInitialized()) voiceAsrEngine.cancel()
             sherpaAsrEngine.startListening()

@@ -5,6 +5,7 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.media.audiofx.AutomaticGainControl
+import android.media.audiofx.NoiseSuppressor
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
@@ -118,7 +119,8 @@ internal class SherpaOnnxBackend(
                 rule2 = EndpointRule(mustContainNonSilence = true, minTrailingSilence = 1.6f, minUtteranceLength = 0.0f),
                 rule3 = EndpointRule(mustContainNonSilence = false, minTrailingSilence = 0.0f, minUtteranceLength = 25.0f),
             ),
-            decodingMethod = "greedy_search",
+            decodingMethod = "modified_beam_search",
+            maxActivePaths = 4,
         )
         val created = OnlineRecognizer(assetManager = null, config = config)
         recognizer = created
@@ -147,6 +149,7 @@ internal class SherpaOnnxBackend(
             Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
             var recorder: AudioRecord? = null
             var agc: AutomaticGainControl? = null
+            var ns: NoiseSuppressor? = null
             try {
                 val minBuf = AudioRecord.getMinBufferSize(
                     SAMPLE_RATE,
@@ -171,10 +174,17 @@ internal class SherpaOnnxBackend(
                 }
                 if (sessionGen.get() != myGen || !isRecording.get()) return@Thread
 
-                // Enable hardware AGC if the device supports it.
+                // Enable hardware AGC and noise suppression if supported by the device.
                 agc = runCatching {
                     if (AutomaticGainControl.isAvailable()) {
                         AutomaticGainControl.create(recorder.audioSessionId)?.apply { enabled = true }
+                    } else {
+                        null
+                    }
+                }.getOrNull()
+                ns = runCatching {
+                    if (NoiseSuppressor.isAvailable()) {
+                        NoiseSuppressor.create(recorder.audioSessionId)?.apply { enabled = true }
                     } else {
                         null
                     }
@@ -251,6 +261,7 @@ internal class SherpaOnnxBackend(
                 }
             } finally {
                 captureFinished.set(true)
+                runCatching { ns?.release() }
                 runCatching { agc?.release() }
                 runCatching { recorder?.stop() }
                 runCatching { recorder?.release() }

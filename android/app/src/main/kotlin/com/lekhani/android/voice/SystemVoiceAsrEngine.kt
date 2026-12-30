@@ -42,7 +42,6 @@ class SystemVoiceAsrEngine(
     var isEnglishUi: Boolean = true,
     private val contextProvider: (() -> CharSequence)? = null,
     private val onResult: ((String) -> Unit)? = null,
-    private val onEarcon: ((VoiceEarcon) -> Unit)? = null,
 ) : OfflineAsrEngine {
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -195,10 +194,8 @@ class SystemVoiceAsrEngine(
         mainHandler.postDelayed(maxSessionWatchdog, MAX_SESSION_MS)
         try {
             sr.startListening(intent)
-            onEarcon?.invoke(VoiceEarcon.START)
         } catch (_: Exception) {
             clearWatchdogs()
-            onEarcon?.invoke(VoiceEarcon.ERROR)
             _state.value = VoiceTypingState.Error("Could not start voice recognition")
             cancelInternal()
         }
@@ -305,7 +302,6 @@ class SystemVoiceAsrEngine(
             _state.value = VoiceTypingState.Listening(rmsLevel = 0f, partialTranscript = "")
             mainHandler.postDelayed(restartRunnable, CONTINUOUS_RESTART_DELAY_MS)
         } else {
-            onEarcon?.invoke(VoiceEarcon.STOP)
             usingFallbackThisSession = false
             _state.value = VoiceTypingState.Idle
         }
