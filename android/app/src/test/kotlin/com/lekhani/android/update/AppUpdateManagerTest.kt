@@ -66,5 +66,26 @@ class AppUpdateManagerTest {
         assertNull(AppUpdateManager.parseVoiceVersionFromAssetName("lekhani-v0.4.0-arm64-v8a.apk"))
         assertTrue(AppUpdateManager.isVersionNewer("0.1.1", "0.1.0"))
         assertFalse(AppUpdateManager.isVersionNewer("0.1.0", "0.1.0"))
+
+        val html = """
+            <a href="/releases/download/v0.4.0/lekhani-voice-v0.1.0-arm64-v8a.apk">arm64</a>
+            <a href="/releases/download/v0.4.0/lekhani-voice-v0.1.0-arm64-v8a.apk">dup</a>
+            <a href="/releases/download/v0.4.0/lekhani-voice-v0.1.0-x86_64.apk">x86_64</a>
+            <a href="/releases/download/v0.4.0/lekhani-v0.4.0-arm64-v8a.apk">main</a>
+        """.trimIndent()
+        assertEquals(
+            listOf("lekhani-voice-v0.1.0-arm64-v8a.apk", "lekhani-voice-v0.1.0-x86_64.apk"),
+            AppUpdateManager.parseVoiceApkNamesFromHtml(html),
+        )
+
+        val sums = """
+            22b0239d8b22a84e6c4838b43a88374ed9d765693c091f05a776b57e8a555757  lekhani-voice-v0.1.0-arm64-v8a.apk
+            eb61b20d6bfcdf69a82f7415a2040de56b28b70cbbbde5963dd895f502c4ea4d *lekhani-voice-v0.1.0-x86_64.apk
+        """.trimIndent()
+        assertEquals(
+            "eb61b20d6bfcdf69a82f7415a2040de56b28b70cbbbde5963dd895f502c4ea4d",
+            AppUpdateManager.parseSha256ForAsset(sums, "lekhani-voice-v0.1.0-x86_64.apk"),
+        )
+        assertNull(AppUpdateManager.parseSha256ForAsset(sums, "missing.apk"))
     }
 }

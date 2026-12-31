@@ -84,6 +84,12 @@ object AppUpdateManager {
         """lekhani-voice-v([0-9]+\.[0-9]+\.[0-9]+)""",
         RegexOption.IGNORE_CASE,
     )
+    private val VOICE_APK_ASSET_REGEX = Regex(
+        """lekhani-voice-v[0-9]+\.[0-9]+\.[0-9]+-[a-zA-Z0-9_-]+\.apk""",
+        RegexOption.IGNORE_CASE,
+    )
+    private const val GITHUB_EXPANDED_ASSETS_BASE =
+        "https://github.com/sintaulsiam/lekhani-android/releases/expanded_assets"
 
     @Volatile
     private var cachedEtag: String? = null
@@ -268,6 +274,9 @@ object AppUpdateManager {
     suspend fun fetchLatestVoiceRelease(): Result<ReleaseInfo> = withContext(Dispatchers.IO) {
         val apiResult = fetchLatestReleaseJson()
         val (json, fromCache) = apiResult.getOrElse { error ->
+            if (error is RateLimitedException) {
+                return@withContext fetchLatestVoiceViaWebFallback()
+            }
             return@withContext Result.failure(error)
         }
         if (fromCache) {
@@ -311,11 +320,7 @@ object AppUpdateManager {
         }
     }
 
-    /**
-     * Fallback update check using `github.com/.../releases/latest`, which redirects
-     * to `.../releases/tag/<tag>` without consuming the 60/hr GitHub REST API quota.
-     */
-    private fun fetchLatestViaWebRedirect(): Result<ReleaseInfo> {
+    private fun resolveLatestTagViaRedirect(): String? {
         var conn: HttpURLConnection? = null
         return try {
             conn = SafeHttpsClient.openFollowingRedirects(
@@ -329,43 +334,152 @@ object AppUpdateManager {
             )
             val resolvedUrl = conn.url?.toString().orEmpty()
             val marker = "/releases/tag/"
-            val tagName = if (resolvedUrl.contains(marker)) {
+            if (resolvedUrl.contains(marker)) {
                 resolvedUrl.substringAfter(marker).substringBefore('?').substringBefore('#').trim()
+                    .takeIf { it.isNotBlank() }
             } else {
-                ""
+                null
             }
-            if (tagName.isBlank()) {
-                return Result.failure(
-                    IllegalStateException("GitHub API rate limit reached (HTTP 403). Try again later or open Releases in browser.")
-                )
-            }
-            val versionName = tagName.removePrefix("v").removePrefix("V").trim()
-            val primaryAbi = (Build.SUPPORTED_ABIS ?: emptyArray())
-                .firstOrNull { it in setOf("arm64-v8a", "armeabi-v7a", "x86_64") }
-                ?: "universal"
-            val fileName = fallbackApkFileName(tagName, primaryAbi, isOfflineVoiceBuild())
-            val downloadUrl = "$GITHUB_DOWNLOAD_BASE/$tagName/$fileName"
-            Result.success(
-                ReleaseInfo(
-                    tagName = tagName,
-                    versionName = versionName,
-                    title = "Lekhani Android $tagName",
-                    notes = "",
-                    publishedAt = "",
-                    downloadUrl = downloadUrl,
-                    fileName = fileName,
-                    fileSize = 0L,
-                    htmlUrl = resolvedUrl,
-                    expectedSha256 = null,
-                )
-            )
         } catch (_: Exception) {
-            Result.failure(
-                IllegalStateException("GitHub API rate limit reached (HTTP 403). Try again later or open Releases in browser.")
-            )
+            null
         } finally {
             conn?.disconnect()
         }
+    }
+
+    /**
+     * Zero-quota fallback for Lekhani Voice when `api.github.com` is rate-limited:
+     * resolves the latest release tag via redirect, scrapes the compact
+     * `releases/expanded_assets/<tag>` fragment for exact `lekhani-voice-v*.apk`
+     * asset names, and best-effort fetches `SHA256SUMS.txt` for digest verification.
+     */
+    private fun fetchLatestVoiceViaWebFallback(): Result<ReleaseInfo> {
+        val tagName = resolveLatestTagViaRedirect()
+            ?: return Result.failure(RateLimitedException())
+        var htmlConn: HttpURLConnection? = null
+        return try {
+            htmlConn = SafeHttpsClient.openFollowingRedirects(
+                initialUrl = "$GITHUB_EXPANDED_ASSETS_BASE/$tagName",
+                method = "GET",
+                connectTimeoutMs = CONNECT_TIMEOUT_MS,
+                readTimeoutMs = READ_TIMEOUT_MS,
+                headers = mapOf("User-Agent" to USER_AGENT),
+                allowedHosts = GITHUB_ALLOWED_HOSTS,
+                maxRedirects = MAX_REDIRECTS,
+            )
+            if (htmlConn.responseCode != HttpURLConnection.HTTP_OK) {
+                return Result.failure(
+                    IllegalStateException("Could not load release assets (HTTP ${htmlConn.responseCode})")
+                )
+            }
+            val html = htmlConn.inputStream.use {
+                SafeHttpsClient.readTextBounded(it, MAX_API_RESPONSE_BYTES)
+            }
+            val voiceNames = parseVoiceApkNamesFromHtml(html)
+            if (voiceNames.isEmpty()) {
+                return Result.failure(
+                    IllegalStateException("No Lekhani Voice APK found in release $tagName")
+                )
+            }
+            val pool = voiceNames.map { name ->
+                CandidateAsset(
+                    name = name,
+                    url = "$GITHUB_DOWNLOAD_BASE/$tagName/$name",
+                    size = 0L,
+                    sha256 = null,
+                )
+            }
+            val chosen = selectBestAbiAsset(pool, Build.SUPPORTED_ABIS ?: emptyArray())
+            val voiceVersion = parseVoiceVersionFromAssetName(chosen.name)
+                ?: tagName.removePrefix("v").removePrefix("V").trim()
+            val expectedSha256 = fetchSha256FromSums(tagName, chosen.name)
+
+            val info = ReleaseInfo(
+                tagName = "v$voiceVersion",
+                versionName = voiceVersion,
+                title = "Lekhani Voice v$voiceVersion",
+                notes = "",
+                publishedAt = "",
+                downloadUrl = chosen.url,
+                fileName = chosen.name,
+                fileSize = 0L,
+                htmlUrl = "https://github.com/sintaulsiam/lekhani-android/releases/tag/$tagName",
+                expectedSha256 = expectedSha256,
+            )
+            cachedVoiceReleaseInfo = info
+            Result.success(info)
+        } catch (e: Exception) {
+            Result.failure(e)
+        } finally {
+            htmlConn?.disconnect()
+        }
+    }
+
+    private fun fetchSha256FromSums(tagName: String, fileName: String): String? {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = SafeHttpsClient.openFollowingRedirects(
+                initialUrl = "$GITHUB_DOWNLOAD_BASE/$tagName/SHA256SUMS.txt",
+                method = "GET",
+                connectTimeoutMs = CONNECT_TIMEOUT_MS,
+                readTimeoutMs = READ_TIMEOUT_MS,
+                headers = mapOf("User-Agent" to USER_AGENT),
+                allowedHosts = GITHUB_ALLOWED_HOSTS,
+                maxRedirects = MAX_REDIRECTS,
+            )
+            if (conn.responseCode != HttpURLConnection.HTTP_OK) return null
+            val text = conn.inputStream.use { SafeHttpsClient.readTextBounded(it, 64 * 1024) }
+            parseSha256ForAsset(text, fileName)
+        } catch (_: Exception) {
+            null
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    internal fun parseVoiceApkNamesFromHtml(html: String): List<String> =
+        VOICE_APK_ASSET_REGEX.findAll(html).map { it.value }.distinct().toList()
+
+    internal fun parseSha256ForAsset(sumsText: String, fileName: String): String? {
+        for (line in sumsText.lineSequence()) {
+            val parts = line.trim().split(Regex("\\s+"))
+            if (parts.size >= 2 && parts[1].removePrefix("*").equals(fileName, ignoreCase = true)) {
+                val hex = parts[0]
+                if (hex.length == 64 && hex.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) {
+                    return hex.lowercase()
+                }
+            }
+        }
+        return null
+    }
+
+    /**
+     * Fallback update check using `github.com/.../releases/latest`, which redirects
+     * to `.../releases/tag/<tag>` without consuming the 60/hr GitHub REST API quota.
+     */
+    private fun fetchLatestViaWebRedirect(): Result<ReleaseInfo> {
+        val tagName = resolveLatestTagViaRedirect()
+            ?: return Result.failure(RateLimitedException())
+        val versionName = tagName.removePrefix("v").removePrefix("V").trim()
+        val primaryAbi = (Build.SUPPORTED_ABIS ?: emptyArray())
+            .firstOrNull { it in setOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+            ?: "universal"
+        val fileName = fallbackApkFileName(tagName, primaryAbi, isOfflineVoiceBuild())
+        val downloadUrl = "$GITHUB_DOWNLOAD_BASE/$tagName/$fileName"
+        return Result.success(
+            ReleaseInfo(
+                tagName = tagName,
+                versionName = versionName,
+                title = "Lekhani Android $tagName",
+                notes = "",
+                publishedAt = "",
+                downloadUrl = downloadUrl,
+                fileName = fileName,
+                fileSize = 0L,
+                htmlUrl = "https://github.com/sintaulsiam/lekhani-android/releases/tag/$tagName",
+                expectedSha256 = null,
+            )
+        )
     }
 
     internal fun isOfflineVoiceBuild(): Boolean =
