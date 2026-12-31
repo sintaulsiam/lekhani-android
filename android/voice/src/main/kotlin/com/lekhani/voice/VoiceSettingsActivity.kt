@@ -34,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.SettingsVoice
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -65,8 +66,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 private val LekhaniVoiceColors = darkColorScheme(
     primary = Color(0xFF00D4A0),
@@ -121,18 +124,29 @@ private fun VoiceSettingsScreen() {
         hasMicPermission = granted
     }
 
+    var installedPackIds by remember {
+        mutableStateOf(
+            VoicePackManager.ALL_PACKS
+                .filter { VoicePackManager.isPackInstalled(context, it.languageTag) }
+                .map { it.packId }
+                .toSet()
+        )
+    }
+
     var isTesting by remember { mutableStateOf(false) }
     var testText by remember { mutableStateOf("") }
+    var selectedTestLang by remember { mutableStateOf("bn-BD") }
+    var pendingRemoveSpec by remember { mutableStateOf<VoicePackSpec?>(null) }
     val testRms = remember { mutableFloatStateOf(0f) }
 
     val testEngine = remember {
         VoiceStreamingEngine(
             onReady = { testText = "Listening..." },
             onRms = { rms -> testRms.floatValue = rms },
-            onPartial = { text -> testText = text },
-            onUtterance = { text -> testText = text },
+            onPartial = { text -> testText = normalizePreviewText(text, selectedTestLang) },
+            onUtterance = { text -> testText = normalizePreviewText(text, selectedTestLang) },
             onFinal = { text ->
-                if (text.isNotBlank()) testText = text
+                if (text.isNotBlank()) testText = normalizePreviewText(text, selectedTestLang)
                 testRms.floatValue = 0f
                 isTesting = false
             },
@@ -189,15 +203,6 @@ private fun VoiceSettingsScreen() {
             }
         }
 
-        var installedPackIds by remember {
-            mutableStateOf(
-                VoicePackManager.ALL_PACKS
-                    .filter { VoicePackManager.isPackInstalled(context, it.languageTag) }
-                    .map { it.packId }
-                    .toSet()
-            )
-        }
-
         VoiceSectionCard(
             title = "Offline Packs",
             icon = Icons.Filled.Download,
@@ -242,10 +247,7 @@ private fun VoiceSettingsScreen() {
                         }
                         if (installed) {
                             TextButton(
-                                onClick = {
-                                    VoicePackManager.deletePack(context, spec.languageTag)
-                                    installedPackIds = installedPackIds - spec.packId
-                                },
+                                onClick = { pendingRemoveSpec = spec },
                                 colors = ButtonDefaults.textButtonColors(
                                     contentColor = MaterialTheme.colorScheme.error
                                 ),
@@ -314,8 +316,13 @@ private fun VoiceSettingsScreen() {
                     }
                 }
             } else {
-                val installedLang = VoicePackManager.ALL_PACKS.firstOrNull {
+                val installedSpecs = VoicePackManager.ALL_PACKS.filter {
                     it.packId in installedPackIds
+                }
+                val activeSpec = installedSpecs.firstOrNull { it.languageTag == selectedTestLang }
+                    ?: installedSpecs.firstOrNull()
+                if (activeSpec != null && selectedTestLang != activeSpec.languageTag) {
+                    selectedTestLang = activeSpec.languageTag
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -323,10 +330,38 @@ private fun VoiceSettingsScreen() {
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                        Text(
-                            text = if (isTesting) "Speak now" else "Test voice input",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = if (isTesting) "Speak now" else "Test voice input",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            )
+                            if (installedSpecs.size > 1) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    onClick = {
+                                        if (isTesting) {
+                                            testEngine.cancel()
+                                            isTesting = false
+                                            testRms.floatValue = 0f
+                                        }
+                                        selectedTestLang = if (selectedTestLang.startsWith("en")) "bn-BD" else "en-US"
+                                        testText = ""
+                                    },
+                                ) {
+                                    Text(
+                                        text = if (selectedTestLang.startsWith("en")) "EN" else "BN",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
+                        }
                         if (testText.isNotBlank()) {
                             Text(
                                 text = testText,
@@ -338,17 +373,17 @@ private fun VoiceSettingsScreen() {
                         }
                     }
                     OutlinedButton(
-                        enabled = installedLang != null,
+                        enabled = activeSpec != null,
                         shape = RoundedCornerShape(10.dp),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                         onClick = {
                             if (isTesting) {
                                 testEngine.stop()
                                 isTesting = false
-                            } else if (installedLang != null) {
+                            } else if (activeSpec != null) {
                                 testText = ""
                                 isTesting = true
-                                testEngine.start(VoicePackManager.getPackDir(context, installedLang.languageTag))
+                                testEngine.start(VoicePackManager.getPackDir(context, activeSpec.languageTag))
                             }
                         },
                     ) {
@@ -404,6 +439,40 @@ private fun VoiceSettingsScreen() {
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
         )
     }
+
+    pendingRemoveSpec?.let { spec ->
+        AlertDialog(
+            onDismissRequest = { pendingRemoveSpec = null },
+            title = { Text("Remove ${spec.displayName} pack?") },
+            text = { Text("This deletes the ${spec.approxSizeMb} MB offline voice model from your device.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        VoicePackManager.deletePack(context, spec.languageTag)
+                        installedPackIds = installedPackIds - spec.packId
+                        pendingRemoveSpec = null
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) {
+                    Text("Remove")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRemoveSpec = null }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+}
+
+private val ENGLISH_PRONOUN_I = Regex("""\bi(?=('m|'ve|'ll|'d)\b|\b)""")
+
+private fun normalizePreviewText(raw: String, langTag: String): String {
+    val cleaned = raw.trim()
+    if (cleaned.isEmpty() || !langTag.startsWith("en")) return cleaned
+    if (cleaned.none { it.isLetter() } || cleaned.any { it in 'a'..'z' }) return cleaned
+    return ENGLISH_PRONOUN_I.replace(cleaned.lowercase(Locale.ROOT), "I")
 }
 
 @Composable
