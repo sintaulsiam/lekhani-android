@@ -1619,3 +1619,77 @@ fn test_avro_contextual_sentence_gate() {
         );
     }
 }
+
+#[test]
+#[serial]
+fn test_english_loanwords_and_fault_tolerance() {
+    let session = AndroidLekhaniSession::new();
+    session.set_layout(LekhaniLayoutType::Avro);
+    let cases: &[(&str, &str)] = &[
+        ("konsert", "কনসার্ট"),
+        ("concert", "কনসার্ট"),
+        ("senter", "সেন্টার"),
+        ("center", "সেন্টার"),
+        ("college", "কলেজ"),
+        ("scool", "স্কুল"),
+        ("school", "স্কুল"),
+        ("mobail", "মোবাইল"),
+        ("mobile", "মোবাইল"),
+        ("vidio", "ভিডিও"),
+        ("video", "ভিডিও"),
+        ("komputer", "কম্পিউটার"),
+        ("computer", "কম্পিউটার"),
+        ("fon", "ফোন"),
+        ("phone", "ফোন"),
+        ("hospital", "হাসপাতাল"),
+        ("hospitl", "হাসপাতাল"),
+        ("meting", "মিটিং"),
+        ("meeting", "মিটিং"),
+    ];
+
+    let mut top1 = 0usize;
+    let mut top4 = 0usize;
+    for &(input, expected) in cases {
+        session.reset();
+        let mut last = None;
+        for ch in input.chars() {
+            last = Some(session.process_key(ch.to_string()).unwrap());
+        }
+        let res = last.unwrap();
+        let first = res.candidates.first().map(String::as_str).unwrap_or("");
+        let in_top4 = res.candidates.iter().take(4).any(|c| c == expected);
+        if first == expected {
+            top1 += 1;
+        }
+        if in_top4 {
+            top4 += 1;
+        }
+        println!(
+            "{:<10} | want={:<12} | got={:<12} | top4={:?}",
+            input,
+            expected,
+            first,
+            &res.candidates[..res.candidates.len().min(4)]
+        );
+    }
+    println!(
+        "=== Loanword/Typo Score: top1={}/{}, top4={}/{} ===",
+        top1,
+        cases.len(),
+        top4,
+        cases.len()
+    );
+    let konsert_cands = {
+        session.reset();
+        let mut last = None;
+        for ch in "konsert".chars() {
+            last = Some(session.process_key(ch.to_string()).unwrap());
+        }
+        last.unwrap().candidates
+    };
+    assert!(
+        konsert_cands.iter().take(4).any(|c| c == "কনসার্ট"),
+        "expected কনসার্ট in top 4 for 'konsert', got {:?}",
+        &konsert_cands[..konsert_cands.len().min(5)]
+    );
+}
