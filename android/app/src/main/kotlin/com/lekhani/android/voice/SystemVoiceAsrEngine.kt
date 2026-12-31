@@ -166,9 +166,20 @@ class SystemVoiceAsrEngine(
         lastPartialTranscript = ""
         hasFinalizedThisSession = false
 
+        val useCompanion = useOnDevice && isLekhaniVoiceInstalled()
+        if (useCompanion) {
+            // Promote Lekhani Voice to a microphone FGS from the visible IME so Android 14/15
+            // audioserver does not silence AudioRecord ('App op 27 missing').
+            runCatching {
+                val prep = Intent("com.lekhani.voice.action.PREPARE_MIC").apply {
+                    component = LEKHANI_VOICE_COMPONENT
+                }
+                ContextCompat.startForegroundService(context, prep)
+            }
+        }
         val sr = try {
             when {
-                useOnDevice && isLekhaniVoiceInstalled() ->
+                useCompanion ->
                     SpeechRecognizer.createSpeechRecognizer(context, LEKHANI_VOICE_COMPONENT)
                 useOnDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                     SpeechRecognizer.isOnDeviceRecognitionAvailable(context) ->
@@ -189,10 +200,10 @@ class SystemVoiceAsrEngine(
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, languageTag)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-            // Consistent single-utterance pause-to-stop hints across OEM recognizers.
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, COMPLETE_SILENCE_MS)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, POSSIBLY_COMPLETE_SILENCE_MS)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, MIN_SPEECH_LENGTH_MS)
+            // GoogleTTSRecognitionService expects Int (not Long) for silence duration extras.
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, COMPLETE_SILENCE_MS.toInt())
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, POSSIBLY_COMPLETE_SILENCE_MS.toInt())
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, MIN_SPEECH_LENGTH_MS.toInt())
             if (preferOffline) {
                 putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             }
@@ -367,7 +378,9 @@ class SystemVoiceAsrEngine(
                 error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
             val isRetriableOnDeviceFailure = isMissingPack ||
                 error == SpeechRecognizer.ERROR_CLIENT ||
-                error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
+                error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
+                error == SpeechRecognizer.ERROR_AUDIO ||
+                error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS
 
             // In AUTO_FALLBACK mode, transparently retry once using default system recognizer
             // if the on-device recognizer failed before producing any speech.

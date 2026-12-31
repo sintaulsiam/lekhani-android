@@ -1,11 +1,13 @@
 package com.lekhani.voice
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.media.audiofx.AutomaticGainControl
 import android.media.audiofx.NoiseSuppressor
+import android.os.Build
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
@@ -105,7 +107,7 @@ internal class VoiceStreamingEngine(
     }
 
     @SuppressLint("MissingPermission")
-    fun start(modelDir: File): Boolean {
+    fun start(modelDir: File, audioContext: Context? = null): Boolean {
         val myGen = sessionGen.incrementAndGet()
         latestPartial = ""
         isRecording.set(true)
@@ -133,13 +135,27 @@ internal class VoiceStreamingEngine(
                     return@Thread
                 }
                 val bufferSize = maxOf(minBuf * 2, CHUNK_SAMPLES * 2 * 4)
-                recorder = AudioRecord(
-                    MediaRecorder.AudioSource.VOICE_RECOGNITION,
-                    SAMPLE_RATE,
-                    AudioFormat.CHANNEL_IN_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT,
-                    bufferSize,
-                )
+                val format = AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(SAMPLE_RATE)
+                    .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
+                    .build()
+                recorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && audioContext != null) {
+                    AudioRecord.Builder()
+                        .setContext(audioContext)
+                        .setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
+                        .setAudioFormat(format)
+                        .setBufferSizeInBytes(bufferSize)
+                        .build()
+                } else {
+                    AudioRecord(
+                        MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                        SAMPLE_RATE,
+                        AudioFormat.CHANNEL_IN_MONO,
+                        AudioFormat.ENCODING_PCM_16BIT,
+                        bufferSize,
+                    )
+                }
                 if (recorder.state != AudioRecord.STATE_INITIALIZED) {
                     if (sessionGen.get() == myGen) onError("Microphone unavailable")
                     return@Thread

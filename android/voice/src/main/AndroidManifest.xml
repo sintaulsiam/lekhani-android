@@ -2,8 +2,19 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <!-- Strictly for downloading static offline Sherpa-ONNX voice packs. Zero telemetry. -->
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Android 11+ package visibility so RecognitionService AppOps can verify caller permissions. -->
+    <queries>
+        <package android:name="com.lekhani.android" />
+        <package android:name="com.lekhani.android.debug" />
+        <intent>
+            <action android:name="android.view.InputMethod" />
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="false"
@@ -27,6 +38,7 @@
             android:name=".LekhaniRecognitionService"
             android:exported="true"
             android:label="Lekhani Voice"
+            android:foregroundServiceType="microphone"
             android:directBootAware="true">
             <intent-filter>
                 <action android:name="android.speech.RecognitionService" />

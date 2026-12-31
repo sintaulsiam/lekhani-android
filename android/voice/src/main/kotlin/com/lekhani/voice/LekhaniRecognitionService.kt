@@ -1,14 +1,24 @@
 package com.lekhani.voice
 
+import android.Manifest
 import android.app.ActivityManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
+import android.content.ContextParams
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.RecognitionService
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.util.Log
+import androidx.core.content.ContextCompat
 
 /**
  * Headless Android [RecognitionService] backed by Sherpa-ONNX streaming INT8 models.
@@ -20,10 +30,12 @@ class LekhaniRecognitionService : RecognitionService() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var activeCallback: Callback? = null
+    private val accLock = Any()
     private val accumulated = StringBuilder()
 
     private val engine = VoiceStreamingEngine(
         onReady = {
+            Log.i(TAG, "VoiceStreamingEngine ready")
             mainHandler.post {
                 runCatching { activeCallback?.readyForSpeech(Bundle()) }
             }
@@ -45,17 +57,20 @@ class LekhaniRecognitionService : RecognitionService() {
         },
         onUtterance = { phrase ->
             if (phrase.isNotBlank()) {
-                if (accumulated.isNotEmpty()) accumulated.append(' ')
-                accumulated.append(phrase.trim())
+                synchronized(accLock) {
+                    if (accumulated.isNotEmpty()) accumulated.append(' ')
+                    accumulated.append(phrase.trim())
+                }
             }
         },
         onFinal = { finalText ->
             val combined = buildCombined(finalText)
             mainHandler.post {
+                stopMicForeground()
                 scheduleIdleUnload()
                 val cb = activeCallback
                 activeCallback = null
-                accumulated.clear()
+                synchronized(accLock) { accumulated.clear() }
                 if (cb != null) {
                     val bundle = Bundle().apply {
                         putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, arrayListOf(combined))
@@ -64,12 +79,14 @@ class LekhaniRecognitionService : RecognitionService() {
                 }
             }
         },
-        onError = { _ ->
+        onError = { msg ->
+            Log.e(TAG, "VoiceStreamingEngine error: $msg")
             mainHandler.post {
+                stopMicForeground()
                 scheduleIdleUnload()
                 val cb = activeCallback
                 activeCallback = null
-                accumulated.clear()
+                synchronized(accLock) { accumulated.clear() }
                 runCatching { cb?.error(SpeechRecognizer.ERROR_AUDIO) }
             }
         },
@@ -79,13 +96,24 @@ class LekhaniRecognitionService : RecognitionService() {
         engine.release()
     }
 
-    private fun buildCombined(tail: String): String {
+    private fun buildCombined(tail: String): String = synchronized(accLock) {
         val t = tail.trim()
-        return when {
+        when {
             accumulated.isEmpty() -> t
             t.isEmpty() -> accumulated.toString()
             else -> "$accumulated $t"
         }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_PREPARE_MIC) {
+            Log.i(TAG, "Preparing foreground microphone service from caller")
+            startMicForeground()
+        } else if (intent?.action == ACTION_RELEASE_MIC) {
+            stopMicForeground()
+            stopSelf(startId)
+        }
+        return START_NOT_STICKY
     }
 
     override fun onStartListening(recognizerIntent: Intent?, listener: Callback?) {
@@ -95,22 +123,44 @@ class LekhaniRecognitionService : RecognitionService() {
             ?: recognizerIntent?.getStringExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE)
             ?: "bn-BD"
 
+        val hasSelfMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!hasSelfMic) {
+            Log.w(TAG, "Lekhani Voice missing RECORD_AUDIO permission")
+            runCatching { listener.error(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) }
+            return
+        }
+
         if (!VoicePackManager.isPackInstalled(this, lang)) {
+            Log.w(TAG, "Voice pack not installed for $lang")
             runCatching { listener.error(SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED) }
             return
         }
 
-        accumulated.clear()
+        Log.i(TAG, "Starting offline recognition for $lang")
+        startMicForeground()
+        synchronized(accLock) { accumulated.clear() }
         activeCallback = listener
         val modelDir = VoicePackManager.getPackDir(this, lang)
-        engine.start(modelDir)
+        val audioCtx: Context = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching {
+                val params = ContextParams.Builder()
+                    .setNextAttributionSource(listener.callingAttributionSource)
+                    .build()
+                createContext(params)
+            }.getOrDefault(this)
+        } else {
+            this
+        }
+        engine.start(modelDir, audioContext = audioCtx)
     }
 
     override fun onCancel(listener: Callback?) {
         if (listener == null || listener == activeCallback) {
             activeCallback = null
-            accumulated.clear()
+            synchronized(accLock) { accumulated.clear() }
             engine.cancel()
+            stopMicForeground()
             scheduleIdleUnload()
         }
     }
@@ -123,8 +173,53 @@ class LekhaniRecognitionService : RecognitionService() {
 
     override fun onDestroy() {
         mainHandler.removeCallbacks(idleUnloadRunnable)
+        stopMicForeground()
         engine.release()
         super.onDestroy()
+    }
+
+    private fun startMicForeground() {
+        runCatching {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val ch = NotificationChannel(
+                    CHANNEL_ID,
+                    "Voice Typing",
+                    NotificationManager.IMPORTANCE_LOW,
+                ).apply { setShowBadge(false) }
+                nm.createNotificationChannel(ch)
+            }
+            val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Notification.Builder(this, CHANNEL_ID)
+            } else {
+                @Suppress("DEPRECATION")
+                Notification.Builder(this)
+            }
+            val notif = builder
+                .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+                .setContentTitle("Lekhani Voice")
+                .setContentText("Listening offline")
+                .setOngoing(true)
+                .build()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            } else {
+                startForeground(NOTIF_ID, notif)
+            }
+        }.onFailure { e ->
+            Log.w(TAG, "startForeground skipped: ${e.message}")
+        }
+    }
+
+    private fun stopMicForeground() {
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            } else {
+                @Suppress("DEPRECATION")
+                stopForeground(true)
+            }
+        }
     }
 
     private fun scheduleIdleUnload() {
@@ -132,5 +227,13 @@ class LekhaniRecognitionService : RecognitionService() {
         val am = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         val timeoutMs = if (am?.isLowRamDevice == true) 20_000L else 90_000L
         mainHandler.postDelayed(idleUnloadRunnable, timeoutMs)
+    }
+
+    companion object {
+        private const val TAG = "LekhaniRecService"
+        private const val CHANNEL_ID = "lekhani_voice_mic"
+        private const val NOTIF_ID = 4107
+        const val ACTION_PREPARE_MIC = "com.lekhani.voice.action.PREPARE_MIC"
+        const val ACTION_RELEASE_MIC = "com.lekhani.voice.action.RELEASE_MIC"
     }
 }
