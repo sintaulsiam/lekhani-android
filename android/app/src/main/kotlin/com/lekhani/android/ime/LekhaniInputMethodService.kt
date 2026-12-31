@@ -349,7 +349,8 @@ class LekhaniInputMethodService : InputMethodService() {
     }
 
     private fun updateVoiceComposingPreview(partial: String) {
-        if (isCurrentFieldPrivate || isCurrentFieldLearningFrozen) return
+        // setComposingText does not learn/persist text; keep password fields guarded while allowing search/URL bars.
+        if (isCurrentFieldPrivate) return
         val ic = currentInputConnection ?: return
         val cleaned = partial.trim()
         if (cleaned.isEmpty()) {
