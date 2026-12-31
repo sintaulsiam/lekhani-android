@@ -47,19 +47,30 @@ class LekhaniRecognitionService : RecognitionService() {
             }
         },
         onPartial = { text ->
-            val combined = buildCombined(text)
+            val tail = text.trim()
+            val combined = buildCombined(tail)
             mainHandler.post {
                 val bundle = Bundle().apply {
                     putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, arrayListOf(combined))
+                    putString(EXTRA_CURRENT_TAIL, tail)
                 }
                 runCatching { activeCallback?.partialResults(bundle) }
             }
         },
         onUtterance = { phrase ->
-            if (phrase.isNotBlank()) {
-                synchronized(accLock) {
+            val clean = phrase.trim()
+            if (clean.isNotEmpty()) {
+                val combined = synchronized(accLock) {
                     if (accumulated.isNotEmpty()) accumulated.append(' ')
-                    accumulated.append(phrase.trim())
+                    accumulated.append(clean)
+                    accumulated.toString()
+                }
+                mainHandler.post {
+                    val bundle = Bundle().apply {
+                        putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, arrayListOf(combined))
+                        putString(EXTRA_COMMIT_PHRASE, clean)
+                    }
+                    runCatching { activeCallback?.partialResults(bundle) }
                 }
             }
         },
@@ -240,5 +251,7 @@ class LekhaniRecognitionService : RecognitionService() {
         private const val NOTIF_ID = 4107
         const val ACTION_PREPARE_MIC = "com.lekhani.voice.action.PREPARE_MIC"
         const val ACTION_RELEASE_MIC = "com.lekhani.voice.action.RELEASE_MIC"
+        const val EXTRA_COMMIT_PHRASE = "com.lekhani.voice.extra.COMMIT_PHRASE"
+        const val EXTRA_CURRENT_TAIL = "com.lekhani.voice.extra.CURRENT_TAIL"
     }
 }

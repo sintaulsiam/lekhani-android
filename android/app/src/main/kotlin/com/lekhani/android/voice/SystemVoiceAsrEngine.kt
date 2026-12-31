@@ -61,6 +61,7 @@ class SystemVoiceAsrEngine(
     private var lastSpeechActivityMs: Long = 0L
     private var consecutiveSilentRetries: Int = 0
     private var companionPrepared: Boolean = false
+    private var committedViaCompanion: Boolean = false
     private var sessionGen: Long = 0L
 
     private val restartRunnable = Runnable {
@@ -166,6 +167,7 @@ class SystemVoiceAsrEngine(
         lastTranscript = ""
         lastPartialTranscript = ""
         hasFinalizedThisSession = false
+        committedViaCompanion = false
 
         val useCompanion = useOnDevice && isLekhaniVoiceInstalled()
         if (useCompanion) {
@@ -466,19 +468,41 @@ class SystemVoiceAsrEngine(
 
         override fun onResults(results: Bundle?) {
             if (isStale()) return
-            val raw = results
-                ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                ?.firstOrNull()
-                ?.trim()
-                .orEmpty()
-            finalizeSession(raw.ifEmpty { lastPartialTranscript })
+            // If Lekhani Voice already committed completed phrases piece-by-piece via EXTRA_COMMIT_PHRASE,
+            // only finalize the remaining trailing partial so earlier sentences are never duplicated.
+            val textToCommit = if (committedViaCompanion) {
+                lastPartialTranscript
+            } else {
+                val raw = results
+                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull()
+                    ?.trim()
+                    .orEmpty()
+                raw.ifEmpty { lastPartialTranscript }
+            }
+            finalizeSession(textToCommit)
         }
 
         override fun onPartialResults(partialResults: Bundle?) {
             if (isStale()) return
-            val partial = partialResults
-                ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                ?.firstOrNull()
+            val commitPhrase = partialResults?.getString(EXTRA_COMMIT_PHRASE)?.trim().orEmpty()
+            if (commitPhrase.isNotEmpty()) {
+                lastSpeechActivityMs = System.currentTimeMillis()
+                consecutiveSilentRetries = 0
+                committedViaCompanion = true
+                lastPartialTranscript = ""
+                val formatted = formatFinalTranscript(commitPhrase, languageTag)
+                if (formatted.isNotEmpty()) {
+                    onResult?.invoke(formatted)
+                }
+                val cur = _state.value
+                if (cur is VoiceTypingState.Listening && cur.partialTranscript.isNotEmpty()) {
+                    _state.value = cur.copy(partialTranscript = "")
+                }
+                return
+            }
+            val partial = (partialResults?.getString(EXTRA_CURRENT_TAIL)
+                ?: partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull())
                 ?.trim()
                 .orEmpty()
             if (partial.isNotEmpty()) {
@@ -519,6 +543,8 @@ class SystemVoiceAsrEngine(
         const val SILENT_RETRY_DELAY_MS = 260L
         const val CONTINUOUS_IDLE_TIMEOUT_MS = 40_000L
         const val MAX_SILENT_RETRIES = 8
+        const val EXTRA_COMMIT_PHRASE = "com.lekhani.voice.extra.COMMIT_PHRASE"
+        const val EXTRA_CURRENT_TAIL = "com.lekhani.voice.extra.CURRENT_TAIL"
 
         val LEKHANI_VOICE_COMPONENT = ComponentName(
             "com.lekhani.voice",
