@@ -176,6 +176,7 @@ class SystemVoiceAsrEngine(
             companionPrepared = runCatching {
                 val prep = Intent("com.lekhani.voice.action.PREPARE_MIC").apply {
                     component = LEKHANI_VOICE_COMPONENT
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
                 }
                 ContextCompat.startForegroundService(context, prep)
                 true

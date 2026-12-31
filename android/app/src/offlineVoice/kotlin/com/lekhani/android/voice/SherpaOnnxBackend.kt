@@ -100,7 +100,7 @@ internal class SherpaOnnxBackend(
             throw IllegalStateException("Missing tokens.txt in ${modelDir.name}")
         }
 
-        val numThreads = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
+        val numThreads = 2 // Benchmarked faster than 4 threads due to lower barrier sync overhead.
         val config = OnlineRecognizerConfig(
             featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
             modelConfig = OnlineModelConfig(

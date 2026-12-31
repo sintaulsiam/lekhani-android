@@ -120,9 +120,20 @@ class LekhaniRecognitionService : RecognitionService() {
         if (intent?.action == ACTION_PREPARE_MIC) {
             Log.i(TAG, "Preparing foreground microphone service from caller")
             startMicForeground()
+            // Speculatively pre-warm the preferred installed pack so the first tap feels instant.
+            val hintLang = intent.getStringExtra(RecognizerIntent.EXTRA_LANGUAGE)
+            val prewarmPack = if (!hintLang.isNullOrBlank() && VoicePackManager.isPackInstalled(this, hintLang)) {
+                VoicePackManager.specForLanguage(hintLang)
+            } else {
+                VoicePackManager.ALL_PACKS.firstOrNull { VoicePackManager.isPackInstalled(this, it.languageTag) }
+            }
+            if (prewarmPack != null) {
+                engine.prewarm(VoicePackManager.getPackDir(this, prewarmPack.languageTag))
+            }
         } else if (intent?.action == ACTION_RELEASE_MIC) {
+            // Keep the recognizer warm until idleUnloadRunnable fires (avoids 1.2-2.0s cold reload on next tap).
             stopMicForeground()
-            stopSelf(startId)
+            scheduleIdleUnload()
         }
         return START_NOT_STICKY
     }
@@ -176,7 +187,7 @@ class LekhaniRecognitionService : RecognitionService() {
             synchronized(accLock) { accumulated.clear() }
             engine.cancel()
             stopMicForeground()
-            stopSelf()
+            // Do NOT call stopSelf() here: keep the warm ONNX recognizer alive until idleUnloadRunnable fires.
             scheduleIdleUnload()
         }
     }
