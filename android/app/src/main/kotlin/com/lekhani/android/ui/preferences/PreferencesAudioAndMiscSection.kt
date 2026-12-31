@@ -30,16 +30,19 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Gesture
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.InstallMobile
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SettingsBackupRestore
@@ -53,11 +56,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -77,24 +82,33 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.lekhani.android.data.dictionary.LekhaniDictionaryManager
 import com.lekhani.android.data.settings.KeyboardPreferences
 import com.lekhani.android.ui.components.SettingsActionRow
 import com.lekhani.android.ui.components.SettingsSectionCard
 import com.lekhani.android.ui.components.SettingsSwitchRow
+import com.lekhani.android.update.AppUpdateManager
+import com.lekhani.android.update.UpdateState
+import kotlinx.coroutines.Job
+import java.util.Locale
 import kotlin.math.roundToInt
 import com.lekhani.android.feedback.LekhaniFeedbackManager
 
@@ -493,67 +507,7 @@ internal fun PreferencesAudioAndMiscSection(
 
                 val isOfflineVoiceFlavor = com.lekhani.android.BuildConfig.FLAVOR.equals("offlineVoice", ignoreCase = true)
                 if (!isOfflineVoiceFlavor) {
-                    val companionInstalled = remember {
-                        com.lekhani.android.voice.SystemVoiceAsrEngine.isLekhaniVoiceCompanionInstalled(context)
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(
-                                text = "Lekhani Voice",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = if (companionInstalled) {
-                                    if (isEnglish) "Installed" else "ইনস্টল করা আছে"
-                                } else {
-                                    if (isEnglish) "Optional offline voice app" else "ঐচ্ছিক অফলাইন ভয়েস অ্যাপ"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (companionInstalled) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        if (companionInstalled) {
-                            FilledTonalButton(
-                                shape = RoundedCornerShape(10.dp),
-                                onClick = {
-                                    runCatching {
-                                        val intent = android.content.Intent().apply {
-                                            component = android.content.ComponentName(
-                                                "com.lekhani.voice",
-                                                "com.lekhani.voice.VoiceSettingsActivity",
-                                            )
-                                            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        }
-                                        context.startActivity(intent)
-                                    }
-                                },
-                            ) {
-                                Text(if (isEnglish) "Open" else "খুলুন", maxLines = 1)
-                            }
-                        } else {
-                            OutlinedButton(
-                                shape = RoundedCornerShape(10.dp),
-                                onClick = {
-                                    runCatching {
-                                        val intent = android.content.Intent(
-                                            android.content.Intent.ACTION_VIEW,
-                                            android.net.Uri.parse("https://github.com/sintaulsiam/lekhani-android/releases"),
-                                        ).apply { addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK) }
-                                        context.startActivity(intent)
-                                    }
-                                },
-                            ) {
-                                Text(if (isEnglish) "Get" else "ডাউনলোড", maxLines = 1)
-                            }
-                        }
-                    }
+                    LekhaniVoiceCompanionRow(isEnglish = isEnglish)
                 } else {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -923,6 +877,346 @@ internal fun FormFactorPrefOption(
             RadioButton(
                 selected = selected,
                 onClick = onSelect
+            )
+        }
+    }
+}
+
+@Composable
+private fun LekhaniVoiceCompanionRow(isEnglish: Boolean) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val coroutineScope = rememberCoroutineScope()
+
+    var installedVersion by remember {
+        mutableStateOf(
+            AppUpdateManager.getInstalledPackageVersion(
+                context,
+                AppUpdateManager.VOICE_COMPANION_PACKAGE,
+            )
+        )
+    }
+    var updateState by remember { mutableStateOf<UpdateState>(UpdateState.Idle) }
+    var downloadJob by remember { mutableStateOf<Job?>(null) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val latestInstalled = AppUpdateManager.getInstalledPackageVersion(
+                    context,
+                    AppUpdateManager.VOICE_COMPANION_PACKAGE,
+                )
+                val wasInstalled = installedVersion
+                installedVersion = latestInstalled
+                val ready = updateState as? UpdateState.ReadyToInstall
+                if (ready != null && latestInstalled != null &&
+                    !AppUpdateManager.isVersionNewer(ready.info.versionName, latestInstalled)
+                ) {
+                    updateState = UpdateState.Idle
+                } else if (wasInstalled == null && latestInstalled != null && updateState is UpdateState.Error) {
+                    updateState = UpdateState.Idle
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val companionInstalled = installedVersion != null
+
+    fun openCompanion() {
+        runCatching {
+            val intent = android.content.Intent().apply {
+                component = android.content.ComponentName(
+                    AppUpdateManager.VOICE_COMPANION_PACKAGE,
+                    "com.lekhani.voice.VoiceSettingsActivity",
+                )
+                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        }
+    }
+
+    fun openReleasesFallback() {
+        runCatching {
+            val intent = android.content.Intent(
+                android.content.Intent.ACTION_VIEW,
+                android.net.Uri.parse("https://github.com/sintaulsiam/lekhani-android/releases"),
+            ).apply { addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK) }
+            context.startActivity(intent)
+        }
+    }
+
+    fun startDownload(info: com.lekhani.android.update.ReleaseInfo) {
+        downloadJob?.cancel()
+        updateState = UpdateState.Downloading(info, 0, 0L, info.fileSize)
+        downloadJob = coroutineScope.launch {
+            val result = AppUpdateManager.downloadApk(
+                context = context,
+                info = info,
+                expectedPackageName = AppUpdateManager.VOICE_COMPANION_PACKAGE,
+            ) { pct, read, total ->
+                updateState = UpdateState.Downloading(info, pct, read, total)
+            }
+            result.fold(
+                onSuccess = { apkFile ->
+                    updateState = UpdateState.ReadyToInstall(info, apkFile)
+                    if (AppUpdateManager.canInstallPackages(context)) {
+                        AppUpdateManager.triggerInstall(context, apkFile).onFailure { err ->
+                            updateState = UpdateState.Error(
+                                err.localizedMessage ?: if (isEnglish) "Install failed" else "ইনস্টল ব্যর্থ হয়েছে",
+                                isNetworkError = false,
+                            )
+                        }
+                    }
+                },
+                onFailure = { err ->
+                    if (err is kotlinx.coroutines.CancellationException) return@fold
+                    updateState = UpdateState.Error(
+                        err.localizedMessage ?: if (isEnglish) "Download failed" else "ডাউনলোড ব্যর্থ হয়েছে",
+                    )
+                },
+            )
+        }
+    }
+
+    fun checkAndOptionallyDownload(autoDownloadIfMissing: Boolean) {
+        updateState = UpdateState.Checking
+        coroutineScope.launch {
+            val result = AppUpdateManager.fetchLatestVoiceRelease()
+            result.fold(
+                onSuccess = { info ->
+                    val currentVer = AppUpdateManager.getInstalledPackageVersion(
+                        context,
+                        AppUpdateManager.VOICE_COMPANION_PACKAGE,
+                    )
+                    installedVersion = currentVer
+                    val isNewer = currentVer == null || AppUpdateManager.isVersionNewer(info.versionName, currentVer)
+                    if (autoDownloadIfMissing && currentVer == null) {
+                        startDownload(info)
+                    } else {
+                        updateState = UpdateState.Available(info, isNewer)
+                    }
+                },
+                onFailure = { err ->
+                    updateState = UpdateState.Error(
+                        err.localizedMessage ?: if (isEnglish) "Could not reach GitHub" else "গিটহাবে সংযোগ করা যায়নি",
+                    )
+                },
+            )
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                Text(
+                    text = "Lekhani Voice",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val statusText: String
+                val statusColor: Color
+                when (val state = updateState) {
+                    is UpdateState.Checking -> {
+                        statusText = if (isEnglish) "Checking for updates..." else "আপডেট যাচাই করা হচ্ছে..."
+                        statusColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    is UpdateState.Available -> {
+                        if (state.isNewer) {
+                            statusText = if (isEnglish) "Update available · v${state.info.versionName}"
+                                         else "আপডেট আছে · v${state.info.versionName}"
+                            statusColor = MaterialTheme.colorScheme.primary
+                        } else {
+                            statusText = if (isEnglish) "Up to date · v${installedVersion ?: state.info.versionName}"
+                                         else "হালনাগাদ · v${installedVersion ?: state.info.versionName}"
+                            statusColor = MaterialTheme.colorScheme.primary
+                        }
+                    }
+                    is UpdateState.Downloading -> {
+                        val dlMb = String.format(Locale.US, "%.1f", state.bytesDownloaded / (1024f * 1024f))
+                        val totalText = if (state.totalBytes > 0L) {
+                            " / ${String.format(Locale.US, "%.1f", state.totalBytes / (1024f * 1024f))} MB"
+                        } else ""
+                        statusText = if (isEnglish) "Downloading $dlMb$totalText MB (${state.progressPercent}%)"
+                                     else "ডাউনলোড হচ্ছে $dlMb$totalText MB (${state.progressPercent}%)"
+                        statusColor = MaterialTheme.colorScheme.primary
+                    }
+                    is UpdateState.ReadyToInstall -> {
+                        statusText = if (isEnglish) "Ready to install · v${state.info.versionName}"
+                                     else "ইনস্টলের জন্য প্রস্তুত · v${state.info.versionName}"
+                        statusColor = MaterialTheme.colorScheme.primary
+                    }
+                    is UpdateState.Error -> {
+                        statusText = state.message
+                        statusColor = MaterialTheme.colorScheme.error
+                    }
+                    is UpdateState.Idle -> {
+                        statusText = if (companionInstalled) {
+                            val ver = installedVersion?.let { " · v$it" }.orEmpty()
+                            if (isEnglish) "Installed$ver" else "ইনস্টল করা আছে$ver"
+                        } else {
+                            if (isEnglish) "Optional offline voice app" else "ঐচ্ছিক অফলাইন ভয়েস অ্যাপ"
+                        }
+                        statusColor = if (companionInstalled) MaterialTheme.colorScheme.primary
+                                      else MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                }
+                Text(
+                    text = statusText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = statusColor,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                when (val state = updateState) {
+                    is UpdateState.Checking -> {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    }
+                    is UpdateState.Downloading -> {
+                        IconButton(
+                            onClick = {
+                                downloadJob?.cancel()
+                                downloadJob = null
+                                updateState = UpdateState.Idle
+                            },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = if (isEnglish) "Cancel download" else "ডাউনলোড বাতিল করুন",
+                            )
+                        }
+                    }
+                    is UpdateState.ReadyToInstall -> {
+                        Button(
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            onClick = {
+                                AppUpdateManager.triggerInstall(context, state.apkFile).onFailure { err ->
+                                    updateState = UpdateState.Error(
+                                        err.localizedMessage ?: if (isEnglish) "Install failed" else "ইনস্টল ব্যর্থ হয়েছে",
+                                        isNetworkError = false,
+                                    )
+                                }
+                            },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.InstallMobile,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(if (isEnglish) "Install" else "ইনস্টল", maxLines = 1)
+                        }
+                    }
+                    is UpdateState.Available -> {
+                        if (state.isNewer) {
+                            Button(
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                onClick = { startDownload(state.info) },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Download,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = if (companionInstalled) {
+                                        if (isEnglish) "Update" else "আপডেট"
+                                    } else {
+                                        if (isEnglish) "Install" else "ইনস্টল"
+                                    },
+                                    maxLines = 1,
+                                )
+                            }
+                        } else if (companionInstalled) {
+                            FilledTonalButton(
+                                shape = RoundedCornerShape(10.dp),
+                                onClick = { openCompanion() },
+                            ) {
+                                Text(if (isEnglish) "Open" else "খুলুন", maxLines = 1)
+                            }
+                        }
+                    }
+                    is UpdateState.Error -> {
+                        TextButton(
+                            onClick = { openReleasesFallback() },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                        ) {
+                            Text(if (isEnglish) "Web" else "ওয়েব", maxLines = 1)
+                        }
+                        OutlinedButton(
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            onClick = { checkAndOptionallyDownload(autoDownloadIfMissing = !companionInstalled) },
+                        ) {
+                            Text(if (isEnglish) "Retry" else "আবার চেষ্টা", maxLines = 1)
+                        }
+                    }
+                    is UpdateState.Idle -> {
+                        if (companionInstalled) {
+                            IconButton(
+                                onClick = { checkAndOptionallyDownload(autoDownloadIfMissing = false) },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Refresh,
+                                    contentDescription = if (isEnglish) "Check for Lekhani Voice updates"
+                                                         else "লেখনী ভয়েস আপডেট যাচাই করুন",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            FilledTonalButton(
+                                shape = RoundedCornerShape(10.dp),
+                                onClick = { openCompanion() },
+                            ) {
+                                Text(if (isEnglish) "Open" else "খুলুন", maxLines = 1)
+                            }
+                        } else {
+                            OutlinedButton(
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                onClick = { checkAndOptionallyDownload(autoDownloadIfMissing = true) },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Download,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(if (isEnglish) "Install" else "ইনস্টল", maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        val downloading = updateState as? UpdateState.Downloading
+        if (downloading != null) {
+            LinearProgressIndicator(
+                progress = { (downloading.progressPercent / 100f).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(4.dp)),
+                strokeCap = StrokeCap.Round,
             )
         }
     }

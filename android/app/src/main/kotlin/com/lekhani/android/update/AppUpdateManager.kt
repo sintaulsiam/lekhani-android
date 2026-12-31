@@ -79,28 +79,53 @@ object AppUpdateManager {
         "api.github.com",
         ".githubusercontent.com",
     )
+    const val VOICE_COMPANION_PACKAGE = "com.lekhani.voice"
+    private val VOICE_APK_VERSION_REGEX = Regex(
+        """lekhani-voice-v([0-9]+\.[0-9]+\.[0-9]+)""",
+        RegexOption.IGNORE_CASE,
+    )
 
     @Volatile
     private var cachedEtag: String? = null
     @Volatile
     private var cachedReleaseInfo: ReleaseInfo? = null
+    @Volatile
+    private var cachedVoiceReleaseInfo: ReleaseInfo? = null
+    @Volatile
+    private var cachedReleaseJson: String? = null
 
-    /**
-     * Checks GitHub API for the latest release on Dispatchers.IO.
-     * Uses ETag conditional requests (304 Not Modified burns zero quota) and
-     * automatically falls back to the non-API `releases/latest` redirect when
-     * the unauthenticated GitHub REST API is rate-limited (HTTP 403/429).
-     */
-    suspend fun fetchLatestRelease(): Result<ReleaseInfo> = withContext(Dispatchers.IO) {
+    private data class CandidateAsset(
+        val name: String,
+        val url: String,
+        val size: Long,
+        val sha256: String?,
+    )
+
+    private fun selectBestAbiAsset(
+        candidatePool: List<CandidateAsset>,
+        supportedAbis: Array<String>,
+    ): CandidateAsset {
+        for (abi in supportedAbis) {
+            val match = candidatePool.firstOrNull { it.name.contains(abi, ignoreCase = true) }
+            if (match != null) return match
+        }
+        val universalMatch = candidatePool.firstOrNull {
+            it.name.contains("universal", ignoreCase = true) ||
+                it.name.contains("latest", ignoreCase = true)
+        }
+        return universalMatch ?: candidatePool.first()
+    }
+
+    private fun fetchLatestReleaseJson(): Result<Pair<JSONObject, Boolean>> {
         var connection: HttpURLConnection? = null
-        try {
+        return try {
             val headers = mutableMapOf(
                 "User-Agent" to USER_AGENT,
                 "Accept" to "application/vnd.github.v3+json",
             )
             val etag = cachedEtag
-            val prevCached = cachedReleaseInfo
-            if (!etag.isNullOrBlank() && prevCached != null) {
+            val prevJson = cachedReleaseJson
+            if (!etag.isNullOrBlank() && !prevJson.isNullOrBlank()) {
                 headers["If-None-Match"] = etag
             }
 
@@ -115,8 +140,8 @@ object AppUpdateManager {
             )
 
             val responseCode = connection.responseCode
-            if (responseCode == HttpURLConnection.HTTP_NOT_MODIFIED && prevCached != null) {
-                return@withContext Result.success(prevCached)
+            if (responseCode == HttpURLConnection.HTTP_NOT_MODIFIED && !prevJson.isNullOrBlank()) {
+                return Result.success(JSONObject(prevJson) to true)
             }
 
             val rateRemaining = connection.getHeaderField("X-RateLimit-Remaining")?.trim()
@@ -124,12 +149,10 @@ object AppUpdateManager {
                 (responseCode == HttpURLConnection.HTTP_FORBIDDEN &&
                     (rateRemaining == "0" || rateRemaining == null))
             if (isRateLimited) {
-                connection.disconnect()
-                connection = null
-                return@withContext fetchLatestViaWebRedirect()
+                return Result.failure(RateLimitedException())
             }
             if (responseCode != HttpURLConnection.HTTP_OK) {
-                return@withContext Result.failure(
+                return Result.failure(
                     IllegalStateException("GitHub API returned HTTP $responseCode")
                 )
             }
@@ -139,7 +162,57 @@ object AppUpdateManager {
             }
             val newEtag = connection.getHeaderField("ETag")?.trim()
             val json = JSONObject(responseBody)
+            if (!newEtag.isNullOrBlank()) {
+                cachedEtag = newEtag
+                cachedReleaseJson = responseBody
+            }
+            Result.success(json to false)
+        } catch (e: Exception) {
+            Result.failure(e)
+        } finally {
+            connection?.disconnect()
+        }
+    }
 
+    private class RateLimitedException : IllegalStateException(
+        "GitHub API rate limit reached (HTTP 403). Try again later or open Releases in browser."
+    )
+
+    private fun extractApkAssets(json: JSONObject): List<CandidateAsset> {
+        val assetsArray = json.optJSONArray("assets") ?: return emptyList()
+        val apkAssets = mutableListOf<CandidateAsset>()
+        for (i in 0 until assetsArray.length()) {
+            val assetObj = assetsArray.getJSONObject(i)
+            val name = assetObj.optString("name", "")
+            val url = assetObj.optString("browser_download_url", "")
+            val size = assetObj.optLong("size", 0L)
+            val sha256 = parseSha256Digest(assetObj.optString("digest", ""))
+            if (name.endsWith(".apk", ignoreCase = true) && url.isNotBlank()) {
+                apkAssets.add(CandidateAsset(name, url, size, sha256))
+            }
+        }
+        return apkAssets
+    }
+
+    /**
+     * Checks GitHub API for the latest release on Dispatchers.IO.
+     * Uses ETag conditional requests (304 Not Modified burns zero quota) and
+     * automatically falls back to the non-API `releases/latest` redirect when
+     * the unauthenticated GitHub REST API is rate-limited (HTTP 403/429).
+     */
+    suspend fun fetchLatestRelease(): Result<ReleaseInfo> = withContext(Dispatchers.IO) {
+        val apiResult = fetchLatestReleaseJson()
+        val (json, fromCache) = apiResult.getOrElse { error ->
+            if (error is RateLimitedException) {
+                return@withContext fetchLatestViaWebRedirect()
+            }
+            return@withContext Result.failure(error)
+        }
+        if (fromCache) {
+            cachedReleaseInfo?.let { return@withContext Result.success(it) }
+        }
+
+        try {
             val tagName = json.optString("tag_name", "").trim()
             val versionName = tagName.removePrefix("v").removePrefix("V").trim()
             val title = json.optString("name", tagName)
@@ -147,42 +220,10 @@ object AppUpdateManager {
             val publishedAt = json.optString("published_at", "")
             val htmlUrl = json.optString("html_url", "https://github.com/sintaulsiam/lekhani-android/releases")
 
-            val assetsArray = json.optJSONArray("assets")
-            if (assetsArray == null || assetsArray.length() == 0) {
-                return@withContext Result.failure(
-                    IllegalStateException("No downloadable APK assets found in release $tagName")
-                )
-            }
-
-            // Inspect available assets and find the best APK matching device architecture
-            val supportedAbis = Build.SUPPORTED_ABIS ?: emptyArray()
-            var chosenUrl: String? = null
-            var chosenName: String? = null
-            var chosenSize: Long = 0L
-            var chosenSha256: String? = null
-
-            data class CandidateAsset(
-                val name: String,
-                val url: String,
-                val size: Long,
-                val sha256: String?,
-            )
-            val apkAssets = mutableListOf<CandidateAsset>()
-
-            for (i in 0 until assetsArray.length()) {
-                val assetObj = assetsArray.getJSONObject(i)
-                val name = assetObj.optString("name", "")
-                val url = assetObj.optString("browser_download_url", "")
-                val size = assetObj.optLong("size", 0L)
-                val sha256 = parseSha256Digest(assetObj.optString("digest", ""))
-                if (name.endsWith(".apk", ignoreCase = true) && url.isNotBlank()) {
-                    apkAssets.add(CandidateAsset(name, url, size, sha256))
-                }
-            }
-
+            val apkAssets = extractApkAssets(json).filterNot { isVoiceCompanionApkName(it.name) }
             if (apkAssets.isEmpty()) {
                 return@withContext Result.failure(
-                    IllegalStateException("No .apk files found in release $tagName assets")
+                    IllegalStateException("No downloadable APK assets found in release $tagName")
                 )
             }
 
@@ -200,62 +241,73 @@ object AppUpdateManager {
                 apkAssets
             }
 
-            // Priority 1: Match device primary ABI (e.g. lekhani-v0.4.0-arm64-v8a.apk / lekhani-v0.4.0-offline-arm64-v8a.apk)
-            for (abi in supportedAbis) {
-                val match = candidatePool.firstOrNull { it.name.contains(abi, ignoreCase = true) }
-                if (match != null) {
-                    chosenName = match.name
-                    chosenUrl = match.url
-                    chosenSize = match.size
-                    chosenSha256 = match.sha256
-                    break
-                }
-            }
-
-            // Priority 2: Universal APK or latest named APK
-            if (chosenUrl == null) {
-                val universalMatch = candidatePool.firstOrNull {
-                    it.name.contains("universal", ignoreCase = true) ||
-                    it.name.contains("latest", ignoreCase = true)
-                }
-                if (universalMatch != null) {
-                    chosenName = universalMatch.name
-                    chosenUrl = universalMatch.url
-                    chosenSize = universalMatch.size
-                    chosenSha256 = universalMatch.sha256
-                }
-            }
-
-            // Priority 3: First available APK in the matching flavor pool
-            if (chosenUrl == null) {
-                val firstApk = candidatePool.first()
-                chosenName = firstApk.name
-                chosenUrl = firstApk.url
-                chosenSize = firstApk.size
-                chosenSha256 = firstApk.sha256
-            }
-
+            val chosen = selectBestAbiAsset(candidatePool, Build.SUPPORTED_ABIS ?: emptyArray())
             val info = ReleaseInfo(
                 tagName = tagName,
                 versionName = versionName,
                 title = title,
                 notes = notes,
                 publishedAt = publishedAt,
-                downloadUrl = chosenUrl!!,
-                fileName = chosenName ?: "Lekhani-Keyboard.apk",
-                fileSize = chosenSize,
+                downloadUrl = chosen.url,
+                fileName = chosen.name,
+                fileSize = chosen.size,
                 htmlUrl = htmlUrl,
-                expectedSha256 = chosenSha256,
+                expectedSha256 = chosen.sha256,
             )
-            if (!newEtag.isNullOrBlank()) {
-                cachedEtag = newEtag
-                cachedReleaseInfo = info
-            }
+            cachedReleaseInfo = info
             Result.success(info)
         } catch (e: Exception) {
             Result.failure(e)
-        } finally {
-            connection?.disconnect()
+        }
+    }
+
+    /**
+     * Checks GitHub Releases for the latest Lekhani Voice companion APK matching
+     * the device ABI. Reuses the same ETag cache as [fetchLatestRelease].
+     */
+    suspend fun fetchLatestVoiceRelease(): Result<ReleaseInfo> = withContext(Dispatchers.IO) {
+        val apiResult = fetchLatestReleaseJson()
+        val (json, fromCache) = apiResult.getOrElse { error ->
+            return@withContext Result.failure(error)
+        }
+        if (fromCache) {
+            cachedVoiceReleaseInfo?.let { return@withContext Result.success(it) }
+        }
+
+        try {
+            val tagName = json.optString("tag_name", "").trim()
+            val title = json.optString("name", tagName)
+            val notes = json.optString("body", "")
+            val publishedAt = json.optString("published_at", "")
+            val htmlUrl = json.optString("html_url", "https://github.com/sintaulsiam/lekhani-android/releases")
+
+            val voiceAssets = extractApkAssets(json).filter { isVoiceCompanionApkName(it.name) }
+            if (voiceAssets.isEmpty()) {
+                return@withContext Result.failure(
+                    IllegalStateException("No Lekhani Voice APK found in release $tagName")
+                )
+            }
+
+            val chosen = selectBestAbiAsset(voiceAssets, Build.SUPPORTED_ABIS ?: emptyArray())
+            val voiceVersion = parseVoiceVersionFromAssetName(chosen.name)
+                ?: tagName.removePrefix("v").removePrefix("V").trim()
+
+            val info = ReleaseInfo(
+                tagName = "v$voiceVersion",
+                versionName = voiceVersion,
+                title = "Lekhani Voice v$voiceVersion",
+                notes = notes,
+                publishedAt = publishedAt,
+                downloadUrl = chosen.url,
+                fileName = chosen.name,
+                fileSize = chosen.size,
+                htmlUrl = htmlUrl,
+                expectedSha256 = chosen.sha256,
+            )
+            cachedVoiceReleaseInfo = info
+            Result.success(info)
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 
@@ -324,6 +376,17 @@ object AppUpdateManager {
         fileName.contains("-offline-", ignoreCase = true) ||
             fileName.contains("-offline.", ignoreCase = true)
 
+    internal fun isVoiceCompanionApkName(fileName: String): Boolean =
+        fileName.startsWith("lekhani-voice-", ignoreCase = true) &&
+            fileName.endsWith(".apk", ignoreCase = true)
+
+    internal fun parseVoiceVersionFromAssetName(fileName: String): String? =
+        VOICE_APK_VERSION_REGEX.find(fileName)?.groupValues?.getOrNull(1)
+
+    fun getInstalledPackageVersion(context: Context, packageName: String): String? = runCatching {
+        context.packageManager.getPackageInfo(packageName, 0).versionName
+    }.getOrNull()
+
     internal fun fallbackApkFileName(
         tagName: String,
         primaryAbi: String,
@@ -367,11 +430,13 @@ object AppUpdateManager {
     suspend fun downloadApk(
         context: Context,
         info: ReleaseInfo,
+        expectedPackageName: String = context.packageName,
         onProgress: (progressPercent: Int, bytesDownloaded: Long, totalBytes: Long) -> Unit
     ): Result<File> = withContext(Dispatchers.IO) {
         val updateDir = File(context.cacheDir, "updates").apply { mkdirs() }
-        val tempFile = File(updateDir, "update_download.tmp")
-        val targetFile = File(updateDir, "Lekhani-${info.versionName}.apk")
+        val filePrefix = if (expectedPackageName == VOICE_COMPANION_PACKAGE) "LekhaniVoice" else "Lekhani"
+        val tempFile = File(updateDir, "${filePrefix}_download.tmp")
+        val targetFile = File(updateDir, "${filePrefix}-${info.versionName}.apk")
 
         if (tempFile.exists()) {
             tempFile.delete()
@@ -466,24 +531,31 @@ object AppUpdateManager {
                 )
             }
 
-            if (archiveInfo.packageName != context.packageName) {
+            if (archiveInfo.packageName != expectedPackageName) {
                 targetFile.delete()
-                val msg = if (context.packageName.endsWith(".debug") && archiveInfo.packageName == "com.lekhani.android") {
+                val msg = if (expectedPackageName == context.packageName &&
+                    context.packageName.endsWith(".debug") &&
+                    archiveInfo.packageName == "com.lekhani.android"
+                ) {
                     "Cannot install release APK over a debug build (${context.packageName}). Install the release APK manually."
                 } else {
-                    "Security verification failed: package name ${archiveInfo.packageName} does not match ${context.packageName}"
+                    "Security verification failed: package name ${archiveInfo.packageName} does not match $expectedPackageName"
                 }
                 return@withContext Result.failure(SecurityException(msg))
             }
 
-            val installedInfo = pm.getPackageInfo(context.packageName, sigFlags)
-            val installedSigs = extractSigningCertSha256s(installedInfo)
-            val archiveSigs = extractSigningCertSha256s(archiveInfo)
-            if (installedSigs.isNotEmpty() && (archiveSigs.isEmpty() || installedSigs.intersect(archiveSigs).isEmpty())) {
-                targetFile.delete()
-                return@withContext Result.failure(
-                    SecurityException("Security verification failed: APK signing certificate does not match installed app.")
-                )
+            val installedInfo = runCatching {
+                pm.getPackageInfo(expectedPackageName, sigFlags)
+            }.getOrNull()
+            if (installedInfo != null) {
+                val installedSigs = extractSigningCertSha256s(installedInfo)
+                val archiveSigs = extractSigningCertSha256s(archiveInfo)
+                if (installedSigs.isNotEmpty() && (archiveSigs.isEmpty() || installedSigs.intersect(archiveSigs).isEmpty())) {
+                    targetFile.delete()
+                    return@withContext Result.failure(
+                        SecurityException("Security verification failed: APK signing certificate does not match installed app.")
+                    )
+                }
             }
 
             Result.success(targetFile)
