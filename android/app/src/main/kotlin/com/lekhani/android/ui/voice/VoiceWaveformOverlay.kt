@@ -199,7 +199,7 @@ fun VoiceWaveformOverlay(
                         Spacer(Modifier.width(1.dp))
                         Text(
                             text = if (current.partialTranscript.isNotBlank()) {
-                                current.partialTranscript
+                                tailPreview(current.partialTranscript)
                             } else {
                                 if (isEnglish) "Listening..." else "শুনছি..."
                             },
@@ -300,7 +300,7 @@ fun VoiceWaveformOverlay(
                         Spacer(Modifier.width(1.dp))
                         Text(
                             text = if (current.partialTranscript.isNotBlank()) {
-                                current.partialTranscript
+                                tailPreview(current.partialTranscript)
                             } else {
                                 if (isEnglish) "Processing..." else "প্রক্রিয়াকরণ হচ্ছে..."
                             },
@@ -436,6 +436,21 @@ fun VoiceWaveformOverlay(
             else -> Unit
         }
     }
+}
+
+private const val CHIP_PREVIEW_MAX_CHARS = 34
+
+/**
+ * Tail-anchors long live transcripts so the user always sees the newest spoken words
+ * inside the narrow toolbar pill instead of clipping them behind a trailing ellipsis.
+ */
+private fun tailPreview(text: String): String {
+    val trimmed = text.trim()
+    if (trimmed.length <= CHIP_PREVIEW_MAX_CHARS) return trimmed
+    val slice = trimmed.takeLast(CHIP_PREVIEW_MAX_CHARS)
+    val wordStart = slice.indexOf(' ')
+    val cleanTail = if (wordStart in 1 until slice.lastIndex) slice.substring(wordStart + 1) else slice
+    return "…$cleanTail"
 }
 
 @Composable

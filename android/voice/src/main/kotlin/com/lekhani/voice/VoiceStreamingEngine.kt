@@ -96,7 +96,8 @@ internal class VoiceStreamingEngine(
                 rule2 = EndpointRule(mustContainNonSilence = true, minTrailingSilence = 1.6f, minUtteranceLength = 0.0f),
                 rule3 = EndpointRule(mustContainNonSilence = false, minTrailingSilence = 0.0f, minUtteranceLength = 25.0f),
             ),
-            decodingMethod = "greedy_search",
+            decodingMethod = "modified_beam_search",
+            maxActivePaths = 4,
         )
         val created = OnlineRecognizer(assetManager = null, config = config)
         recognizer = created
