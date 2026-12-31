@@ -127,12 +127,16 @@ class LekhaniRecognitionService : RecognitionService() {
             PackageManager.PERMISSION_GRANTED
         if (!hasSelfMic) {
             Log.w(TAG, "Lekhani Voice missing RECORD_AUDIO permission")
+            stopMicForeground()
+            stopSelf()
             runCatching { listener.error(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) }
             return
         }
 
         if (!VoicePackManager.isPackInstalled(this, lang)) {
             Log.w(TAG, "Voice pack not installed for $lang")
+            stopMicForeground()
+            stopSelf()
             runCatching { listener.error(SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED) }
             return
         }
@@ -161,6 +165,7 @@ class LekhaniRecognitionService : RecognitionService() {
             synchronized(accLock) { accumulated.clear() }
             engine.cancel()
             stopMicForeground()
+            stopSelf()
             scheduleIdleUnload()
         }
     }

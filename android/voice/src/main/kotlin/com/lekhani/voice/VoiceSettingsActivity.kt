@@ -189,14 +189,21 @@ private fun VoiceSettingsScreen() {
             }
         }
 
+        var installedPackIds by remember {
+            mutableStateOf(
+                VoicePackManager.ALL_PACKS
+                    .filter { VoicePackManager.isPackInstalled(context, it.languageTag) }
+                    .map { it.packId }
+                    .toSet()
+            )
+        }
+
         VoiceSectionCard(
             title = "Offline Packs",
             icon = Icons.Filled.Download,
         ) {
             VoicePackManager.ALL_PACKS.forEachIndexed { idx, spec ->
-                var installed by remember(spec.packId) {
-                    mutableStateOf(VoicePackManager.isPackInstalled(context, spec.languageTag))
-                }
+                val installed = spec.packId in installedPackIds
                 var downloading by remember(spec.packId) { mutableStateOf(false) }
                 var progress by remember(spec.packId) { mutableFloatStateOf(0f) }
 
@@ -237,7 +244,7 @@ private fun VoiceSettingsScreen() {
                             TextButton(
                                 onClick = {
                                     VoicePackManager.deletePack(context, spec.languageTag)
-                                    installed = false
+                                    installedPackIds = installedPackIds - spec.packId
                                 },
                                 colors = ButtonDefaults.textButtonColors(
                                     contentColor = MaterialTheme.colorScheme.error
@@ -258,7 +265,7 @@ private fun VoiceSettingsScreen() {
                                         }
                                         downloading = false
                                         if (res.isSuccess) {
-                                            installed = true
+                                            installedPackIds = installedPackIds + spec.packId
                                         } else {
                                             Toast.makeText(
                                                 context,
@@ -308,7 +315,7 @@ private fun VoiceSettingsScreen() {
                 }
             } else {
                 val installedLang = VoicePackManager.ALL_PACKS.firstOrNull {
-                    VoicePackManager.isPackInstalled(context, it.languageTag)
+                    it.packId in installedPackIds
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),

@@ -60,6 +60,7 @@ class SystemVoiceAsrEngine(
     private var userRequestedStop: Boolean = false
     private var lastSpeechActivityMs: Long = 0L
     private var consecutiveSilentRetries: Int = 0
+    private var companionPrepared: Boolean = false
     private var sessionGen: Long = 0L
 
     private val restartRunnable = Runnable {
@@ -170,12 +171,13 @@ class SystemVoiceAsrEngine(
         if (useCompanion) {
             // Promote Lekhani Voice to a microphone FGS from the visible IME so Android 14/15
             // audioserver does not silence AudioRecord ('App op 27 missing').
-            runCatching {
+            companionPrepared = runCatching {
                 val prep = Intent("com.lekhani.voice.action.PREPARE_MIC").apply {
                     component = LEKHANI_VOICE_COMPONENT
                 }
                 ContextCompat.startForegroundService(context, prep)
-            }
+                true
+            }.getOrDefault(false)
         }
         val sr = try {
             when {
@@ -328,6 +330,15 @@ class SystemVoiceAsrEngine(
 
     private fun cancelInternal() {
         clearWatchdogs()
+        if (companionPrepared) {
+            companionPrepared = false
+            runCatching {
+                val release = Intent("com.lekhani.voice.action.RELEASE_MIC").apply {
+                    component = LEKHANI_VOICE_COMPONENT
+                }
+                context.startService(release)
+            }
+        }
         val sr = recognizer
         recognizer = null
         if (sr != null) {
