@@ -1645,6 +1645,22 @@ fn test_english_loanwords_and_fault_tolerance() {
         ("hospitl", "হাসপাতাল"),
         ("meting", "মিটিং"),
         ("meeting", "মিটিং"),
+        ("mobil", "মোবাইল"),
+        ("onlin", "অনলাইন"),
+        ("foto", "ছবি"),
+        ("ofis", "অফিস"),
+        ("office", "অফিস"),
+        ("doktor", "ডক্টর"),
+        ("koment", "কমেন্ট"),
+        ("comment", "কমেন্ট"),
+        ("pasword", "পাসওয়ার্ড"),
+        ("password", "পাসওয়ার্ড"),
+        ("minit", "মিনিট"),
+        ("biznes", "বিজনেস"),
+        ("business", "বিজনেস"),
+        ("sekond", "সেকেন্ড"),
+        ("second", "সেকেন্ড"),
+        ("bazar", "বাজার"),
     ];
 
     let mut top1 = 0usize;
